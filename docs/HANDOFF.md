@@ -1,0 +1,29 @@
+# Drift mod: working facts (2026-12-26)
+
+Rules for anyone working here
+- Write only inside `_DriftMod/`. Never change, add or delete a file elsewhere in the game folder. Never launch the game.
+- Leave Steam and licensing files alone (steam_api*, steam_emu.ini, *.cdx). Do not research them.
+- Keep every car's and track's stock `DLC ID` exactly as it is, in clones too. Prefer donors whose `DLC ID` is empty.
+- No downloads and no installs. Node 26 is available; Python is not. Use `node --no-warnings --experimental-ffi` for tools that call DLLs.
+
+What works (proven here)
+- `tools/bff.js`: `list <bff> [regex]`, `extract <bff> <outdir> [regex]`. Paths are relative to the game folder. CRC and size checked.
+- `tools/shcb.js`: reads and rebuilds .cdfbin .edfbin .gdfbin .sdfbin .tbfbin .hdtbin. `node tools/shcb.js <file>` prints text. API: parse, build, setValue, toText, hash, label. `tools/test-shcb.js`: 938 of 938 stock files rebuild byte-identical.
+- Unpacked already: `extracted/BOOTFLOW`, `extracted/PHYSICSPERSISTENT`, `extracted/PHYSICSMENU`, `extracted/PHYSICSBOOTFLOW`.
+
+How the game loads files (read from the exe, not yet run)
+- Registered archives first, disk second. A loose file under a path that no archive holds is used automatically.
+- Lists needed for a new car or track sit in BOOTFLOW.bff (vehiclelist.lst, tracks/_data/tracklist.lst, .crd, .trd) and PHYSICSPERSISTENT.bff (driveline.rg, .vdfm, .hdtbin). Community "bootfiles" recipe: unpack both to the game root, remove PHYSICSPERSISTENT.bff, replace BOOTFLOW.bff with a copy of BOOTSPLASH.bff, delete vehicles/_data/effects/backfire/*.bmt.
+- PHYSICSMENU.bff holds chassis, engine, gearbox, suspension and turbo files. Car archives hold second copies. New names avoid both.
+- driveline.rg records match a car by upper-case car name. .vdfm = 0x1D0 header area, then a string table with a fixup list (see docs/research-brief.md section 2 for sources).
+- Precedent for two cars in one folder: vehicles/audi_r18_2016/ holds audi_r18_2016.crd and audi_r18_lm2016.crd.
+
+Stock drift cars: Ford_Mustang_RTR_FD and Mazda_MX5_Radbul (Vehicle Class "Drift"). The RTR FD already has SteerLockRange 71.
+Full research: docs/research-brief.md
+
+Added while the build was running
+- Car meshes (.meb) whose position section starts 14 00 00 00 have a deliberately scrambled X coordinate. That is a protection on licensed models. Do NOT work out or undo it. Copy those files whole and treat them as opaque; new parts are our own meshes with plain positions (section 02 00 00 00).
+- Open Madness Track Tools notes (AMS2) say .bmt materials only work from inside a .bff, not loose on disk; loose materials must be .mtx. Not checked on PC2. This matters for any car built from loose files, so prefer recipes that leave stock materials in their stock archive.
+- Shared kit files: kit/CONTRACT.md (part format), kit/f40/stance.json (F40 wheel position and size), tools/render.js (preview PNGs, stable).
+- docs/loader-notes.md, docs/menu-assets.md and tools/bff-pack.js are being written by a separate team; check whether they exist and use them before deciding how a car or track is packaged.
+- This folder is a git repo. Do not run git commands that change it (add, commit, checkout, stash, reset); the lead commits finished work. extracted/, build/, backup/ and runs/ are ignored.

@@ -1,0 +1,311 @@
+// Tests install.js on a throw-away game tree. The real game folder is only read (a few archives are copied from it).
+//   node tools/test-install.js [scratch folder]
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), assert = require('assert');
+const { spawnSync } = require('child_process');
+const FLAGS = ['--no-warnings', '--experimental-ffi'];
+if (!process.execArgv.includes('--experimental-ffi')) process.exit(spawnSync(process.execPath, [...FLAGS, __filename, ...process.argv.slice(2)], { stdio: 'inherit' }).status);
+
+const REAL = path.resolve(__dirname, '..', '..');
+const ROOT = path.join(path.resolve(process.argv[2] || path.join(os.tmpdir(), 'driftmod-installer')), 'fake tree');
+const GAME = path.join(ROOT, 'Project CARS 2 (test copy)'), MOD = path.join(GAME, '_DriftMod'), DOCS = path.join(ROOT, 'My Documents é');
+const BUILD = path.join(MOD, 'build'), STORE = path.join(MOD, 'backup'), SAVES = path.join(DOCS, 'Project CARS 2');
+const BOOT = 'Pakfiles/BOOTFLOW.bff', PHYS = 'Pakfiles/PHYSICSPERSISTENT.bff', SPLASH = 'Pakfiles/BOOTSPLASH.bff';
+const VLIST = 'vehicles/vehiclelist.lst', DRIVE = 'vehicles/physics/driveline/driveline.rg', TLIST = 'tracks/_data/tracklist.lst';
+if (ROOT.toLowerCase().startsWith(REAL.toLowerCase())) throw new Error('the scratch folder must be outside the game folder');
+
+const at = rel => path.join(GAME, rel);
+const write = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, data); };
+const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const text = rel => fs.readFileSync(at(rel), 'latin1');
+
+// Every folder, and every file with size, time and hash. _DriftMod itself is left out unless asked for.
+function snapshot(root, withMod) {
+  const out = {};
+  for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+    const full = path.join(e.parentPath, e.name), rel = path.relative(root, full).replace(/\\/g, '/');
+    if (!withMod && /^_DriftMod(\/|$)/.test(rel)) continue;
+    out[rel] = e.isDirectory() ? 'folder' : `${fs.statSync(full).size} ${fs.statSync(full).mtimeMs} ${hash(full)}`;
+  }
+  return out;
+}
+function same(a, b, what) {
+  const d = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]);
+  assert.equal(d.length, 0, `${what}: ${d.length} differences, first: ${d.slice(0, 5).map(k => `${k}: ${a[k]} -> ${b[k]}`).join(' | ')}`);
+}
+
+// ---- fake game ----
+fs.rmSync(ROOT, { recursive: true, force: true });
+for (const f of [BOOT, PHYS, SPLASH, 'oo2core_4_win64.dll', 'GUI/aries_frontend.bspr', 'GUI/aries_frontend2.bspr']) {
+  fs.mkdirSync(path.dirname(at(f)), { recursive: true });
+  fs.copyFileSync(path.join(REAL, f), at(f));
+}
+for (const f of ['tools/install.js', 'tools/bff.js', 'tools/pc2-format.json', 'install.cmd', 'uninstall.cmd']) {
+  fs.mkdirSync(path.dirname(path.join(MOD, f)), { recursive: true });
+  fs.copyFileSync(path.join(REAL, '_DriftMod', f), path.join(MOD, f));
+}
+write(at('pCARS2.exe'), 'not a program, only a marker for the test');
+write(at('Vehicles/Textures/CustomLiveries/stock.dds'), 'stock livery');
+write(path.join(SAVES, 'savegame/profile 1/default.sav'), crypto.randomBytes(5000));
+write(path.join(SAVES, 'graphicsconfigdx11.xml'), '<x/>');
+
+const CAR = 'build/cars/vehicles/Drift_Test/Drift_Test.crd';
+function makeBuild() {
+  fs.rmSync(BUILD, { recursive: true, force: true });
+  write(path.join(MOD, CAR), '<crd one/>');
+  write(path.join(BUILD, 'cars/vehicles/physics/vehicles/drift_test.vdfm'), 'vdfm');
+  write(path.join(BUILD, 'cars/vehicles/physics/chassis/drift_test.cdfbin'), 'chassis');
+  write(path.join(BUILD, 'tracks/tracks/Drift_Pad/Drift_Pad.trd'), '<trd/>');
+  write(path.join(BUILD, 'tracks/Pakfiles/TRACKS/Drift_Pad.bff'), 'track archive');
+  write(path.join(BUILD, 'lists/vehiclelist.add.txt'), 'vehicles\\Drift_Test\\Drift_Test.crd\n');
+  write(path.join(BUILD, 'lists/driveline.add.txt'), 'RECORD RWD_DRIFT_90 l_driveline\n\tname "DRIFT_TEST"\n\tcontents RWD_MODERN_SEQUENTIAL_HIGHPOWER\n\tdl:minhz\t3000\n');
+  write(path.join(BUILD, 'lists/tracklist.add.txt'), 'Tracks\\Drift_Pad\\@Drift_Pad.trd\n');
+}
+makeBuild();
+const START = snapshot(GAME), SAVES0 = snapshot(SAVES);
+
+// ---- running the installer ----
+const inst = require(path.join(MOD, 'tools/install.js'));
+const calm = { docs: DOCS, processes: () => '"explorer.exe","1"', free: () => 1e12 };
+let out = '';
+function run(cmd, o = {}) { out = ''; inst.run(cmd, { ...calm, log: s => { out += s + '\n'; }, ...o }); return out; }
+function fails(re, cmd, o) { assert.throws(() => run(cmd, o), e => { assert.match(e.message, re); return true; }); }
+const cmdFile = (file, ...args) => { const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${path.join(MOD, file)}" ${args.map(a => `"${a}"`).join(' ')}"`], { encoding: 'utf8', windowsVerbatimArguments: true, cwd: os.tmpdir() }); return { code: r.status, out: r.stdout + r.stderr }; };
+const isStock = what => same(START, snapshot(GAME), what);
+
+// Counts the changes one run makes, so interruptions can be spread over all of it.
+function steps(cmd, o) { const list = []; run(cmd, { ...o, step: s => list.push(s) }); return list; }
+// Runs in a child that dies on the spot at step n, like a power cut: no catch, no finally.
+function killAt(n, cmd, o = {}) {
+  const code = `let n=0;require(${JSON.stringify(path.join(MOD, 'tools/install.js'))}).run(${JSON.stringify(cmd)},{docs:${JSON.stringify(DOCS)},...${JSON.stringify(o)},processes:()=>'',free:()=>1e12,log(){},step(){if(++n===${n})process.kill(process.pid,'SIGKILL')}})`;
+  const r = spawnSync(process.execPath, [...FLAGS, '-e', code], { encoding: 'utf8' });
+  assert.notEqual(r.status, 0, 'the child should have died at step ' + n + ' ' + r.stderr);
+}
+
+let passed = 0, failed = 0;
+function test(name, fn) {
+  const t = Date.now();
+  try { fn(); passed++; console.log(`ok    ${name} (${Date.now() - t} ms)`); }
+  catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 6).join('\n      ')}`); reset(); }
+}
+// After a failed test: give the next one a clean start.
+function reset() {
+  for (const e of fs.readdirSync(GAME)) if (!['_DriftMod', 'Pakfiles', 'pCARS2.exe', 'oo2core_4_win64.dll', 'GUI'].includes(e)) fs.rmSync(at(e), { recursive: true, force: true });
+  for (const f of [BOOT, PHYS]) fs.copyFileSync(path.join(REAL, f), at(f));
+  write(at('Vehicles/Textures/CustomLiveries/stock.dds'), 'stock livery');
+  fs.rmSync(STORE, { recursive: true, force: true });
+  makeBuild();
+}
+
+// ---- tests ----
+test('dry run changes nothing at all, not even in _DriftMod', () => {
+  const before = snapshot(ROOT, true);
+  assert.match(run('install', { dryRun: true }), /Dry run: nothing was changed/);
+  same(before, snapshot(ROOT, true), 'dry run');
+});
+
+test('refusals before anything is touched: game running, low disk, wrong folder, bad stage', () => {
+  fails(/is running/, 'install', { processes: () => '"pCARS2AVX.exe","4711","Console","1","2.000.000 K"\r\n' });
+  fails(/not enough free disk space/, 'install', { free: () => 600 * 2 ** 20 });
+  fails(/not a Project CARS 2 folder/, 'install', { game: DOCS });
+  fails(/--stage must be/, 'install', { stage: 'B7' });
+  isStock('refused installs');
+  assert.ok(!fs.existsSync(path.join(STORE, 'manifest.json')));
+});
+
+test('stage A1 through install.cmd: bootfiles only, stock lists', () => {
+  const r = cmdFile('install.cmd', '--stage', 'A1', '--docs', DOCS);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(hash(at(BOOT)), hash(at(SPLASH)));
+  assert.ok(!fs.existsSync(at(PHYS)));
+  assert.ok(!fs.existsSync(at('vehicles/_data/effects/backfire')), 'backfire files must be left out');
+  const files = Object.entries(snapshot(GAME)).filter(([k, v]) => v !== 'folder' && !(k in START)).length;
+  assert.equal(files, 1239 - 2 - 2, 'loose files'); // 601 + 638, minus 2 backfire, minus 2 that this tree ships loose
+  assert.ok(!text(VLIST).includes('Drift_Test'));
+  assert.match(cmdFile('install.cmd', 'status').out, /stage A1[\s\S]*1235 good, 0 changed, 0 missing[\s\S]*as installed/);
+});
+
+test('uninstall through uninstall.cmd: tree byte-identical, times included', () => {
+  const r = cmdFile('uninstall.cmd', '--docs', DOCS);
+  assert.equal(r.code, 0, r.out);
+  isStock('after uninstall');
+  assert.match(cmdFile('uninstall.cmd', '--docs', DOCS).out, /Nothing is installed/);
+});
+
+test('stage all: lists merged, files copied, saves and archives backed up', () => {
+  run('install');
+  const v = text(VLIST), d = text(DRIVE), t = text(TLIST);
+  assert.ok(v.endsWith('VW_Polo_RX.crd\r\nvehicles\\Drift_Test\\Drift_Test.crd\r\n'));
+  assert.ok(t.endsWith('\r\nTracks\\Drift_Pad\\@Drift_Pad.trd\r\n'));
+  assert.match(d, /\r\nRECORD RWD_DRIFT_90 l_driveline\r\n\tname "DRIFT_TEST"\r\n\tcontents \S+\r\n\tdl:minhz\t3000\r\n\r\nEND\r\n$/);
+  assert.ok(!/[^\r]\n/.test(v + d + t), 'only CRLF line ends');
+  assert.equal(text('Pakfiles/TRACKS/Drift_Pad.bff'), 'track archive');
+  const man = JSON.parse(fs.readFileSync(path.join(STORE, 'manifest.json')));
+  same(SAVES0, snapshot(path.join(STORE, 'saves', man.saves)), 'saves backup');
+  for (const a of [BOOT, PHYS]) assert.equal(hash(path.join(STORE, 'archives', man.archives[a].stock.slice(0, 12), path.basename(a))), hash(path.join(REAL, a)));
+  for (const [p, f] of Object.entries(man.files)) assert.equal(hash(at(p)), f.sha[0]);
+  const listed = new Set([...Object.keys(START), ...Object.keys(man.files), ...man.dirs].map(s => s.toLowerCase()));
+  for (const k of Object.keys(snapshot(GAME))) assert.ok(listed.has(k.toLowerCase()), 'not in the manifest: ' + k);
+});
+
+test('reinstall writes only what changed, keeps the backup, removes dropped files', () => {
+  const b = snapshot(path.join(STORE, 'archives')), s = snapshot(path.join(STORE, 'saves'));
+  write(path.join(MOD, CAR), '<crd two/>');
+  fs.rmSync(path.join(BUILD, 'cars/vehicles/physics/chassis/drift_test.cdfbin'));
+  write(path.join(BUILD, 'cars/vehicles/physics/engine/drift_test.edfbin'), 'engine');
+  const done = steps('install').filter(x => x.startsWith('rename ') && !x.includes('_DriftMod'));
+  assert.equal(done.length, 2, done.join('\n'));
+  assert.equal(text('vehicles/Drift_Test/Drift_Test.crd'), '<crd two/>');
+  assert.ok(!fs.existsSync(at('vehicles/physics/chassis/drift_test.cdfbin')));
+  same(b, snapshot(path.join(STORE, 'archives')), 'archive backup'); same(s, snapshot(path.join(STORE, 'saves')), 'saves backup');
+  run('install', { stage: 'A1' }); // going back a stage drops cars and tracks
+  assert.ok(!fs.existsSync(at('vehicles/Drift_Test')) && !text(VLIST).includes('Drift_Test'));
+  run('uninstall'); isStock('after reinstalls'); makeBuild();
+});
+
+test('an error at any point of an install rolls back by itself', () => {
+  const total = steps('install').length; run('uninstall');
+  const points = [1, 2, 3, 4, 5, 6, 7, 40, 41, total >> 1, total - 6, total - 5, total - 4, total - 3, total - 2, total - 1, total];
+  for (const n of points) {
+    let i = 0;
+    fails(/simulated/, 'install', { step: s => { if (++i === n) throw new Error('simulated failure at ' + s); } });
+    isStock(`error at step ${n} of ${total}`);
+    assert.ok(!fs.existsSync(path.join(STORE, 'manifest.json')));
+  }
+  console.log(`      ${points.length} failure points out of ${total} steps`);
+});
+
+test('a killed install is undone by uninstall, and by the next install', () => {
+  const total = steps('install').length; run('uninstall');
+  for (const n of [9, 10, total >> 2, total - 4, total - 3, total - 2, total]) {
+    killAt(n, 'install');
+    if (fs.existsSync(path.join(STORE, 'manifest.json'))) { assert.match(run('status'), /INTERRUPTED/); fails(/interrupted/, 'install', { dryRun: true }); }
+    run('uninstall'); isStock(`killed at step ${n} of ${total}`);
+  }
+  killAt(total >> 1, 'install');
+  assert.notDeepEqual(Object.keys(START), Object.keys(snapshot(GAME)), 'the kill should have left files behind');
+  assert.match(run('install'), /interrupted[\s\S]*Installed and checked/);
+  assert.match(run('status'), / 0 changed, 0 missing/);
+});
+
+test('a killed reinstall and a killed uninstall both end at stock', () => {
+  write(path.join(MOD, CAR), '<crd three/>');
+  killAt(4, 'install'); run('uninstall'); isStock('killed reinstall');
+  run('install');
+  const total = steps('uninstall').length;
+  for (const n of [1, 2, 3, 4, 5, 6, total >> 1, total]) { run('install'); killAt(n, 'uninstall'); run('uninstall'); isStock(`uninstall killed at step ${n} of ${total}`); }
+});
+
+test('a file changed by the user is kept, reported and never overwritten silently', () => {
+  run('install');
+  const mine = text(VLIST) + 'edited by hand\r\n'; write(at(VLIST), mine);
+  fails(/changed by hand/, 'install'); assert.equal(text(VLIST), mine); assert.ok(!fs.existsSync(at(PHYS)), 'still installed');
+  assert.match(run('uninstall'), /changed after the install:\s+vehicles\/vehiclelist\.lst/);
+  assert.equal(text(VLIST), mine);
+  const extra = Object.keys(snapshot(GAME)).filter(k => !(k in START)); assert.deepEqual(extra, ['Vehicles/vehiclelist.lst']);
+  assert.match(run('status'), /left from an earlier install/);
+  fails(/changed by hand/, 'install');
+  assert.match(run('install', { replaceEdited: true }), /Moved a changed file/);
+  const kept = Object.keys(snapshot(path.join(STORE, 'edited'))).find(k => k.endsWith('vehiclelist.lst'));
+  assert.equal(fs.readFileSync(path.join(STORE, 'edited', kept), 'latin1'), mine);
+  run('uninstall'); isStock('after replace-edited');
+});
+
+test('files the user adds in our folders survive; our folder goes once it is empty', () => {
+  run('install'); write(at('tracks/my notes.txt'), 'hello');
+  assert.match(run('uninstall'), /hold other files:\s+tracks/);
+  assert.equal(text('tracks/my notes.txt'), 'hello');
+  run('install'); run('uninstall'); assert.equal(text('tracks/my notes.txt'), 'hello');
+  fs.rmSync(at('tracks/my notes.txt')); run('uninstall'); isStock('after the note was deleted');
+});
+
+test('a stock loose file is never overwritten', () => {
+  write(at('GUI/background_generic.dds'), 'someone else made this');
+  fails(/not ours and would be overwritten:\s+gui\/background_generic\.dds/, 'install');
+  fs.rmSync(at('GUI/background_generic.dds'));
+  write(at('Vehicles/Drift_Test/Drift_Test.crd'), 'stock car'); fails(/not ours/, 'install'); fs.rmSync(at('Vehicles/Drift_Test'), { recursive: true });
+  isStock('after refusals');
+});
+
+test('foreign or damaged archives are refused', () => {
+  fs.copyFileSync(at(SPLASH), at(BOOT)); // what another bootfiles pack leaves behind
+  fails(/not the stock ones/, 'install');
+  fs.copyFileSync(path.join(REAL, BOOT), at(BOOT));
+  const b = fs.readFileSync(at(PHYS)), bad = Buffer.from(b); bad[bad.length >> 1] ^= 1; const t = fs.statSync(at(PHYS));
+  fs.writeFileSync(at(PHYS), bad); fails(/CRC mismatch/, 'install');
+  fs.writeFileSync(at(PHYS), b); fs.utimesSync(at(PHYS), t.atime, t.mtime);
+  isStock('after refusals');
+});
+
+test('a damaged backup stops the uninstall before it removes anything, and is replaced on a stock game', () => {
+  run('install');
+  const dir = path.join(STORE, 'archives'), f = path.join(dir, Object.keys(snapshot(dir)).find(k => k.endsWith('PHYSICSPERSISTENT.bff'))), good = fs.readFileSync(f), t = fs.statSync(f);
+  fs.writeFileSync(f, 'broken'); const before = snapshot(GAME);
+  fails(/missing or damaged[\s\S]*Nothing was removed/, 'uninstall'); fails(/missing or damaged/, 'install'); assert.match(run('status'), /MISSING OR DAMAGED/);
+  same(before, snapshot(GAME), 'tree');
+  fs.writeFileSync(f, good); fs.utimesSync(f, t.atime, t.mtime); run('uninstall'); isStock('after repair');
+  fs.writeFileSync(f, 'broken'); run('install'); assert.equal(hash(f), hash(path.join(REAL, PHYS)));
+  run('uninstall'); isStock('second round');
+});
+
+test('an archive swapped by something else is moved aside, not lost', () => {
+  run('install'); write(at(PHYS), 'from another tool');
+  fails(/changed by something else/, 'install'); run('uninstall'); isStock('after uninstall');
+  assert.ok(Object.keys(snapshot(path.join(STORE, 'edited'))).some(k => k.endsWith('PHYSICSPERSISTENT.bff')));
+});
+
+test('bad builds are refused with nothing changed', () => {
+  const lists = path.join(BUILD, 'lists');
+  const bad = (re, change) => { makeBuild(); change(); fails(re, 'install'); isStock(String(re)); };
+  bad(/exists already/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'RECORD RWD_DRIFT_91 l_driveline\n\tname "Ford_Mustang_RTR_FD"\n\tcontents X\n'));
+  bad(/exists already/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'RECORD RWD_DRIFT_91 l_driveline\n\tname "drift_test"\n\tcontents X\n'));
+  bad(/without END/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'END\n'));
+  bad(/not in the build/, () => fs.rmSync(path.join(MOD, CAR)));
+  bad(/listed twice/, () => fs.appendFileSync(path.join(lists, 'vehiclelist.add.txt'), 'vehicles\\Ford_Mustang_RTR_FD\\Ford_Mustang_RTR_FD.crd\n'));
+  bad(/does not look like/, () => write(path.join(lists, 'vehiclelist.add.txt'), 'Drift_Test.crd'));
+  bad(/never installed/, () => write(path.join(BUILD, 'cars/vehicles/steam_api64.dll'), 'x'));
+  bad(/not inside a game folder/, () => write(path.join(BUILD, 'cars/readme.txt'), 'x'));
+  bad(/add\.txt only/, () => write(path.join(BUILD, 'cars', VLIST), 'x'));
+  bad(/build\/ holds nothing/, () => fs.rmSync(BUILD, { recursive: true }));
+  makeBuild();
+});
+
+test('a build may use one folder per car, and stock data it changes is reported', () => {
+  fs.renameSync(path.join(BUILD, 'cars/vehicles'), path.join(BUILD, 'moving')); write(path.join(BUILD, 'cars/Drift_Test/x'), ''); fs.rmSync(path.join(BUILD, 'cars/Drift_Test/x'));
+  fs.renameSync(path.join(BUILD, 'moving'), path.join(BUILD, 'cars/Drift_Test/vehicles'));
+  write(path.join(BUILD, 'tracks/tracks/fuji/fuji.trd'), 'tweaked');
+  assert.match(run('install'), /changes stock data in 1 file\(s\): tracks\/fuji\/fuji\.trd/);
+  assert.equal(text('vehicles/Drift_Test/Drift_Test.crd'), '<crd one/>'); assert.equal(text('tracks/fuji/fuji.trd'), 'tweaked');
+  run('uninstall'); isStock('after uninstall'); makeBuild();
+});
+
+test('saved games: untouched by default, restored on request with the current ones copied first', () => {
+  run('install');
+  write(path.join(SAVES, 'graphicsconfigdx11.xml'), 'newer'); write(path.join(SAVES, 'new setup.xml'), 'made later');
+  const newer = snapshot(SAVES); run('uninstall'); same(newer, snapshot(SAVES), 'saves after a normal uninstall');
+  run('install'); run('uninstall'); // a second set, because the saves changed
+  const sets = fs.readdirSync(path.join(STORE, 'saves')).filter(n => n.endsWith('.json')).sort(); assert.equal(sets.length, 2, sets.join());
+  run('uninstall', { restoreSaves: true }); same(newer, snapshot(SAVES), 'the newest set equals the current saves');
+  fs.rmSync(path.join(STORE, 'saves', sets[1])); run('install'); write(path.join(SAVES, 'later.xml'), 'x');
+  const now = snapshot(SAVES); run('uninstall', { restoreSaves: true }); same(newer, snapshot(SAVES), 'back to the set from before the install');
+  const copy = fs.readdirSync(path.join(STORE, 'saves')).find(n => n.endsWith('-before-restore')); same(now, snapshot(path.join(STORE, 'saves', copy)), 'copy made before the restore');
+  isStock('game tree');
+});
+
+test('--game with another folder keeps its own backup set', () => {
+  const other = path.join(ROOT, 'second copy'); fs.mkdirSync(path.join(other, 'Pakfiles'), { recursive: true });
+  for (const f of ['pCARS2.exe', BOOT, PHYS, SPLASH]) fs.copyFileSync(at(f), path.join(other, f));
+  const before = snapshot(other); run('install', { game: other }); isStock('the first game');
+  assert.ok(!fs.existsSync(path.join(STORE, 'manifest.json')) && fs.readdirSync(STORE).some(n => n.startsWith('other-')));
+  assert.match(run('status', { game: other }), /Installed:/); run('uninstall', { game: other }); same(before, snapshot(other), 'second copy');
+});
+
+test('the live process list and the Documents lookup work on this PC', () => {
+  const o = { dryRun: true, processes: undefined, docs: undefined, free: undefined };
+  assert.match(run('install', o), /Saved games:|no saved-game folder/);
+  const list = spawnSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'latin1' }).stdout;
+  assert.match(list, /^"node\.exe"/im, 'the same pattern as for pCARS2.exe finds a program that is running');
+});
+
+console.log(`\n${passed} passed, ${failed} failed. Test tree: ${ROOT}`);
+if (failed) process.exitCode = 1; else fs.rmSync(ROOT, { recursive: true, force: true });

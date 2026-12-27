@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+# Line endings matter to the game in these
+*.xml -text
+*.trd -text
+*.lst -text
+*.rg -text
+*.png binary
