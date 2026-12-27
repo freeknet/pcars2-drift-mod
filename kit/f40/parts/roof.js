@@ -11,7 +11,7 @@ const toward = (p, q, r) => lerp(p, q, Math.min(0.48, r / (Math.hypot(q[0] - p[0
 // the stand-in drawn from the menu picture 1.115. This line runs between the last two, and the scoop looks right on either: its skirt reaches down to
 // the hull and the mouth floor stays above the stand-in.
 const ROOF = table([[-0.29, 1.073], [-0.20, 1.088], [-0.12, 1.097], [0, 1.106], [0.10, 1.107], [0.20, 1.104], [0.40, 1.088], [0.60, 1.062], [0.70, 1.044], [0.80, 1.025]]);
-const NOSE = -0.12, TAIL = 0.77, EDGE = 0.0035, SINK = 0.024, FLOOR = 0.022; // skin edge above ROOF, skirt below it, floor of the mouth above it
+const NOSE = -0.12, TAIL = 0.77, EDGE = 0.0035, SINK = 0.024, FLOOR = 0.013; // skin edge above ROOF, skirt below it, floor of the mouth above it
 // Rows along the car. Half widths shrink in a straight line, so the driver keeps a view past the tail on both sides.
 const TOP = table([[NOSE, 0.166], [TAIL, 0.092]]), BASE = table([[NOSE, 0.198], [TAIL, 0.112]]);
 const HIGH = table([[NOSE, 0.062], [0.10, 0.061], [0.30, 0.052], [0.52, 0.032], [TAIL, 0.004]]), CROWN = table([[NOSE, 0.013], [0.30, 0.011], [TAIL, 0.003]]);
@@ -23,7 +23,7 @@ function section(z, far) {
   const top = (far ? [0, 1] : [0, 0.35, 0.7, 1]).map(t => crown(x1 * t)), first = top.at(-1);
   return [...top, ...bend(first, C, toward(C, D, rc), n).slice(1), ...bend(toward(D, C, 0.45 * h), D, toward(D, F, 0.014), n), F, [c + FOOT(z) + 0.001, b - SINK]];
 }
-const rake = f => -0.028 - 0.092 * (1 - f); // the mouth leans back: z at height fraction f
+const rake = f => -0.040 - 0.072 * (1 - f); // the mouth leans back: z at height fraction f
 function skin(zs, far) { // grid [across][along]
   const n = section(0, far).length;
   return Array.from({ length: n }, (_, i) => zs.map((z, j) => {
@@ -46,10 +46,10 @@ function build({ detail = 'near' } = {}) {
   const far = detail === 'far', both = t => [...t, ...mirror(t)];
   const scoop = slab(skin([...(far ? [NOSE, 0.10, 0.30, 0.52] : [NOSE, -0.06, 0, 0.05, 0.10, 0.20, 0.30, 0.41, 0.52, 0.64]), TAIL, TAIL + 0.004], far), { lo: 0.005, bevel: 0, open0: true });
   // Carbon frame with a rounded front edge, all the way round the mouth. Rows go from its inner loop (0) to its outer loop (1), which sinks into the roof.
-  const inner = raked(far, -0.010, FLOOR, 0.05), outer = raked(far, 0.004, -0.020, 0.006), rows = far ? [[0, 0.05], [0, -0.012], [1, -0.012], [1, 0.003]] : [[0, 0.05], [0, 0], [0.2, -0.010], [0.6, -0.014], [0.9, -0.010], [1, -0.004], [1, 0.003]];
+  const inner = raked(far, -0.008, FLOOR, 0.045), outer = raked(far, 0.004, -0.020, 0.006), rows = far ? [[0, 0.05], [0, -0.012], [1, -0.012], [1, 0.003]] : [[0, 0.05], [0, 0], [0.2, -0.010], [0.6, -0.014], [0.9, -0.010], [1, -0.004], [1, 0.003]];
   const carbon = slab(inner.map((p, i) => rows.map(([t, dz]) => lerp(p(dz), outer[i](dz), t))), { lo: 0.001, bevel: 0, open0: true });
   // Dark duct behind the mouth, closed at the end.
-  const duct = [raked(far, -0.008, FLOOR - 0.002, 0.05).map(p => p(0.046)), ...[0.08, 0.2, 0.32].map(z => mouth(z, far, -0.012, FLOOR, 0.05).map(p => [p.x, p.y, z]))];
+  const duct = [raked(far, -0.006, FLOOR - 0.002, 0.045).map(p => p(0.046)), ...[0.08, 0.2, 0.32].map(z => mouth(z, far, -0.010, FLOOR, 0.045).map(p => [p.x, p.y, z]))];
   const dark = slab(inner.map((_, i) => [...duct.map(d => d[i]), [0, ROOF(0.33) + 0.03, 0.335]]), { lo: 0.0015, bevel: 0, open0: true });
   return [part('ROOF_SCOOP', 'paint', both(scoop)), part('ROOF_CARBON', 'carbon', both(carbon)), part('ROOF_DUCT', 'plastic', both(dark))];
 }
