@@ -129,7 +129,8 @@ function check(c, s, dry) {
   let now = look(c, s);
   if (gameRunning(c)) bad('The game is running.', 'Close it completely and try again.'); else good('The game is closed');
   if (problems.length && !dry) return problems;
-  if (now.stage === 'broken' && !dry) { install(c, s, 'uninstall'); good('An earlier install was cut off. It is cleaned up'); now = look(c, s); }
+  if (!dry && (now.stage === 'broken' || now.man && (now.boot !== 'mod' || now.phys !== 'gone'))) { for (const [, how] of work(c, s, STOCK)) how(); good('Something was left over from an earlier test. It is cleaned up'); now = look(c, s); }
+  if (!now.man && (now.boot !== 'stock' || now.phys !== 'stock')) { bad('The original game files are not in their place.', 'Bring the normal game back first (key R).'); return problems; }
   if (now.foreign.length) bad('There is something in the folder Pakfiles\\0000 that is not from us: ' + now.foreign.join(', '), 'Another mod? Move that folder somewhere else, then try again. I leave it alone.');
   else good('No other mod in the way');
   const free = c.free(c.game);
@@ -191,15 +192,15 @@ function carBuild(c, s, label) {
   place(c, path.join(dir, id + '.json'), Buffer.from(JSON.stringify({ ...plain, driveline: { ...spec.driveline, contents: group[1] } }, null, 2)));
   return tool(c, s, 'tools/build-cars.js', ['--specs', dir]);
 }
-function trackBuild(c, s, label) {
-  const all = fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)), one = /^only-(.+)$/.exec(label), have = s.was, run = (...a) => tool(c, s, 'tools/track-build.js', a);
+function trackBuild(c, s, label, have) {
+  const all = fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)), one = /^only-(.+)$/.exec(label), run = (...a) => tool(c, s, 'tools/track-build.js', a);
   const full = ['normal', 'only-' + LB, 'only-' + LZ].includes(have); // both tracks are built, only the list differs
   if (one) { if (!full) run(); return run('--list', one[1]); }
   return label === 'normal' ? full ? run('--list', ...all) : run() : run(...{ plain: ['--plain'], repack: ['--repack'], 'skid-pad': ['--limits-off', 'Dynamik_Strecke'] }[label]);
 }
 function build(c, s, kind, label) {
-  s.was = built(s, kind); s.build[kind] = null; save(c, s); // null: closed half-way, so build again
-  (kind === 'cars' ? carBuild : trackBuild)(c, s, label);
+  const have = built(s, kind); s.build[kind] = null; save(c, s); // null: closed half-way, so build again
+  (kind === 'cars' ? carBuild : trackBuild)(c, s, label, have);
   s.build[kind] = { label, at: builtAt(kind) }; save(c, s);
 }
 
@@ -213,7 +214,7 @@ function tune(c, s, key) {
   const last = history(id).length > s.tuning.lines ? JSON.parse(history(id).pop()) : null;
   if (last) tool(c, s, 'tools/tune.js', [id, 'build']);
   s.tune[key] = { car, changed: !!last, what: last ? last.undo ? 'undone: ' + last.undo : last.what : text.split('\n')[0], why: last && last.why || '' };
-  s.tuning = null; if (last && s.world) s.world.date = null; // the game still has the old values
+  s.tuning = null; if (last) s.world = { cars: 'normal', tracks: 'normal', ...s.world, date: null }; // the game still has the old values
   save(c, s);
 }
 
@@ -248,6 +249,7 @@ function mendBackup(c) {
   const man = manifest(c);
   if (man) for (const a of [BOOT, PHYS]) if (shaIf(c.at(a)) !== man.archives[a].stock && shaIf(backupOf(c, man, a)) !== man.archives[a].stock && shaIf(safeOf(c, a)) === man.archives[a].stock) place(c, backupOf(c, man, a), safeOf(c, a));
 }
+function dropStandIn(c) { if (manifest(c) && fs.existsSync(c.at(PHYS)) && shaIf(c.at(PHYS)) === shaIf(c.at(SPLASH))) { c.step('delete ' + PHYS); unlink(c.at(PHYS)); } } // the installer does not know our stand-in
 const NOTES = 'drift-mod-files.json'; // a copy of the installer's list of files, next to the safety copy
 function findManifest(c) { // the list of installed files is gone, but the game's archives are not the original ones
   const copy = readJson(path.join(c.safe, NOTES)), now = look(c, null);
@@ -266,10 +268,9 @@ function work(c, s, want, force) {
   const now = look(c, s), todo = [], add = (what, how) => todo.push([what, how]);
   if (s.list && !want.list) add('put the car list back', () => putListBack(c, s));
   if (now.patchTrace && !want.patch) add('take the map file out', () => takePatchOut(c, s));
-  if (now.phys === 'small' && want.phys !== 'small') add('remove the stand-in archive', () => { c.step('delete ' + PHYS); if (shaIf(c.at(PHYS)) === shaIf(c.at(SPLASH))) unlink(c.at(PHYS)); });
   if (want.stage === 'none') {
     if (!now.man && (now.boot !== 'stock' || now.phys !== 'stock')) add('find the list of installed files', () => findManifest(c));
-    if (now.stage !== 'none' || now.boot !== 'stock' || now.phys !== 'stock') add('take the mod out of the game', () => { mendBackup(c); install(c, s, 'uninstall'); s.world = null; save(c, s); });
+    if (now.stage !== 'none' || now.boot !== 'stock' || now.phys !== 'stock') add('take the mod out of the game', () => { mendBackup(c); dropStandIn(c); install(c, s, 'uninstall'); s.world = null; save(c, s); });
     return todo;
   }
   let fresh = false;
@@ -277,7 +278,7 @@ function work(c, s, want, force) {
   for (const key of opsLeft(s, want)) { fresh = true; add(`change the car (${key})`, () => tune(c, s, key)); }
   if (force || fresh || !installed(c, s, want, now)) add(`copy the mod into the game (stage ${want.stage})`, () => {
     if (installed(c, s, want, look(c, s)) && !force) return; // a tuning change that changed nothing
-    mendBackup(c); s.world = { cars: want.cars, tracks: want.tracks, date: null }; save(c, s);
+    mendBackup(c); dropStandIn(c); s.world = { cars: want.cars, tracks: want.tracks, date: null }; save(c, s);
     install(c, s, 'install', { stage: want.stage });
     const man = manifest(c); place(c, path.join(c.safe, NOTES), Buffer.from(JSON.stringify({ game: c.game, manifest: man }))); // for the day when backup/ is lost
     if (want.boot === 'stock') place(c, c.at(BOOT), backupOf(c, man, BOOT));
@@ -307,6 +308,7 @@ function backToStock(c, s) {
   reach(c, s, STOCK);
   const bad = [BOOT, PHYS].filter(a => fs.existsSync(safeOf(c, a)) && shaIf(c.at(a)) !== shaIf(safeOf(c, a)));
   if (bad.length) throw new Error(`${bad.join(' and ')} differ from the safe copy in ${c.safe}. Tell the assistant.`);
+  const { foreign } = look(c, s); if (foreign.length) c.log('One thing is left in the folder Pakfiles\\0000 that is not from us: ' + foreign.join(', '));
   return [BOOT, PHYS].every(a => fs.existsSync(safeOf(c, a)));
 }
 
@@ -322,11 +324,11 @@ function flow({ ask, go, note, end, tuned, gold }) {
 
   // Part 2: everything at once, and smaller steps only where something fails
   const boot = () => { // is it the exchanged start files?
-    go({ stage: 'A1' }); if (works('boot')) return note('The groundwork alone is fine.');
-    go({ phys: 'small' }); if (works('boot-small')) { note('The groundwork needs the small stand-in for PHYSICSPERSISTENT.bff.'); return 'small'; }
+    go({ stage: 'A1' }); if (works('boot')) return note('The groundwork alone is fine.', 'Stage A1 works.');
+    go({ phys: 'small' }); if (works('boot-small')) { note('The groundwork needed a slightly different way.', 'PHYSICSPERSISTENT.bff must be a copy of BOOTSPLASH.bff instead of missing. install.js does not do that yet.'); return 'small'; }
     go({ phys: 'stock' }); const first = works('boot-first');
     go({ phys: 'gone', boot: 'stock' }); const second = works('boot-second');
-    note(`With only BOOTFLOW exchanged the game ${first ? 'works' : 'fails'}, with only PHYSICSPERSISTENT removed it ${second ? 'works' : 'fails'}.`);
+    note(first && second ? 'Each half of the groundwork is fine alone, but not both together.' : first || second ? 'Only one half of the groundwork works.' : 'Neither half of the groundwork works.', `Only BOOTFLOW exchanged: ${first ? 'works' : 'fails'}. Only PHYSICSPERSISTENT removed: ${second ? 'works' : 'fails'}.`);
     stop('boot-fails');
   };
   const plainCar = () => { go({ cars: 'plain-car' }); const ok = works('plain-car'); note(ok ? 'One plain copy of a normal car works. So the fault is in our changes or in another car.' : 'Not even one plain copy of a normal car works.'); return ok; };
@@ -368,7 +370,7 @@ function flow({ ask, go, note, end, tuned, gold }) {
     if (front === 'partly') { note('The game shows our car parts, but wrongly.'); return !first; }
     if (fails(front)) { p = '-packed'; go({ cars: 'f40-2-packed' }); const v = ask('f40-2-packed'); if (v === 'partly' || fails(v)) { note('The game does not show our car parts properly, loose or packed.'); return !first; } }
     go({ cars: 'f40-3' + p }); if (!works('f40-3' + p)) { best = 'f40-2' + p; note('The body kit works, our wheels do not.'); return true; }
-    if (p) { go({ cars: 'f40-4-packed' }); if (works('f40-4-packed')) { best = 'f40-4-packed'; note('The F40 works when its parts are packed. For good: "packed": true in cars/Drift_F40.json.'); return true; } }
+    if (p) { go({ cars: 'f40-4-packed' }); if (works('f40-4-packed')) { best = 'f40-4-packed'; note('The F40 works when its parts are packed.', 'To keep it: "packed": true under "kit" in cars/Drift_F40.json.'); return true; } }
     best = 'f40-3' + p; note('The F40 works without the rear part and our own paint. One of those is at fault.'); return true;
   };
   if (cars) {
@@ -382,16 +384,16 @@ function flow({ ask, go, note, end, tuned, gold }) {
     if (tracks.length === 2 && !ok.length) {
       go({ tracks: 'plain' });
       if (works('tracks-plain')) note('A track loads without our cones: the cones or the start position are at fault.');
-      else { tracks = []; go({ tracks: 'skid-pad' }); note(`Neither new track loads. The skid pad of the normal game ${works('skid-pad') ? 'works' : 'fails too'}.`); }
+      else { tracks = []; go({ tracks: 'skid-pad' }); note(`Neither new track loads. The normal track with the round area ${works('skid-pad') ? 'works' : 'fails too'}.`, 'track-build.js --plain fails, now --limits-off Dynamik_Strecke is in the game.'); }
     } else if (tracks.length === 2 && ok[0] === LZ) {
-      go({ tracks: 'repack' }); if (works('long-beach-repack')) note('Drift Long Beach works when it is packed like Leipzig: build with --repack.'); else { tracks = ok; go({ tracks: 'only-' + LZ }); note('Drift Long Beach does not load.'); }
+      go({ tracks: 'repack' }); if (works('long-beach-repack')) note('Drift Long Beach works when it is packed in another way.', 'Always build with: track-build.js --repack'); else { tracks = ok; go({ tracks: 'only-' + LZ }); note('Drift Long Beach does not load.'); }
     } else if (ok.length < tracks.length) { note(`${ok.length ? 'Drift Leipzig' : 'The one track'} does not load.`); tracks = ok; if (ok.length) go({ tracks: 'only-' + LB }); }
   }
   if (cars && ask('other-cars') !== 'yes') for (const id of ['gt86', 'r34', 'bmw', 'escort', 'mustang66']) ask(id);
 
   // Extras
-  go({ cars: cars ? best : 'normal' });
-  if (tracks.length && ask('maps-wanted') === 'yes') { go({ patch: true }); if (fails(ask('maps'))) { go({ patch: false }); note('No on-screen map this way. The other way is plan B in build/patch/README.md.'); } }
+  if (cars) go({ cars: best });
+  if (tracks.length && ask('maps-wanted') === 'yes') { go({ patch: true }); if (fails(ask('maps'))) { go({ patch: false }); note('The map on the screen does not work this way.', 'patch.bff failed. The other way is plan B in build/patch/README.md.'); } }
   if (gold && f40) ask('gold');
   for (const car of [f40 && 'f40', mx5 && 'mx5'].filter(Boolean)) for (let n = 1; ; n++) {
     const feel = `feel-${car}-${n}`; if (['good', 'skip'].includes(ask(feel))) break;
@@ -402,14 +404,14 @@ function flow({ ask, go, note, end, tuned, gold }) {
 }
 function plan(s) {
   const want = { ...STOCK, tune: [] }, notes = [], asked = [], out = {}, halt = (k, v) => { out[k] = v; throw out; };
-  const answers = s ? s.answers : {}, materials = readJson(path.join(MOD, 'kit/f40/materials.json'));
+  const answers = s ? s.answers : {}, materials = readJson(path.join(MOD, 'kit/f40/materials.json')), gold = !!materials && !!materials.wheels && materials.wheels.finish === 'own';
   try {
     flow({
-      ask: id => { asked.push(id); return answers[id] ? answers[id].value : halt('question', id); }, end: id => halt('end', id), note: t => notes.push(t), tuned: k => s && s.tune[k],
-      go: v => { if (typeof v.tune === 'string') want.tune.push(v.tune); else Object.assign(want, v, v.tune && { tune: [...want.tune] }); }, gold: !!materials && !!materials.wheels && materials.wheels.finish === 'own',
+      ask: id => { asked.push(id); return answers[id] ? answers[id].value : halt('question', id); }, end: id => halt('end', id), note: (text, detail) => { notes.push({ text, detail }); }, tuned: k => s && s.tune[k],
+      go: v => { if (typeof v.tune === 'string') want.tune.push(v.tune); else Object.assign(want, v, v.tune && { tune: [...want.tune] }); }, gold,
     });
   } catch (e) { if (e !== out) throw e; }
-  return { ...out, want, notes, asked };
+  return { ...out, want, notes, asked, gold };
 }
 // What comes next: the OneDrive pause, the safety check, file work, a question, or the end.
 function pending(c, s) {
@@ -487,8 +489,8 @@ function question(id, s) {
 }
 const PARTS = { 1: 'Part 1 of 2: the normal game', 2: 'Part 2 of 2: with the drift mod', 3: 'Extras' };
 const ENDS = {
-  done: { good: true, text: 'That was the last question. The drift mod is in your game. Have fun!' },
-  'done-no-cars': { good: true, text: 'That was the last question. The drift cars do not work yet, but the rest is in your game.\nThe assistant can find out more from the report.' },
+  done: { text: 'That was the last question. The drift mod is in your game. Have fun!' },
+  'done-no-cars': { text: 'That was the last question. The drift cars do not work yet, but the rest is in your game.\nThe assistant can find out more from the report.' },
   'game-broken': { text: 'The normal game has a problem of its own, without any mod.\nThat has to be solved first. Tell the assistant what happened.' },
   'boot-fails': { text: 'The game does not accept our groundwork, in any of the ways I know. Without it there are no new cars or tracks.\nYour game is back to normal. There is one more way, with files from the internet. That is a download, so you decide.\nTalk to the assistant first.' },
   'cars-break-menu': { text: 'The game does not start with our cars in it. Your game is back to normal.\nThe assistant can find out more from the report.' },
@@ -515,6 +517,7 @@ const CLOUD_HELP = 'Then close OneDrive for today: click the cloud, the gear whe
 const HANG_HELP = 'If the game does not react: wait two minutes. Then press Ctrl+Shift+Esc, click Project CARS 2 and choose "End task".';
 
 // ---- answers ----
+const SIMPLE = ['shared-memory', 'stock-record', 'maps-wanted', 'other-cars']; // no note and no look at the logs needed
 const LABEL = { yes: 'Y', no: 'N', partly: 'P', hang: 'H' };
 function answer(c, s, id, value, note = '') {
   const p = plan(s), q = p.asked.includes(id) && question(id, s);
@@ -525,7 +528,7 @@ function answer(c, s, id, value, note = '') {
   if (s.answers[id]) again(c, s, id);
   s.answers[id] = { value, note, at: c.now() };
   save(c, s); diary(c, s, `answer: ${id} = ${value}${note ? ' (' + note + ')' : ''}`);
-  if (['no', 'partly', 'hang'].includes(value) && q.part < 3 | value === 'hang') {
+  if (value === 'hang' || ['no', 'partly'].includes(value) && q.part < 3 && !SIMPLE.includes(id)) {
     const hits = logScan(c, s); if (hits.length) { s.logs.push({ question: id, at: c.now(), hits }); save(c, s); logScan(c, s, true); }
   }
 }
@@ -564,17 +567,21 @@ const recorded = (s, q) => { const r = q.record && s.recordings.filter(x => x.qu
 
 // ---- output ----
 const RULE = '-'.repeat(78);
-const wrap = text => text.split('\n').flatMap(l => { const pad = /^\s*(- |\d\. )?/.exec(l)[0].length, out = []; let row = ''; for (const w of l.split(' ')) { if (row.trim() && (row + ' ' + w).length > 78 && !/^\S*\\/.test(w)) { out.push(row); row = ' '.repeat(pad) + w; } else row = row || out.length ? row + ' ' + w : l.startsWith(' ') && !row && w === '' ? ' ' : w; } return [...out, row]; }).join('\n');
+const wrap = text => text.split('\n').map(line => { // 78 columns, and a list item keeps its indent
+  const lead = /^ *(?:- |\d\. )?/.exec(line)[0], out = []; let row = lead;
+  for (const w of line.slice(lead.length).split(' ')) { if (row !== lead && row.length + w.length > 77) { out.push(row); row = ' '.repeat(lead.length) + w; } else row += (row === lead ? '' : ' ') + w; }
+  return [...out, row].join('\n');
+}).join('\n');
 function screen(c, s, p, keys) { // what the owner reads for one step or question
   const answered = p.asked.filter(id => s && s.answers[id]).length, head = `${RULE}\n${p.kind === 'question' ? `${PARTS[p.q.part]}${p.q.part < 3 ? `, question ${answered + 1}` : ''}` : p.kind === 'end' ? 'The end' : p.kind === 'check' ? 'Safety check' : p.kind === 'cloud' ? 'OneDrive' : 'File work'}\n`;
   if (p.kind === 'cloud') return head + '\n' + wrap(CLOUD);
   if (p.kind === 'check') return head + '\n' + wrap(CHECK(c));
   if (p.kind === 'step') return head + '\n' + (gameRunning(c) ? 'Please close the game completely.\n' : '') + wrap(p.text);
-  if (p.kind === 'end') return head + '\n' + wrap(p.q.text) + (p.notes.length ? '\n\nWhat we found out:\n' + p.notes.map(n => wrap('- ' + n)).join('\n') : '') + (p.q.good ? '\n\nNext on the list, together with the assistant: ' + 'your own brushed gold wheels for the F40.\nThey have to be built first.' : '');
+  if (p.kind === 'end') return head + '\n' + wrap(p.q.text) + (p.notes.length ? '\n\nWhat we found out:\n' + p.notes.map(n => wrap('- ' + n.text)).join('\n') : '') + (p.end === 'done' && !p.gold ? '\n\nStill to come: your own brushed gold wheels for the F40. The assistant has to build them first.' : '');
   const { q } = p, seen = recorded(s, q), lines = [q.do];
   if (q.part > 1 && !/start the game/i.test(q.do) && q.id !== 'maps-wanted' && !gameRunning(c)) lines.unshift('(The game is closed. Start it first.)');
   if (seen) return `${head}\n${seen}\n\n${q.ask}`;
-  return head + '\n' + wrap(lines.join('\n')) + (q.see ? '\n\nYou should see:\n' + wrap(q.see.replace(/^(?! )/gm, '  ')) : '') + (keys && q.record ? '' : '\n\n' + q.ask);
+  return head + '\n' + wrap(lines.join('\n')) + (q.see ? '\n\nYou should see:\n' + wrap(q.see.replace(/^/gm, '  ')) : '') + (keys && q.record ? '' : '\n\n' + q.ask);
 }
 const VERSION = { none: 'the normal game', A1: 'the groundwork only', cars: 'the drift cars', all: 'the drift cars and tracks', broken: 'a half-finished install' };
 function status(c, s) {
@@ -597,7 +604,7 @@ function report(c, s) {
   for (const [id, a] of Object.entries(s.answers)) out.push(row(id, a) + (p.asked.includes(id) ? '' : '  (no longer on the path)'));
   if (!Object.keys(s.answers).length) out.push('  none yet');
   if (s.old.length) out.push('', 'Answers taken back', ...s.old.map(a => row(a.id, a)));
-  if (p.notes.length) out.push('', 'What it means', ...p.notes.map(n => '  ' + n));
+  if (p.notes.length) out.push('', 'What it means', ...p.notes.map(n => `  ${n.text}${n.detail ? ' ' + n.detail : ''}`));
   if (s.recordings.length) out.push('', 'Recordings (node --no-warnings --experimental-ffi tools/telemetry.js report <label>, or compare <a> <b>)', ...s.recordings.map(r => `  ${r.label.padEnd(12)} ${r.runs.map((x, i) => `${r.files[i]}: ${x.car}, ${x.track}, ${x.seconds} s, top ${x.top} km/h`).join('; ') || 'nothing recorded'}`));
   if (Object.keys(s.tune).length) out.push('', 'Changes to the cars', ...Object.entries(s.tune).map(([k, t]) => `  ${k.padEnd(14)} ${t.changed ? t.what : 'nothing changed. ' + t.what}`));
   out.push('', 'New crash files and logs of the game', ...(s.logs.length ? s.logs.flatMap(l => [`  after "${l.question}", ${stamp(l.at)}`, ...l.hits.map(h => '    ' + h)]) : ['  none seen']));
@@ -685,7 +692,7 @@ async function guided(c, ui) {
       if (k === 'V') { c.show(path.join(MOD, q.picture)); continue; }
       if (k !== 'S' && !choice[k]) { if (await common(k)) return; continue; }
       let note = '';
-      if (['N', 'P', 'H'].includes(k) && !['shared-memory', 'maps-wanted', 'other-cars'].includes(q.id) && !/^better/.test(q.id)) { if (k === 'H') say(wrap(HANG_HELP)); say('What do you see? A few words are enough. Then press Enter.'); note = await ui.line(); }
+      if (['N', 'P', 'H'].includes(k) && !SIMPLE.includes(q.id) && !/^better/.test(q.id)) { if (k === 'H') say(wrap(HANG_HELP)); say('What do you see? A few words are enough. Then press Enter.'); note = await ui.line(); }
       const fresh = find(c); // the assistant may have answered in the meantime
       if (plan(fresh).question === q.id) answer(c, fresh, q.id, k === 'S' ? 'skip' : choice[k], note);
     }
