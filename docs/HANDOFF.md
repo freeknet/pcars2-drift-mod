@@ -67,3 +67,9 @@ Look at these first in the game:
 Our renderer draws faces seen from behind, so it hides holes. When looking for them, use `leak.js` and `pic.js` in `kit/f40/notes` as a pattern (written for a scratch folder, paths need changing).
 
 Small, not touched: `tools/test-install.js` refuses a scratch folder whose path merely begins with the game folder's path. `test-session.js` had the same fault and is fixed.
+
+## Ready for the game test (27 December, 05:15)
+
+- v4 passed its geometry, car and design checks, and a full rehearsal of the guided session, install and removal on a copy with real archives (all 4792 files identical afterwards; only folder time stamps differ).
+- After that rehearsal, two small changes: the front of the black cover behind the rear wheel stands 10 mm further out (`COVER.out` in `kit/f40/parts/flares.js`), because the real body may be fatter than our stand-in; and `uninstall.cmd` says when it stopped half-way. The kit, liveries, cars and menus were built again and every test was run again: installer 25 of 25, session (all groups), tuning, tracks, telemetry, mesh, livery, menus, sweep, built car 3436 checks. The rehearsal itself was not repeated.
+- Next: the owner runs `test.cmd`. Look first behind the rear wheel, low from the side, on the white car: body colour there means the cover has to go out further (it now has about 20 mm left to the tyre). Then the front arches while steering.

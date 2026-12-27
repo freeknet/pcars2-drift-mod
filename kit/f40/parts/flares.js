@@ -136,9 +136,10 @@ const LINER = { off: 0.005,
     [0.38, -0.2, 0.908, 0.395, -0.2, 0.908, 0.41, -0.2, 0.907, 0.422, -0.2, 0.907, 0.43, -0.2, 0.907],
   ],
 };
-// Black cover beside the open tail: from the arch liner back to the bumper it stands about 10 mm clear of the stock flank and hides it, and ends flush
+// Black cover beside the open tail: from the arch liner back to the bumper it stands about 10 to 20 mm clear of the stock flank and hides it, and ends flush
 // with the dark panel that runs on round the corner behind the bumper (rear.js). [y, x at the wheel end, x at the seam]
-const COVER = { from: 1.630, rows: [[0.150, 0.913, 0.900], [0.180, 0.921, 0.906], [0.205, 0.929, 0.911], [0.250, 0.951, 0.920], [0.300, 0.965, 0.930], [0.360, 0.965, 0.942], [0.430, 0.963, 0.9535], [0.500, 0.962, 0.9535], [0.580, 0.959, 0.950], [0.640, 0.953, 0.943], [0.700, 0.941, 0.930], [0.745, 0.921, 0.905]] };
+// OUT moves its front part further out, because the real body may be fatter than our stand-in; it fades to nothing at the seam.
+const COVER = { from: 1.630, out: 0.010, rows: [[0.150, 0.913, 0.900], [0.180, 0.921, 0.906], [0.205, 0.929, 0.911], [0.250, 0.951, 0.920], [0.300, 0.965, 0.930], [0.360, 0.965, 0.942], [0.430, 0.963, 0.9535], [0.500, 0.962, 0.9535], [0.580, 0.959, 0.950], [0.640, 0.953, 0.943], [0.700, 0.941, 0.930], [0.745, 0.921, 0.905]] };
 const T = 0.008, THIN = 0.0035, TRIM = 0.036, RIVET_IN = 0.016; // skin thickness, flange edge, carbon strip width, rivet distance from an edge
 
 // ---------- mesh builder, one per material ----------
@@ -333,11 +334,11 @@ function liner(m, rows, zc, yc) { // one skin that looks outwards, with its inne
 }
 
 function cover(m, near) { // one smooth skin that looks outwards, its front, top and bottom edges turned in; at the seam it runs in the direction of the bumper's corner
-  const zs = near ? [0, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1] : [0, 0.33, 0.66, 1], rows = COVER.rows, slope = (SHAPES.rear.width - SEAM.half) * SEAM.taper / DRAW * (SEAM.z - COVER.from), x = (r, t) => r[1] + (r[2] - r[1]) * step(t) + slope * t * t * (1 - t), at = (i, t) => { const r = rows[Math.min(rows.length - 1, Math.max(0, i))]; return [x(r, t), r[0], COVER.from + (SEAM.z - COVER.from) * t]; };
+  const zs = near ? [0, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1] : [0, 0.33, 0.66, 1], rows = COVER.rows, slope = (SHAPES.rear.width - SEAM.half) * SEAM.taper / DRAW * (SEAM.z - COVER.from), x = (r, t) => r[1] + (r[2] - r[1]) * step(t) + slope * t * t * (1 - t) + COVER.out * (1 - step(Math.max(0, (t - 0.35) / 0.65))), at = (i, t) => { const r = rows[Math.min(rows.length - 1, Math.max(0, i))]; return [x(r, t), r[0], COVER.from + (SEAM.z - COVER.from) * t]; };
   const V = zs.map(t => rows.map((_, i) => { const p = at(i, t), up = sub(at(i + 1, t), at(i - 1, t)), v = unit(cross(up, sub(at(i, t + 0.02), at(i, t - 0.02)))); return m.vert(p, v[0] < 0 ? mul(v, -1) : v, [p[2], p[1]]); }));
   const turn = (a, b, d, out) => m.flat([a, b, add(b, d), add(a, d)], out);
   for (let k = 0; k + 1 < zs.length; k++) { for (let i = 0; i + 1 < rows.length; i++) m.quad(V[k][i], V[k + 1][i], V[k + 1][i + 1], V[k][i + 1]); const [a, b] = [zs[k], zs[k + 1]]; turn(at(0, a), at(0, b), [-0.06, 0, 0], [0, -1, 0]); turn(at(rows.length, a), at(rows.length, b), [-0.04, 0, 0], [0, 1, 0]); }
-  for (let i = 0; i + 1 < rows.length; i++) turn(at(i, 0), at(i + 1, 0), [-0.03, 0, 0], [0, 0, -1]);
+  for (let i = 0; i + 1 < rows.length; i++) turn(at(i, 0), at(i + 1, 0), [-0.03 - COVER.out, 0, 0], [0, 0, -1]);
 }
 
 // ---------- assembly ----------
