@@ -303,7 +303,7 @@ test('a file held open by another program: install rolls back, uninstall can be 
   };
   for (const a of [BOOT, PHYS]) held(a, () => { fails(/have this file open[\s\S]*back to stock/, 'install', { stage: 'A1' }); isStock(a + ' held during install'); });
   run('install', { stage: 'A1' });
-  held(VLIST, () => { fails(/have this file open[\s\S]*half put back/, 'uninstall'); for (const a of [BOOT, PHYS]) assert.equal(hash(at(a)), hash(path.join(REAL, a)), 'the archives come back first'); });
+  held(VLIST, () => { fails(/have this file open/, 'uninstall'); const r = cmdFile('uninstall.cmd', '--docs', DOCS); assert.notEqual(r.code, 0); assert.match(r.out, /have this file open[\s\S]*half put back/); for (const a of [BOOT, PHYS]) assert.equal(hash(at(a)), hash(path.join(REAL, a)), 'the archives come back first'); });
   run('uninstall'); isStock('uninstall repeated');
 });
 
