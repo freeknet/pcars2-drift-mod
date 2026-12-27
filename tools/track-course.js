@@ -4,7 +4,11 @@ const fs = require('fs'), path = require('path');
 const bff = require('./bff.js'), T = require('./track-lib.js');
 
 const MOD = path.resolve(__dirname, '..');
-const readSpec = name => JSON.parse(fs.readFileSync(path.join(MOD, 'tracks', name + '.json'), 'utf8'));
+const readSpec = name => {
+  const file = path.join(MOD, 'tracks', name + '.json');
+  if (!fs.existsSync(file)) throw new Error(`no course tracks/${name}.json`);
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+};
 
 // All files of an archive that pass the filter, by lower-case forward-slash name.
 function readArchive(rel, want) {

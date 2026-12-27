@@ -121,9 +121,13 @@ function merge({ merge: archives, label, swap }) {
 }
 
 // Bring a folder in line with the plan. Copies that are already there are kept, the big archive is half a gigabyte.
+// Files that are not in the plan are deleted, so the folder must be one of our own.
 function writeAll(root, plan) {
   const have = fs.existsSync(root) ? fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter(e => !e.isDirectory()).map(e => path.relative(root, path.join(e.parentPath, e.name)).replace(/\\/g, '/')) : [];
+  const foreign = have.find(f => !/^(animation|Cameras|GUI|Pakfiles|Tracks)\//i.test(f));
+  if (foreign) throw new Error(`${root} holds files that no build made, such as ${foreign}. Choose another --out folder.`);
   for (const f of have) if (!plan.has(f)) fs.rmSync(path.join(root, f));
+  if (have.length) for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter(e => e.isDirectory()).map(e => path.join(e.parentPath, e.name)).sort((a, b) => b.length - a.length)) if (!fs.readdirSync(e).length) fs.rmdirSync(e);
   let bytes = 0;
   for (const [f, item] of plan) {
     const to = path.join(root, f); fs.mkdirSync(path.dirname(to), { recursive: true });
@@ -133,26 +137,27 @@ function writeAll(root, plan) {
     if (!b || a.size !== b.size || Math.abs(a.mtimeMs - b.mtimeMs) > 2000) fs.copyFileSync(from, to);
     bytes += a.size;
   }
-  for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter(e => e.isDirectory()).map(e => path.join(e.parentPath, e.name)).sort((a, b) => b.length - a.length)) if (!fs.readdirSync(e).length) fs.rmdirSync(e);
   return bytes;
 }
 
 module.exports = { rename, renamed, setProp, setMass, limitsOff, stockTrd, stockTrds, trackFiles, merge };
 
-if (require.main === module) {
+function main() {
   const args = process.argv.slice(2), take = f => { const i = args.indexOf(f); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = f => { const i = args.indexOf(f); return i >= 0 && !!args.splice(i, 1); };
   const outDir = take('--out'), base = outDir ? path.resolve(outDir) : path.join(MOD, 'build'), loose = take('--limits-off'), plain = flag('--plain'), repack = flag('--repack');
+  const inside = (a, b) => (path.resolve(a) + path.sep).toLowerCase().startsWith((path.resolve(b) + path.sep).toLowerCase());
+  if (inside(base, GAME) && !inside(base, path.join(MOD, 'build'))) throw new Error('--out must be under _DriftMod/build or outside the game folder: a build deletes what it does not know');
   const plan = new Map(), lines = [], listOnly = flag('--list'), line = name => `Tracks\\${name}\\@${name}.trd`;
   if (listOnly) for (const name of args) {
     if (!fs.existsSync(path.join(base, 'tracks/Tracks', name, name + '.trd'))) throw new Error(name + ' is not built');
-    lines.push(line(name));
+    lines.push(line(readSpec(name).name));
   } else if (loose) {
     const l = loose.toLowerCase(); plan.set(`tracks/${l}/${l}.trd`, Buffer.from(limitsOff(stockTrd(loose)), 'latin1'));
   } else for (const name of args.length ? args : fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))) {
-    const { out, course } = trackFiles(readSpec(name), { plain, repack });
+    const spec = readSpec(name), { out, course } = trackFiles(spec, { plain, repack });
     for (const [k, v] of out) { if (plan.has(k)) throw new Error('two tracks both change ' + k); plan.set(k, v); }
-    lines.push(line(name));
-    console.log(`${name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}, ${[...out.values()].some(v => v.merge) ? 'new' : 'copied'} archives`);
+    lines.push(line(spec.name));
+    console.log(`${spec.name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}, ${[...out.values()].some(v => v.merge) ? 'new' : 'copied'} archives`);
   }
   if (!listOnly) console.log(`${plan.size} files, ${(writeAll(path.join(base, 'tracks'), plan) / 2 ** 20).toFixed(1)} MB in ${path.join(base, 'tracks')}`);
   fs.mkdirSync(path.join(base, 'lists'), { recursive: true });
@@ -160,3 +165,5 @@ if (require.main === module) {
   if (lines.length) fs.writeFileSync(list, lines.join('\r\n') + '\r\n'); else fs.rmSync(list, { force: true });
   console.log('in the track list: ' + (lines.join(', ') || 'no new track'));
 }
+
+if (require.main === module) try { main(); } catch (e) { console.error('track-build: ' + e.message); process.exitCode = 1; }

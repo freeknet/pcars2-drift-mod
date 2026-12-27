@@ -314,7 +314,7 @@ function main(argv) {
   if (!args.length) return help(o);
   const id = pickCar(o, args[0]), short = id.replace('Drift_', '').toLowerCase(), [cmd = 'show', name, value] = args.slice(1);
   const knob = () => Object.hasOwn(KNOBS, name) ? name : fail(`there is no value "${name || ''}". Names: ${Object.keys(KNOBS).join(' ')}`);
-  const rebuild = () => { const n = build(o, id).length; console.log(n ? `Built: ${n} files of ${id} updated. Close the game, run install.cmd with the same choice as last time, start the game.` : `${id} was up to date.`); };
+  const rebuild = () => { const n = build(o, id).length; console.log(n ? `Built: ${n} ${n > 1 ? 'files' : 'file'} of ${id} updated. Close the game, run install.cmd with the same choice as last time, start the game.` : `${id} was up to date.`); };
   const finish = () => o.build ? rebuild() : console.log(`To build it: node tools/tune.js ${short} build`);
   const commit = (c, what, why) => {
     const spec = readSpec(o, id), text = `${what}: from ${show(c.from)} to ${show(c.to)} ${c.unit}`.trim();

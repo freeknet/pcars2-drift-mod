@@ -7,7 +7,7 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. Nothing here has been drive
 - The stock F40 LM cannot drift: 20 degrees of steering lock, and a 40 degree slide at 90 km/h needs about 34.
 - **Steering lock and steering speed do most of the work.** In the model they take the largest catchable kick at a 25 degree slide from 2 to 54 deg/s. The factory cars reach 36 (Mustang RTR FD) and 64 (Radbul).
 - Weight and yaw inertia matter less than expected. They mainly help if the tyres turn out grippier than assumed.
-- The F40 should land between the two factory drift cars. It will still rotate faster than them: 45 deg/s2 per 1 kN of front force, against 37 and 36 (stock F40 LM: 60).
+- The F40 should land between the two factory drift cars. It will still rotate faster than them: 45 deg/s2 per 1 kN of front force, against 38 and 36 (stock F40 LM: 60).
 
 ## What was changed and why
 
@@ -21,7 +21,7 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. Nothing here has been drive
 | Yaw inertia | 1400 | 1750 | The same push gives 20 percent less rotation |
 | Yaw damping | 0.01 | 0.03 | Highest value in any stock car. The other two that use it are the Porsche 917/10 and the Audi S1 |
 | Rear axle | clutch diff | locked | Same method as the stock Falcon V8. The default setups of both factory drift cars also lock it |
-| Handbrake | none | 0.70 to 1.00 | At 0.70: 2380 Nm per rear wheel, about 1480 needed to lock it |
+| Handbrake | none | 0.70 to 1.00 | Both garage setups use 0.85: 2890 Nm per rear wheel. Locking it needs about 1480 in the model, 2200 with the grip in the tyre file |
 | Final drive | 3.87 | 4.61 | Third gear ends at 184 km/h (was 218) |
 | Power | 695 hp (menu 715) | the same | Third-gear push per rear weight is then 2.06, the Mustang RTR FD has 2.15 |
 | Turbo inertia | 12000 | 6000 | Half the lag, same full boost. Lowest stock value is 5000 |
@@ -31,10 +31,10 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. Nothing here has been drive
 | Rear camber, toe | -1.9, 0 | -1.0, +0.2 | Flat contact for the 420 mm tyre, calmer in a straight line |
 | Caster | 5.2 | 7.0 | More self-steering into the slide (Mustang RTR FD: 12.2) |
 | Tyre | racing slick of the 300ZX | drift tyre of the Radbul | See below |
-| Fuel | 95 l | 41 l | Less weight |
+| Fuel | 95 l | 41 l in the file | Less weight. **Both garage setups still fill 95 l**, about 40 kg more, so set the fuel in the garage |
 | Gearbox group | `RWD_FORMULA_HEWLAND` | `RWD_MODERN_SEQUENTIAL_HIGHPOWER` | Used by both factory drift cars. Clutch 1500 Nm, engine about 801 Nm |
 
-**Default setups.** The builder copies the donor's setup file, and that stores settings as percentages. So I moved the ranges and kept the donor's positions. For every changed value I could check (14), the file and both default setups then agree, except rear brake balance (34 or 36 percent). Fuel and caster are not in the known part of the setup file. This relies on the reading of that file in `docs/handling.md`.
+**Default setups.** The builder copies the donor's setup file, and that stores settings as percentages. So I moved the ranges and kept the donor's positions. File and both default setups then agree, caster included. The exceptions are rear brake balance (34 or 36 percent), handbrake (0.70 in the file, 0.85 in the setups), fuel (41 and 95 l) and front tyre pressure (161 and 162 kPa). This relies on the reading of that file in `docs/handling.md`.
 
 ## Power, checked again
 

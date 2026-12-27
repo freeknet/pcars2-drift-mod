@@ -31,8 +31,12 @@ Make one change per round. With two at once you will not know which one helped.
 | Full countersteer, still spins | `"runs out of steering"` | more steering lock | less power |
 | Nose pushes wide | `"understeers"` | softer front bar | more front camber |
 | Rear will not let go | `"won't break loose"` | stiffer rear bar | more power |
-| Handbrake | `"handbrake too weak"` or `"handbrake too strong"` | handbrake force | |
-| Engine | `"hits the limiter"`, `"bogs down"`, `"turbo lag"` | gears, turbo | shorter gears or more power |
+| Rear wheels do not lock, or lock too hard | `"handbrake too weak"`, `"handbrake too strong"` | handbrake force | |
+| Engine screams, no more speed | `"hits the limiter"` | longer gears | |
+| Engine has no pull | `"bogs down"` | shorter gears | more power |
+| Power comes late | `"turbo lag"` | lighter turbo | shorter gears |
+
+Yaw inertia is how lazily the car starts and stops turning. More of it gives you more time.
 
 Own words work too if they are close. `node tools/tune.js` alone lists everything it knows. Say the same thing again and it takes another small step.
 
@@ -50,7 +54,7 @@ Add `--build` to a change to build it at once.
 
 ## Good to know
 
-- The tool stops at the limits of the stock cars, so you cannot make a car that is far out. The F40 stops at 57 degrees of lock because of its body kit.
+- The tool stops at the limits of the stock cars, more or less, so you cannot make a car that is far out. The F40 stops at 57 degrees of lock because of its body kit.
 - **Push** near 1.0 means that full throttle can just keep the rear wheels spinning in that gear. Drift in the gear that shows 1.0 to 1.5.
 - "Not proven" next to a value means that the game may ignore it.
 - More power also raises the clutch limit when needed, so the clutch does not slip.

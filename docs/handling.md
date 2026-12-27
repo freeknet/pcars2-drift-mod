@@ -20,7 +20,7 @@ Medians cover the rear-drive cars whose files could be read: 43 road, 95 race. 1
 | Third-gear top speed, km/h | 216 | 220 | 163 | 172 | 194 |
 | Menu torque Nm / power hp | 841 / 900 | 1268 / 1200 | 556 / 525 | 659 / 577 | 569 / 500 |
 | Rear brake torque | 3700 | 3700 | 2000 | 2900 | 3000 |
-| Handbrake pressure | 0.45 | 0.75 | 1.0 | 0 | 0 |
+| Handbrake pressure | 0.5 | 2.0 | 1.0 | 0 | 0 |
 | Rear camber, deg | -0.5 | -0.5 | -2.0 | -1.8 | -2.2 |
 | Caster, deg | 12.2 | 2 | 5.5 | 6 | 6 |
 | Anti-roll front / rear, kN/m | 100 / 100 | 108 / 10 | 84 / 30 | 75 / 40 | 100 / 30 |
@@ -45,6 +45,8 @@ What is not different: the tyre file's slip curve. DropoffFunction is 0.5 in all
 ## 2. Findings that decide how the specs are written
 
 **Presets.** Each car's `.cgp` (in HRDFPERSISTENT.bff) stores named setups as percentages of each Range's count. Matched against 209 cars, most fields agree in 90 to 100 percent of cases. So a changed `...Setting` can be overridden when a clone uses its donor's preset. The specs therefore put the wanted values in the **Range**, and every car was checked three ways: first preset, second preset, plain chassis settings. That the game applies presets this way is inferred from the files.
+
+The handbrake pressure is in the presets too: in 45 of the 48 stock cars that have one, a preset repeats the file's value. The first specs missed this. The GT-86, R34 and BMW would have had 1.0 instead of the 0.75 in the file, and the easy MX-5 2.0. File and presets now agree (easy MX-5: 0.85 and 0.75).
 
 **Tyres.** The player tyre model sits in `tire.bin` and is picked by the tyre file's **name**. A tyre file under a new name matches no model and should fall back to the default tyre. So no spec has a `tyre` section, and clones must keep a stock tyre file name.
 
@@ -74,7 +76,7 @@ Checked against the menu figures of the 210 stock cars without an electric motor
 
 - The number 35.5 is fitted, not read from the program. Fitted on half of the engines without a turbo, it put 96 to 98 percent of the other half within 10 percent for power. Without the intake part it was 78 to 84 percent.
 - The 21 cars that run less than full boost come out about 5 percent low, so that part is a little less certain.
-- **The stock Radbul is an exception in the menu, not in the formula.** Its torque fits exactly (1268 Nm). Its table keeps pulling up to 9500 rpm, which gives 1420 hp, 18 percent more than the 1200 hp in the menu. Only three of the 210 cars are more than 15 percent off.
+- **The stock Radbul is an exception in the menu, not in the formula.** Its torque fits exactly (1268 Nm). Its table keeps pulling up to 9500 rpm, which gives 1420 hp, 18 percent more than the 1200 hp in the menu. In power only three of the 210 cars are more than 15 percent off, in torque nine (the worst by 38 percent).
 - So for the first version of the easy MX-5 787 hp was about right (781 with the intake). 660 was only the menu figure times 0.55.
 - For the F40, 931 Nm was full boost without the intake. Both of its garage setups run 75 percent, which gives 801 Nm and 695 hp. The menu says 826 and 715.
 - The builder scales the menu figure by `torqueScale`. The menu will therefore show about 550 hp for the easy MX-5, which really makes about 380.
@@ -101,7 +103,7 @@ Same choices on several cars:
 - **Lock 60, -1.2, start speed 2.4** (all but the easy car): the stock Rocket Bunny GT-86 steering. That car uses the plain GT-86 suspension file, so lock needs no suspension change.
 - **Ratio range 6 to 10**: 60 deg x 7.5 is 450 deg each way, a 900 deg wheel.
 - **Spool range (1,1,1), other diff types off**: the stock Falcon V8 Supercar's way to a permanently locked axle. It holds in every preset.
-- **Handbrake 0.75 with rear BrakeTorque 3700** (GT-86, BMW): Radbul values. On every car handbrake torque exceeds what is needed to lock a rear wheel at rest load.
+- **Handbrake 1.0, rear BrakeTorque 3700** (GT-86, BMW; R34 with its own 3500): 1.4 to 1.75 times what locks a rear wheel at rest load. All seven cars lie between 1.2 and 1.75. The factory drift cars have 0.8 (RTR FD) and 3.6 (Radbul).
 - **TCstandard and SCstandard 0**: as on both factory drift cars.
 - **Sequential shift timings and the HIGHPOWER driveline group** (GT-86, R34, BMW): Radbul values and the group both factory drift cars use; its clutch holds 1500 Nm.
 - **ClutchTorque** 1.4 to 1.6 times engine torque, so it does not slip.
@@ -118,16 +120,18 @@ Per car:
 
 The first version was not easy. It made 781 hp, held full torque far up the rev range, and leaned on a yaw damping value that nobody has seen the game use. Its second garage setup had 476 hp and slow steering, so it behaved like another car.
 
-The new version depends only on things that are known to work: the torque table, the rev limiter, the gears and the steering.
+The new version leans on the torque table, the boost table, the rev limiter, the gears and the steering. All of them follow the menu figures of the stock cars or are ordinary settings, and all values lie within or close to the stock range.
 
 | Change | Why |
 |---|---|
 | 581 Nm instead of 697, 380 hp instead of 781 | 17 percent less push in every gear than before, 24 percent less in second than the other cars |
 | Torque is highest from 3200 to 4200 rpm and falls to a third at the limiter | Wheels that spin too fast lose push by themselves |
-| `BoostTorque` 0.000001 instead of 0.000006 | Torque hardly depends on boost, so there is no lag and no surge. It also makes the garage boost setting harmless |
+| A sixth of the Radbul's boost (pressure ratio 1.3 instead of 2.8; the lowest stock turbo car, the Caterham 620R, has 1.37) | Boost adds 18 percent torque at most, on the Radbul 110. So there is little lag or surge |
+| Boost fixed at 100 percent | The garage setting cannot change the power |
 | Limiter 8500 instead of 11250, flywheel 0.25 instead of 0.14 | Calmer revs |
 | Steering ratio 6.5 to 7.5, front bar 99 to 108 N/mm, same power in both garage setups | The second setup is no longer a trap (it had a ratio of 11.5) |
 | Lock 65 and ratio 6.5 kept from the Radbul | The quickest steering and most lock of our seven cars |
+| Handbrake 0.85 instead of 2.0 | Still locks the rear wheels, but less suddenly |
 
 Yaw inertia 2100, rear toe-in 0.2 and yaw damping 0.03 are still there, but the car does not need them.
 
@@ -145,7 +149,25 @@ Yaw inertia 2100, rear toe-in 0.2 and yaw damping 0.03 are still there, but the 
 | Mustang 66 | 45 to 65 % | 44 to 73 % | 56 |
 | F40 | 46 % only | 37 to 49 % | 58 |
 
-The BMW and the Escort look good at 60 km/h because their short second gear runs into the limiter. With more tyre grip, or a sharper loss of grip when sliding, the easy car still has the widest range at 50 km/h. The model knows nothing about tyre heat, bumps or turbo lag, so it can rank the cars but not say how they feel.
+The BMW and the Escort look good at 60 km/h because their short second gear runs into the limiter. With more tyre grip, or a sharper loss of grip when sliding, the easy car still has the widest range at 50 km/h in this model. It knows nothing about tyre heat, bumps or turbo lag.
+
+**A second model** was written separately to test this, with another tyre curve, weight shift, turbo lag and each car's own tyre grip. At 50 km/h in second gear:
+
+| | Usable throttle | Kick caught, deg/s |
+|---|---|---|
+| Easy, new | 48 to 88 % | 48 |
+| Easy, first version | 66 to 68 % | 16 |
+| Mustang RTR FD | 51 to 62 % | 32 |
+| R34 | 52 to 72 % | 30 |
+| Mustang 66 | 42 to 70 % | 40 |
+| GT-86 | 55 to 70 % | 12 |
+| F40 | 56 to 63 % | 12 |
+| BMW 1M | 46 to 100 % | 48 |
+| Escort | 40 to 100 % | 48 |
+
+- Both models say the same about the main point: much easier than the first version and than the factory drift cars.
+- Whether it is easier than the BMW and the Escort is **not shown**. The second model puts those two level or ahead.
+- **It has little push in reserve.** If the real tyre grips much more than assumed (about 1.7 instead of 1.2 to 1.4), it cannot hold a slide in third at 80 km/h. Then use a lower gear, or `node tools/tune.js mx5 more power`. In the second model two such steps cost little of the easiness.
 
 ## 6. What the car builder must do
 - `torqueScale`: multiply only the last column of the engine torque rows, and only where it is positive. The middle column is engine braking.
@@ -157,7 +179,7 @@ The BMW and the Escort look good at 60 km/h because their short second gear runs
 ## 7. Checks run
 `node tools/test-tune.js` checks the formula, the role of each car, every value of the tuning tool on every car, and that the builder accepts all of it (about a minute).
 
-The easy MX-5 was also built into a scratch folder and its engine file read back with separate code: 581 Nm, 380 hp.
+All seven cars were also built into a scratch folder and read back with separate code: torque, power, speeds, push, roll share and handbrake match the table in section 4, in every garage setup.
 
 Earlier, a script applied the first six specs in memory to the real donor files, rebuilt them and read them back: 233 fields, 0 problems. It checks donor, DLC ID, driveline group, section, parameter, list length, setting index, left/right match and tyre name. Every chassis value lies within the span of the stock cars. A deliberately broken spec was rejected.
 
@@ -165,11 +187,12 @@ A second check from the built files, with separate code, gave the same speeds, p
 - Ratio 1.542 x final drive 3.727 = 5.747. Wheel torque 751 x 5.747 = 4,316 Nm. Tyre radius 0.3275 m, so 13,179 N.
 - Rear weight 1373 kg x 9.81 x 0.435 = 5,859 N. Push / weight 2.25, divided by tyre grip 2.2 = 1.02.
 - Limiter 7600 rpm = 126.7 turns/s / 5.747 x 2.058 m = 45.4 m/s = 163 km/h.
-- Handbrake 0.75 x 3700 = 2,775 Nm per wheel. Locking needs 2,111 at rest load.
+- Handbrake 1.0 x 3700 = 3,700 Nm per wheel. Locking needs 2,111 at rest load.
 - In all presets the axle stays locked and the lock stays at 60 degrees.
 
 ## 8. Only an in-game test can settle
 - Whether presets, tyre choice and the R34 conversion work as read from the files.
+- Whether the engine really makes these figures. The telemetry tool records the game's own engine torque (column `torque`): drive one gear at full throttle and compare with `node tools/tune.js <car> show`.
 - What YawDampening does. It is read from the chassis file, but its use in the code was not found. No car depends on it.
 - Whether the easy car is easy, and whether it has enough push in third.
 - Whether front wheels clip the arches at 60 deg on the R34, BMW, Escort and Mustang.
