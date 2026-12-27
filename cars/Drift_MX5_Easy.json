@@ -1,0 +1,37 @@
+{
+  "id": "Drift_MX5_Easy",
+  "vehicleName": "Mazda MX-5 Radbul Drift Easy",
+  "shortName": "MX-5 Drift Easy",
+  "model": "MX-5 Drift Easy",
+  "donor": "Mazda_MX5_Radbul",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_MODERN_SEQUENTIAL_HIGHPOWER",
+    "dl:minhz": 3000
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "YawDampening": 0.03,
+      "inertia": [1716, 2100, 425]
+    },
+    "[Suspension]": {
+      "RearToeInRange": [-0.3, 0.1, 10],
+      "RearToeInSetting": 5
+    },
+    "[driveline]": {
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0,
+      "DiffRearTorsenRange": [0, 0, 0],
+      "DiffRearTorsenSetting": 0,
+      "DiffRearViscousRange": [0, 0, 0],
+      "DiffRearViscousSetting": 0,
+      "DiffRearRatchetingRange": [0, 0, 0],
+      "DiffRearRatchetingSetting": 0
+    }
+  },
+  "torqueScale": 0.55,
+  "notes": "Beginner version of the factory Radbul. Yaw damping 0.03 is the highest value in any stock car (Radbul 0.01), and yaw inertia 2100 (Radbul 1955) is level with the Mustang RTR FD for its mass, so spins should build more slowly. Torque x0.55 gives the third-gear push of the Mustang RTR FD instead of almost twice that. Rear toe-in +0.2 calms the straight line. Axle locked in both setups. Steering, springs, bars, brakes and tyres stay as the factory tuned them."
+}

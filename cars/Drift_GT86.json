@@ -1,0 +1,68 @@
+{
+  "id": "Drift_GT86",
+  "vehicleName": "Toyota GT-86 Rocket Bunny Drift",
+  "shortName": "GT-86 Drift",
+  "model": "GT-86 Drift",
+  "donor": "Toyota_GT86_RB_Road",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_MODERN_SEQUENTIAL_HIGHPOWER",
+    "dl:minhz": 3000
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "inertia": [1450, 1810, 365]
+    },
+    "[CONTROLS]": {
+      "SteerLockRange": [60, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 2.4,
+      "SteerRatioRange": [6, 0.5, 8],
+      "SteerRatioSetting": 4,
+      "HandbrakePressRange": [0, 0.05, 40],
+      "HandbrakePressSetting": 15,
+      "TCstandard": 0,
+      "SCstandard": 0
+    },
+    "[Suspension]": {
+      "RearToeInRange": [-0.5, 0.1, 10],
+      "RearToeInSetting": 6
+    },
+    "[driveline]": {
+      "ClutchTorque": 1200,
+      "BaulkTorque": 1320,
+      "SequentialGearbox": 1,
+      "AutoLift": 1,
+      "AutoBlip": 1,
+      "UpshiftDelay": 0.14,
+      "UpshiftClutchTime": 0,
+      "DownshiftDelay": 0.14,
+      "DownshiftClutchTime": 0.12,
+      "DownshiftBlipThrottle": 0.5,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0,
+      "DiffRearTorsenRange": [0, 0, 0],
+      "DiffRearTorsenSetting": 0,
+      "DiffRearViscousRange": [0, 0, 0],
+      "DiffRearViscousSetting": 0,
+      "DiffRearRatchetingRange": [0, 0, 0],
+      "DiffRearRatchetingSetting": 0
+    },
+    "[RearLeft]": {
+      "CamberRange": [-2, 0.1, 20],
+      "CamberSetting": 12,
+      "BrakeTorque": 3700
+    },
+    "[RearRight]": {
+      "CamberRange": [-2, 0.1, 20],
+      "CamberSetting": 12,
+      "BrakeTorque": 3700
+    }
+  },
+  "torqueScale": 1.35,
+  "notes": "Stock car already has 60 deg lock. Yaw inertia 1810 is the value of the plain GT86, so it rotates less suddenly. Torque x1.35 reaches the third-gear push of the Mustang RTR FD. Rear brake torque 3700 and handbrake 0.75 are the Radbul values. Less rear camber and toe for an even contact patch under wheelspin."
+}

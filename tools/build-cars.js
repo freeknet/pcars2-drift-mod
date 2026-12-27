@@ -1,0 +1,389 @@
+// Builds add-on cars from cars/*.json: whole copies of the donor's three archives under the new name, plus a few new files.
+// The recipe and its reasons are in docs/car-cloning.md.
+//   node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--loose]
+// --loose is an experiment: the donor's files loose instead of archives. By the game's code such a car never finishes loading.
+// Every spec is checked and prepared in memory first; the output folder is only touched when all of them are good.
+// Reads the stock archives, writes <out>/cars and the two lists <out>/lists/{vehiclelist,driveline}.add.txt.
+'use strict';
+const fs = require('fs'), path = require('path');
+const bff = require('./bff.js'), shcb = require('./shcb.js'), vdfm = require('./vdfm.js');
+
+const MOD = path.resolve(__dirname, '..'), PHYS = 'vehicles\\physics\\';
+const lc = s => s.toLowerCase(), base = p => p.slice(p.lastIndexOf('\\') + 1);
+const fail = m => { throw new Error(m); };
+const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// ---- stock files: name in lower case with backslashes -> function that returns the bytes ----
+// BOOTFLOW and PHYSICSPERSISTENT come from extracted/, because the installer takes those two archives away.
+const stock = new Map();
+for (const dir of ['BOOTFLOW', 'PHYSICSPERSISTENT', 'PHYSICSMENU', 'PHYSICSBOOTFLOW']) {
+  const root = path.join(MOD, 'extracted', dir);
+  if (!fs.existsSync(root)) { console.error(`extracted/${dir} is missing. Make it with: tools/bff.js extract Pakfiles/${dir}.bff extracted/${dir}`); process.exit(1); }
+  for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) if (e.isFile()) {
+    const file = path.join(e.parentPath, e.name);
+    stock.set(lc(path.relative(root, file).replace(/\//g, '\\')), () => fs.readFileSync(file));
+  }
+}
+function addArchive(file) {
+  const pak = bff.open(file), names = [];
+  for (const e of pak.entries) { const n = lc(e.name.replace(/\//g, '\\')); names.push(n); if (!stock.has(n)) stock.set(n, () => pak.read(e)); }
+  return { pak, names, read: i => pak.read(pak.entries[i]) };
+}
+for (const a of ['HRDFPERSISTENT', 'GUIVEHICLEIMAGES', 'Vehicles/vehiclespersistent']) addArchive(`Pakfiles/${a}.bff`);
+const read = p => (stock.get(lc(p)) || fail('stock file not found: ' + p))();
+const text = p => read(p).toString('latin1');
+
+// ---- what stock says about cars, classes, driveline groups and tyres ----
+const prop = (crd, name) => (crd.match(new RegExp(`<prop name="${name}" data="([^"]*)"`)) || [])[1];
+const allCrds = [...stock.keys()].filter(p => p.endsWith('.crd')).map(p => ({ path: p, text: text(p) }));
+const listed = new Map(text('vehicles\\vehiclelist.lst').split(/\r?\n/).filter(Boolean).map(l => [lc(base(l)).replace('.crd', ''), l]));
+const usedIds = new Set(allCrds.map(c => +prop(c.text, 'XLASTID')));
+const classes = new Map(); // class -> its grid groupings
+for (const c of allCrds) { const k = prop(c.text, 'Vehicle Class'), g = prop(c.text, 'Grid Grouping'); if (!classes.has(k)) classes.set(k, new Set()); if (g) classes.get(k).add(g); }
+const rg = text(PHYS + 'driveline\\driveline.rg');
+const rgNames = new Set([...rg.matchAll(/^(?:RECORD|RECORDGROUP|TEMPLATE)\s+(\S+)/gm)].map(m => m[1].toUpperCase()));
+const rgCars = new Map([...rg.matchAll(/^RECORD\s+\S+\s+l_driveline\s+name\s+"([^"]+)"\s+contents\s+(\S+)/gm)].map(m => [lc(m[1]), m[2]]));
+const rgKeys = new Set([...rg.matchAll(/^\s+(dl:\w+)\s/gm)].map(m => m[1]));
+const tyres = new Set([...text(PHYS + 'tyres\\tyreshd.xml').matchAll(/label="([^"]+)\.hdtbin"/gi)].map(m => lc(m[1])));
+
+const PART_FILE = { chassis: ['chassis\\', '.cdfbin'], engine: ['engines\\', '.edfbin'], gearbox: ['gearbox\\', '.gdfbin'], suspension: ['suspension\\', '.sdfbin'], turbo: ['turbo\\', '.tbfbin'], hybrid: ['turbo\\', '.bbfbin'] };
+const EDITABLE = ['chassis', 'engine', 'gearbox', 'suspension', 'turbo'];
+const partFile = (part, name) => PHYS + PART_FILE[part].join(lc(name));
+const vdfmOf = name => vdfm.parse(read(PHYS + `vehicles\\${name}.vdfm`));
+function carInfo(name) {
+  const line = listed.get(lc(name)) || fail(`"${name}" is not in the stock vehicle list`);
+  const crd = text(line), ref = k => prop(crd, k) || fail(`${line} has no "${k}"`);
+  return { name: base(line).slice(0, -4), dir: lc(line).slice(0, line.lastIndexOf('\\') + 1), listDir: line.slice(0, line.lastIndexOf('\\') + 1), crd, line, ref };
+}
+
+// ---- physics values ----
+const num = v => Number.isInteger(v) ? String(v) : String(+v.toPrecision(6));
+const show = f => f.v === null ? '0' : Array.isArray(f.v) ? '(' + f.v.map(num).join(', ') + ')' : f.type >= 6 ? 'text' : num(f.v);
+const nameHash = n => /^#[0-9a-f]{8}$/.test(n) ? parseInt(n.slice(1), 16) : shcb.hash(n);
+
+// Finds name or name#2 (the second one with that name) in a list of { h }.
+function pick(list, key, what, known) {
+  const m = key.match(/^(.+)#(\d{1,3})$/), h = nameHash(m ? m[1] : key), hits = list.filter(x => x.h === h);
+  if (!hits.length) fail(`unknown ${what} "${key}"${known ? '. Known: ' + known() : ''}`);
+  if (m) return [hits[m[2] - 1] || fail(`there are only ${hits.length} of ${what} "${m[1]}"`)];
+  return hits;
+}
+function setField(f, v) {
+  if (f.type === 6 || f.type === 7) fail('is text and cannot be set');
+  if (f.type === 4) { if (typeof v === 'number' && f.v.length === 1) v = [v]; if (!Array.isArray(v) || v.length !== f.v.length) fail(`needs a list of ${f.v.length} numbers`); }
+  else if (typeof v !== 'number') fail('needs one number');
+  if ([].concat(v).some(x => typeof x !== 'number' || !Number.isFinite(Math.fround(x)))) fail('needs numbers that fit a 32-bit float');
+  if (f.type === 4) shcb.setValue(f, v);
+  else if (v === 0) { f.type = 8; f.v = null; } // stock files store every single zero as "empty"
+  else if (f.type === 8) { f.type = !Number.isInteger(v) || Math.abs(v) >= 2 ** 31 ? 2 : v > 0 && v < 256 ? 0 : 1; f.v = v; }
+  else shcb.setValue(f, v);
+}
+function sectionsOf(doc) {
+  const out = [{ h: -1, fields: [] }]; // files such as .edfbin start without a section
+  for (const it of doc.items) if (it.kind === 3) out.push({ h: it.h, fields: [] }); else out.at(-1).fields.push(...(it.fields || []));
+  return out;
+}
+const oneField = (doc, name) => sectionsOf(doc).flatMap(s => s.fields).find(f => f.h === shcb.hash(name));
+
+function applyValues(doc, part, values, log) {
+  const sections = sectionsOf(doc), loose = {}, groups = [];
+  for (const [k, v] of Object.entries(values)) if (isObject(v)) groups.push([k, v]); else loose[k] = v;
+  if (Object.keys(loose).length) groups.unshift(['', loose]);
+  for (const [sec, params] of groups) {
+    const found = sec === '' ? [sections[0]] : pick(sections, sec, `section in ${part}`, () => sections.slice(1).map(s => shcb.label(s.h)).join(' '));
+    if (found.length > 1) fail(`${part}: section "${sec}" exists ${found.length} times. Write "${sec}#1" to "${sec}#${found.length}"`);
+    for (const [name, v] of Object.entries(params)) {
+      const where = [part, sec, name].filter(Boolean).join(' ');
+      if (name === 'WheelDrive') { setDrive(doc, v, log); continue; }
+      const fields = pick(found[0].fields, name, `parameter in ${part} ${sec}`), many = fields.length > 1;
+      if (many && !(Array.isArray(v) && v.length === fields.length && v.every(Array.isArray))) fail(`${where} exists ${fields.length} times. Write "${name}#1" to "${name}#${fields.length}", or a list with ${fields.length} lists`);
+      fields.forEach((f, i) => {
+        const old = show(f), label = where + (many ? '#' + (i + 1) : '');
+        try { setField(f, many ? v[i] : v); } catch (e) { fail(`${label} ${e.message}`); }
+        log(label, old, show(f));
+      });
+    }
+    for (const name of Object.keys(params)) { // an index past its range is most likely a slip
+      const range = /Setting$/.test(name) && found[0].fields.find(f => f.h === shcb.hash(name.replace(/Setting$/, 'Range')));
+      if (range && Array.isArray(range.v) && (params[name] < 0 || params[name] > range.v[2])) log.warn(`${[part, sec, name].filter(Boolean).join(' ')} ${params[name]} is outside its range of 0 to ${range.v[2]} steps`);
+    }
+  }
+}
+
+// WheelDrive is a word in the text block, which is encrypted with the same byte stream in every file. Knowing the old
+// word is enough to swap it for another of the same length. The old word is found by comparing with the stock cars whose
+// drive type driveline.rg names; a few of those are labelled wrongly in stock, so the majority decides.
+const WORD = { RWD: 'REAR', AWD: 'FOUR', FWD: 'FRONT' };
+let votes;
+function driveVotes() {
+  votes = new Map();
+  for (const p of stock.keys()) if (p.startsWith(PHYS + 'vehicles\\') && p.endsWith('.vdfm')) {
+    const word = WORD[(rgCars.get(base(p).slice(0, -5)) || '').split('_')[0]], file = word && partFile('chassis', vdfm.parse(read(p)).parts.chassis || '');
+    if (!word || !stock.has(file)) continue;
+    const d = shcb.parse(read(file)), f = oneField(d, 'WheelDrive');
+    if (f) [...Buffer.from(word)].forEach((c, i) => { const at = f.v + i, x = (d.tail[at] ^ c) & 0xDF; if (!votes.has(at)) votes.set(at, {}); votes.get(at)[x] = (votes.get(at)[x] || 0) + 1; });
+  }
+}
+function driveWord(doc) {
+  if (!votes) driveVotes();
+  const f = oneField(doc, 'WheelDrive') || fail('the chassis has no WheelDrive'), end = doc.tail.length - 1;
+  for (const word of Object.values(WORD)) {
+    const fits = [...Buffer.from(word)].every((c, i) => { const v = votes.get(f.v + i); return v && +Object.keys(v).sort((a, b) => v[b] - v[a])[0] === ((doc.tail[f.v + i] ^ c) & 0xDF); });
+    if (fits && f.v + word.length <= end) return { word, at: f.v };
+  }
+  return fail('cannot read WheelDrive in this chassis file');
+}
+function setDrive(doc, to, log) {
+  if (!Object.values(WORD).includes(to)) fail('WheelDrive must be "REAR", "FOUR" or "FRONT"');
+  const { word, at } = driveWord(doc);
+  if (word.length !== to.length) fail(`WheelDrive cannot be changed from ${word} to ${to} (different length)`);
+  for (let i = 0; i < to.length; i++) doc.tail[at + i] ^= word.charCodeAt(i) ^ to.charCodeAt(i);
+  log('chassis [driveline] WheelDrive', word, to);
+}
+
+function scaleTorque(doc, k, log) {
+  const rows = sectionsOf(doc)[0].fields.filter(f => f.h === shcb.hash('RPMTorque')), peak = () => Math.max(...rows.map(f => f.v[2]));
+  if (!rows.length) fail('the engine has no RPMTorque table');
+  const old = peak();
+  // Third column = full throttle. The second is engine braking and stays, as does the negative row past the limiter.
+  for (const f of rows) if (f.v[2] > 0) setField(f, [f.v[0], f.v[1], f.v[2] * k]);
+  log('engine RPMTorque full-throttle peak', num(old), num(peak()));
+  const avg = oneField(doc, 'TorqueAverage');
+  if (avg && avg.v) { const o = show(avg); setField(avg, avg.v * k); log('engine TorqueAverage', o, show(avg)); }
+}
+
+// Wheels: the .vdfm holds x y z for each wheel at 0x58, then width and diameter for each at 0x88, in the order front left,
+// front right, rear left, rear right. The hinges of the suspension file name the four wheel bodies in the same order.
+const AXLES = { front: [0, 1], rear: [2, 3] }, LIMITS = { centreX: [0.4, 1.2], y: [0.15, 0.6], width: [0.1, 0.6], radius: [0.2, 0.5] };
+function checkWheels(wheels) {
+  for (const [axle, w] of Object.entries(wheels)) {
+    if (!AXLES[axle] || !isObject(w)) fail(`wheels: unknown axle "${axle}"`);
+    for (const [k, v] of Object.entries(w)) if (!LIMITS[k]) fail(`wheels ${axle}: unknown value "${k}"`); else if (!(v >= LIMITS[k][0] && v <= LIMITS[k][1])) fail(`wheels ${axle} ${k} must be ${LIMITS[k].join(' to ')} m`);
+  }
+}
+function setWheels(data, suspension, wheels, log) {
+  const all = sectionsOf(suspension), of = (s, n) => s.fields.find(f => f.h === shcb.hash(n));
+  const bodies = all.filter(s => s.h === shcb.hash('[Body]')), hinges = all.filter(s => s.h === shcb.hash('[JOINT&HINGE]'));
+  if (hinges.length !== 4) fail('wheels: the suspension file does not have four wheel hinges');
+  for (const [axle, w] of Object.entries(wheels)) for (const i of AXLES[axle]) {
+    const side = i % 2 ? 'right' : 'left', sign = i % 2 ? -1 : 1, at = 0x58 + 12 * i, size = 0x88 + 8 * i;
+    const setF = (o, v, what) => { log(`wheel ${axle} ${side} ${what}`, num(data.readFloatLE(o)), num(v)); data.writeFloatLE(v, o); };
+    if (w.width) setF(size, w.width, 'width');
+    if (w.radius) setF(size + 4, 2 * w.radius, 'diameter');
+    if (w.y) setF(at + 4, w.y, 'height');
+    if (!w.centreX) continue;
+    const hub = bodies.filter(b => of(b, 'Name')?.v === of(hinges[i], 'posbody').v), pos = hub.length === 1 && of(hub[0], 'Pos');
+    if (!pos || pos.v[0] * sign <= 0 || data.readFloatLE(at) * sign <= 0) fail('wheels: cannot tell which suspension body is the ' + axle + ' ' + side + ' wheel');
+    setF(at, sign * w.centreX, 'x');
+    const old = show(pos); setField(pos, [sign * w.centreX, pos.v[1], pos.v[2]]); log(`suspension ${axle} ${side} wheel body`, old, show(pos));
+  }
+}
+
+// ---- one car ----
+const REQUIRED = ['id', 'vehicleName', 'shortName', 'model', 'donor', 'vehicleClass', 'vehicleGroup', 'driveline'];
+const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'wheels', 'ownModel', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
+
+function checkSpec(s, file) {
+  if (!isObject(s)) fail('the spec must be one JSON object');
+  for (const k of Object.keys(s)) if (!KEYS.has(k)) fail(`unknown key "${k}"`);
+  for (const k of REQUIRED) if (s[k] === undefined) fail(`"${k}" is missing`);
+  for (const k of REQUIRED.slice(0, -1)) if (typeof s[k] !== 'string' || !s[k].trim() || /[^\x20-\x7e]/.test(s[k])) fail(`"${k}" must be plain ASCII text`);
+  if (!/^[A-Za-z0-9_]{1,31}$/.test(s.id)) fail('"id" may hold letters, digits and _ only, 31 at most');
+  if (file !== s.id + '.json') fail(`the file name must be ${s.id}.json`);
+  if ([...stock.keys()].some(p => base(p).split('.')[0] === lc(s.id)) || listed.has(lc(s.id)) || allCrds.some(c => lc(prop(c.text, 'Name')) === lc(s.id))) fail(`"${s.id}" is a stock name`);
+  for (const k of [...EDITABLE, 'tyre', 'physicsFrom', 'driveline', 'wheels']) if (s[k] !== undefined && !isObject(s[k])) fail(`"${k}" must be an object`);
+  if (s.ownModel !== undefined && typeof s.ownModel !== 'boolean') fail('"ownModel" must be true or false');
+  if (s.torqueScale !== undefined && !(s.torqueScale > 0 && s.torqueScale <= 10)) fail('"torqueScale" must be above 0 and at most 10');
+  if (s.tyre && Object.keys(s.tyre).length) fail('"tyre" values need a new tyre file, and the game only loads tyres listed in tyreshd.xml, which stays in a stock archive. Use physicsFrom.tyre to take another stock tyre');
+  if (s.wheels) checkWheels(s.wheels);
+  const d = s.driveline;
+  if (![...rgCars.values()].includes(d.contents)) fail(`driveline contents "${d.contents}" is not used by any stock car`);
+  for (const [k, v] of Object.entries(d)) if (k !== 'contents' && !(rgKeys.has(k) && Number.isFinite(v))) fail(`driveline "${k}" is not a known number field (${[...rgKeys].join(', ')})`);
+}
+
+const escapeXml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function setProps(crd, props, log) {
+  for (const [name, value] of Object.entries(props)) {
+    const re = new RegExp(`(<prop name="${name}" data=")([^"]*)(")`, 'g'), hits = [...crd.matchAll(re)];
+    if (hits.length !== 1) fail(`the donor .crd has ${hits.length} "${name}" values`);
+    log('crd ' + name, hits[0][2], value);
+    crd = crd.replace(re, (_, a, b, c) => a + escapeXml(String(value)) + c);
+  }
+  return crd;
+}
+const renameCar = (buf, from, to) => {
+  const t = buf.toString('latin1'), re = /(<CAR\b[^>]*?\bName=")([^"]*)(")/;
+  if (lc((t.match(re) || [])[2] || '') !== lc(from)) fail(`the render model is not named ${from}`);
+  return Buffer.from(t.replace(re, `$1${to}$3`), 'latin1');
+};
+
+function prepare(s, xlastId) {
+  const lines = [], warnings = [], files = new Map();
+  const log = (what, from, to) => { if (String(from) !== String(to)) lines.push(`  ${what}: ${from} -> ${to}`); };
+  log.warn = m => warnings.push(m);
+  const { id } = s, donor = carInfo(s.donor), N = lc(donor.name), dir = donor.dir;
+
+  // Every renamed file goes through here. HRDF files carry the hash of their own path, so they get a new one.
+  const put = (src, dst, change = b => b) => {
+    let buf = change(read(src));
+    if (vdfm.isHrdf(buf)) buf = vdfm.restamp(buf, src, dst);
+    dst = lc(dst); if (stock.has(dst) || files.has(dst)) fail('would write the same file twice or replace a stock file: ' + dst);
+    files.set(dst, buf);
+  };
+  const putIf = (src, dst, change) => { if (stock.has(lc(src))) put(src, dst, change); else lines.push(`  (the donor has no ${base(src)})`); };
+
+  for (const suffix of ['', '_Cockpit', '_Livery']) {
+    const a = addArchive(`Pakfiles/Vehicles/${donor.name}${suffix}.bff`);
+    donor.archives = [...donor.archives || [], { ...a, suffix }];
+  }
+
+  // Vehicle description
+  const cls = classes.get(s.vehicleClass);
+  if (!cls) log.warn(`no stock car is in class "${s.vehicleClass}"`);
+  const grouping = cls && cls.size === 1 ? [...cls][0] : prop(donor.crd, 'Grid Grouping');
+  const dlc = donor.crd.match(/.*"DLC ID" data.*/g) || [];
+  const crd = setProps(donor.crd, {
+    'Name': id, 'Vehicle Name': s.vehicleName, 'ShortVehicleName': s.shortName, 'XLASTID': xlastId, 'VehicleModel': s.model,
+    'Vehicle Physics Model': id, 'Vehicle Properties': id, ...(s.ownModel ? { 'Vehicle Render Model': id + '.vhf' } : {}),
+    ...(grouping ? { 'Grid Grouping': grouping } : {}), 'Vehicle Class': s.vehicleClass, 'Vehicle Group': s.vehicleGroup,
+  }, log);
+  if (String(crd.match(/.*"DLC ID" data.*/g) || []) !== String(dlc)) fail('the DLC ID changed');
+  put(donor.line, `${dir}${id}.crd`, () => Buffer.from(crd, 'latin1'));
+  lines.push(`  crd DLC ID: ${prop(donor.crd, 'DLC ID') ? `"${prop(donor.crd, 'DLC ID')}", kept` : 'none, kept'}`);
+
+  // Physics
+  const physics = donor.ref('Vehicle Physics Model'), doc = vdfmOf(physics), from = {};
+  for (const [part, car] of Object.entries(s.physicsFrom || {})) {
+    if (!(part in PART_FILE) && part !== 'tyre') fail(`physicsFrom: unknown part "${part}"`);
+    const other = vdfmOf(carInfo(car).ref('Vehicle Physics Model')).parts[part] || fail(`physicsFrom: ${car} has no ${part}`);
+    log('physics ' + part, doc.parts[part] ?? 'none', other); doc.parts[part] = other; from[part] = car;
+  }
+  if (from.engine && !from.turbo && doc.parts.turbo) log.warn(`the engine comes from ${from.engine} but the donor's turbo stays`);
+  if (!tyres.has(lc(doc.parts.tyre))) fail(`tyre "${doc.parts.tyre}" is not in tyreshd.xml`);
+  const docs = {};
+  // The chassis always needs the new name: driveline.rg finds its record by it. Collision and hybrid files keep the donor's
+  // name and come from the copied archive.
+  for (const part of Object.keys(PART_FILE)) {
+    const name = doc.parts[part], values = s[part];
+    if (!name) { if (values && Object.keys(values).length) fail(`${part}: this car has none`); continue; }
+    if (part === 'hybrid') { if (from.hybrid) { put(partFile(part, name), partFile(part, id)); doc.parts[part] = id; } continue; }
+    const d = docs[part] = shcb.parse(read(partFile(part, name)));
+    if (values) applyValues(d, part, values, log);
+    if (part === 'suspension' && s.wheels) setWheels(doc.data, d, s.wheels, log);
+    if (part === 'engine' && s.torqueScale) scaleTorque(d, s.torqueScale, log);
+    const drive = WORD[s.driveline.contents.split('_')[0]];
+    if (part === 'chassis' && !(values?.['[driveline]']?.WheelDrive) && driveWord(d).word !== drive) setDrive(d, drive, log);
+    const built = shcb.build(d);
+    if (shcb.toText(shcb.parse(built)) !== shcb.toText(d)) fail(`${part}: the rebuilt file reads back differently`);
+    put(partFile(part, name), partFile(part, id), () => built); doc.parts[part] = id;
+  }
+  if (s.torqueScale && !docs.engine) fail('torqueScale: this car has no engine file');
+  if (s.wheels && !docs.suspension) fail('wheels: this car has no suspension file');
+  put(`${PHYS}vehicles\\${physics}.vdfm`, `${PHYS}vehicles\\${id}.vdfm`, () => vdfm.build(doc));
+
+  // Menu figures: weight, torque, power, driven wheels (0 rear, 1 all, 2 front)
+  put(`${PHYS}statistics\\${physics}.mrdf`, `${PHYS}statistics\\${id}.mrdf`, buf => {
+    const h = vdfm.parseHrdf(buf), d = h.sections[0].data, k = s.torqueScale || 1;
+    const setF = (o, v, what) => { log('menu ' + what, num(d.readFloatLE(o)), num(Math.fround(v))); d.writeFloatLE(v, o); };
+    const mass = part => oneField(part, 'Mass')?.v || 0, oldMass = mass(shcb.parse(read(partFile('chassis', from.chassis ? vdfmOf(carInfo(from.chassis).ref('Vehicle Physics Model')).parts.chassis : vdfmOf(physics).parts.chassis))));
+    setF(0x1C, d.readFloatLE(0x1C) + mass(docs.chassis) - oldMass, 'weight kg');
+    setF(0x24, d.readFloatLE(0x24) * k, 'torque lb-ft'); setF(0x28, d.readFloatLE(0x28) * k, 'power hp');
+    const drive = Object.keys(WORD).indexOf(s.driveline.contents.split('_')[0]);
+    log('menu driven wheels', d.readUInt32LE(0x2C), drive); d.writeUInt32LE(drive, 0x2C);
+    return vdfm.buildHrdf(h);
+  });
+
+  // Setup, sounds, liveries and animation go by the car's name. Cockpit, driver and render model stay the donor's.
+  put(`${dir}${donor.ref('Vehicle Properties')}.cgp`, `${dir}${id}.cgp`);
+  for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`);
+  for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`);
+  // Without a .bml, because the game reads that first and would ignore parts added to the .vhf.
+  const model = donor.ref('Vehicle Render Model').replace(/\.vhf$/i, '');
+  if (s.ownModel) put(`${dir}${model}.vhf`, `${dir}${id}.vhf`, b => renameCar(b, model, id));
+  const images = `gui\\vehicleimages\\vehicleimages_${N}\\${N}_livery_`, found = [...stock.keys()].filter(p => p.startsWith(images));
+  if (!found.length) log.warn('no menu images found');
+  for (const p of found) put(p, p.replaceAll(N, lc(id)));
+
+  // For --loose: the donor's files under their own paths, so references inside meshes and materials still work.
+  const copies = donor.archives.flatMap(a => a.names.map((path, i) => ({ path, get: () => a.read(i) })));
+
+  const record = 'DRIFTMOD_' + id.toUpperCase();
+  if (rgNames.has(record) || rgCars.has(lc(id))) fail('the driveline record name exists already');
+  const driveline = [`RECORD ${record} l_driveline`, `\tname "${id.toUpperCase()}"`, `\tcontents ${s.driveline.contents}`, ...Object.entries(s.driveline).filter(([k]) => k !== 'contents').map(([k, v]) => `\t${k}\t${v}`)].join('\r\n');
+  log('driveline contents', rgCars.get(lc(physics)) || 'none', s.driveline.contents);
+  return { id, donor, lines, warnings, files, copies, driveline, listLine: `${donor.listDir}${id}.crd` };
+}
+
+// A free number picked by name, so that adding a car rarely moves another one's number.
+// 254 at most: one routine (0x63386F) turns every number above 255 into 255, its value for "no car".
+const LAST_ID = 254;
+function assignIds(specs) {
+  const free = Array.from({ length: LAST_ID }, (_, i) => i + 1).filter(n => !usedIds.has(n)), taken = new Map();
+  const take = (s, n) => { if (taken.has(n)) fail(`${s.id}: xlastId ${n} is also used by ${taken.get(n)}`); taken.set(n, s.id); s.xlast = n; };
+  for (const s of specs) if (s.spec.xlastId !== undefined) { const n = s.spec.xlastId; if (!Number.isInteger(n) || n < 1 || n > LAST_ID || usedIds.has(n)) fail(`${s.id}: xlastId ${n} is not a free number up to ${LAST_ID}`); take(s, n); }
+  for (const s of specs) if (s.xlast === undefined) {
+    const left = free.filter(n => !taken.has(n)); if (!left.length) fail('no free XLASTID left');
+    let i = Number(vdfm.pathHash(s.id) % BigInt(free.length)); while (taken.has(free[i])) i = (i + 1) % free.length;
+    take(s, free[i]);
+  }
+}
+
+function main(argv) {
+  const opt = { specs: path.join(MOD, 'cars'), out: path.join(MOD, 'build'), check: false, loose: false };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--check' || argv[i] === '--loose') opt[argv[i].slice(2)] = true;
+    else if ((argv[i] === '--specs' || argv[i] === '--out') && argv[i + 1]) opt[argv[i].slice(2)] = path.resolve(argv[++i]);
+    else fail('usage: build-cars.js [--specs <dir>] [--out <dir>] [--check] [--loose]');
+  }
+  const inside = (p, dir) => { const r = path.relative(dir, p); return r === '' || !r.startsWith('..') && !path.isAbsolute(r); };
+  if (inside(opt.out, bff.GAME) && !inside(opt.out, MOD) || opt.out === MOD) fail('--out must not be the game folder');
+  const names = fs.existsSync(opt.specs) ? fs.readdirSync(opt.specs).filter(f => f.endsWith('.json')).sort() : [];
+  if (!names.length) fail('no car specs in ' + opt.specs);
+
+  const problems = [], specs = [], cars = [];
+  const attempt = (file, fn) => { try { fn(); } catch (e) { problems.push(`${file}: ${e.message}`); } };
+  for (const f of names) attempt(f, () => {
+    const spec = JSON.parse(fs.readFileSync(path.join(opt.specs, f), 'utf8')); checkSpec(spec, f);
+    if (specs.some(o => lc(o.id) === lc(spec.id))) fail('this id is used twice');
+    specs.push({ id: spec.id, file: f, spec });
+  });
+  attempt('ids', () => assignIds(specs));
+  if (!problems.length) for (const s of specs) attempt(s.file, () => cars.push(prepare(s.spec, s.xlast)));
+  if (problems.length) { console.error('Nothing was written.\n' + problems.map(p => '  ' + p).join('\n')); process.exitCode = 1; return; }
+
+  const all = new Map();
+  for (const c of cars) for (const p of c.files.keys()) { if (all.has(p)) fail(`${c.id} and ${all.get(p)} would both write ${p}`); all.set(p, c.id); }
+  const root = path.join(opt.out, 'cars'), lists = path.join(opt.out, 'lists'), written = new Map();
+  if (!opt.check) {
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    for (const l of ['vehiclelist', 'driveline']) fs.rmSync(path.join(lists, l + '.add.txt'), { force: true, maxRetries: 10, retryDelay: 100 });
+  }
+  const write = (p, data) => { const f = path.join(root, ...p.split('\\')); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
+  let total = 0;
+  for (const c of cars) {
+    let size = 0, shared = 0;
+    for (const [p, data] of c.files) { if (!opt.check) write(p, data); size += data.length; }
+    if (!opt.loose) for (const { pak, suffix } of c.donor.archives) { // the game opens Pakfiles/Vehicles/<car name><suffix>.bff
+      const data = fs.readFileSync(path.join(bff.GAME, pak.file)); size += data.length;
+      if (!opt.check) write(`pakfiles\\vehicles\\${lc(c.id + suffix)}.bff`, data);
+    } else for (const { path: p, get } of c.copies) {
+      const data = get(), old = written.get(p);
+      if (old) { shared++; if (!old.equals(data)) c.warnings.push(`${p} differs between donor archives; the first one was kept`); continue; }
+      written.set(p, data); size += data.length; if (!opt.check) write(p, data);
+    }
+    total += size;
+    console.log(`\n${c.id} (from ${c.donor.name})\n${c.lines.join('\n')}`);
+    const copied = !opt.loose ? '3 archives copied' : `${c.copies.length - shared} copied, ${shared} duplicates skipped`;
+    console.log(`  files: ${c.files.size} new, ${copied}, ${(size / 2 ** 20).toFixed(1)} MB`);
+    c.warnings.forEach(w => console.log('  WARNING: ' + w));
+  }
+  if (!opt.check) {
+    fs.mkdirSync(lists, { recursive: true });
+    fs.writeFileSync(path.join(lists, 'vehiclelist.add.txt'), cars.map(c => c.listLine + '\r\n').join(''));
+    fs.writeFileSync(path.join(lists, 'driveline.add.txt'), cars.map(c => c.driveline + '\r\n').join('\r\n'));
+  }
+  console.log(`\n${cars.length} car(s), ${(total / 2 ** 20).toFixed(1)} MB ${opt.check ? 'checked, nothing written' : 'written to ' + opt.out}`);
+}
+
+if (require.main === module) { try { main(process.argv.slice(2)); } catch (e) { console.error('Build failed: ' + e.message); process.exitCode = 1; } }
+module.exports = { applyValues, setField, driveWord, setDrive, carInfo, read, stock };

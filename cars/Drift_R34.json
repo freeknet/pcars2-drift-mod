@@ -1,0 +1,94 @@
+{
+  "id": "Drift_R34",
+  "vehicleName": "Nissan Skyline R34 Drift",
+  "shortName": "R34 Drift",
+  "model": "R34 Drift",
+  "donor": "Nissan_Skyline_R34_SMSR",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_MODERN_SEQUENTIAL_HIGHPOWER",
+    "dl:minhz": 3000
+  },
+  "physicsFrom": {
+    "tyre": "BMW_1M_SW"
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "Mass": 1455,
+      "CGRearRange": [0.45, 0.005, 0],
+      "CGRearSetting": 0
+    },
+    "[CONTROLS]": {
+      "SteerLockRange": [60, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 2.4,
+      "SteerRatioRange": [6, 0.5, 8],
+      "SteerRatioSetting": 3,
+      "HandbrakePressRange": [0, 0.05, 40],
+      "HandbrakePressSetting": 15,
+      "TCstandard": 0,
+      "SCstandard": 0
+    },
+    "[Suspension]": {
+      "FrontAntiSwayRange": [40000, 5000, 12],
+      "FrontAntiSwaySetting": 8,
+      "RearAntiSwayRange": [10000, 2000, 10],
+      "RearAntiSwaySetting": 5,
+      "RearToeInRange": [-0.4, 0.1, 10],
+      "RearToeInSetting": 6,
+      "LeftCasterRange": [5.7, 0.5, 5],
+      "LeftCasterSetting": 2,
+      "RightCasterRange": [5.7, 0.5, 5],
+      "RightCasterSetting": 2
+    },
+    "[driveline]": {
+      "ClutchTorque": 1200,
+      "BaulkTorque": 1320,
+      "SequentialGearbox": 1,
+      "AutoLift": 1,
+      "AutoBlip": 1,
+      "UpshiftDelay": 0.14,
+      "UpshiftClutchTime": 0,
+      "DownshiftDelay": 0.14,
+      "DownshiftClutchTime": 0.12,
+      "DownshiftBlipThrottle": 0.5,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0,
+      "DiffRearTorsenRange": [0, 0, 0],
+      "DiffRearTorsenSetting": 0,
+      "DiffRearViscousRange": [0, 0, 0],
+      "DiffRearViscousSetting": 0,
+      "DiffRearRatchetingRange": [0, 0, 0],
+      "DiffRearRatchetingSetting": 0
+    },
+    "[FrontLeft]": {
+      "SpringRange": [65000, 5000, 10],
+      "SpringSetting": 4,
+      "DamperMult": 0.75
+    },
+    "[FrontRight]": {
+      "SpringRange": [65000, 5000, 10],
+      "SpringSetting": 4,
+      "DamperMult": 0.75
+    },
+    "[RearLeft]": {
+      "SpringRange": [40000, 5000, 8],
+      "SpringSetting": 3,
+      "DamperMult": 0.55,
+      "CamberRange": [-1.8, 0.1, 18],
+      "CamberSetting": 8
+    },
+    "[RearRight]": {
+      "SpringRange": [40000, 5000, 8],
+      "SpringSetting": 3,
+      "DamperMult": 0.55,
+      "CamberRange": [-1.8, 0.1, 18],
+      "CamberSetting": 8
+    }
+  },
+  "notes": "Rear-drive conversion of a four-wheel-drive car: 60 kg taken off the front axle, so mass 1455 and 45 percent rear. Engine left stock (695 hp). Softer springs (dampers scaled to match) and a stiffer front bar move it into the factory drift range. Tyre model shared with the stock Rocket Bunny GT86. Needs the rear-drive driveline group and the WheelDrive text changed from FOUR to REAR."
+}

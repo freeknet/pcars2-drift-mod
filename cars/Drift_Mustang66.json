@@ -1,0 +1,92 @@
+{
+  "id": "Drift_Mustang66",
+  "vehicleName": "Ford Mustang 2+2 Fastback Drift",
+  "shortName": "Mustang 66 Drift",
+  "model": "Mustang 66 Drift",
+  "donor": "Ford_Mustang_Fastback66",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_H-PATTERN_SYNCHRO_MEDIUM_MEDIUM",
+    "dl:minhz": 3000
+  },
+  "chassis": {
+    "[CONTROLS]": {
+      "SteerLockRange": [60, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 2.4,
+      "SteerRatioRange": [6, 0.5, 8],
+      "SteerRatioSetting": 6,
+      "HandbrakePressRange": [0, 0.05, 40],
+      "HandbrakePressSetting": 20,
+      "TCstandard": 0,
+      "SCstandard": 0
+    },
+    "[Suspension]": {
+      "FrontAntiSwayRange": [40000, 5000, 4],
+      "FrontAntiSwaySetting": 2,
+      "RearAntiSwayRange": [0, 4000, 4],
+      "RearAntiSwaySetting": 2,
+      "LeftCasterRange": [3, 0.5, 5],
+      "LeftCasterSetting": 2,
+      "RightCasterRange": [3, 0.5, 5],
+      "RightCasterSetting": 2
+    },
+    "[driveline]": {
+      "ClutchTorque": 1000,
+      "BaulkTorque": 1100,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0,
+      "DiffRearTorsenRange": [0, 0, 0],
+      "DiffRearTorsenSetting": 0,
+      "DiffRearViscousRange": [0, 0, 0],
+      "DiffRearViscousSetting": 0,
+      "DiffRearRatchetingRange": [0, 0, 0],
+      "DiffRearRatchetingSetting": 0
+    },
+    "[FrontLeft]": {
+      "SpringRange": [21855, 8755, 10],
+      "SpringSetting": 5,
+      "SlowBumpRange": [3500, 250, 6],
+      "SlowBumpSetting": 3,
+      "SlowReboundRange": [5500, 500, 10],
+      "SlowReboundSetting": 3
+    },
+    "[FrontRight]": {
+      "SpringRange": [21855, 8755, 10],
+      "SpringSetting": 5,
+      "SlowBumpRange": [3500, 250, 6],
+      "SlowBumpSetting": 3,
+      "SlowReboundRange": [5500, 500, 10],
+      "SlowReboundSetting": 3
+    },
+    "[RearLeft]": {
+      "SpringRange": [17500, 4378, 10],
+      "SpringSetting": 2,
+      "SlowBumpRange": [3500, 250, 6],
+      "SlowBumpSetting": 3,
+      "SlowReboundRange": [5500, 500, 10],
+      "SlowReboundSetting": 3,
+      "BrakeTorque": 2000
+    },
+    "[RearRight]": {
+      "SpringRange": [17500, 4378, 10],
+      "SpringSetting": 2,
+      "SlowBumpRange": [3500, 250, 6],
+      "SlowBumpSetting": 3,
+      "SlowReboundRange": [5500, 500, 10],
+      "SlowReboundSetting": 3,
+      "BrakeTorque": 2000
+    }
+  },
+  "gearbox": {
+    "[FINAL_DRIVE]": {
+      "bevel": [20, 23]
+    }
+  },
+  "torqueScale": 1.7,
+  "notes": "Big V8, long wheelbase, old tyres: slow, wide slides. Torque x1.7 gives about 460 hp; a 15 percent shorter final drive puts third gear at 165 km/h. Stiffer front springs, dampers and bar stop it wallowing and keep the rear calm. H-pattern gearbox kept."
+}

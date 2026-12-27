@@ -28,3 +28,7 @@
 node_modules/
 *.tmp
 *.log
+
+# Working previews; only the finished set is kept
+/kit/f40/preview/*
+!/kit/f40/preview/final-*.png

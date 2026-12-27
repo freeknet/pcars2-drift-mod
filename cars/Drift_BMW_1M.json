@@ -1,0 +1,69 @@
+{
+  "id": "Drift_BMW_1M",
+  "vehicleName": "BMW 1 Series M Drift",
+  "shortName": "BMW 1M Drift",
+  "model": "BMW 1M Drift",
+  "donor": "BMW_1M_SW",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_MODERN_SEQUENTIAL_HIGHPOWER",
+    "dl:minhz": 3000
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "inertia": [1610, 2150, 420]
+    },
+    "[CONTROLS]": {
+      "SteerLockRange": [60, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 2.4,
+      "SteerRatioRange": [6, 0.5, 8],
+      "SteerRatioSetting": 3,
+      "HandbrakePressRange": [0, 0.05, 40],
+      "HandbrakePressSetting": 15,
+      "TCstandard": 0,
+      "SCstandard": 0
+    },
+    "[driveline]": {
+      "ClutchTorque": 1300,
+      "BaulkTorque": 1430,
+      "SequentialGearbox": 1,
+      "AutoLift": 1,
+      "AutoBlip": 1,
+      "UpshiftDelay": 0.14,
+      "UpshiftClutchTime": 0,
+      "DownshiftDelay": 0.14,
+      "DownshiftClutchTime": 0.12,
+      "DownshiftBlipThrottle": 0.5,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0,
+      "DiffRearTorsenRange": [0, 0, 0],
+      "DiffRearTorsenSetting": 0,
+      "DiffRearViscousRange": [0, 0, 0],
+      "DiffRearViscousSetting": 0,
+      "DiffRearRatchetingRange": [0, 0, 0],
+      "DiffRearRatchetingSetting": 0
+    },
+    "[RearLeft]": {
+      "CamberRange": [-2, 0.1, 16],
+      "CamberSetting": 10,
+      "BrakeTorque": 3700
+    },
+    "[RearRight]": {
+      "CamberRange": [-2, 0.1, 16],
+      "CamberSetting": 10,
+      "BrakeTorque": 3700
+    }
+  },
+  "gearbox": {
+    "[FINAL_DRIVE]": {
+      "bevel": [5, 6]
+    }
+  },
+  "torqueScale": 1.4,
+  "notes": "Heavy, stable, turbo torque. Torque x1.4 and a 6:5 shorter final drive bring third gear to the push of the Mustang RTR FD at 150 km/h. Yaw inertia 2150 makes the short car rotate more slowly. The stock car has no handbrake pressure at all, so it gets the Radbul value with the Radbul rear brake torque. Traction and stability control are not standard any more."
+}

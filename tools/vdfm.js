@@ -1,0 +1,121 @@
+// Codec for .vdfm (which physics files a car uses) and helpers for the container it shares with
+// .mrdf .csdbin .cdp .cdv .cgp .vdp and most .bin files ("HRDF").
+//   node tools/vdfm.js <file.vdfm>          print it
+//   node tools/vdfm.js --test <folder>      rebuild every .vdfm below a folder and compare the bytes
+//
+// Container: 51 02 01, section count, header padding, 2 version bytes, log2 of the alignment (4 = 16 bytes),
+//   u64 hash of the file's own path, then per section { u32 size, u8 type, u8 padding, u16 0 }, then the sections.
+//   0x01 data, 0x10 offsets of pointers inside data, 0x30 text block, 0x31 offsets of text pointers, 0x50 type ids.
+// .vdfm: data is always 0x1A0 bytes. A part field that is missing from the 0x31 list means "not used".
+'use strict';
+const fs = require('fs'), path = require('path');
+
+// ---- path hash: Jenkins lookup8 over the lower-case backslash path. Archives and HRDF headers both use it. ----
+const M = (1n << 64n) - 1n;
+function mix(a, b, c) {
+  a = (a - b - c) & M; a ^= c >> 43n; b = (b - c - a) & M; b ^= (a << 9n) & M; c = (c - a - b) & M; c ^= b >> 8n;
+  a = (a - b - c) & M; a ^= c >> 38n; b = (b - c - a) & M; b ^= (a << 23n) & M; c = (c - a - b) & M; c ^= b >> 5n;
+  a = (a - b - c) & M; a ^= c >> 35n; b = (b - c - a) & M; b ^= (a << 49n) & M; c = (c - a - b) & M; c ^= b >> 11n;
+  a = (a - b - c) & M; a ^= c >> 12n; b = (b - c - a) & M; b ^= (a << 18n) & M; c = (c - a - b) & M; c ^= b >> 22n;
+  return [a, b, c];
+}
+function pathHash(name) {
+  const k = Buffer.from(name.toLowerCase().replace(/\//g, '\\'), 'latin1');
+  let a = 0n, b = 0n, c = 0x9E3779B97F4A7C13n, i = 0, left = k.length;
+  for (; left >= 24; i += 24, left -= 24) [a, b, c] = mix((a + k.readBigUInt64BE(i)) & M, (b + k.readBigUInt64BE(i + 8)) & M, (c + k.readBigUInt64BE(i + 16)) & M);
+  c = (c + BigInt(k.length)) & M;
+  for (let j = 0; j < left; j++) {
+    const v = BigInt(k[i + j]);
+    if (j < 8) a = (a + (v << BigInt(8 * j))) & M; else if (j < 16) b = (b + (v << BigInt(8 * (j - 8)))) & M; else c = (c + (v << BigInt(8 * (j - 15)))) & M;
+  }
+  return mix(a, b, c)[2];
+}
+
+// ---- container ----
+const isHrdf = b => b.length > 0x18 && b[0] === 0x51 && b[1] === 2 && b[2] === 1;
+const padTo = (n, a) => (a - n % a) % a;
+
+function parseHrdf(buf) {
+  if (!isHrdf(buf)) throw new Error('not an HRDF file');
+  const count = buf[3], sections = [];
+  let p = 0x10 + 8 * count + buf[4];
+  for (let i = 0; i < count; i++) {
+    const o = 0x10 + 8 * i, size = buf.readUInt32LE(o), pad = buf[o + 5];
+    if (p + size + pad > buf.length) throw new Error('section ' + i + ' runs past the end');
+    sections.push({ type: buf[o + 4], data: Buffer.from(buf.subarray(p, p + size)) });
+    p += size + pad;
+  }
+  if (p !== buf.length) throw new Error('trailing bytes');
+  return { version: buf.readUInt16LE(5), align: 1 << buf[7], id: buf.readBigUInt64LE(8), sections };
+}
+
+function buildHrdf({ version, align, id, sections }) {
+  const table = 0x10 + 8 * sections.length, head = Buffer.alloc(table + padTo(table, align));
+  head.set([0x51, 2, 1, sections.length, head.length - table]);
+  head.writeUInt16LE(version, 5); head[7] = Math.log2(align); head.writeBigUInt64LE(id, 8);
+  const out = [head];
+  sections.forEach((s, i) => {
+    const pad = padTo(s.data.length, align), o = 0x10 + 8 * i;
+    head.writeUInt32LE(s.data.length, o); head[o + 4] = s.type; head[o + 5] = pad;
+    out.push(s.data, Buffer.alloc(pad));
+  });
+  return Buffer.concat(out);
+}
+
+const list64 = b => Array.from({ length: b.length / 8 }, (_, i) => Number(b.readBigUInt64LE(8 * i)));
+const from64 = a => { const b = Buffer.alloc(8 * a.length); a.forEach((v, i) => b.writeBigUInt64LE(BigInt(v), 8 * i)); return b; };
+const textAt = (b, o) => { const e = b.indexOf(0, o); if (o < 0 || e < 0) throw new Error('bad text offset ' + o); return b.toString('latin1', o, e); };
+
+// The header holds the hash of the file's own path, so a renamed copy needs a new one.
+function restamp(buf, oldPath, newPath) {
+  if (!isHrdf(buf)) throw new Error('not an HRDF file: ' + oldPath);
+  if (buf.readBigUInt64LE(8) !== pathHash(oldPath)) throw new Error('the stored path hash does not fit ' + oldPath);
+  const b = Buffer.from(buf); b.writeBigUInt64LE(pathHash(newPath), 8); return b;
+}
+
+// ---- .vdfm ----
+// Field offsets in the data section, in the order the texts are stored.
+const PARTS = { chassis: 0x08, engine: 0x18, turbo: 0x20, gearbox: 0x30, suspension: 0x38, collision: 0x40, tyre: 0x48, hybrid: 0xB8 };
+const DATA_SIZE = 0x1A0;
+
+function parse(buf) {
+  const h = parseHrdf(buf), types = h.sections.map(s => s.type).join();
+  if (types !== '1,48,49,80' || h.sections[0].data.length !== DATA_SIZE) throw new Error('not a .vdfm (sections ' + types + ')');
+  const data = h.sections[0].data, texts = h.sections[1].data, parts = {};
+  for (const o of list64(h.sections[2].data)) {
+    const part = Object.keys(PARTS).find(k => PARTS[k] === o);
+    if (!part) throw new Error('unknown text field 0x' + o.toString(16));
+    parts[part] = textAt(texts, Number(data.readBigUInt64LE(o)));
+  }
+  return { version: h.version, align: h.align, id: h.id, data, parts, tail: h.sections[3].data };
+}
+
+// The text block, pointers and pointer list are made again from `parts`; equal texts are stored once.
+function build(doc) {
+  const data = Buffer.from(doc.data), seen = new Map(), used = [];
+  let size = 0; const texts = [];
+  for (const [part, o] of Object.entries(PARTS)) {
+    const t = doc.parts[part];
+    if (t === undefined) { data.writeBigUInt64LE(0n, o); continue; }
+    if (!seen.has(t)) { seen.set(t, size); texts.push(Buffer.from(t + '\0', 'latin1')); size += t.length + 1; }
+    data.writeBigUInt64LE(BigInt(seen.get(t)), o); used.push(o);
+  }
+  return buildHrdf({ ...doc, sections: [{ type: 1, data }, { type: 0x30, data: Buffer.concat(texts) }, { type: 0x31, data: from64(used) }, { type: 0x50, data: doc.tail }] });
+}
+
+module.exports = { PARTS, pathHash, isHrdf, parseHrdf, buildHrdf, restamp, parse, build };
+
+if (require.main === module) {
+  const [a, b] = process.argv.slice(2);
+  if (a === '--test' && b) {
+    let ok = 0; const bad = [];
+    for (const f of fs.readdirSync(b, { recursive: true }).filter(f => /\.vdfm$/i.test(f)).sort()) {
+      try { const d = fs.readFileSync(path.join(b, f)); if (!build(parse(d)).equals(d)) throw new Error('bytes differ'); ok++; } catch (e) { bad.push(f + ': ' + e.message); }
+    }
+    console.log(`${ok} of ${ok + bad.length} .vdfm files rebuild byte-identical`); bad.forEach(x => console.log('  ' + x));
+    process.exitCode = bad.length || !ok ? 1 : 0;
+  } else if (a) {
+    const d = parse(fs.readFileSync(a)); console.log('path hash ' + d.id.toString(16).padStart(16, '0'));
+    for (const k in PARTS) console.log(k.padEnd(11) + (d.parts[k] ?? '(not used)'));
+  } else console.log('usage: vdfm.js <file.vdfm> | --test <folder>');
+}

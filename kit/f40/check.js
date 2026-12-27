@@ -1,0 +1,75 @@
+// Do the parts fit? Run by build-kit.js, or alone: node kit/f40/check.js
+//   gaps()   closest distance from every body part to the real tyre and rim shape, over the whole steering and suspension travel
+//   joints() places where parts of two different modules cut into each other (most are wanted: one panel runs into the next)
+'use strict';
+const path = require('path'), stance = require('./stance.json'), wheels = require('./parts/wheels.js');
+const MODULES = ['front', 'skirts', 'flares', 'rear', 'roof'], RAD = Math.PI / 180;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const triangle = (p, t) => [0, 1, 2].map(k => { const i = 3 * p.indices[t + k]; return [p.positions[i], p.positions[i + 1], p.positions[i + 2]]; });
+const load = detail => MODULES.flatMap(module => require(`./parts/${module}.js`).build({ stance, detail }).map(p => ({ ...p, module })));
+
+// ---- wheel clearance ----
+// Outline of tyre plus rim as planes in (distance from the wheel middle, radius): the hull of the real mesh.
+function outline(corner) {
+  const pts = [[0, 0]]; for (const p of wheels.build({ stance }).filter(p => p.parent === 'wheel_' + corner)) for (let i = 0; i < p.positions.length; i += 3) pts.push([Math.abs(p.positions[i]), Math.hypot(p.positions[i + 1], p.positions[i + 2])]);
+  pts[0][1] = Math.max(...pts.map(p => p[1])); pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const h = [], planes = [[1, 0, pts.at(-1)[0]]];
+  for (const p of pts) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) >= 0) h.pop(); h.push(p); }
+  for (let i = 1; i < h.length; i++) { const dx = h[i][0] - h[i - 1][0], dy = h[i][1] - h[i - 1][1], l = Math.hypot(dx, dy); if (l > 1e-6 && dx >= 0) planes.push([-dy / l, dx / l, (dx * h[i][1] - dy * h[i][0]) / l]); }
+  return planes;
+}
+const spin = (v, k, t) => { const c = Math.cos(t), s = Math.sin(t), d = dot(v, k) * (1 - c), x = cross(k, v); return v.map((q, i) => q * c + x[i] * s + k[i] * d); };
+// Two ways to steer. 'centre': about an upright line through the wheel middle. 'kingpin': about the stock ball joints, which stay where
+// they are when the wheel moves out to 0.86 (upper x 0.66, lower x 0.712, 7 degrees of caster), so the tyre also swings fore and aft.
+const KINGPIN = (() => { const k = [-0.052, 0.265, 0], l = Math.hypot(...k); return { at: [0.686, 0.3425, -1.2355], axis: spin(k.map(v => v / l), [1, 0, 0], 7 * RAD) }; })();
+function poses(front, model) {
+  const w = front ? stance.front : stance.rear, c = [w.centreX, w.y, w.z], lock = front ? stance.maxSteerDeg : 0, out = [];
+  for (let deg = -lock; deg <= lock; deg += 2) {
+    const king = model === 'kingpin', axle = spin([1, 0, 0], king ? KINGPIN.axis : [0, 1, 0], -deg * RAD), at = king ? spin(sub(c, KINGPIN.at), KINGPIN.axis, -deg * RAD).map((v, i) => v + KINGPIN.at[i]) : c;
+    for (const travel of [-stance.droop, -0.03, 0, 0.025, stance.bump]) out.push({ deg, travel, axle, at: [at[0], at[1] + travel, at[2]] });
+  }
+  return out;
+}
+function samples(parts, step, keep) { // points no more than `step` apart on every triangle
+  const out = [];
+  parts.forEach((p, id) => { for (let t = 0; t < p.indices.length; t += 3) {
+    const [a, b, c] = triangle(p, t), u = sub(b, a), v = sub(c, a), n = Math.max(1, Math.ceil(Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(...sub(b, c))) / step));
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const q = a.map((x, k) => x + u[k] * i / n + v[k] * j / n); if (keep(q)) out.push(...q, id); }
+  } });
+  return out;
+}
+function gaps(detail = 'near') { // left side only, the kit is mirrored
+  const parts = load(detail), rows = [];
+  for (const [axle, model] of [['front', 'centre'], ['front', 'kingpin'], ['rear', 'centre']]) {
+    const front = axle === 'front', w = stance[axle], planes = outline(front ? 'LF' : 'LR'), best = new Map(), pts = samples(parts, 0.008, q => q[0] > 0.4 && Math.abs(q[2] - w.z) < 0.62 && q[1] < 0.9);
+    for (const { deg, travel, axle: k, at } of poses(front, model)) for (let i = 0; i < pts.length; i += 4) {
+      const x = pts[i] - at[0], y = pts[i + 1] - at[1], z = pts[i + 2] - at[2], s = x * k[0] + y * k[1] + z * k[2], a = Math.abs(s); if (a > 0.3) continue;
+      const r = Math.sqrt(Math.max(0, x * x + y * y + z * z - s * s)); if (r > 0.45) continue;
+      let g = -9; for (const p of planes) g = Math.max(g, p[0] * a + p[1] * r - p[2]);
+      const old = best.get(pts[i + 3]); if (!old || g < old.gap) best.set(pts[i + 3], { gap: g, deg, travel, at: pts.slice(i, i + 3).map(v => +v.toFixed(3)) });
+    }
+    for (const [id, b] of best) if (b.gap < 0.05) rows.push({ detail, axle, model, part: parts[id].name, ...b });
+  }
+  return rows.sort((a, b) => a.gap - b.gap);
+}
+
+// ---- parts cutting into each other ----
+function pierce(p, q, [a, b, c]) { // where the segment p-q goes through the triangle
+  const d = sub(q, p), e = sub(b, a), f = sub(c, a), h = cross(d, f), det = dot(e, h); if (Math.abs(det) < 1e-14) return null;
+  const s = sub(p, a), u = dot(s, h) / det, k = cross(s, e), v = dot(d, k) / det, t = dot(f, k) / det; return u < 0 || v < 0 || u + v > 1 || t < 0 || t > 1 ? null : p.map((x, i) => x + d[i] * t);
+}
+function joints(detail = 'near') { // left half only
+  const all = [], cells = new Map(), done = new Set(), found = new Map(), S = 0.04;
+  for (const p of load(detail)) for (let t = 0; t < p.indices.length; t += 3) { const T = triangle(p, t), lo = [0, 1, 2].map(k => Math.min(T[0][k], T[1][k], T[2][k])), hi = [0, 1, 2].map(k => Math.max(T[0][k], T[1][k], T[2][k])); if (hi[0] >= -0.01) all.push({ p, T, lo, hi }); }
+  all.forEach((t, i) => { const [a, b] = [t.lo, t.hi].map(v => v.map(x => Math.floor(x / S))); for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) { const k = `${x},${y},${z}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i); } });
+  for (const cell of cells.values()) for (const i of cell) for (const j of cell) {
+    const A = all[i], B = all[j]; if (j <= i || A.p.module === B.p.module || [0, 1, 2].some(k => A.lo[k] > B.hi[k] || B.lo[k] > A.hi[k]) || done.has(i * 1e6 + j)) continue; done.add(i * 1e6 + j);
+    const pts = [0, 1, 2].flatMap(e => [pierce(A.T[e], A.T[(e + 1) % 3], B.T), pierce(B.T[e], B.T[(e + 1) % 3], A.T)]).filter(Boolean); if (!pts.length) continue;
+    const key = [A.p.name, B.p.name].sort().join(' + '), r = found.get(key) || { parts: key, cuts: 0, lo: [9, 9, 9], hi: [-9, -9, -9] }; found.set(key, r); r.cuts++; for (const q of pts) q.forEach((v, k) => { r.lo[k] = Math.min(r.lo[k], v); r.hi[k] = Math.max(r.hi[k], v); });
+  }
+  return [...found.values()].sort((a, b) => b.cuts - a.cuts);
+}
+module.exports = { gaps, joints };
+if (require.main === module) for (const detail of ['near', 'far']) {
+  for (const g of gaps(detail)) console.log(detail.padEnd(5), g.axle.padEnd(6), g.model.padEnd(8), g.part.padEnd(20), (g.gap * 1000).toFixed(1).padStart(6), 'mm  steer', g.deg, 'travel', g.travel, 'at', g.at.join(' '));
+  for (const j of joints(detail)) console.log(detail.padEnd(5), 'joint ', j.parts.padEnd(44), String(j.cuts).padStart(4), j.lo.map(v => v.toFixed(3)).join(' '), '..', j.hi.map(v => v.toFixed(3)).join(' '));
+}

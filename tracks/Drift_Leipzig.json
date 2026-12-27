@@ -1,0 +1,38 @@
+{
+  "name": "Drift_Leipzig",
+  "title": "Drift Leipzig: paddock, skid pad and hill",
+  "stock": "Dynamik_Strecke",
+  "cone": "dyn_cone_e1_clean_loda",
+  "trd": { "TrackName": "Drift_Leipzig", "ShortTrackName": "Drift_Leipzig", "Track_Variation": "Sprint", "Track Description": "Drift course, paddock, skid pad and hill", "XLASTID": "215" },
+  "timeAttackStart": 170,
+  "remove": [
+    { "model": "pillow" },
+    { "model": "cone", "box": [180, -152, 260, -50] }
+  ],
+  "line": [
+    [153, 318], [152.3, 296], [151.2, 270], [151, 240], [154.5, 212], [165, 192], [180, 178], [194, 164], [201.5, 147], [202.2, 128], [197.5, 110], [194.8, 94], [198.5, 78],
+    { "wps": [33, 47], "step": 4, "mid": 0.5 },
+    [203.5, -48], [192, -63], [181, -79], [174.5, -97], [173.5, -114], [178, -132], [188.5, -147], [202, -156.5], [218, -160.5], [235, -159], [250, -151], [261, -138.5], [267, -123], [267.8, -106], [264.5, -88],
+    { "wps": [102, 356], "step": 3, "mid": 0.6 }
+  ],
+  "groups": [
+    { "id": "START", "kind": "gate", "gate": [152.3, 300], "inset": 0.8, "note": "Run-up through the paddock." },
+    { "id": "IC1", "kind": "clip", "side": "left", "near": [157, 206], "gap": 2.6, "note": "Turn in left across the open paddock." },
+    { "id": "OZ1", "kind": "zone", "side": "left", "from": [194, 164], "to": [201, 118], "inset": 1.2, "step": 6, "note": "Long right-hander, tail out to the edge." },
+    { "id": "IC2", "kind": "clip", "side": "right", "near": [195.2, 98], "gap": 3, "note": "Tighten on to the link road." },
+    { "id": "LINK", "kind": "gate", "gate": { "wp": 38 }, "inset": 0.7, "note": "Change of direction for the skid pad." },
+    { "id": "OZ2", "kind": "zone", "side": "right", "from": [173.5, -114], "to": [250, -151], "gap": 5, "step": 7, "note": "Half a lap of the pad on a 47 m radius, held wide." },
+    { "id": "IC3", "kind": "clip", "side": "left", "near": [174.5, -100], "gap": 3, "note": "First inner point of the pad." },
+    { "id": "IC4", "kind": "clip", "side": "left", "near": [218, -160.5], "gap": 3, "note": "Second, at the far end." },
+    { "id": "IC5", "kind": "clip", "side": "left", "near": [267.5, -114], "gap": 3, "note": "Third, before the straight back." },
+    { "id": "POST1", "kind": "marker", "points": [[207, -108], [206.2, -109.4], [207.8, -109.4]], "note": "Donut post." },
+    { "id": "POST2", "kind": "marker", "points": [[235, -108], [234.2, -109.4], [235.8, -109.4]], "note": "Second post, 28 m away, for figures of eight." },
+    { "id": "IC6", "kind": "clip", "side": "left", "near": { "wp": 215 }, "inset": 0.7, "note": "Left loop, 29 m radius." },
+    { "id": "OZ3", "kind": "zone", "side": "left", "from": { "wp": 240 }, "to": { "wp": 246 }, "inset": 0.8, "step": 5, "note": "Entry of the tight right." },
+    { "id": "IC7", "kind": "clip", "side": "right", "near": { "wp": 249 }, "inset": 0.7, "note": "Tight right, 19 m radius." },
+    { "id": "IC8", "kind": "clip", "side": "left", "near": { "wp": 291 }, "inset": 0.7, "note": "Top of the hill, 10 m above the pad." },
+    { "id": "IC9", "kind": "clip", "side": "right", "near": { "wp": 300 }, "inset": 0.7, "note": "Down the other side." },
+    { "id": "OZ4", "kind": "zone", "side": "right", "from": { "wp": 318 }, "to": { "wp": 336 }, "inset": 0.8, "step": 7, "note": "Last long left, hold it to the end." },
+    { "id": "FINISH", "kind": "gate", "gate": { "wp": 352 }, "inset": 0.7, "note": "End of the run, about 270 m back to the start." }
+  ]
+}

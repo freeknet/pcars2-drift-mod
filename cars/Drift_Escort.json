@@ -1,0 +1,53 @@
+{
+  "id": "Drift_Escort",
+  "vehicleName": "Ford Escort Mk1 Drift",
+  "shortName": "Escort Drift",
+  "model": "Escort Drift",
+  "donor": "Ford_Escort_Mk1",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_H-PATTERN_SYNCHRO_LOW_LOW",
+    "dl:minhz": 3000
+  },
+  "chassis": {
+    "[CONTROLS]": {
+      "SteerLockRange": [60, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 2.4,
+      "SteerRatioRange": [6, 0.5, 8],
+      "SteerRatioSetting": 5,
+      "HandbrakePressRange": [0, 0.05, 40],
+      "HandbrakePressSetting": 20,
+      "TCstandard": 0,
+      "SCstandard": 0
+    },
+    "[Suspension]": {
+      "FrontAntiSwayRange": [27000, 3500, 6],
+      "FrontAntiSwaySetting": 1
+    },
+    "[driveline]": {
+      "ClutchTorque": 550,
+      "BaulkTorque": 605,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0,
+      "DiffRearTorsenRange": [0, 0, 0],
+      "DiffRearTorsenSetting": 0,
+      "DiffRearViscousRange": [0, 0, 0],
+      "DiffRearViscousSetting": 0,
+      "DiffRearRatchetingRange": [0, 0, 0],
+      "DiffRearRatchetingSetting": 0
+    },
+    "[RearLeft]": {
+      "BrakeTorque": 1500
+    },
+    "[RearRight]": {
+      "BrakeTorque": 1500
+    }
+  },
+  "torqueScale": 2.4,
+  "notes": "Light old car on narrow period tyres: slides at low speed with little power. Torque x2.4 gives about 290 hp, the third-gear push per tyre grip of the Mustang RTR FD. H-pattern gearbox kept. Rear brake torque 1500 so the handbrake can lock the rear wheels. Slightly stiffer front bar for a calmer rear."
+}

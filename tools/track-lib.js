@@ -73,9 +73,97 @@ function parseAiw(text) {
 }
 
 // .env.xml: one <data class="EnvironmentObject"> per prop; row-major matrix, translation in the last row.
+const PROP = /[ \t]*<data class="EnvironmentObject" id="(0x[0-9A-F]+)">\s*<prop name="Name" data="([^"]*)" \/>\s*<prop name="World Matrix" data="([^"]*)" \/>\s*<\/data>\r?\n/g;
 function parseEnv(text) {
-  return [...text.matchAll(/<data class="EnvironmentObject" id="(0x[0-9A-F]+)">\s*<prop name="Name" data="([^"]*)" \/>\s*<prop name="World Matrix" data="([^"]*)" \/>/g)]
-    .map(([, id, name, m]) => ({ id, name, model: name.replace(/ \d+$/, ''), m: m.split(';').map(Number) }));
+  return [...text.matchAll(PROP)].map(([raw, id, name, m]) => ({ raw, id, name, model: name.replace(/ \d+$/, ''), m: m.split(';').map(Number) }));
 }
 
-module.exports = { parseCsm, parseAiw, parseEnv, ground, SURFACES, PAVED, WALLS };
+// Replace the prop list. Kept props are written back exactly as they were; new ones get a fresh id and number.
+function writeEnv(text, props) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n', count = {}, used = new Set(props.map(p => p.id));
+  for (const p of props) if (p.raw) count[p.model] = Math.max(count[p.model] || 0, +p.name.match(/ (\d+)$/)[1]);
+  let id = 0x10000000;
+  const body = props.map(p => {
+    if (p.raw) return p.raw;
+    do id += 0xD0; while (used.has('0x' + id.toString(16).toUpperCase()));
+    count[p.model] = (count[p.model] || 0) + 1;
+    const pad = ' '.repeat(16), num = v => String(+v.toPrecision(6));
+    return [`${pad}<data class="EnvironmentObject" id="0x${id.toString(16).toUpperCase()}">`,
+      `${pad}    <prop name="Name" data="${p.model} ${count[p.model]}" />`,
+      `${pad}    <prop name="World Matrix" data="${p.m.map(num).join(';')}" />`, pad + '</data>', ''].join(eol);
+  }).join('');
+  const all = [...text.matchAll(PROP)], from = all[0].index, last = all.at(-1);
+  return (text.slice(0, from) + body + text.slice(last.index + last[0].length))
+    .replace(/(name="Environment Physics Object Array" elements=")\d+/, '$1' + props.length);
+}
+
+// TRACKSHAREGROUP.GRP: which archive pulls in which parent archive.
+function parseGroups(b) {
+  if (b.toString('latin1', 0, 4) !== 'BGRP') throw new Error('not a share group file');
+  const n = b.readUInt32LE(8), m = b.readUInt32LE(12), names = [], pairs = [];
+  let o = 16 + n;
+  for (let i = 0; i < n; i++) { const e = b.indexOf(0, o); names.push(b.toString('latin1', o, e)); o = e + 1; }
+  for (let i = 0; i < m; i++, o += 8) pairs.push([b.readUInt32LE(o), b.readUInt32LE(o + 4)]);
+  if (o !== b.length) throw new Error('share group file has ' + (b.length - o) + ' bytes left over');
+  return { version: b.readUInt32LE(4), names, pairs };
+}
+function buildGroups({ version, names, pairs }) {
+  const h = Buffer.alloc(16), p = Buffer.alloc(pairs.length * 8);
+  h.write('BGRP', 'latin1'); h.writeUInt32LE(version, 4); h.writeUInt32LE(names.length, 8); h.writeUInt32LE(pairs.length, 12);
+  pairs.forEach(([k, v], i) => { p.writeUInt32LE(k, i * 8); p.writeUInt32LE(v, i * 8 + 4); });
+  return Buffer.concat([h, Buffer.from(names.map(n => n.length)), Buffer.from(names.map(n => n + '\0').join(''), 'latin1'), p]);
+}
+
+// Point on the AI line at a (fractional) waypoint. The game's x/z axes seen from above, z up the page, are not
+// mirrored, so "right" is (dz, -dx) of the direction of travel.
+function onLine(line, i) {
+  const n = line.length, k = Math.floor(i), f = i - k, at = j => line[((j % n) + n) % n].pos;
+  const a = at(k), b = at(k + 1), p = at(k - 1), q = at(k + 2);
+  const dx = (b[0] - p[0]) * (1 - f) + (q[0] - a[0]) * f, dz = (b[2] - p[2]) * (1 - f) + (q[2] - a[2]) * f, l = Math.hypot(dx, dz);
+  return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, z: a[2] + (b[2] - a[2]) * f, t: [dx / l, dz / l], right: [dz / l, -dx / l] };
+}
+
+// Smooth curve through control points, one point about every `step` metres.
+function curve(P, step = 1) {
+  const out = [];
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]];
+    const n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
+    for (let k = 0; k < n; k++) { const t = k / n; out.push([0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))); }
+  }
+  out.push(P.at(-1));
+  return out;
+}
+
+// Points along a polyline, evenly spaced, ends included.
+function spaced(P, step) {
+  const len = [0]; for (let i = 1; i < P.length; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const n = Math.max(1, Math.round(len.at(-1) / step)), out = [];
+  for (let k = 0, i = 1; k <= n; k++) {
+    const s = len.at(-1) * k / n; while (i < P.length - 1 && len[i] < s) i++;
+    const f = (s - len[i - 1]) / (len[i] - len[i - 1] || 1); out.push([0, 1].map(j => P[i - 1][j] + (P[i][j] - P[i - 1][j]) * f));
+  }
+  return out;
+}
+
+// Solid barriers near a height, as plan-view segments. blocked(a, b, y) tells whether one stands between two points.
+function barriers(meshes, cell = 10) {
+  const grid = new Map(), S = [];
+  for (const m of meshes) if (WALLS.has(m.surface)) for (let i = 0; i < m.tris.length; i += 3) {
+    const v = [0, 1, 2].map(k => { const o = m.tris[i + k] * 3; return [m.verts[o], m.verts[o + 1], m.verts[o + 2]]; });
+    const y = v.map(p => p[1]), lo = Math.min(...y), hi = Math.max(...y);
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      if (Math.hypot(v[a][0] - v[b][0], v[a][2] - v[b][2]) < 0.01) continue;
+      const id = S.push([v[a][0], v[a][2], v[b][0], v[b][2], lo, hi]) - 1;
+      const n = Math.ceil(Math.hypot(v[a][0] - v[b][0], v[a][2] - v[b][2]) / (cell / 2));
+      for (let k = 0; k <= n; k++) { const key = Math.floor((v[a][0] + (v[b][0] - v[a][0]) * k / n) / cell) + ',' + Math.floor((v[a][2] + (v[b][2] - v[a][2]) * k / n) / cell); if (!grid.has(key)) grid.set(key, new Set()); grid.get(key).add(id); }
+    }
+  }
+  const near = (x, z, r, y) => { const s = new Set(), q = Math.ceil(r / cell); for (let i = -q; i <= q; i++) for (let j = -q; j <= q; j++) for (const id of grid.get((Math.floor(x / cell) + i) + ',' + (Math.floor(z / cell) + j)) || []) if (S[id][5] > y + 0.25 && S[id][4] < y + 1.5) s.add(id); return [...s].map(id => S[id]); };
+  const distance = (x, z, y, max = 20) => near(x, z, max, y).reduce((best, [a, b, c, d]) => { const u = c - a, w = d - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * w) / (u * u + w * w))); return Math.min(best, Math.hypot(x - a - u * t, z - b - w * t)); }, max);
+  const side = (ax, az, bx, bz, px, pz) => Math.sign((bx - ax) * (pz - az) - (bz - az) * (px - ax));
+  const blocked = (p, q, y) => near((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.hypot(p[0] - q[0], p[1] - q[1]) / 2 + 1, y).some(([a, b, c, d]) => side(p[0], p[1], q[0], q[1], a, b) !== side(p[0], p[1], q[0], q[1], c, d) && side(a, b, c, d, p[0], p[1]) !== side(a, b, c, d, q[0], q[1]));
+  return { blocked, distance, segments: S };
+}
+
+module.exports = { parseCsm, parseAiw, parseEnv, writeEnv, parseGroups, buildGroups, ground, barriers, onLine, curve, spaced, SURFACES, PAVED, WALLS };

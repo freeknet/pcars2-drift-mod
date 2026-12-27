@@ -1,0 +1,25 @@
+{
+  "name": "Drift_Long_Beach",
+  "title": "Drift Long Beach: turns 9, 10 and 11",
+  "stock": "Long_Beach",
+  "cone": "cone_large_lb01_loda",
+  "trd": { "TrackName": "Drift_Long_Beach", "ShortTrackName": "Drift_Long_Beach", "Track_Variation": "Sprint", "Track Description": "Drift course, turns 9 to 11", "XLASTID": "214" },
+  "timeAttackStart": 880,
+  "line": [
+    { "wps": [398, 434], "step": 6, "mid": 0 },
+    [482, 206], [502, 204.4], [520, 202], [535, 198.3], [547, 191.4], [554.5, 181], [557.8, 167], [557.2, 150], [554.5, 131], [552.2, 112], [551, 95], [552, 79], [556.5, 64.5],
+    [565, 52], [577, 41.8], [591, 33.5], [606, 28.6], [622, 29.5], [638.8, 35], [653.1, 43.6], [664.7, 50.9], [675, 54.6], [682.7, 52.3], [686.2, 45.6], [684, 37.6], [677.6, 29.9], [666.2, 18.6], [651, 6], [633, -10.5], [612, -26.5], [595, -38.5]
+  ],
+  "groups": [
+    { "id": "START", "kind": "gate", "model": "cone_lg_green_loda", "gate": [330, 218], "inset": 1.2, "note": "Run-up of about 150 m to the flick." },
+    { "id": "FLICK", "kind": "gate", "gate": [478, 207], "inset": 1, "note": "Initiate here: weight to the left, then in to turn 9." },
+    { "id": "OZ1", "kind": "zone", "side": "left", "from": [506, 205.8], "to": [541, 196.5], "inset": 1.3, "step": 6, "note": "Tail of the car sweeps along this row." },
+    { "id": "IC1", "kind": "clip", "side": "right", "near": [549.5, 189], "gap": 3.2, "note": "Turn 9, right-hander, nose close to the cones." },
+    { "id": "OZ2", "kind": "zone", "side": "left", "from": [556, 176], "to": [557.2, 148], "inset": 1.3, "step": 6, "note": "Run wide on exit, then change direction." },
+    { "id": "IC2", "kind": "clip", "side": "left", "near": [558, 61.5], "gap": 3, "note": "Turn 10, left-hander." },
+    { "id": "OZ3", "kind": "zone", "side": "right", "from": [572, 45.5], "to": [606, 28.6], "gap": 4.2, "step": 6, "note": "Fill the wide outside of turn 10." },
+    { "id": "OZ4", "kind": "zone", "side": "left", "from": [662, 51.6], "to": [684, 52], "gap": 4, "step": 5, "note": "Slow down sideways into the hairpin." },
+    { "id": "IC3", "kind": "clip", "side": "right", "near": [684.5, 51], "gap": 5, "note": "Turn 11, right-hand hairpin round the barrier end." },
+    { "id": "FINISH", "kind": "gate", "model": "cone_lg_red_loda", "gate": [652, 4.5], "inset": 1.2, "note": "End of the run. Follow the circuit back round." }
+  ]
+}

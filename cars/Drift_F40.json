@@ -1,0 +1,133 @@
+{
+  "id": "Drift_F40",
+  "vehicleName": "Ferrari F40 Widebody Drift",
+  "shortName": "F40 Drift",
+  "model": "F40 Drift",
+  "donor": "Ferrari_F40_LM",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_MODERN_SEQUENTIAL_HIGHPOWER",
+    "dl:minhz": 3000
+  },
+  "physicsFrom": {
+    "tyre": "Mazda_MX5_Radbul"
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "inertia": [1250, 1750, 400],
+      "CGRearRange": [0.54, 0.01, 4],
+      "CGRearSetting": 2,
+      "FuelSetting": 40,
+      "YawDampening": 0.03
+    },
+    "[CONTROLS]": {
+      "SteerRatioRange": [6, 0.5, 16],
+      "SteerRatioSetting": 4,
+      "SteerLockRange": [57, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 2.5,
+      "RearBrakeRange": [0, 0.008, 100],
+      "RearBrakeSetting": 42,
+      "HandbrakePressRange": [0.7, 0.05, 6],
+      "HandbrakePressSetting": 0
+    },
+    "[Suspension]": {
+      "RearAntiSwayRange": [0, 4000, 10],
+      "RearAntiSwaySetting": 5,
+      "RearToeInRange": [-1.8, 0.1, 40],
+      "RearToeInSetting": 20,
+      "LeftCasterRange": [6.5, 0.5, 2],
+      "LeftCasterSetting": 1,
+      "RightCasterRange": [6.5, 0.5, 2],
+      "RightCasterSetting": 1
+    },
+    "[driveline]": {
+      "SequentialGearbox": 1,
+      "AutoLift": 1,
+      "AutoBlip": 1,
+      "UpshiftDelay": 0.14,
+      "UpshiftClutchTime": 0,
+      "DownshiftDelay": 0.14,
+      "DownshiftClutchTime": 0.12,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0
+    },
+    "[FrontLeft]": {
+      "PressureRange": [120, 1, 200],
+      "PressureSetting": 41,
+      "SpringRange": [40000, 10000, 18],
+      "SpringSetting": 9
+    },
+    "[FrontRight]": {
+      "PressureRange": [120, 1, 200],
+      "PressureSetting": 41,
+      "SpringRange": [40000, 10000, 18],
+      "SpringSetting": 9
+    },
+    "[RearLeft]": {
+      "CamberRange": [-2.1, 0.1, 30],
+      "CamberSetting": 11,
+      "PressureRange": [130, 1, 200],
+      "PressureSetting": 30,
+      "SpringRange": [30000, 5000, 12],
+      "SpringSetting": 6,
+      "SlowBumpRange": [1500, 750, 12],
+      "SlowBumpSetting": 4,
+      "SlowReboundRange": [2100, 700, 12],
+      "SlowReboundSetting": 7
+    },
+    "[RearRight]": {
+      "CamberRange": [-2.1, 0.1, 30],
+      "CamberSetting": 11,
+      "PressureRange": [130, 1, 200],
+      "PressureSetting": 30,
+      "SpringRange": [30000, 5000, 12],
+      "SpringSetting": 6,
+      "SlowBumpRange": [1500, 750, 12],
+      "SlowBumpSetting": 4,
+      "SlowReboundRange": [2100, 700, 12],
+      "SlowReboundSetting": 7
+    }
+  },
+  "engine": {},
+  "gearbox": {
+    "[FINAL_DRIVE]": {
+      "bevel": [17, 27]
+    }
+  },
+  "suspension": {
+    "[BAR]#5": {
+      "Pos": [0.405, 0.003, -1.37],
+      "nEg": [0.705, 0.035, -1.38]
+    },
+    "[BAR]#10": {
+      "Pos": [-0.405, 0.003, -1.37],
+      "nEg": [-0.705, 0.035, -1.38]
+    }
+  },
+  "turbo": {
+    "": {
+      "Turbo1 Inertia": 6000,
+      "Turbo2 Inertia": 6000
+    }
+  },
+  "tyre": {},
+  "torqueScale": 1,
+  "wheels": {
+    "front": {
+      "centreX": 0.86,
+      "width": 0.33,
+      "radius": 0.31
+    },
+    "rear": {
+      "centreX": 0.9,
+      "width": 0.42,
+      "radius": 0.345
+    }
+  },
+  "notes": "Mid-engined, so the same push turns it faster than the front-engined drift cars. What holds it: 57 deg steering lock with a quick 8:1 rack, locked rear axle, weight moved from 60 to 56 percent rear, more yaw inertia, the highest yaw damping used in any stock car, softer rear springs and bar, half the turbo inertia. Shorter final drive: third gear runs to 184 km/h and is on boost from about 85. Power stays at the stock 715 hp. The tie rods are moved so that both front wheels turn almost equally; the inner wheel then reaches 59.6 deg, just inside the 60 deg the body kit allows. The tyre file is shared with the Radbul and must keep its stock name. Reasons and maths: docs/f40-handling.md."
+}
