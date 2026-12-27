@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const bff = require('./bff.js'), T = require('./track-lib.js');
-const { MOD, readSpec, readArchive, loadVenue } = require('./track-course.js');
+const { MOD, readSpec, readArchive, loadVenue, build } = require('./track-course.js');
 const { rename, renamed, setMass, stockTrd, stockTrds } = require('./track-build.js');
 
 const i = process.argv.indexOf('--out'), base = i > 0 ? path.resolve(process.argv[i + 1]) : path.join(MOD, 'build'), root = path.join(base, 'tracks');
@@ -71,6 +71,16 @@ for (const [nr, line] of lines.entries()) {
   let worst = 0, tilt = 0, det = 0;
   for (const p of fresh) { const h = venue.ground.near(p.m[12], p.m[14], p.m[13]), m = p.m; worst = Math.max(worst, h ? Math.abs(h.y - m[13]) : 99); tilt = Math.max(tilt, Math.acos(Math.min(1, m[4] * h.n[0] + m[5] * h.n[1] + m[6] * h.n[2])) * 180 / Math.PI); det = Math.max(det, Math.abs(1 - (m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8])))); }
   ok(`${name}: new props stand on the collision surface`, worst < 0.005 && tilt < 0.5 && det < 1e-4, `height error at most ${(worst * 1000).toFixed(2)} mm, tilt ${tilt.toFixed(2)} degrees`);
+
+  // The course. Lap distances are the ones the AI file stores for its waypoints, about 5 m apart.
+  if (fresh.length) {
+    const c = build(spec, venue), spot = p => p.raw ? [p.m[12], p.m[14]] : [p.x, p.z], aiw = read(edited[1]).toString('latin1');
+    ok(`${name}: the course has no problems and the build holds its props`, !c.errors.length && P.length === c.props.length && P.every((p, k) => Math.hypot(p.m[12] - spot(c.props[k])[0], p.m[14] - spot(c.props[k])[1]) < 0.01), [`narrowest ${c.narrowest.free.toFixed(1)} m`, `nearest barrier ${c.tight.toFixed(2)} m`, ...c.errors].join(', '));
+    const lap = +aiw.match(/lap_length=\(?([\d.]+)/i)[1], behind = +aiw.match(/RaceType="TimeAttack"\r?\nDistanceBehindGrid=([\d.]+)/)[1], grid = aiw.match(/GridIndex=0\r?\nPos=\(([^)]*)/)[1].split(',').map(Number);
+    const along = (x, z) => venue.ai.reduce((b, w) => { const d = Math.hypot(w.pos[0] - x, w.pos[2] - z); return d < b[0] ? [d, w.score[1]] : b; }, [Infinity])[1], gate = c.added.filter(p => p.group === 'START');
+    const run = ((along((gate[0].x + gate[1].x) / 2, (gate[0].z + gate[1].z) / 2) - along(grid[0], grid[2]) + behind) % lap + lap) % lap;
+    ok(`${name}: time trial starts 25 to 60 m before the START gate`, run > 25 && run < 60, `about ${run.toFixed(0)} m, if counted from the first grid place`);
+  }
 
   const weight = d => d.toString('latin1').replace(/(<Mass>)[^<]*/g, '$1'), heavy = want.get(edited[2]).toString('latin1'), now = read(edited[2]).toString('latin1'), light = fresh.length && spec.coneMass;
   ok(`${name}: ${light ? `only the new cones weigh ${spec.coneMass} kg` : 'weights are stock'}`, now === (light ? [...new Set(fresh.map(p => p.model))].reduce((x, m) => setMass(x, m, spec.coneMass), heavy) : heavy) && weight(want.get(edited[2])) === weight(read(edited[2])));

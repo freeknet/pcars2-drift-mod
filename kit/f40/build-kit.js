@@ -15,13 +15,14 @@ const rolling = detail => wheels.build({ stance, detail }), blur = detail => whe
 
 // ---- preview -----------------------------------------------------------------------------------------------------
 // The car under the kit is standin.js, our own rough drawing of an F40 LM, not the game's model.
+// turn: the car is turned round under the fixed light, so that its tail is lit.
 const VIEWS = {
   front34: { eye: [4.35, 1.55, -5.4], target: [0.05, 0.5, -0.25], fov: 27 },
-  rear34: { eye: [4.2, 1.75, 5.7], target: [0.05, 0.62, 0.3], fov: 27 },
+  rear34: { eye: [-4.2, 1.75, 5.7], target: [-0.05, 0.62, 0.3], fov: 27, turn: true },
   side: { eye: [10, 0.95, 0], target: [0, 0.66, 0], fov: 17.5 },
   front: { eye: [0, 0.85, -9], target: [0, 0.68, 0], fov: 15.5 },
   top: { eye: [0.01, 11, -0.04], target: [0, 0, -0.04], fov: 15.5 * 1.35 },
-  low: { eye: [3.05, 0.34, -5.35], target: [0.12, 0.60, -0.35], fov: 29 },
+  low: { eye: [2.45, 0.30, -4.35], target: [0.10, 0.60, -0.70], fov: 37 },
 };
 // Colours close to what the stock materials in materials.json give: gold wheel centres, polished lips, mid-grey metal.
 const COLOURS = { paint: [196, 20, 24], carbon: [50, 53, 60], plastic: [24, 24, 26], rim: [190, 150, 30], polish: [205, 208, 213], metal: [112, 114, 119], glow: [120, 44, 26] };
@@ -31,9 +32,36 @@ function turned(p, deg) { // steer a wheel part about the upright axis through i
   return { ...p, positions: rot(p.positions), normals: rot(p.normals) };
 }
 const scene = ({ detail = 'near', steer = 0, hull = true, only } = {}) => [...(hull ? require('./standin.js').build() : []), ...(only ? only.flatMap(n => require(`./parts/${n}.js`).build({ stance, detail })) : body(detail)), ...rolling(detail).map(p => ({ ...p, material: p.finish === 'polish' ? 'polish' : p.look || p.material })).map(p => ({ ...(p.parent.endsWith('F') && steer ? turned(p, steer) : p), offset: centre(p.parent.slice(6)) }))];
+// Floor for the pictures: the car's shadow along the light of tools/render.js and a darker patch under the car, both blurred, fading into the background far out.
+function floor(parts, { eye, target, fov }) {
+  const S = 0.025, NX = 256, NZ = 328, X0 = -NX * S / 2, Z0 = -NZ * S / 2, mask = () => new Float32Array(NX * NZ), sun = mask(), under = mask(), colours = {}, out = new Map();
+  const cast = (m, drift, T) => { // fill the triangle's shadow; drift = how far it moves per metre of height
+    const q = T.map(([x, y, z]) => [(x - drift[0] * y - X0) / S, (z - drift[1] * y - Z0) / S]), [a, b, c] = q, A = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (const [u, v] of q) m[(v | 0) * NX + (u | 0)] = 1; if (Math.abs(A) < 0.2) return;
+    for (let v = Math.floor(Math.min(a[1], b[1], c[1])); v <= Math.max(a[1], b[1], c[1]); v++) for (let u = Math.floor(Math.min(a[0], b[0], c[0])); u <= Math.max(a[0], b[0], c[0]); u++) { const x = u + 0.5, y = v + 0.5, e = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / A, f = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / A; if (e >= 0 && f >= 0 && e + f <= 1) m[v * NX + u] = 1; }
+  };
+  for (const { positions: p, indices, offset: o = [0, 0, 0] } of parts) for (let t = 0; t < indices.length; t += 3) { const T = [0, 1, 2].map(k => [0, 1, 2].map(j => p[3 * indices[t + k] + j] + o[j])); cast(sun, [0.5 / 0.9, -0.45 / 0.9], T); if (T[0][1] < 0.45) cast(under, [0, 0], T); }
+  const blur = (m, r, times) => { for (let k = 0; k < 2 * times; k++) { const n = mask(), d = k % 2 ? NX : 1; for (let i = 0; i < m.length; i++) { let s = 0; for (let j = -r; j <= r; j++) s += m[i + j * d] || 0; n[i] = s / (2 * r + 1); } m = n; } return m; };
+  const soft = blur(sun, 2, 2), dark = blur(under, 3, 3), quad = (name, colour, x, z, s) => {
+    if (!out.has(name)) { out.set(name, { name, material: name, positions: [], normals: [], indices: [] }); colours[name] = colour; } const p = out.get(name), n = p.positions.length / 3;
+    p.positions.push(x, 0, z, x, 0, z + s, x + s, 0, z + s, x + s, 0, z); p.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); p.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  const grey = k => [150 * k, 152 * k, 156 * k], drop = (eye[1] - target[1]) / Math.hypot(eye[0] - target[0], eye[2] - target[2]), sky = Math.max(0, 0.5 - (drop - eye[1] / 60) / 2 / Math.tan(fov * Math.PI / 360)); // where the horizon lies, 0 to 1 down the picture
+  const far = [205, 212, 222].map(c => (c - 60 * sky) / 0.88);
+  for (let v = 0; v < NZ; v++) for (let u = 0; u < NX; u++) { const i = v * NX + u, k = Math.round(90 * (1 - 0.42 * soft[i]) * (1 - 0.62 * dark[i])); quad('floor' + k, grey(k / 90), X0 + u * S, Z0 + v * S, S); }
+  for (const [s, from, to] of [[0.5, 0, 10], [2.5, 10, 60]]) for (let x = -to; x < to; x += s) for (let z = -to; z < to; z += s) {
+    const cx = Math.abs(x + s / 2), cz = Math.abs(z + s / 2); if (from ? cx < from && cz < from : cx < NX * S / 2 && cz < NZ * S / 2) continue;
+    const t = Math.min(1, Math.max(0, (Math.hypot(cx, cz) - 5) / 30)), k = Math.round(40 * t * (2 - t)); quad('haze' + k, grey(1).map((c, i) => c + (far[i] - c) * k / 40), x, z, s);
+  }
+  return { parts: [...out.values()], colours };
+}
 // jobs: [{ file, view, scene }]; each worker draws one picture
 const draw = jobs => Promise.all(jobs.map(job => new Promise((ok, bad) => new Worker(__filename, { workerData: { kitRender: job } }).on('error', bad).on('exit', ok))));
-if (!isMainThread && workerData && workerData.kitRender) { const { file, view, scene: s } = workerData.kitRender; render(scene(s), { width: 1600, height: 900, colours: { ...require('./standin.js').COLOURS, ...COLOURS }, ...view, file }); }
+if (!isMainThread && workerData && workerData.kitRender) {
+  const { file, view: { turn, ...view }, scene: s } = workerData.kitRender, round = a => a.map((v, i) => i % 3 === 1 ? v : -v), half = p => ({ ...p, positions: round(p.positions), normals: round(p.normals), offset: p.offset && round(p.offset) });
+  const car = turn ? scene(s).map(half) : scene(s); if (turn) { view.eye = round(view.eye); view.target = round(view.target); }
+  const under = floor(car, view); render([...under.parts, ...car], { width: 1600, height: 900, ground: false, colours: { ...require('./standin.js').COLOURS, ...COLOURS, ...under.colours }, ...view, file });
+}
 
 // ---- meshes ------------------------------------------------------------------------------------------------------
 // Everything is called DRIFT_F40_..., because a file in a stock archive wins over a loose file of the same name.
@@ -62,13 +90,12 @@ function write() {
   return list;
 }
 // ---- fit ---------------------------------------------------------------------------------------------------------
-// Steering about the wheel centre must leave 5 mm everywhere. With the stock ball joints the fender's foot, which lies under the stock
-// body skin (x below 0.75), may be touched at full lock and full bump; anything further out may not.
+// Steering about the wheel centre must leave 5 mm everywhere, steering about the stock ball joints 2 mm. No rivet may sit half inside another panel.
 function fit() {
   const { gaps, joints } = require('./check.js'); let bad = 0;
   for (const [detail] of LODS) {
-    for (const g of gaps(detail).filter(g => g.gap < 0.02)) { const hidden = g.model === 'kingpin' && g.at[0] < 0.75, wrong = g.gap < (g.model === 'kingpin' ? 0 : 0.005) && !hidden; if (wrong) bad++; console.log(wrong ? 'TOUCHES' : hidden && g.gap < 0 ? 'hidden ' : 'ok     ', detail.padEnd(5), `${g.axle}, ${g.model}`.padEnd(15), g.part.padEnd(18), (g.gap * 1000).toFixed(1).padStart(6), 'mm at steer', g.deg, 'travel', g.travel, 'point', g.at.join(' ')); }
-    const cut = joints(detail), rivets = cut.filter(j => /_METAL/.test(j.parts)); bad += rivets.length; console.log(`${detail}: ${cut.length} joints between panels of different modules, ${rivets.length} with a rivet in the way`, rivets.map(j => j.parts).join('; '));
+    for (const g of gaps(detail).filter(g => g.gap < 0.02)) { const wrong = g.gap < (g.model === 'kingpin' ? 0.002 : 0.005); if (wrong) bad++; console.log(wrong ? 'TOO NEAR' : 'ok      ', detail.padEnd(5), `${g.axle}, ${g.model}`.padEnd(15), g.part.padEnd(18), (g.gap * 1000).toFixed(1).padStart(6), 'mm at steer', g.deg, 'travel', g.travel, 'point', g.at.join(' ')); }
+    const cut = joints(detail), rivets = cut.filter(j => /_METAL|_HARDWARE|_FASTENERS/.test(j.parts)); bad += rivets.length; console.log(`${detail}: ${cut.length} joints between panels of different modules, ${rivets.length} with a rivet in the way`, rivets.map(j => j.parts).join('; '));
   }
   if (bad) throw new Error(`${bad} parts do not fit`);
 }

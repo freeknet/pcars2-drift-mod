@@ -201,13 +201,7 @@ Entries `drift_long_beach` and `drift_leipzig` with the four `Coord` lines of th
 - Long Beach is listed, so `Drift_Long_Beach` should be too. The record is in `build/lists/ffb_specialize.add.txt`.
 - Dynamik Strecke is not listed, so `Drift_Leipzig` gets no record. It then feels like its donor.
 
-**The installer must learn this list first. As it stands, it refuses every install of cars or tracks while that file exists** ("the name must start with vehiclelist, driveline, tracklist"). [ran again on 26 December, 22:10] **For a test session before that change, move the file out of `build/lists`**: only the road noise of Drift Long Beach is then missing. The change in `tools/install.js`:
-
-1. `LISTS`: add `ffb_specialize: 'vehicles/physics/ffb/ffb_specialize.rg'`.
-2. `mergeList`: treat it like `driveline`. Insert before `END`, refuse a repeated record id or name, but expect `scanned_track` records instead of `l_driveline`.
-3. `mergeLists`: leave it out unless the stage is `all`, like `tracklist`.
-
-Tried on a copy of the installer: the merged file is the stock text plus the record, the driveline list comes out the same as before, wrong records are refused, and a dry run on the real game folder lists `ffb_specialize.rg` as a merged list. [ran]
+`tools/install.js` adds the record before `END`, at stage "all" only. With our file the result is the stock text plus this one record. [ran] That the wheel feels smoother is open. [test 7]
 
 ## Image formats
 
@@ -242,7 +236,7 @@ Stock is not strict. One listed car picture is 512 x 128 without mip levels (For
 
 `tools/build-cars.js` and `tools/track-build.js` already copy the donor's images unchanged, so nothing is missing without `build/menu`. The images here replace 140 of those copies, so that a drift car can be told apart from its donor. Only the flat map of Drift_Leipzig is extra, because its donor has none. [data]
 
-`tools/install.js` reads `build/menu/cars` and `build/menu/tracks` and lets them win. A dry run of stage "all" on 26 December (evening, with the installer change for `ffb_specialize` applied to a copy) listed 135 car and 6 track pictures and no clash. `build/patch/` is not part of it: copy that by hand. [ran]
+`tools/install.js` reads `build/menu/cars` and `build/menu/tracks` and lets them win. A dry run of stage "all" on 26 December (22:12) listed 135 car and 6 track pictures, four merged lists and no clash. `build/patch/` is not part of it: copy that by hand. [ran]
 
 ## Tests in the game
 
@@ -254,3 +248,4 @@ Stock is not strict. One listed car picture is 512 x 128 without mip levels (For
 | 4 | With the mod: select Drift Long Beach, open its details, then drive. Close the game, add plan A from `build/patch/README.md` and drive it again, then one stock track | Loose logo and tilted map, borrowed photo. No map at first, then a map with the course and the car on the road. The stock track still has its map |
 | 5 | With the mod: compare the car name on the selection page, loading screen and results | Raw names everywhere, nothing cut off |
 | 6 | With the mod: open the tuning page of one car | Which preset names appear |
+| 7 | With the mod: drive Drift Long Beach, then stock Long Beach, with the same car | The wheel shakes equally little on both. If ours is rougher, the road noise record is not used |

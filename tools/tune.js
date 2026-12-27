@@ -173,6 +173,14 @@ const OWN_LIMITS = { Drift_F40: { lock: [40, 57, 'the body kit leaves no room fo
 const limitsOf = (id, name, car, f) => OWN_LIMITS[id]?.[name] || ['min', 'max'].map(k => { const v = KNOBS[name][k]; return typeof v === 'function' ? v(car, f) : v; });
 const show = v => String(+(Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 20 ? v.toFixed(1) : v.toFixed(2)));
 
+// build-cars.js compares the engine file it made with its own numbers at 7 digits. A few torque scales, 0.9259 on the F40 for
+// example, land between two of those numbers and the car is refused. Such a scale moves by a millionth until it fits.
+function settleScale(spec) {
+  if (!spec.torqueScale) return;
+  const car = loadCar(spec), pulls = [...car.engine.rows[''].rpmtorque.map(r => r[2]), car.engine[''].TorqueAverage || 0].filter(v => v > 0);
+  while (pulls.some(v => num(v * spec.torqueScale, 7) !== num(Math.fround(v * spec.torqueScale), 7))) spec.torqueScale = num(spec.torqueScale * (1 + 1e-6), 8);
+}
+
 // Changes one value in a copy of the spec. `how` is { set: number } or { dir: 1 or -1 }. Returns { stuck: reason } if nothing can change.
 function change(spec, name, how) {
   const k = KNOBS[name], car = loadCar(spec), f = figures(car), next = structuredClone(spec);
@@ -185,7 +193,7 @@ function change(spec, name, how) {
     if ((want - now) * how.dir < 0.2 * Math.abs(full - now)) return { stuck: `${name} is at its limit, ${show(now)} ${k.unit}`.trim() + (how.dir > 0 ? because : '') };
   } else if (!(want >= min - 1e-9 && want <= max + 1e-9)) fail(`${name} may be ${show(min)} to ${show(max)} ${k.unit}`.trim() + because);
   if (Math.abs(want - now) < 1e-9) return { stuck: `${name} is ${show(now)} already` };
-  k.write(next, car, now, want);
+  k.write(next, car, now, want); settleScale(next);
   if (same(next, spec)) return { stuck: `${name} is ${show(now)} already` };
   const after = loadCar(next);
   return { spec: next, name, from: now, to: k.read(after, figures(after)), unit: k.unit };

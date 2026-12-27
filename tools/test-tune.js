@@ -71,7 +71,12 @@ for (const id of ids) {
   }
 }
 
-console.log('The builder accepts every value at its limits');
+console.log('The builder accepts every value at its limits, and power in small steps');
+for (const dir of [1, -1]) for (let n = 1; n <= 4; n++) { // some torque scales used to be refused, 0.9259 on the F40 and the R34 for example
+  fresh();
+  for (const id of ids) { let s = specOf(id); for (let i = 0; i < n; i++) s = T.change(s, 'power', { dir }).spec || s; s = T.change(s, 'engine-braking', { dir }).spec || s; fs.writeFileSync(path.join(SPECS, id + '.json'), T.toText(s) + '\n'); }
+  const r = node('build-cars.js', '--specs', SPECS, '--out', OUT, '--check'); ok(r.status === 0, `builder check, power changed ${n} times: ` + r.stderr);
+}
 for (const dir of [1, -1]) {
   fresh();
   for (const id of ids) { let s = specOf(id); for (const name of Object.keys(T.KNOBS)) for (let i = 0, c; i < 80 && !(c = T.change(s, name, { dir })).stuck; i++) s = c.spec; fs.writeFileSync(path.join(SPECS, id + '.json'), T.toText(s) + '\n'); }
