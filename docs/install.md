@@ -21,7 +21,7 @@ You can run `install.cmd` again after every new build. It writes only the files 
 | Checks | Game closed, enough disk space (needed size plus 512 MB), stock archives whole, build complete. Nothing is written before all of this passes |
 | Backup | `BOOTFLOW.bff`, `PHYSICSPERSISTENT.bff` and the folder `Project CARS 2` in Documents, copied to `backup/` and compared by SHA-256 |
 | Boot files | All files from the two archives are unpacked into the game folder, except two exhaust flame materials |
-| Lists | The lines in `build/lists/` are added to `vehiclelist.lst`, `driveline.rg` (before `END`) and `tracklist.lst` |
+| Lists | The lines in `build/lists/` are added to `vehiclelist.lst`, `driveline.rg`, `tracklist.lst` and `ffb_specialize.rg` (road noise per track). New records go before `END` |
 | Mod files | `build/cars`, `build/tracks`, and the menu pictures in `build/menu/cars` and `build/menu/tracks` |
 | Archives, last | `BOOTFLOW.bff` becomes a copy of `BOOTSPLASH.bff`, and `PHYSICSPERSISTENT.bff` is removed |
 | Final check | Every file is read again and compared |
@@ -93,12 +93,12 @@ If the manifests are lost, `install.cmd status` names the good copies of the arc
 ## For the build scripts
 
 - Files in `build/cars` and `build/tracks` are laid out as in the game folder, for example `build/cars/vehicles/...`. One extra folder per mod is allowed: `build/cars/<mod>/vehicles/...`.
-- `build/lists/` holds files whose names start with `vehiclelist`, `driveline` or `tracklist` and end in `.add.txt`. ASCII text only.
-- The install is refused if a listed file is missing from the build, a list line exists already, a driveline record or car name is used twice, or a driveline file contains `END`.
+- `build/lists/` holds files whose names start with `vehiclelist`, `driveline`, `tracklist` or `ffb_specialize` and end in `.add.txt`. ASCII text only.
+- The install is refused if a listed file is missing from the build, a list line exists already, a record id or name in `driveline` or `ffb_specialize` is used twice, or such a file contains `END`.
 - The installer prints a NOTE, but carries on, if a listed car or track lacks one of its archives (it would never finish loading), or if a `.crd` or `.trd` is in the build but in no list (the game will not show it).
 - A build file with the path of a stock file from the two archives replaces that data. The installer reports it as "changes stock data".
 - A picture in `build/menu/cars` or `build/menu/tracks` replaces the one with the same path in `build/cars` or `build/tracks`. `build/menu/preview` is ignored.
-- Stage "cars" leaves out `build/tracks`, its menu pictures and `tracklist`.
+- Stage "cars" leaves out `build/tracks`, its menu pictures, `tracklist` and `ffb_specialize`.
 
 ## Tests
 

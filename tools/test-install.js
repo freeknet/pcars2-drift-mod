@@ -16,7 +16,7 @@ const REAL = path.resolve(__dirname, '..', '..');
 const GAME = path.join(ROOT, 'Project CARS 2 (test copy)'), MOD = path.join(GAME, '_DriftMod'), DOCS = path.join(ROOT, 'My Documents é');
 const BUILD = path.join(MOD, 'build'), STORE = path.join(MOD, 'backup'), SAVES = path.join(DOCS, 'Project CARS 2');
 const BOOT = 'Pakfiles/BOOTFLOW.bff', PHYS = 'Pakfiles/PHYSICSPERSISTENT.bff', SPLASH = 'Pakfiles/BOOTSPLASH.bff';
-const VLIST = 'vehicles/vehiclelist.lst', DRIVE = 'vehicles/physics/driveline/driveline.rg', TLIST = 'tracks/_data/tracklist.lst';
+const VLIST = 'vehicles/vehiclelist.lst', DRIVE = 'vehicles/physics/driveline/driveline.rg', TLIST = 'tracks/_data/tracklist.lst', FFB = 'vehicles/physics/ffb/ffb_specialize.rg';
 if (ROOT.toLowerCase().startsWith(REAL.toLowerCase())) throw new Error('the scratch folder must be outside the game folder');
 
 const at = rel => path.join(GAME, rel);
@@ -66,6 +66,7 @@ function makeBuild() {
   write(path.join(BUILD, 'lists/vehiclelist.add.txt'), 'vehicles\\Drift_Test\\Drift_Test.crd\n');
   write(path.join(BUILD, 'lists/driveline.add.txt'), 'RECORD RWD_DRIFT_90 l_driveline\n\tname "DRIFT_TEST"\n\tcontents RWD_MODERN_SEQUENTIAL_HIGHPOWER\n\tdl:minhz\t3000\n');
   write(path.join(BUILD, 'lists/tracklist.add.txt'), 'Tracks\\Drift_Pad\\@Drift_Pad.trd\n');
+  write(path.join(BUILD, 'lists/ffb_specialize.add.txt'), 'RECORD Drift_Pad scanned_track\n\tname "Drift_Pad"\n');
 }
 makeBuild();
 const PRISTINE = path.join(ROOT, 'pristine');
@@ -148,7 +149,10 @@ test('stage all: lists merged, files copied, saves and archives backed up', () =
   assert.ok(v.endsWith('VW_Polo_RX.crd\r\nvehicles\\Drift_Test\\Drift_Test.crd\r\n'));
   assert.ok(t.endsWith('\r\nTracks\\Drift_Pad\\@Drift_Pad.trd\r\n'));
   assert.match(d, /\r\nRECORD RWD_DRIFT_90 l_driveline\r\n\tname "DRIFT_TEST"\r\n\tcontents \S+\r\n\tdl:minhz\t3000\r\n\r\nEND\r\n$/);
-  assert.ok(!/[^\r]\n/.test(v + d + t), 'only CRLF line ends');
+  const own = '\r\nRECORD Drift_Pad scanned_track\r\n\tname "Drift_Pad"\r\n\r\nEND\r\n'; assert.ok(text(FFB).endsWith(own));
+  const stock = require(path.join(MOD, 'tools/bff.js')).open(path.join(REAL, PHYS)), lst = stock.read(stock.entries.find(e => /ffb_specialize\.rg$/i.test(e.name))).toString('latin1'); stock.close();
+  assert.equal(text(FFB).slice(0, -own.length), lst.slice(0, lst.lastIndexOf('END') - 2), 'the stock text is unchanged');
+  assert.ok(!/[^\r]\n/.test(v + d + t + text(FFB)), 'only CRLF line ends');
   assert.equal(text('Pakfiles/TRACKS/Drift_Pad.bff'), 'track archive');
   assert.match(out, /archives are missing for Drift_Test \(Drift_Test\.bff, Drift_Test_Cockpit\.bff\), Drift_Pad \(SPR_Drift_Pad\.bff, .*Drift_Pad_Physics\.bff\)\./);
   assert.doesNotMatch(out, /in no list/);
@@ -320,6 +324,8 @@ test('bad builds are refused with nothing changed', () => {
   bad(/exists already/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'RECORD RWD_DRIFT_91 l_driveline\n\tname "Ford_Mustang_RTR_FD"\n\tcontents X\n'));
   bad(/exists already/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'RECORD RWD_DRIFT_91 l_driveline\n\tname "drift_test"\n\tcontents X\n'));
   bad(/without END/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'END\n'));
+  bad(/ffb_specialize: "Brands_Hatch_GP" exists already/, () => fs.appendFileSync(path.join(lists, 'ffb_specialize.add.txt'), 'RECORD X scanned_track\n\tname "Brands_Hatch_GP"\n'));
+  bad(/expected only scanned_track/, () => fs.appendFileSync(path.join(lists, 'ffb_specialize.add.txt'), 'RECORD X known_device\n\tname "X"\n'));
   bad(/not in the build/, () => fs.rmSync(path.join(MOD, CAR)));
   bad(/listed twice/, () => fs.appendFileSync(path.join(lists, 'vehiclelist.add.txt'), 'vehicles\\Ford_Mustang_RTR_FD\\Ford_Mustang_RTR_FD.crd\n'));
   bad(/does not look like/, () => write(path.join(lists, 'vehiclelist.add.txt'), 'Drift_Test.crd'));
@@ -345,7 +351,7 @@ test('menu pictures replace the ones in build/cars, and follow the stage', () =>
   write(path.join(BUILD, 'cars', pic), 'donor picture'); write(path.join(BUILD, 'menu/cars', pic), 'drift picture');
   write(path.join(BUILD, 'menu/tracks/GUI/TrackLogos/Drift_Pad.dds'), 'logo'); write(path.join(BUILD, 'menu/preview/x.png'), 'not for the game');
   run('install', { stage: 'cars' });
-  assert.equal(text(pic), 'drift picture'); assert.ok(!fs.existsSync(at('GUI/TrackLogos')) && !text(TLIST).includes('Drift_Pad') && !fs.existsSync(at('tracks/Drift_Pad')));
+  assert.equal(text(pic), 'drift picture'); assert.ok(!fs.existsSync(at('GUI/TrackLogos')) && !text(TLIST).includes('Drift_Pad') && !text(FFB).includes('Drift_Pad') && !fs.existsSync(at('tracks/Drift_Pad')));
   run('install'); assert.equal(text('GUI/TrackLogos/Drift_Pad.dds'), 'logo');
   assert.ok(!Object.keys(snapshot(GAME)).some(k => k.endsWith('x.png')));
   run('uninstall'); isStock('after uninstall');

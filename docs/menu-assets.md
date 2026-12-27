@@ -27,15 +27,15 @@ How the game searches archives and loose files is in `docs/loader-notes.md`.
 ## The tool
 
 ```
-node --no-warnings --experimental-ffi tools/menu-assets.js          build everything
+node --no-warnings --experimental-ffi tools/menu-assets.js          build everything, about half a minute
 node --no-warnings --experimental-ffi tools/menu-assets.js tracks   only the track pictures and build/patch, a few seconds
 node --no-warnings --experimental-ffi tools/menu-assets.js cars     only the car pictures
-node --no-warnings --experimental-ffi tools/menu-assets.js check    is everything there, with the right size, up to date with the tracks, and nothing extra?
+node --no-warnings --experimental-ffi tools/menu-assets.js check    is everything there, up to date with the tracks and renders, and nothing extra? About 20 seconds
 ```
 
 - **Run `tracks` again after every change to `tracks/*.json`.** The line and cones come from the same code as the track build.
 - Reads `cars/*.json` and `tracks/*.json`. If `build/cars` holds the new car's `.rcf`, its livery numbers are used, otherwise the donor's.
-- Writes `build/menu/cars/GUI/...`, `build/menu/tracks/GUI/...`, PNG copies in `build/menu/preview/`, and `build/patch/`. A run replaces those folders and nothing else.
+- Writes `build/menu/cars/GUI/...`, `build/menu/tracks/GUI/...`, PNG copies in `build/menu/preview/`, and `build/patch/`. A run replaces those folders and nothing else. It draws all pictures first, so a bad render stops it before the old ones are removed. [ran]
 - `--root <folder>` works on another folder with `cars/`, `tracks/` and `build/` in it.
 - Run it again after adding, renaming or removing a car or track. `check` reports pictures that belong to nobody, because the installer would copy them.
 
@@ -59,8 +59,10 @@ node --no-warnings --experimental-ffi tools/menu-assets.js check    is everythin
 - **Transparent background:** used as it is.
 - **Plain background:** the car is cut out. The background may shade smoothly from side to side and top to bottom, as `tools/render.js` draws it. No ground, no shadow, and free space on all sides. Gaps such as the one under a rear wing are cleared too.
 - The car is scaled to the box of the car in the donor's picture, on the same ground line, so it stands like the stock ones. Use the same view: from the front left, nose pointing left.
-- A picture without a car, a car that touches the edge, or a wrong file stops the run with a message. [ran]
+- A picture without a car, a car cut off at any side, a missing or damaged file, or a wrong PNG kind stops the run with a message. [ran] On a transparent picture a cut-off car is not noticed.
+- A small picture is enlarged without a warning and looks blurred. [ran: 200 pixels wide]
 - `MENU_VIEW` in `kit/f40/standin.js` is the matching camera. With the kit as it was on 26 December it needed `fov: 21.5` to stay inside the frame. [ran]
+- **The three F40 liveries** from `kit/f40/livery/` have their own renders, `preview/menu_1.png` to `menu_3.png`. How to merge them is in the README there. Tried in a scratch folder with its livery list and renders: 11 F40 pictures, 1 to 3 with the kit, the eight stock liveries still with the donor's body. [ran]
 
 Other optional keys in a spec: `"menu": { "accent": [r, g, b], "tint": [r, g, b], "strength": 0.5 }`. `accent` colours the badge, logo and map. `tint` recolours the donor's picture and does nothing to a render. `tools/build-cars.js` accepts the `menu` key and ignores it. [code of the tool]
 
@@ -151,9 +153,9 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
    <Map name="long_beach" texture="Maps\map_long_beach.dds" TMIconScale="0.6">
        <Coord realx="62.512" realz="731.369" mapx="0" mapy="0" />
    ```
-   The picture is `gui\maps\map_long_beach.dds` in `Pakfiles/Dir/GUI.bff`. [data] `TMIconScale` is not used by this version of the exe. [code]
+   The picture is `gui\maps\map_long_beach.dds` in `Pakfiles/Dir/GUI.bff`. [data] `TMIconScale` is not used by this version of the exe: the word is not in it. [code]
 3. Pictures are DXT5 without mip levels, transparent outside the road. 147 are 1024 x 1024 and 10 are 2048 x 2048. [data]
-4. The game shows about 180 m around the car, up to 300 m at speed, turned with the car. [code, data] So the course is drawn in real road scale, not as a thin line.
+4. The list sets how much is shown: 180 m on each side of the car, up to 300 m at speed. Nine rallycross entries have a setting of their own, our donors do not. [data] The map turns with the car. [code] So the course is drawn in real road scale, not as a thin line.
 
 **The maths** [code, 0xA07CC0]: a plain turn, scale and shift. World x points right and world z **up** the picture, so z has the opposite sign of the picture's y.
 
@@ -167,8 +169,8 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 | Check | Result |
 |---|---|
 | Entry for each of the 154 listed tracks, with a picture | all there |
-| Third and fourth `Coord` worked out from the first two | within 0.5 m on 143 tracks. The other 11 (Algarve, Snetterton, Knockhill, `Eifelwald_MuellenBach`) are 0.8 to 2.2 m off in the stock file itself |
-| The track's own AI line, moved into the picture | on 140 of 154 tracks every point is on painted ground, the lowest is 93% (Azure Coast stage 3) |
+| Third and fourth `Coord` worked out from the first two | within 0.5 m on all 154. 15 stock entries write decimals with a comma (`-870,419`); a reader that stops at the comma is up to 2.2 m off on 11 of them. Ours use points |
+| The track's own AI line, moved into the picture | on 140 of 154 tracks every point is on painted ground, the lowest is 93% (Azure Coast stage 3). "Painted" means an alpha over 60 of 255. Some stock pictures are paler: with a limit of 110 only 126 are complete and the lowest is 68% (Emirates Raceway GP) |
 | Long Beach and Dynamik Strecke, our donors | every point |
 | The same with a wrong map | the middle track drops to 56% (25 m east), 55% (25 m north), 20% (mirrored) and 8% (quarter turn), so the check does notice |
 
@@ -180,11 +182,13 @@ Entries `drift_long_beach` and `drift_leipzig` with the four `Coord` lines of th
 
 | Way | Verdict |
 |---|---|
-| Loose `GUI/HUD/hud_maps.xml` | **Does not work.** `IGPHASEHUD.bff` is read into memory first, and files in memory win [code, 0x98E0C0, 0x4037B0] |
+| Loose `GUI/HUD/hud_maps.xml` | **Does not work.** `IGPHASEHUD.bff` is read into memory first, and files in memory win [code, 0x98E0C0, 0x4037B0]. The archive is also registered at start, and registered archives come before the disk [code, 0x3B5CD0] |
 | **`Pakfiles/0000/patch.bff`** with the list and both pictures | **Plan A.** Adds one file and changes none. While reading `IGPHASEHUD.bff` the game checks each file against the patched ones and takes ours instead [code, 0xC70B30, 0xC71281] |
-| A rebuilt `IGPHASEHUD.bff` | Plan B. Replaces a stock file. Our writer rebuilds the stock archive with identical header, file table and stored bytes, so only the one list differs [ran] |
+| A rebuilt `IGPHASEHUD.bff` | Plan B. Replaces **two** stock files: the archive and `TOCFiles/DirPaks.toc`, see below. All files except the list have the stock content and place [ran] |
 
-- Both are in `build/patch/` with install and undo steps in its `README.md`. The installer does not touch that folder.
+- **Why plan B needs the second file:** `TOCFiles/DirPaks.toc` holds a byte copy of the header and file table of ten archives, `IGPHASEHUD.bff` among them. [data] At start the game registers those archives from the copy, not from the archive. [code, 0x3B5CD0, 0xC71F10, 0xC23A40] Our archive is not encrypted and the stock one is, so with the stock copy its files would be decrypted wrongly. The tool puts our table into a copy of `DirPaks.toc`, and `check` compares the two. [ran]
+- The same holds for every archive named in the four `TOCFiles/*.toc`. `BOOTFLOW.bff` and `PHYSICSPERSISTENT.bff`, which the installer changes, are in none of them. [data] Plan A is not affected.
+- Both plans are in `build/patch/` with install and undo steps in its `README.md`. The installer does not touch that folder.
 - Stock entries stay word for word the same, and the list keeps its stock length (some leading spaces are dropped to make room). [ran]
 - With a patch in place the game also looks for per-car and per-track patches in `Pakfiles/0000`. Missing ones are skipped. [code, 0x999B80, 0x990A40]
 - `build/tests/patch-test` uses the same folder. Only one `patch.bff` can be there at a time.
@@ -192,18 +196,18 @@ Entries `drift_long_beach` and `drift_leipzig` with the four `Coord` lines of th
 
 ## Steering feel: road noise
 
-`vehicles/physics/ffb/ffb_specialize.rg` gives 43 scanned tracks a road noise of 0.6. All others get 1.0, a rougher wheel. [data] The name in the record is compared with the track key, not with `Name`: all 43 match a key, only 39 match a `Name`. [data] Case does not matter, and a track without a record gets `track_default`. [code, 0x10953A0]
+`vehicles/physics/ffb/ffb_specialize.rg` has a record for 43 scanned tracks: 41 with a road noise of 0.6, Indianapolis Oval with 0.0 and its road course with 0.2. All others get 1.0, a rougher wheel. [data] The name in the record is compared with the track key, not with `Name`: all 43 match a key, only 39 match a `Name`. [data] Case does not matter, and a track without a record gets `track_default`. [code, 0x10953A0]
 
 - Long Beach is listed, so `Drift_Long_Beach` should be too. The record is in `build/lists/ffb_specialize.add.txt`.
 - Dynamik Strecke is not listed, so `Drift_Leipzig` gets no record. It then feels like its donor.
 
-**The installer must learn this list first. As it stands, it refuses every install of cars or tracks while that file exists** ("the name must start with vehiclelist, driveline, tracklist"). [ran] The change in `tools/install.js`:
+**The installer must learn this list first. As it stands, it refuses every install of cars or tracks while that file exists** ("the name must start with vehiclelist, driveline, tracklist"). [ran again on 26 December, 22:10] **For a test session before that change, move the file out of `build/lists`**: only the road noise of Drift Long Beach is then missing. The change in `tools/install.js`:
 
 1. `LISTS`: add `ffb_specialize: 'vehicles/physics/ffb/ffb_specialize.rg'`.
 2. `mergeList`: treat it like `driveline`. Insert before `END`, refuse a repeated record id or name, but expect `scanned_track` records instead of `l_driveline`.
 3. `mergeLists`: leave it out unless the stage is `all`, like `tracklist`.
 
-Tried on a copy of the installer: the merged file is the stock text plus the record, the driveline list comes out the same as before, wrong records are refused, and a dry run on the real game folder lists `ffb_specialize.rg` as a merged list. [ran] To do without it, delete the file from `build/lists`.
+Tried on a copy of the installer: the merged file is the stock text plus the record, the driveline list comes out the same as before, wrong records are refused, and a dry run on the real game folder lists `ffb_specialize.rg` as a merged list. [ran]
 
 ## Image formats
 

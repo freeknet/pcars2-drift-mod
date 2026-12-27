@@ -60,7 +60,7 @@ module.exports = { map };
 if (require.main === module) for (const name of process.argv.slice(2)) {
   const spec = readSpec(name), venue = loadVenue(spec.stock), c = build(spec, venue), file = path.join(MOD, 'tracks', name + '.svg');
   fs.writeFileSync(file, map(spec, venue, c));
-  console.log(`${name}: drift line ${c.length} m, nearest barrier ${c.tight.toFixed(2)} m, ${c.added.length} added, ${c.kept.length} kept, ${c.removed} removed, svg ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
+  console.log(`${name}: drift line ${c.length} m, nearest barrier ${c.tight.toFixed(2)} m, narrowest ${c.narrowest.free.toFixed(1)} m at ${c.narrowest.x.toFixed(0)}, ${c.narrowest.z.toFixed(0)}, ${c.added.length} added, ${c.kept.length} kept, ${c.removed} removed, svg ${(fs.statSync(file).size / 1024).toFixed(0)} KB`);
   for (const e of c.errors) console.log('  PROBLEM ' + e);
   if (c.errors.length) process.exitCode = 1;
 }

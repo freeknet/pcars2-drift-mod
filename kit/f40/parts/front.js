@@ -190,8 +190,9 @@ function pillar(d, far) {
   return { post, end: slab(plate(back[0], back.at(-1), 0.12), { hi: 0.002, lo: 0.014, bevel: 0 }) };
 }
 
-// Canard rows: z, height, inner x (inside the nose), width, end fin height. Kept under y 0.37, below the clear headlight covers.
-const CANARD = [[-2.18, 0.262, 0.712, 0.014, 0.004], [-2.02, 0.262, 0.75, 0.175, 0.03], [-1.86, 0.276, 0.80, 0.198, 0.052], [-1.70, 0.302, 0.845, 0.185, 0.066]];
+// Canard rows: z, height, inner x (inside the nose), width, end fin height. Kept under y 0.37, below the clear headlight covers, and
+// behind the F40's own brake duct (x 0.58 to 0.75).
+const CANARD = [[-2.10, 0.268, 0.800, 0.016, 0.004], [-1.98, 0.268, 0.81, 0.138, 0.028], [-1.84, 0.281, 0.83, 0.176, 0.054], [-1.70, 0.302, 0.845, 0.185, 0.068]];
 function canard(far) {
   const opt = { cut: 0.05, step: far ? 0.2 : 0.07, crown: far ? 0 : 0.01, round: far ? 0 : 2 };
   const blade = loft(CANARD.map(([z, y, xi, w]) => (far ? [0, 1] : [0, 0.5, 1]).map(t => [xi + w * t, y + w * 0.09 * t * t, z])), opt);

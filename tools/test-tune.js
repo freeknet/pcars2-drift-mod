@@ -17,10 +17,11 @@ const readings = spec => { const car = T.loadCar(spec), f = T.figures(car); retu
 const before = JSON.stringify(hashes(CARS));
 fs.rmSync(root, { recursive: true, force: true }); fresh();
 
+const stockNames = fs.readFileSync(path.join(T.BOOT, 'vehicles/vehiclelist.lst'), 'latin1').split(/\r?\n/).filter(Boolean).map(l => l.split('\\').pop().replace(/\.crd$/i, ''));
 console.log('Engine formula against the menu figures of the stock cars');
 {
   const rows = [];
-  for (const name of fs.readFileSync(path.join(T.BOOT, 'vehicles/vehiclelist.lst'), 'latin1').split(/\r?\n/).filter(Boolean).map(l => l.split('\\').pop().replace(/\.crd$/i, ''))) {
+  for (const name of stockNames) {
     const car = T.loadCar({}, name), menu = vdfm.parseHrdf(fs.readFileSync(path.join(T.PERS, 'statistics', car.donor.physics.toLowerCase() + '.mrdf'))).sections[0].data;
     if (T.stockVdfm(car.donor.physics).parts.hybrid) continue; // electric motors are not in the formula
     const e = T.engineOf(car); rows.push({ name, turbo: !!car.turbo, hp: e.hp / menu.readFloatLE(0x28), Nm: e.Nm / (menu.readFloatLE(0x24) * 1.35582) });
@@ -33,6 +34,16 @@ console.log('Engine formula against the menu figures of the stock cars');
   }
 }
 
+console.log('Garage setups: in nearly every stock car one of the setups has the same value as the plain file');
+{
+  const cars = stockNames.map(n => T.loadCar({}, n)).filter(c => c.setups.length);
+  for (const [sec, name] of [['[CONTROLS]', 'SteerRatio'], ['[CONTROLS]', 'HandbrakePress'], ['[GENERAL]', 'CGRear'], ...['LeftCaster', 'RearToeIn', 'FrontAntiSway', 'RearAntiSway'].map(n => ['[Suspension]', n]), ...['[FrontLeft]', '[RearLeft]'].flatMap(s => ['Pressure', 'Camber', 'Spring'].map(n => [s, n]))]) {
+    const used = cars.filter(c => c.chassis[sec][name + 'Range']?.[2] > 0 && c.chassis[sec][name + 'Setting'] > 0), step = c => { const r = c.chassis[sec][name + 'Range']; return Math.abs(r[1]) * Math.max(0.5, r[2] / 100) * 1.01; };
+    const same = used.filter(c => { const plain = T.valueOf({ ...c, setups: [] }, 'chassis', sec, name); return c.setups.some((_, i) => Math.abs(T.valueOf(c, 'chassis', sec, name, i) - plain) <= step(c)); });
+    ok(used.length > 40 && same.length / used.length > 0.9, `setup byte for ${sec} ${name}: ${same.length} of ${used.length}`);
+  }
+}
+
 console.log('Roles');
 {
   const all = Object.fromEntries(ids.map(id => { const car = T.loadCar(specOf(id)); return [id, car.setups.map((_, i) => T.figures(car, i))]; })), grip = (f, g) => f.gears[g].push / f.tyreGrip;
@@ -40,7 +51,7 @@ console.log('Roles');
   for (const [id, [f]] of rest) { ok(grip(f, 1) > 1.3 && grip(f, 1) < 1.6 && grip(f, 2) > 0.95 && grip(f, 2) < 1.2, `${id} push in second and third`); ok(grip(easy[0], 1) < 0.8 * grip(f, 1) && grip(easy[0], 2) < 0.9 * grip(f, 2), `the easy car pushes less than ${id}`); ok(easy.every(e => e.ratio <= f.ratio && e.lock >= f.lock), `the easy car steers as quickly as ${id}`); }
   ok(easy.every(e => grip(e, 1) > 0.9), 'the easy car can still hold wheelspin in second');
   ok(easy.every(e => near(e.engine.hp, easy[0].engine.hp, 1e-6)), 'both setups of the easy car have the same power');
-  for (const [id, fs_] of Object.entries(all)) for (const f of fs_) ok(f.clutchNm >= 1.1 * f.engine.Nm && f.handbrakeNm > f.tyreGrip * f.rearLoad / 2 * 0.31, `${id} clutch and handbrake`);
+  for (const [id, fs_] of Object.entries(all)) for (const f of fs_) ok(f.clutchNm >= 1.1 * f.engine.Nm && f.handbrakeNm > 1.2 * f.tyreGrip * f.rearLoad / 2 * T.loadCar(specOf(id)).rearRadius, `${id} clutch and handbrake`);
 }
 
 console.log('Every value of every car, one step and all the way');
@@ -95,6 +106,7 @@ fresh();
 {
   for (const id of ids) if (!['Drift_R34', 'Drift_Escort'].includes(id)) fs.rmSync(path.join(SPECS, id + '.json'));
   ok(node('build-cars.js', '--specs', SPECS, '--out', OUT).status === 0, 'full build of two cars');
+  for (const f of files(OUT).filter(f => /drift_r34\.(rcf|crd)$/.test(f))) fs.appendFileSync(path.join(OUT, f), ' '); // as if another tool had added a livery
   const a = hashes(OUT); ok(/up to date/.test(tune('r34', 'build').text), 'a build without a change writes nothing');
   const r = tune('r34', 'more', 'power', '--build'), b = hashes(OUT), changed = Object.keys({ ...a, ...b }).filter(f => a[f] !== b[f]).map(f => path.basename(f));
   ok(r.code === 0 && String(changed.sort()) === 'drift_r34.edfbin,drift_r34.mrdf', 'more power changes the engine and the menu figure only: ' + changed);

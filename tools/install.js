@@ -9,7 +9,8 @@ const bff = require('./bff.js');
 
 const MOD = path.resolve(__dirname, '..');
 const BOOT = 'Pakfiles/BOOTFLOW.bff', PHYS = 'Pakfiles/PHYSICSPERSISTENT.bff', SPLASH = 'Pakfiles/BOOTSPLASH.bff';
-const LISTS = { vehiclelist: 'vehicles/vehiclelist.lst', driveline: 'vehicles/physics/driveline/driveline.rg', tracklist: 'tracks/_data/tracklist.lst' };
+const LISTS = { vehiclelist: 'vehicles/vehiclelist.lst', driveline: 'vehicles/physics/driveline/driveline.rg', tracklist: 'tracks/_data/tracklist.lst', ffb_specialize: 'vehicles/physics/ffb/ffb_specialize.rg' };
+const RECORDS = { driveline: 'l_driveline', ffb_specialize: 'scanned_track' }; // the two lists made of RECORD blocks, and the kind we may add
 const BACKFIRE = /^vehicles\/_data\/effects\/backfire\/[^/]*\.bmt$/i; // the bootfiles recipe leaves these out
 const ROOTS = new Set(['animation', 'audio', 'cameras', 'championships', 'characters', 'effects', 'gui', 'pakfiles', 'properties', 'render', 'text', 'textureoverrides', 'tracks', 'vehicles']);
 const FORBIDDEN = /\.(exe|dll|cdx|ini|cmd|bat|ps1)$/i;
@@ -179,21 +180,22 @@ function readBuild(ctx, part, files) {
   return replaced;
 }
 
-const records = text => [...text.matchAll(/^RECORD\s+(\S+)\s+l_driveline\s+name\s+"([^"]+)"/gim)];
+const records = (text, type) => [...text.matchAll(new RegExp(`^RECORD\\s+(\\S+)\\s+${type}\\s+name\\s+"([^"]+)"`, 'gim'))];
 
 function mergeList(kind, stock, add, files) {
   add = add.replace(/^\uFEFF/, '').replace(/\r?\n/g, '\r\n').trim();
   if (/[^\x20-\x7e\t\r\n]/.test(add)) throw new Error(`${kind}: only plain ASCII text is allowed.`);
-  if (kind === 'driveline') {
-    const old = records(stock), end = stock.search(/^END\s*$/m);
-    if (end < 0) throw new Error('driveline.rg has no END line.');
+  const type = RECORDS[kind];
+  if (type) {
+    const old = records(stock, type), end = stock.search(/^END\s*$/m);
+    if (end < 0) throw new Error(`${path.basename(LISTS[kind])} has no END line.`);
     if (!add) return stock;
-    const fresh = records(add);
-    if (/^END\s*$/m.test(add) || !fresh.length || fresh.length !== (add.match(/^RECORD\b/gm) || []).length) throw new Error('driveline: expected only l_driveline RECORD blocks, without END.');
-    for (const part of [1, 2]) { // record id, then car name
+    const fresh = records(add, type);
+    if (/^END\s*$/m.test(add) || !fresh.length || fresh.length !== (add.match(/^RECORD\b/gm) || []).length) throw new Error(`${kind}: expected only ${type} RECORD blocks, without END.`);
+    for (const part of [1, 2]) { // record id, then car or track name
       const known = new Set(old.map(m => m[part].toUpperCase()));
       for (const m of fresh) {
-        if (known.has(m[part].toUpperCase())) throw new Error(`driveline: "${m[part]}" exists already. A repeated name is reported to crash the game.`);
+        if (known.has(m[part].toUpperCase())) throw new Error(`${kind}: "${m[part]}" exists already. A repeated name is reported to crash the game.`);
         known.add(m[part].toUpperCase());
       }
     }
@@ -218,7 +220,7 @@ function mergeLists(ctx, files) {
   for (const name of fs.readdirSync(dir).filter(n => /\.add\.txt$/i.test(n)).sort()) {
     const kind = Object.keys(LISTS).find(k => name.toLowerCase().startsWith(k));
     if (!kind) throw new Error(`build/lists/${name}: the name must start with ${Object.keys(LISTS).join(', ')}.`);
-    if (kind === 'tracklist' && ctx.stage !== 'all') continue;
+    if (['tracklist', 'ffb_specialize'].includes(kind) && ctx.stage !== 'all') continue;
     const f = files.get(LISTS[kind]);
     const data = Buffer.from(mergeList(kind, f.data.toString('latin1'), fs.readFileSync(path.join(dir, name), 'utf8'), files), 'latin1');
     files.set(LISTS[kind], { ...f, from: 'merged list', data, size: data.length, sha: sha(data) });

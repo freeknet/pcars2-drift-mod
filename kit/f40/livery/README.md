@@ -11,7 +11,7 @@ Three liveries, all shapes, words and numbers our own, drawn by code:
 They come first in the list, in front of the eight stock ones. **The game has not been run**, so everything about how they look there is untested.
 
 ```
-node --no-warnings --experimental-ffi tools/livery.js                 build, check, redraw the pictures (about 40 seconds)
+node --no-warnings --experimental-ffi tools/livery.js                 build, check, redraw the pictures (about 1 minute)
 node --no-warnings --experimental-ffi tools/livery.js --no-pictures   textures, lists and checks only
 node --no-warnings --experimental-ffi tools/livery.js check           test what is in build/livery
 ```
@@ -22,7 +22,7 @@ node --no-warnings --experimental-ffi tools/livery.js check           test what 
 
 ## Merging into the build
 
-`tools/build-cars.js` needs one line changed and one added, where it copies `.csdbin`, `.rcf` and `_hr.rcf`:
+`tools/build-cars.js` needs one line changed and two added, where it copies `.csdbin`, `.rcf` and `_hr.rcf`:
 
 ```js
 const own = require('./livery.js').forCar(id);   // null for every car but Drift_F40
@@ -55,7 +55,7 @@ To add a livery, add an entry to `LIVERIES` in `designs.js` with the next number
 
 The car seen from above, nose at the top, sides folded out. The car's left side is the left half. Across the car one metre is about 530 pixels of 2048, along it about 335, so art is drawn in metres and `sheet.js` converts it.
 
-The map was read by eye from the seven stock sheets. As a test, a stock livery was put on the stand-in body and compared with the game's menu picture of it: logos, number and stripes were within a few centimetres. Bonnet, roof, doors and rear flanks are good. Less certain: tail, wing blade, front bumper sides, mirrors and other small parts. The designs keep those plain.
+The map was read by eye from the seven stock sheets. As a test, a stock livery was put on the stand-in body and compared with the game's menu picture of it: logos, number and stripes were within a few centimetres. A second check with stock liveries 51 and 54 showed the same. Bonnet, roof, doors and rear flanks are good. Less certain: tail, wing blade, front bumper sides, mirrors and other small parts. The designs keep those plain.
 
 ## Formats, as in the stock files
 
@@ -68,12 +68,14 @@ The map was read by eye from the seven stock sheets. As a test, a stock livery w
 | menu picture | 1024 x 320 | DXT5, 11 mip levels, transparent background, number without a leading zero |
 
 - There is no normal map for the paint. Matt is 15 in alpha and 208 in RGB, the values of the stock `common_paint_matte_spec.dds`.
-- An `.rcf` holds the names (`<NAMES INPUT ="LIVERY">`), a count without number 99 (`OPTIONS`, now 10 instead of 7), and one `<CONDITION LIVERY="n">` block per livery that swaps textures: paint, strip, and on some stock liveries tyres and wheels. Ours leave tyres and wheels alone, so the tyre is the plain one.
+- **A gloss sheet alone is not enough.** The F40's paint material has the setting `SPECULAR_CONSTANT` with the value 1, 1, 1, 1: a fixed full shine, by its name in place of the sheet. So the black livery also swaps the three paint materials (outside, moving parts, cockpit view) for `vehicles/_generic_materials/livery_generic_effects*`, which reads the sheet and is otherwise set the same. Stock matt liveries do exactly this, for example BMW 1M 55 and Audi A1 55. Of the 230 stock liveries that change the gloss sheet, 220 end up on a material without `SPECULAR_CONSTANT`.
+- We do not ship that material. 58 stock livery archives of cars without a DLC number hold the same file, and the game opens those at the start (`docs/loader-notes.md`). The kit's painted parts name the same F40 material as the body, so they are swapped too.
+- An `.rcf` holds the names (`<NAMES INPUT ="LIVERY">`), a count without number 99 (`OPTIONS`, now 10 instead of 7), and one `<CONDITION LIVERY="n">` block per livery that swaps textures (and materials, written without an ending): paint, strip, and on some stock liveries tyres and wheels. Ours leave tyres and wheels alone, so the tyre is the plain one.
 - Drivers are not in the `.rcf`. They are in the `.crd`.
 
 ## What only the game can settle
 
 1. Numbers 1 to 3 come first and load as loose files, with normal and with high texture detail.
-2. Kit parts have the same colour as the body, and the black car is matt on body and kit alike.
+2. Kit parts have the same colour as the body, and the black car is matt on body and kit alike. If only the black car is white, invisible or has no texture, the shared material was not found: take the three `REPLACE MATERIAL` lines out of `Drift_F40.rcf` and `Drift_F40_hr.rcf` in the game folder. It is then shiny, but complete.
 3. The graphics sit where the preview shows them, and small parts have a sensible colour.
 4. The strip reads correctly from outside and is mirrored from the driver's seat.

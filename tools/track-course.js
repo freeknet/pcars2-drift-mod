@@ -90,8 +90,17 @@ function build(spec, venue) {
   for (const c of line) if (c.y === c.y) tight = Math.min(tight, walls.distance(c.x, c.z, c.y));
   if (off) errors.push(`the drift line leaves the paving for ${off} m`);
   if (tight < 3) errors.push(`the drift line comes within ${tight.toFixed(2)} m of a barrier`);
+  // Free width across the line, up to 10 m each way: the road alone, and with every prop. Props may narrow it to 7.5 m, not further.
+  const spots = props.map(at), width = line.map((c, i) => {
+    const t = dir(i), half = s => {
+      const d = [t[1] * s, -t[0] * s], road = edge(c.x, c.z, c.y, d, 10);
+      return [road, spots.reduce((m, [x, z]) => { x -= c.x; z -= c.z; const out = x * d[0] + z * d[1]; return out > 0 && Math.abs(x * t[0] + z * t[1]) < 1.5 ? Math.min(m, out) : m; }, road)];
+    }, [R, L] = [half(1), half(-1)];
+    return { x: c.x, z: c.z, road: R[0] + L[0], free: R[1] + L[1] };
+  }).sort((a, b) => a.free - b.free), pinch = width.find(w => w.free < Math.min(7.5, w.road));
+  if (pinch) errors.push(`props leave only ${pinch.free.toFixed(1)} m at ${pinch.x.toFixed(0)}, ${pinch.z.toFixed(0)}`);
   const radius = line.map((_, i) => { const a = line[Math.max(0, i - 6)], b = line[i], c = line[Math.min(line.length - 1, i + 6)], A = Math.hypot(b.x - a.x, b.z - a.z), B = Math.hypot(c.x - b.x, c.z - b.z), C = Math.hypot(c.x - a.x, c.z - a.z), s = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x); return Math.abs(s) < 1e-6 ? Infinity : -A * B * C / (2 * s); }); // positive = right
-  return { line, dir, spot, radius, added, kept, props, removed: venue.props.length - kept.length, errors, tight, length: T.spaced(line.map(c => [c.x, c.z]), 1).length - 1 };
+  return { line, dir, spot, radius, added, kept, props, removed: venue.props.length - kept.length, errors, tight, narrowest: width[0], length: T.spaced(line.map(c => [c.x, c.z]), 1).length - 1 };
 }
 
 module.exports = { MOD, readSpec, readArchive, loadVenue, build };

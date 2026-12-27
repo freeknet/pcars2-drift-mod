@@ -213,7 +213,7 @@ const SYMPTOMS = [
   { say: ['nervous on the straight', 'wanders on the straight'], fix: [['more', 'rear-toe', 'More toe-in at the rear keeps the car straight.'], ['more', 'ratio', 'With slower steering, small movements of your hands matter less.']] },
   { say: ['steering too slow', "can't countersteer fast enough"], fix: [['less', 'ratio', 'With a lower ratio the front wheels turn further for the same movement of your hands.']] },
   { say: ['steering too quick', 'steering too twitchy'], fix: [['more', 'ratio', 'With a higher ratio the front wheels turn less for the same movement of your hands.']] },
-  { say: ['rolls too much', 'bounces', 'wallows'], fix: [['more', 'front-springs', 'Stiffer front springs hold the body up and keep the rear calm.']] },
+  { say: ['rolls too much', 'wallows'], fix: [['more', 'front-springs', 'Stiffer front springs hold the body up and keep the rear calm.']] },
 ];
 const FILLER = new Set('it its the car when i on my is a an to too and of in at much very really'.split(' '));
 const words = t => new Set(t.toLowerCase().replace(/['’]/g, '').split(/[^a-z]+/).filter(w => w && !FILLER.has(w)));
@@ -265,6 +265,7 @@ function build(o, id) {
   const full = 'node --no-warnings --experimental-ffi tools/build-cars.js', spec = readSpec(o, id), done = path.join(o.out, 'cars'), work = path.join(o.out, 'tune');
   const crd = path.join(done, 'vehicles', stockCar(spec.donor).folder, id.toLowerCase() + '.crd');
   if (!fs.existsSync(crd)) fail(`${id} is not in ${done} yet. Do a full build first: ${full}`);
+  delete spec.kit; // no part of the physics, and a tuning build should not depend on it
   spec.xlastId = +fs.readFileSync(crd, 'latin1').match(/<prop name="XLASTID" data="(\d+)"/)[1];
   const clear = () => fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); // OneDrive may hold a file for a moment
   clear(); fs.mkdirSync(path.join(work, 'specs'), { recursive: true });
@@ -333,5 +334,5 @@ function main(argv) {
   console.log(`Nothing changed: what helps against "${s.say[0]}" is at its limit on ${id}. Try a garage setting such as the tyre compound.`);
 }
 
-module.exports = { KNOBS, SYMPTOMS, loadCar, engineOf, figures, change, findSymptom, limitsOf, diff, toText, stockVdfm, PERS, BOOT };
+module.exports = { KNOBS, SYMPTOMS, loadCar, engineOf, figures, valueOf, change, findSymptom, limitsOf, diff, toText, stockVdfm, PERS, BOOT };
 if (require.main === module) { try { main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; } }

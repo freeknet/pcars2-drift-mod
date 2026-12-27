@@ -94,7 +94,7 @@ function undds(b, level = 0) {
 // Strip across the windscreen as the driver sees it: mirrored, dim, a little see-through. Values as on the stock ones. The two grey
 // patches in the corner belong to other parts of the windscreen and are the same on all seven stock files.
 function banner(l) {
-  const im = D.canvas(1024, 128, l.strip.ground.map(v => v * .42 + 4), 245), rings = D.place(D.word(l.strip.text), [0, 0], 62).map(r => r.map(([x, y]) => [512 - x * 1.5, 53 - y]));
+  const im = D.canvas(1024, 128, l.strip.ground.map(v => v * .42 + 4), 245), rings = D.place(D.word(l.strip.text), [0, 0], 62).map(r => r.map(([x, y]) => [512 - x * 1.34, 53 - y]));
   D.fill(im, rings, l.strip.ink.map(v => v * .42 + 4), { gloss: 255 }); const box = (a, b) => [[a, 106], [b, 106], [b, 128], [a, 128]];
   D.fill(im, [box(0, 28)], [43, 45, 46], { gloss: 23 }); D.fill(im, [box(30, 57)], [85, 86, 87], { gloss: 130 });
   return toImage(im, true);

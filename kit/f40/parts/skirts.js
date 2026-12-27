@@ -5,15 +5,26 @@ const { add, lerp, part, mirrorPart, chamfer, loft, slab, rivet, along, gridNorm
 const RAD = Math.PI / 180, FLOOR = 0.069; // middle of the blade; its underside is 65 mm off the ground
 
 // Stations along the car. The wheels at full lock reach z -0.874 (front) and 0.88 (rear); the ends sit inside the fender legs.
+// The sill climbs steadily towards the rear fender and covers the F40's low side intake (z 0.20 to 0.61, y up to 0.398); its own duct replaces it.
 // top: panel top edge [x, y], 3 to 4 mm outside the body skin; crease: [x, y]; foot: x on the blade; edge: blade outer x; lip: [length, fold angle];
 // lift: the front end rises to meet the underside of the arch leg (y 0.10), so the blade grows out of the arch instead of hanging below it.
-const ST = [
-  { z: -0.815, top: [0.941, 0.338], crease: [1.010, 0.218], foot: 0.955, edge: 0.985, lip: [0.030, 14], lift: 0.024 },
-  { z: -0.70, top: [0.941, 0.330], crease: [1.008, 0.210], foot: 0.955, edge: 1.014, lip: [0.032, 14], lift: 0.014 },
-  { z: -0.50, top: [0.940, 0.320], crease: [1.002, 0.196], foot: 0.952, edge: 1.040, lip: [0.034, 14], lift: 0 },
-  { z: -0.02, top: [0.941, 0.312], crease: [0.998, 0.178], foot: 0.947, edge: 1.052, lip: [0.034, 14], lift: 0 },
-  { z: 0.38, top: [0.942, 0.335], crease: [1.018, 0.196], foot: 0.960, edge: 1.076, lip: [0.050, 36], lift: 0 },
-  { z: 0.715, top: [0.946, 0.41], crease: [1.058, 0.3], foot: 0.99, edge: 1.094, lip: [0.165, 85], lift: 0 },
+const SILL = [
+  { z: -0.815, top: [0.941, 0.338], crease: [1.010, 0.218], foot: 0.955, lift: 0.024 },
+  { z: -0.70, top: [0.941, 0.332], crease: [1.008, 0.210], foot: 0.955, lift: 0.014 },
+  { z: -0.50, top: [0.941, 0.325], crease: [1.003, 0.197], foot: 0.952, lift: 0 },
+  { z: -0.10, top: [0.942, 0.322], crease: [0.999, 0.183], foot: 0.947, lift: 0 },
+  { z: 0.12, top: [0.942, 0.336], crease: [1.002, 0.188], foot: 0.950, lift: 0 },
+  { z: 0.32, top: [0.942, 0.362], crease: [1.012, 0.205], foot: 0.958, lift: 0 },
+  { z: 0.52, top: [0.942, 0.396], crease: [1.032, 0.241], foot: 0.972, lift: 0 },
+  { z: 0.715, top: [0.942, 0.432], crease: [1.062, 0.295], foot: 0.990, lift: 0 },
+];
+const BLADE = [
+  { z: -0.815, foot: 0.955, edge: 0.985, lip: [0.030, 14], lift: 0.024 },
+  { z: -0.70, foot: 0.955, edge: 1.014, lip: [0.032, 14], lift: 0.014 },
+  { z: -0.50, foot: 0.952, edge: 1.040, lip: [0.034, 14], lift: 0 },
+  { z: -0.02, foot: 0.947, edge: 1.052, lip: [0.034, 14], lift: 0 },
+  { z: 0.38, foot: 0.960, edge: 1.076, lip: [0.050, 36], lift: 0 },
+  { z: 0.715, foot: 0.990, edge: 1.094, lip: [0.165, 85], lift: 0 },
 ];
 const at = (S, j, z) => { let i = 0; while (i < S.length - 2 && S[i + 1][j][2] < z) i++; return lerp(S[i][j], S[i + 1][j], (z - S[i][j][2]) / (S[i + 1][j][2] - S[i][j][2])); };
 const column = (S, z) => S[0].map((_, j) => at(S, j, z));
@@ -23,7 +34,7 @@ const NACA = [[0, 0.042], [0.1, 0.084], [0.2, 0.120], [0.3, 0.156], [0.4, 0.194]
 const DUCT = { from: -0.10, to: 0.46, mid: 0.51, span: 0.92, depth: 0.034 }; // z range; middle and full width as parts of the sill's upper face; depth at the lip
 
 function sill(far) {
-  const S = loft(ST.map(({ z, top: [x, y], crease: c, foot, lift }) => {
+  const S = loft(SILL.map(({ z, top: [x, y], crease: c, foot, lift }) => {
     const p = [[x - 0.045, y + 0.014], [x + 0.012, y], [x + 0.016, y - 0.04], c, [foot, FLOOR + lift - 0.002]];
     return chamfer(p, 0.010).map(([a, b]) => [a, b, z]); // eight rows; the upper face lies between rows 4 and 5
   }), { cut: 0.06, step: far ? 0.2 : 0.08, crown: far ? 0 : 0.01, round: far ? 1 : 3 });
@@ -43,10 +54,10 @@ function duct(S, i0, i1) {
 }
 // The inner edge turns up into the floor. The outer edge has a small lip that folds up into a fin ahead of the rear wheel.
 function blade(far) {
-  return loft(ST.map(({ z, foot, edge, lip: [L, a], lift }, k) => {
+  return loft(BLADE.map(({ z, foot, edge, lip: [L, a], lift }, k) => {
     const low = FLOOR + lift, rows = [[0.86, low + 0.04], [0.86, low], ...(far ? [] : [[foot, low]]), [edge, low]]; let [x, y] = [edge, low];
     for (const [l, w] of far ? [[L * 0.6, a], [L * 0.4, a * 0.9]] : [[0.012, a / 3], [0.012, a * 2 / 3], [(L - 0.024) * 0.6, a], [(L - 0.024) * 0.4, a * 0.9]]) rows.push([x += l * Math.cos(w * RAD), y += l * Math.sin(w * RAD)]);
-    return rows.map(([a, b]) => [a, b, k === ST.length - 1 ? 0.785 + (b - FLOOR) * 0.2 : z]); // raked tail
+    return rows.map(([a, b]) => [a, b, k === BLADE.length - 1 ? 0.785 + (b - FLOOR) * 0.2 : z]); // raked tail
   }), { cut: 0.07, step: far ? 0.2 : 0.09, crown: far ? 0 : 0.008, round: far ? 1 : 3 });
 }
 
