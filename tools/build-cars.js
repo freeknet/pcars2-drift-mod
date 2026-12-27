@@ -276,7 +276,7 @@ function exhaustProps(file, crd) {
 
 // ---- one car ----
 const REQUIRED = ['id', 'vehicleName', 'shortName', 'model', 'donor', 'vehicleClass', 'vehicleGroup', 'driveline'];
-const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'wheels', 'ownModel', 'kit', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
+const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'wheels', 'ownModel', 'kit', 'liveries', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
 
 function checkSpec(s, file) {
   if (!isObject(s)) fail('the spec must be one JSON object');
@@ -287,7 +287,7 @@ function checkSpec(s, file) {
   if (file !== s.id + '.json') fail(`the file name must be ${s.id}.json`);
   if ([...stock.keys()].some(p => base(p).split('.')[0] === lc(s.id)) || listed.has(lc(s.id)) || allCrds.some(c => lc(prop(c.text, 'Name')) === lc(s.id))) fail(`"${s.id}" is a stock name`);
   for (const k of [...EDITABLE, 'tyre', 'physicsFrom', 'driveline', 'wheels', 'kit']) if (s[k] !== undefined && !isObject(s[k])) fail(`"${k}" must be an object`);
-  if (s.ownModel !== undefined && typeof s.ownModel !== 'boolean') fail('"ownModel" must be true or false');
+  for (const k of ['ownModel', 'liveries']) if (s[k] !== undefined && typeof s[k] !== 'boolean') fail(`"${k}" must be true or false`);
   if (s.kit) {
     for (const k of Object.keys(s.kit)) if (!['parts', 'only', 'exhausts', 'packed'].includes(k)) fail(`kit: unknown key "${k}"`);
     if (typeof s.kit.parts !== 'string') fail('kit: "parts" must be the path of a parts.json');
@@ -400,7 +400,7 @@ function prepare(s, xlastId, packed) {
 
   // Setup, sounds, liveries and animation go by the car's name. Cockpit, driver and render model stay the donor's.
   put(`${dir}${donor.ref('Vehicle Properties')}.cgp`, `${dir}${id}.cgp`);
-  const own = require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
+  const own = s.liveries === false ? null : require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
   for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, own && x.endsWith('.rcf') ? b => own.list(b, x === '_hr.rcf') : undefined);
   if (own) for (const [p, data] of own.files) add(p, data);
   for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`);
