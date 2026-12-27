@@ -26,6 +26,7 @@ node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out
 | `chassis`, `engine`, `gearbox`, `suspension`, `turbo` | Section, then parameter, then value, named as `tools/shcb.js` prints them without the outer brackets |
 | `torqueScale` | Multiplies full-throttle torque (last column, where positive) and `TorqueAverage`. Engine braking stays |
 | `menuPower` | Horsepower shown in the menu, for a car whose torque curve changed shape. Without it: the donor's figure times `torqueScale` |
+| `menuTopSpeed`, `menuSixty` | Top speed in mph and seconds from 0 to 60 mph shown in the menu. Without them: an estimate, see "Menu figures" below |
 | `wheels` | `{ "front": { "centreX", "width", "radius", "y" }, "rear": {...} }` in metres. Sets the `.vdfm` wheels and moves the four wheel bodies in the suspension file |
 | `kit` | `{ "parts": "kit/f40/parts.json" }`: our own body parts and wheels, see "Body kits". Optional: `exhausts` = a kit part file with an `EXHAUSTS` list, `only` = a list of part names (for tests), `packed` = `true` for the archive version, `gold` = `1` or `2` for our own gold wheels |
 | `liveries` | `false` leaves out our own liveries. Only `Drift_F40` has some, and they are in by default. They come from `build/livery`, so run `tools/livery.js` first |
@@ -44,8 +45,40 @@ Set for you:
 - **Car number (XLASTID):** stock uses 1 to 234 and 250. A clone gets a free number up to 254, picked from its name. The limit is there because code at 0x63386F replaces every number above 255 with 255, its value for "unknown car". Adding a car rarely moves another one's number. Use `xlastId` if it must never move, for example once there are saved games or records.
 - **Grid Grouping** follows the class, as in stock.
 - **WheelDrive** in the chassis follows the driveline group (`FOUR` to `REAR` for the R34).
-- **Menu figures** (weight, torque, power, driven wheels) follow the changes. Acceleration and top speed stay the donor's.
+- **Menu figures** follow the changes: weight, torque, power, driven wheels, top speed and 0 to 60 mph. See the next section.
 - **DLC ID** is never touched. The build stops if it would change.
+
+## Menu figures
+
+The car card reads them from `statistics/<N>.mrdf`. Offsets are in the data block, which starts at byte 0x20 of the file:
+
+| Offset | Figure | What the builder writes |
+|---|---|---|
+| 0x00 | Top speed, m/s | `menuTopSpeed`, or the estimate |
+| 0x04 | 0 to 60 mph, seconds | `menuSixty`, or the estimate |
+| 0x1C | Weight, kg | the donor's figure plus the change in the chassis file |
+| 0x24, 0x28 | Torque in lb-ft, power in hp | the donor's times `torqueScale`, or `menuPower` |
+| 0x2C | Driven wheels: 0 rear, 1 all, 2 front | from the driveline group |
+
+**The estimate** (`paceOf` in `tools/build-cars.js`) drives the car in a straight line on paper, with its own torque curve, boost, gears, rev limit, weight, tyre grip and drag:
+
+- Push at the wheels = torque x gear x 0.9 / wheel radius. Against it: drag from the body, wings and radiator, and rolling resistance of 1.5 % of the weight.
+- **Top speed:** the highest speed at which some gear, below the rev limit, still pushes harder than that.
+- **0 to 60:** the same push in small time steps, limited by the grip of the driven tyres, with weight moving to the rear. Each gear change costs the car's own delay plus 0.1 s, the start 0.4 s.
+
+The fixed numbers were chosen to fit the 234 stock cars. Half of those come out within about 5 % for top speed and 10 % for 0 to 60, nine in ten within 13 % and 29 %. So read them as "about". They are figures for the card only and change nothing in the driving.
+
+| Car | Top speed, mph: donor's -> now | 0 to 60, s: donor's -> now | Ends at |
+|---|---|---|---|
+| Drift_MX5_Easy | 191 -> 148 | 3.9 -> 4.8 | drag |
+| Drift_GT86 | 180 -> 204 | 4.3 -> 4.7 | rev limit in top gear |
+| Drift_R34 | 205 -> 182 | 4.1 -> 4.5 | rev limit in top gear |
+| Drift_BMW_1M | 186 -> 170 | 4.3 -> 4.2 | rev limit in top gear |
+| Drift_Escort | 116 -> 124 | 10.7 -> 5.9 | rev limit in top gear |
+| Drift_Mustang66 | 140 -> 139 | 7.4 -> 6.1 | rev limit in top gear |
+| Drift_F40 | 230 -> 183 | 3.8 -> 4.1 | rev limit in top gear |
+
+The numbers follow the specs, so they change by themselves with the power or the gears. The build log shows them.
 
 ## Which archive the game opens for a car (static)
 
@@ -114,6 +147,7 @@ Renaming a file is not always enough:
 | Rebuild stock `.vdfm` from parsed parts (`node tools/vdfm.js --test extracted/PHYSICSPERSISTENT`) | 249 of 249 byte-identical |
 | All 7 specs | build without a warning, 291 MB. Two runs give the same bytes |
 | The other six cars, made by the builder from before the kit and by today's from the same specs | 227 files, byte-identical except the one menu figure that the newer key `menuPower` sets |
+| Top speed and 0 to 60 for the menu: the builder from before and today's, same specs | 321 files, byte-identical except those two numbers (8 bytes) in each of the 7 `.mrdf` files |
 | Rebuild every stock `.vhf` from its parsed parts (`tools/vdfm.js --test-vhf`) | 468 of 468 byte-identical. All 234 exteriors pass `checkVhf` |
 | F40 with kit, by a third checker with its own readers for `.crd`, `.vhf`, `.vdfm`, `.rcf` and mesh headers | 3,436 checks, 0 wrong. Every mesh, material, texture, livery and physics file is found where the game looks: archives in memory, archives registered at start, disk. The `.vhf` uses only structures that stock files have. All test steps pass too, loose and packed. 8 planted faults were all found |
 | Our own gold wheels: the builder from before `--gold` and today's, normal build and all F40 test steps, loose and packed | byte-identical, all 7 cars. With `--gold` the other six cars are byte-identical too |

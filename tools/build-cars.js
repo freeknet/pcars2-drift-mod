@@ -293,7 +293,7 @@ function exhaustProps(file, crd) {
 
 // ---- one car ----
 const REQUIRED = ['id', 'vehicleName', 'shortName', 'model', 'donor', 'vehicleClass', 'vehicleGroup', 'driveline'];
-const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'wheels', 'ownModel', 'kit', 'liveries', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
+const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'menuTopSpeed', 'menuSixty', 'wheels', 'ownModel', 'kit', 'liveries', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
 
 function checkSpec(s, file) {
   if (!isObject(s)) fail('the spec must be one JSON object');
@@ -315,6 +315,8 @@ function checkSpec(s, file) {
   }
   if (s.torqueScale !== undefined && !(s.torqueScale > 0 && s.torqueScale <= 10)) fail('"torqueScale" must be above 0 and at most 10');
   if (s.menuPower !== undefined && !(s.menuPower > 0 && s.menuPower <= 3000)) fail('"menuPower" is horsepower: above 0 and at most 3000');
+  if (s.menuTopSpeed !== undefined && !(s.menuTopSpeed > 0 && s.menuTopSpeed <= 400)) fail('"menuTopSpeed" is mph: above 0 and at most 400');
+  if (s.menuSixty !== undefined && !(s.menuSixty > 0 && s.menuSixty <= 60)) fail('"menuSixty" is seconds from 0 to 60 mph: above 0 and at most 60');
   if (s.tyre && Object.keys(s.tyre).length) fail('"tyre" values need a new tyre file, and the game only loads tyres listed in tyreshd.xml, which stays in a stock archive. Use physicsFrom.tyre to take another stock tyre');
   if (s.wheels) checkWheels(s.wheels);
   const d = s.driveline;
@@ -337,6 +339,29 @@ const renameCar = (buf, from, to) => {
   if (lc((t.match(re) || [])[2] || '') !== lc(from)) fail(`the render model is not named ${from}`);
   return Buffer.from(t.replace(re, `$1${to}$3`), 'latin1');
 };
+
+// Top speed (m/s) and seconds from 0 to 60 mph for the menu card: a straight run on paper with the car's own engine, gears,
+// weight, tyres and drag. The numbers in ESTIMATE were picked to fit the menu figures of the 234 stock cars. Half of them come
+// out within about 5 % for top speed and 10 % for 0 to 60, see docs/car-cloning.md.
+const ESTIMATE = { drivetrain: 0.9, rolling: 0.015, grip: 0.65, launch: 0.5, gearChange: 0.1, reaction: 0.4, spinning: 1.05 }, G = 9.81, MPH = 0.44704;
+function paceOf(s) {
+  const tune = require('./tune.js'), car = tune.loadCar(s), { engine, gears, mass, rear } = tune.figures(car), c = car.chassis, body = c['[BODYAERO]'] || {}, r = car.rearRadius, E = ESTIMATE;
+  const now = (o, n) => { const x = o[n + 'Range']; return x ? x[0] + x[1] * (o[n + 'Setting'] || 0) : 0; };
+  let drag = (body.BodyDragBase?.[0] || 0) + now(body, 'Radiator') * (body.RadiatorDrag?.[0] || 0) + now(body, 'BrakeDuct') * (body.BrakeDuctDrag?.[0] || 0); // N at 1 m/s
+  for (const [sec, n] of [['[FRONTWING]', 'FW'], ['[FRONTWING2]', 'FW2'], ['[REARWING]', 'RW'], ['[REARWING2]', 'RW2']]) { const d = c[sec]?.[n + 'DragParams'], x = d && now(c[sec], n); if (d) drag += d[0] + d[1] * x + d[2] * x * x; }
+  const rpm = (v, g) => v / r * g.total * 60 / (2 * Math.PI), resist = v => drag * v * v + E.rolling * mass * G;
+  const push = (v, g) => rpm(v, g) > engine.limiter ? 0 : engine.torque(Math.max(rpm(v, g), E.launch * engine.limiter)) * g.total / r * E.drivetrain; // the clutch slips below half revs
+  let top = 0; for (let v = 10; v < 180; v += 0.1) if (gears.some(g => push(v, g) >= resist(v))) top = v;
+  const drive = s.driveline.contents.split('_')[0], shift = c['[GENERAL]'].CGHeight / car.wheelbase / G; // weight that moves to the rear, per m/s2
+  let v = 0, a = 0, gear = 0, sixty = E.reaction;
+  for (const dt = 0.005; v < 60 * MPH && sixty < 60; sixty += dt) {
+    while (gear < gears.length - 1 && rpm(v, gears[gear]) > engine.limiter) { gear++; sixty += (c['[driveline]'].UpshiftDelay || 0) + E.gearChange; }
+    const load = drive === 'AWD' ? 1 : drive === 'FWD' ? 1 - rear - shift * a : rear + shift * a; // share of the weight on the driven wheels
+    a = (Math.min(push(v, gears[gear]), E.grip * car.tyreGrip * mass * G * load) - resist(v)) / (mass * E.spinning); v += a * dt;
+  }
+  if (!(top > 0 && sixty < 60)) fail('the estimate for the menu figures does not reach 60 mph. Set "menuTopSpeed" and "menuSixty"');
+  return { top: Math.round(top / MPH) * MPH, sixty: Math.round(sixty * 10) / 10 };
+}
 
 function prepare(s, xlastId, packed) {
   const lines = [], warnings = [], files = new Map();
@@ -404,11 +429,14 @@ function prepare(s, xlastId, packed) {
   if (s.wheels && !docs.suspension) fail('wheels: this car has no suspension file');
   put(`${PHYS}vehicles\\${physics}.vdfm`, `${PHYS}vehicles\\${id}.vdfm`, () => vdfm.build(doc));
 
-  // Menu figures: weight, torque, power, driven wheels (0 rear, 1 all, 2 front)
+  // Menu figures: top speed, 0 to 60 mph, weight, torque, power, driven wheels (0 rear, 1 all, 2 front)
   put(`${PHYS}statistics\\${physics}.mrdf`, `${PHYS}statistics\\${id}.mrdf`, buf => {
     const h = vdfm.parseHrdf(buf), d = h.sections[0].data, k = s.torqueScale || 1;
     const setF = (o, v, what) => { log('menu ' + what, num(d.readFloatLE(o)), num(Math.fround(v))); d.writeFloatLE(v, o); };
     const mass = part => oneField(part, 'Mass')?.v || 0, oldMass = mass(shcb.parse(read(partFile('chassis', from.chassis ? vdfmOf(carInfo(from.chassis).ref('Vehicle Physics Model')).parts.chassis : vdfmOf(physics).parts.chassis))));
+    const pace = s.menuTopSpeed && s.menuSixty ? {} : paceOf(s), top = s.menuTopSpeed ? s.menuTopSpeed * MPH : pace.top;
+    log('menu top speed mph', Math.round(d.readFloatLE(0) / MPH), Math.round(top / MPH)); d.writeFloatLE(top, 0);
+    setF(0x04, s.menuSixty || pace.sixty, 'seconds to 60 mph');
     setF(0x1C, d.readFloatLE(0x1C) + mass(docs.chassis) - oldMass, 'weight kg');
     setF(0x24, d.readFloatLE(0x24) * k, 'torque lb-ft'); setF(0x28, s.menuPower || d.readFloatLE(0x28) * k, 'power hp'); // menuPower: for a car whose torque curve changed shape
     const drive = Object.keys(WORD).indexOf(s.driveline.contents.split('_')[0]);
