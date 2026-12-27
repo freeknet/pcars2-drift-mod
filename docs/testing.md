@@ -1,6 +1,8 @@
 # In-game test plan
 
-You start the game and drive. The tools only watch. Do the steps in order: each one rules out a cause for the next one.
+**The normal way is the guided session:** double-click `test.cmd`, see `docs/test-session.md`. It installs everything at once and goes to the smaller steps below only when something fails.
+
+This page is the long version. Use it to look up what a failure means, or to do a step by hand. You start the game and drive, the tools only watch.
 
 Nothing here has been run in the game yet. The telemetry tool passed its self-test against a simulated game. Everything about how the real game reacts is an expectation from reading its files.
 
@@ -179,7 +181,7 @@ Which value to try first (engineering judgement, not measured):
 | `LiveTrace.txt` | Physics trace. Only exists if it was switched on |
 | Nothing new | Also a result. The game has no load log, so find the file by removing half of the changes, then half of the rest |
 
-To get back to the stock game at any time: `uninstall.cmd`.
+To get back to the stock game at any time: `uninstall.cmd`, or the key R in `test.cmd`. The second one also takes out the on-screen maps (`Pakfiles/0000`), which `uninstall.cmd` does not know.
 
 ## Commands
 

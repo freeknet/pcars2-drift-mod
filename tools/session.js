@@ -290,9 +290,9 @@ function work(c, s, want, force) {
   return todo;
 }
 function locked(c, fn) {
-  const file = path.join(c.runs, 'session.lock'), pid = Number(fs.existsSync(file) && fs.readFileSync(file, 'utf8')); let alive = false;
+  const file = path.join(c.runs, 'session.lock'), pid = Number(fs.existsSync(file) && fs.readFileSync(file, 'utf8')); let alive = false; // an old lock does not count, its number may belong to another program by now
   if (pid && pid !== process.pid) try { process.kill(pid, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; }
-  if (alive) throw new Error('Another test window is working right now. Wait until it is done.');
+  if (alive && Date.now() - fs.statSync(file).mtimeMs < HOURS / 2) throw new Error('Another test window is working right now. Wait until it is done.');
   fs.mkdirSync(c.runs, { recursive: true }); fs.writeFileSync(file, String(process.pid));
   try { return fn(); } finally { unlink(file); }
 }
@@ -402,12 +402,13 @@ function flow({ ask, go, note, end, tuned, gold }) {
   }
   end(cars ? 'done' : 'done-no-cars');
 }
-function plan(s) {
+const extra = id => !QUESTIONS[id] || QUESTIONS[id]().part === 3;
+function plan(s, smooth) { // smooth: count on, as if every open question of the main test were answered with yes
   const want = { ...STOCK, tune: [] }, notes = [], asked = [], out = {}, halt = (k, v) => { out[k] = v; throw out; };
   const answers = s ? s.answers : {}, materials = readJson(path.join(MOD, 'kit/f40/materials.json')), gold = !!materials && !!materials.wheels && materials.wheels.finish === 'own';
   try {
     flow({
-      ask: id => { asked.push(id); return answers[id] ? answers[id].value : halt('question', id); }, end: id => halt('end', id), note: (text, detail) => { notes.push({ text, detail }); }, tuned: k => s && s.tune[k],
+      ask: id => { asked.push(id); return answers[id] ? answers[id].value : smooth && !extra(id) ? 'yes' : halt('question', id); }, end: id => halt('end', id), note: (text, detail) => { notes.push({ text, detail }); }, tuned: k => s && s.tune[k],
       go: v => { if (typeof v.tune === 'string') want.tune.push(v.tune); else Object.assign(want, v, v.tune && { tune: [...want.tune] }); }, gold,
     });
   } catch (e) { if (e !== out) throw e; }
@@ -436,15 +437,15 @@ const base = `Start the game. Then load the car ${RTR} on your usual track.`;
 const single = (id, more = '') => ({ part: 2, do: `Same track, now with the car "${nameOf(CARS[id])}".${more}`, see: 'The track loads and the car drives.', ask: 'Does it load and drive?', say: LOADS });
 const QUESTIONS = {
   'stock-menu': () => ({ part: 1, do: 'Start the game the way you always do.', see: 'The main menu, as always.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
-  'shared-memory': () => ({ part: 1, do: 'In the game, open Options, then System. Set "Shared Memory" to "Project CARS 2".\nWith this I can read your speed and steering while you drive.', ask: 'Is it set?', say: { yes: 'it is set', no: 'I cannot find it' } }),
-  'stock-drive': () => ({ part: 1, do: `Choose the car ${RTR} and a short track, for example Oschersleben C.\nTake a practice session with clear weather and no other cars. Then drive off.\nRemember the track. We use the same one again later.`, see: 'The track loads and the car drives as always.', ask: 'Does it load and drive?', say: LOADS }),
-  'stock-record': () => ({ part: 1, record: 'stock-rtr', do: 'Now drive for two minutes and slide around a bit. I measure how the car moves, to compare the drift cars with it later.\nPlease also turn one slow circle with the steering all the way to the left, and one to the right.', ask: 'Does that fit what you just drove?', say: { yes: 'yes, about right', no: 'no, that is wrong' } }),
+  'shared-memory': () => ({ part: 1, do: 'In the game, open Options, then System. Set "Shared Memory" to "Project CARS 2". With this I can read your speed and steering while you drive.', ask: 'Is it set?', say: { yes: 'it is set', no: 'I cannot find it' } }),
+  'stock-drive': () => ({ part: 1, do: `Choose the car ${RTR} and a short track, for example Oschersleben C. Take a practice session with clear weather and no other cars. Then drive off.\nRemember the track. We use the same one again later.`, see: 'The track loads and the car drives as always.', ask: 'Does it load and drive?', say: LOADS }),
+  'stock-record': () => ({ part: 1, record: 'stock-rtr', do: 'Now drive for two minutes and slide around a bit. I measure how the car moves, to compare the drift cars with it later. Please also turn one slow circle with the steering all the way to the left, and one to the right.', ask: 'Does that fit what you just drove?', say: { yes: 'yes, about right', no: 'no, that is wrong' } }),
 
   menu: () => ({ part: 2, step: ['everything', 'Now I put the whole mod into the game: seven cars and two tracks. This takes a minute or two.'], do: 'Start the game.', see: 'The main menu, the same as before.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
   'cars-listed': () => ({ part: 2, do: 'Open the car selection and choose the class "Drift".', see: 'Nine cars. These seven are new:\n' + Object.values(CARS).map(id => '  ' + nameOf(id)).join('\n'), ask: 'Are the seven new cars there?', say: { yes: 'all seven', no: 'none of them', partly: 'some are missing', hang: 'the game hangs or crashes' } }),
   'tracks-listed': () => ({ part: 2, do: 'Open the track selection and look under D.', see: 'Two new tracks: "Drift Leipzig" and "Drift Long Beach".', ask: 'Are both there?', say: { yes: 'both', no: 'neither', partly: 'only one, or the name looks odd', hang: 'the game hangs or crashes' } }),
-  mx5: () => ({ part: 2, do: `Choose the car "${nameOf(CARS.mx5)}" and the same track as before. Drive a little.\nThis is the easiest car for drifting.`, see: `The track loads, the car stands on the road and drives. ${SLOW}`, ask: 'Does it load and drive?', say: LOADS }),
-  f40: () => ({ part: 2, do: `Same track, now with the car "${nameOf(CARS.f40)}".\nChoose the paint "Drift Red #32".`, see: 'The track loads. The front wheels turn much further than on a normal car.', ask: 'Does it load and drive?', say: LOADS }),
+  mx5: () => ({ part: 2, do: `Choose the car "${nameOf(CARS.mx5)}" and the same track as before. Drive a little. It is the easiest car for drifting.`, see: `The track loads, the car stands on the road and drives. ${SLOW}`, ask: 'Does it load and drive?', say: LOADS }),
+  f40: () => ({ part: 2, do: `Same track, now with the car "${nameOf(CARS.f40)}".\nChoose the paint "Drift Red #32" (the game calls paints liveries).`, see: 'The track loads. The front wheels turn much further than on a normal car.', ask: 'Does it load and drive?', say: LOADS }),
   'f40-kit': () => ({ part: 2, picture: F40PIC, do: 'Look at the F40 from an outside camera.', see: 'A red F40 with number 32, wide wheel arches, a low front lip, side skirts and a tall rear wing.\nThe cockpit view does not show the kit. That is normal.', ask: 'Is the body kit there?', say: KIT }),
   'f40-wheels': () => ({ part: 2, picture: F40PIC, do: 'Look at the wheels. Steer all the way left and right, then drive off.', see: 'Wide gold wheels that touch the road, steer and spin, and do not cut through the arches.', ask: 'Are the wheels right?', say: { yes: 'they are right', no: 'they are missing or in the wrong place', partly: 'almost, something is off' } }),
   'f40-liveries': () => ({ part: 2, do: 'Go back to the car selection. Look at the F40 in our three paints:\n  Drift Red #32, Drift White #73, Drift Black #06', see: 'Three different designs. The body kit has the colour of the car.\nOnly the big 3D car counts, not the small pictures.', ask: 'Are all three right?', say: { yes: 'all three', no: 'none of them', partly: 'some are, some are not' } }),
@@ -484,7 +485,7 @@ const QUESTIONS = {
 function question(id, s) {
   if (QUESTIONS[id]) return { id, ...QUESTIONS[id]() };
   const [, kind, car, n] = /^(feel|better)-(\w+)-(\d+)$/.exec(id), name = nameOf(CARS[car]), t = s.tune[`feel-${car}-${kind === 'better' ? n : n - 1}`];
-  if (kind === 'feel') return { id, part: 3, record: n === '1' ? `${car}-0` : null, step: s.answers[`better-${car}-${n - 1}`] && s.answers[`better-${car}-${n - 1}`].value === 'no' ? ['tune-back', `I change the car "${name}" back to how it was before.`] : undefined, do: `${+n === 1 ? `Now we make the car "${name}" suit you.` : t && !t.changed ? `That is at its limit already, so nothing was changed. Pick something else for the car "${name}".` : `Drive the car "${name}" some more.`} Slide it around for as long as you like.`, ask: 'What bothers you most?', pick: [...SYMPTOMS, ['Nothing. It is good like this', 'good']] };
+  if (kind === 'feel') return { id, part: 3, record: n === '1' ? `${car}-0` : null, step: s.answers[`better-${car}-${n - 1}`] && s.answers[`better-${car}-${n - 1}`].value === 'no' ? ['tune-back', `I change the car "${name}" back to how it was before.`] : undefined, do: `${+n === 1 ? `Now we make the car "${name}" suit you.` : t && !t.changed ? `That is at its limit already, so nothing was changed. Pick something else for the car "${name}".` : `Drive the car "${name}" some more.`} Slide it around for as long as you like. Then tell me what bothers you.`, ask: 'What bothers you most?', pick: [...SYMPTOMS, ['Nothing. It is good like this', 'good']] };
   return { id, part: 3, record: `${car}-${n}`, step: ['tune', `I make one small change to the car "${name}".`], do: `I changed one thing. ${t ? t.why : ''}\nStart the game and drive the same corners with the car "${name}".`, ask: 'Is it better than before?', say: { yes: 'better, keep it', no: 'not better, change it back' } };
 }
 const PARTS = { 1: 'Part 1 of 2: the normal game', 2: 'Part 2 of 2: with the drift mod', 3: 'Extras' };
@@ -500,15 +501,16 @@ const ENDS = {
 };
 const HELLO = `DRIFT MOD TEST
 
-I put the drift mod into your game and ask you what you see. You play and answer.
+I put the drift mod into your game, step by step, and ask you what you see. You play and answer with single keys.
 
 - It takes about 20 minutes and two game starts. Driving for fun comes on top.
 - You can close this window at any time. Open it again and we go on from there.
 - The key R brings your normal game back, at any time.
-- If you can, let the game run in a window, so that you see both. Alt+Tab works too.
+- You go back and forth between the game and this window with Alt+Tab.
 - Stay offline while the mod is in the game. No online races.`;
-const CHECK = c => `First a safety check. I look whether everything is ready, and I copy the two original game files that the mod exchanges
-to ${c.safe}. Nothing in the game changes.`;
+const CHECK = c => `First I check that everything is ready. I also copy two original files of the game to a safe place, because the mod replaces them:
+  ${c.safe}
+Nothing in the game changes yet.`;
 const CLOUD = `Your game folder is inside OneDrive. OneDrive would now upload everything I copy, about 1.5 GB. Please pause it:
 
   1. Click the cloud at the bottom right of the screen, next to the clock. If you see no cloud, click the small arrow ^ first.
@@ -518,7 +520,7 @@ const HANG_HELP = 'If the game does not react: wait two minutes. Then press Ctrl
 
 // ---- answers ----
 const SIMPLE = ['shared-memory', 'stock-record', 'maps-wanted', 'other-cars']; // no note and no look at the logs needed
-const LABEL = { yes: 'Y', no: 'N', partly: 'P', hang: 'H' };
+const LABEL = { yes: 'Y', partly: 'P', no: 'N', hang: 'H' };
 function answer(c, s, id, value, note = '') {
   const p = plan(s), q = p.asked.includes(id) && question(id, s);
   if (!q) throw new Error(`"${id}" is not a question that was asked. The next one is ${p.question ? `"${p.question}"` : 'none: the session is at its end'}.`);
@@ -563,7 +565,7 @@ function summary(csv) {
   const head = readJson(csv.replace(/\.csv$/, '.json')), rows = fs.readFileSync(csv, 'utf8').split('\n').filter(Boolean), at = rows[0].split(',').indexOf('speed');
   return head && { car: head.car, track: `${head.track} ${head.layout}`.replace(/_/g, ' ').trim(), seconds: Math.round(head.seconds || 0), top: Math.round(3.6 * rows.slice(1).reduce((m, r) => Math.max(m, +r.split(',')[at] || 0), 0)) };
 }
-const recorded = (s, q) => { const r = q.record && s.recordings.filter(x => x.question === q.id).pop(); return r && r.runs.length ? r.runs.map(x => `I measured ${x.seconds} seconds: ${x.car}, ${x.track}, top speed ${x.top} km/h.`).join('\n') : ''; };
+const recorded = (s, q) => { const r = q.record && s.recordings.filter(x => x.question === q.id).pop(); return r && r.runs.length ? r.runs.map(x => wrap(`I measured ${x.seconds} seconds: ${x.car}, ${x.track}, top speed ${x.top} km/h.`)).join('\n') : ''; };
 
 // ---- output ----
 const RULE = '-'.repeat(78);
@@ -573,11 +575,11 @@ const wrap = text => text.split('\n').map(line => { // 78 columns, and a list it
   return [...out, row].join('\n');
 }).join('\n');
 function screen(c, s, p, keys) { // what the owner reads for one step or question
-  const answered = p.asked.filter(id => s && s.answers[id]).length, head = `${RULE}\n${p.kind === 'question' ? `${PARTS[p.q.part]}${p.q.part < 3 ? `, question ${answered + 1}` : ''}` : p.kind === 'end' ? 'The end' : p.kind === 'check' ? 'Safety check' : p.kind === 'cloud' ? 'OneDrive' : 'File work'}\n`;
+  const answered = p.asked.filter(id => s && s.answers[id]).length, head = `${RULE}\n${p.kind === 'question' ? `${PARTS[p.q.part]}${p.q.part < 3 ? `, question ${answered + 1} of ${Math.max(answered + 1, plan(s, true).asked.filter(id => !extra(id)).length)}` : ''}` : p.kind === 'end' ? 'The end' : p.kind === 'check' ? 'Safety check' : p.kind === 'cloud' ? 'OneDrive' : 'My turn: I prepare the game'}\n`;
   if (p.kind === 'cloud') return head + '\n' + wrap(CLOUD);
   if (p.kind === 'check') return head + '\n' + wrap(CHECK(c));
   if (p.kind === 'step') return head + '\n' + (gameRunning(c) ? 'Please close the game completely.\n' : '') + wrap(p.text);
-  if (p.kind === 'end') return head + '\n' + wrap(p.q.text) + (p.notes.length ? '\n\nWhat we found out:\n' + p.notes.map(n => wrap('- ' + n.text)).join('\n') : '') + (p.end === 'done' && !p.gold ? '\n\nStill to come: your own brushed gold wheels for the F40. The assistant has to build them first.' : '');
+  if (p.kind === 'end') return head + '\n' + wrap(p.q.text) + (p.notes.length ? '\n\nWhat we found out:\n' + p.notes.map(n => wrap('- ' + n.text)).join('\n') : '') + (p.end === 'done' && !p.gold ? '\n\nStill to come: your own brushed gold wheels for the F40. The assistant has to\nbuild them first.' : '');
   const { q } = p, seen = recorded(s, q), lines = [q.do];
   if (q.part > 1 && !/start the game/i.test(q.do) && q.id !== 'maps-wanted' && !gameRunning(c)) lines.unshift('(The game is closed. Start it first.)');
   if (seen) return `${head}\n${seen}\n\n${q.ask}`;
@@ -625,7 +627,7 @@ function terminal(input = process.stdin, tty = input.isTTY) {
   input.on('end', () => { closed = true; if (wake) wake(); });
   const next = async () => { while (!keys && !closed) await new Promise(r => { wake = r; }); wake = null; const k = keys ? [...keys][0] : '\x03'; keys = keys.slice(k.length); return k; };
   return {
-    key: async allowed => { if (tty) keys = ''; for (;;) { let k = (await next()).toUpperCase(); if (k === '\x03') k = 'Q'; if (k === '\r' || k === '\n') k = 'ENTER'; if (allowed.includes(k)) { console.log(k === 'ENTER' ? '' : '> ' + k); return k; } } }, // stray keys from before do not count
+    key: async allowed => { if (tty) { await new Promise(r => setTimeout(r, 100)); keys = ''; } for (;;) { let k = (await next()).toUpperCase(); if (k === '\x03') k = 'Q'; if (k === '\r' || k === '\n') k = 'ENTER'; if (allowed.includes(k)) { console.log(k === 'ENTER' ? '' : '> ' + k); return k; } } }, // keys pressed while the tool was working do not count
     line: async () => { let t = ''; for (;;) { const k = await next(); if (k === '\r' || k === '\n' || k === '\x03') { console.log(''); return t.trim(); } if (k === '\b' || k === '\x7f') { if (t && tty) process.stdout.write('\b \b'); t = t.slice(0, -1); } else if (k >= ' ') { t += k; if (tty) process.stdout.write(k); } } },
     onEnter: fn => { listener = fn; return () => { listener = null; }; },
     status: t => tty ? process.stdout.write('\r' + t.slice(0, 78).padEnd(78)) : console.log(t),
@@ -636,7 +638,7 @@ async function guided(c, ui) {
   const say = t => console.log(t), row = (k, t) => say(`  ${k}  ${t}`);
   let s = find(c);
   if (!s) { say(wrap(HELLO) + '\n'); say('Enter  begin        Q  close'); if (await ui.key(['ENTER', 'Q']) === 'Q') return; s = create(c); }
-  else say(`DRIFT MOD TEST. Welcome back, we go on where we stopped (${Object.keys(s.answers).length} answers so far).`);
+  else say(`DRIFT MOD TEST. Welcome back, we go on where we stopped. Answers so far: ${Object.keys(s.answers).length}`);
   const goodbye = () => { const now = look(c, s); say('\nYour answers are saved. Open test.cmd again to go on.' + (now.stage !== 'none' ? '\nThe drift mod is still in the game. To take it out, open test.cmd and press R.' : '')); };
   const normal = async () => {
     say('\n' + wrap(TAKE_OUT)); say('\nEnter  take it out        B  back');
@@ -670,22 +672,22 @@ async function guided(c, ui) {
       if (p.kind === 'check') await files('check', () => { if (check(c, s).length) say('\nPlease solve the problem above, then press Enter to check again.'); else say('\nEverything is ready.'); });
       else await files(p.name, () => { reach(c, s, p.want); say('Done and checked.'); });
     } else if (p.kind === 'end') {
-      fs.writeFileSync(path.join(s.dir, 'report.txt'), report(c, s) + '\n'); say(`The report for the assistant: ${path.join(s.dir, 'report.txt')}\n\n${foot}`);
+      fs.writeFileSync(path.join(s.dir, 'report.txt'), report(c, s) + '\n'); say(`The report for the assistant is in this file:\n${path.join(s.dir, 'report.txt')}\n\n${foot}`);
       if (await common(await ui.key(more))) return;
     } else {
       const { q } = p, tried = q.record && s.recordings.some(r => r.question === q.id);
       if (q.record && !recorded(s, q)) {
         if (tried) say('The last recording was empty. In the game, check Options, System, Shared Memory: "Project CARS 2". Then start the game again.\n');
-        say(`Enter  I am in the car, start measuring        S  without measuring\n${foot}`);
+        say(`Enter  start measuring        S  without measuring\n${foot}`);
         const k = await ui.key(['ENTER', 'S', ...more]);
-        if (k === 'ENTER') { say('\nDrive now. Enter stops it early.'); await record(c, s, q, { onLine: ui.status, stopWhen: ui.onEnter }); say(''); continue; }
+        if (k === 'ENTER') { say('\n' + wrap('Go back to the game and drive. Measuring starts when the car moves and stops after two minutes of driving. Then come back here. Enter stops it early.')); await record(c, s, q, { onLine: ui.status, stopWhen: ui.onEnter }); say(''); continue; }
         if (k !== 'S') { if (await common(k)) return; continue; }
         if (q.id === 'stock-record') { answer(c, s, q.id, 'skip'); continue; }
         say('\n' + q.ask + '\n');
       }
       const choice = {};
       if (q.pick) q.pick.forEach(([t, v], i) => { const k = v === 'good' ? '0' : String(i + 1); choice[k] = v; row(k, t); });
-      else for (const [v, t] of Object.entries(q.say)) { choice[LABEL[v]] = v; row(LABEL[v], t); }
+      else for (const v of Object.keys(LABEL).filter(v => q.say[v])) { choice[LABEL[v]] = v; row(LABEL[v], q.say[v]); }
       row('S', 'skip this question'); const pic = q.picture && fs.existsSync(path.join(MOD, q.picture)); if (pic) row('V', q.picture.endsWith('.svg') ? 'show me a plan of the course' : 'show me how it should look');
       say('\n' + foot);
       const k = await ui.key([...Object.keys(choice), 'S', ...(pic ? ['V'] : []), ...more]);

@@ -1,12 +1,12 @@
 // Tests session.js on throw-away game trees with tiny archives. The real game folder is only read.
 //   node tools/test-session.js [scratch folder]                 all groups side by side, about a minute
-//   node tools/test-session.js [scratch folder] <group>         one group: paths, kills, window, trouble, real
+//   node tools/test-session.js [scratch folder] <group>         one group: paths, kills1, kills2, kills3, window, trouble, real
 //   node tools/test-session.js [scratch folder] builders        by hand only: the real build tools on a copy (needs 3 GB and some minutes)
 // The build tools, tune.js and telemetry.js are replaced by small stand-ins, except in "real" and "builders".
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), assert = require('assert'), { PassThrough } = require('stream');
 const { spawn, spawnSync } = require('child_process');
-const FLAGS = ['--no-warnings', '--experimental-ffi'], GROUPS = ['paths', 'kills', 'window', 'trouble', 'real'];
+const FLAGS = ['--no-warnings', '--experimental-ffi'], GROUPS = ['paths', 'kills1', 'kills2', 'kills3', 'window', 'trouble', 'real'];
 const BASE = path.resolve(process.argv[2] || path.join(os.tmpdir(), 'driftmod-session')), group = process.argv[3];
 const REAL = path.resolve(__dirname, '..', '..'), HERE = path.resolve(__dirname, '..');
 if (BASE.toLowerCase().startsWith(REAL.toLowerCase())) throw new Error('the scratch folder must be outside the game folder');
@@ -192,10 +192,11 @@ const tests = {
   },
 
   // Dies on the spot at many points of every kind of file step, like a closed window or a power cut. Then the session goes on.
-  async kills() {
+  async kills(share) {
     const child = (line, n) => { const code = `let n=0;require(${JSON.stringify(path.join(MOD, 'tools/session.js'))}).main(${JSON.stringify(line.split(' '))},{docs:${JSON.stringify(DOCS)},safe:${JSON.stringify(SAFE)},processes:()=>'',free:()=>1e12,flush(){},log(){},step(){if(++n===${n})process.kill(process.pid,'SIGKILL')}}).catch(e=>{console.error(e);process.exit(9)})`; return new Promise(done => { const p = spawn(process.execPath, [...FLAGS, '-e', code], { stdio: ['ignore', 'ignore', 'pipe'] }); let err = ''; p.stderr.on('data', d => { err += d; }); p.on('close', (c, sig) => { assert.ok(c !== 9, err); done(c === 0 && !sig); }); }); };
     const KEEP = path.join(ROOT, 'kept'), put = (from, to) => { for (const d of [path.basename(GAME), path.basename(DOCS), path.basename(SAFE)]) { wipe(path.join(to, d)); if (fs.existsSync(path.join(from, d))) fs.cpSync(path.join(from, d), path.join(to, d), { recursive: true, preserveTimestamps: true }); } };
-    const cut = (name, answers, until, line, points = 14) => test(`closed in the middle of: ${name}`, async () => {
+    let turn = 0; const mine = () => !share || share === 1 + turn++ % 3; // three processes share the work
+    const cut = (name, answers, until, line, points = 14) => mine() && test(`closed in the middle of: ${name}`, async () => {
       await play(answers, { until }); let total = 0; put(ROOT, KEEP);
       await run(line, { step: () => { total++; } }); put(KEEP, ROOT);
       const list = [...new Set([1, 2, 3, total - 3, total - 2, total - 1, total, ...Array.from({ length: points }, (_, i) => 1 + Math.round(i * (total - 1) / (points - 1)))])].filter(n => n > 0 && n <= total);
@@ -207,7 +208,6 @@ const tests = {
       }
       console.log(`      ${list.length} points out of ${total}`);
     });
-    const part = { 1: 0, 2: 1 };
     await cut('the safety check', {}, 'check', 'do check');
     await cut('everything in', {}, 'everything', 'do everything');
     await cut('back to the groundwork', { menu: 'no' }, 'boot-files', 'do boot-files', 8);
@@ -221,19 +221,24 @@ const tests = {
     await cut('a tuning change', { 'feel-f40-1': 'spins on entry' }, 'tune', 'do tune', 10);
     await cut('back to the normal game', { 'maps-wanted': 'yes' }, 'feel-f40-1', 'stock', 12);
     for (const [tool, answers, until, line] of [['make.js', { 'f40-kit': 'no' }, 'f40-2', 'do f40-2'], ['track-build.js', { 'long-beach': 'no' }, 'long-beach-repack', 'do long-beach-repack'], ['tune.js', { 'feel-f40-1': 'spins on entry' }, 'tune', 'do tune']])
-      await test(`closed while ${tool} runs`, async () => {
+      if (mine()) await test(`closed while ${tool} runs`, async () => {
         await play(answers, { until }); write(path.join(MOD, 'kill.txt'), tool); assert.equal(await child(line, 0), false, 'should have died'); assert.ok(!fs.existsSync(path.join(MOD, 'kill.txt')));
         const r = await play(answers); assert.equal(r.end, 'done');
         if (tool === 'tune.js') assert.equal(fs.readFileSync(path.join(MOD, 'cars/history/Drift_F40.jsonl'), 'utf8').trim().split('\n').length, 1, 'the change was made once'); await stockAgain(tool);
       });
   },
 
+  kills1: () => tests.kills(1), kills2: () => tests.kills(2), kills3: () => tests.kills(3),
+
   // The guided session, with keys sent through a pipe
   async window() {
     const guide = async (keys, o = {}) => { const input = new PassThrough(), lines = [], old = console.log; console.log = (...a) => lines.push(a.join(' ')); input.end(keys); try { await S.main([], { ...calm, ui: S.terminal(input, false), log: t => lines.push(t), ...o }); } finally { console.log = old; } return lines.join('\n'); };
     await test('happy path with keys only', async () => {
-      const shown = [], text = await guide('\n' + '\n' + 'YYY' + '\n' + 'Y' + '\n' + 'YYYYY' + 'V' + 'YYYYYY' + 'N' + 'S0' + 'S0' + 'Q', { show: f => shown.push(path.basename(f)) });
-      assert.match(text, /That was the last question/); assert.deepEqual(shown, ['front34-1.png']); assert.match(text, /119|120 seconds: Ford Mustang RTR Spec - 5D, Oschersleben C Course, top speed 144 km\/h/); assert.match(text, /The drift mod is still in the game/);
+      // An owner who closes the game when told to, and has it running for every question
+      const shown = [], ui = S.terminal(new PassThrough().end('\n\nYYY\nY\nYYYYYVYYYYYYNS0S0Q'), false), real = ui.key; let playing = false;
+      ui.key = async keys => { const k = await real(keys); playing = 'YVN0'.includes(k) || k === 'S' || k === 'ENTER' && keys.includes('S'); return k; };
+      const text = await guide('', { ui, show: f => shown.push(path.basename(f)), processes: () => playing ? '"pCARS2AVX.exe","1"' : '' });
+      assert.match(text, /That was the last question/); assert.deepEqual(shown, ['front34-1.png']); assert.match(text, /I measured 120 seconds: Ford Mustang RTR Spec - 5D, Oschersleben C\s+Course,\s+top\s+speed 144 km\/h/); assert.match(text, /The drift mod is still in the game/);
       verify(pending().want, 'end'); await stockAgain('window'); fs.writeFileSync(path.join(BASE, 'happy-path.txt'), text);
     });
     await test('close at any question, go on later; B goes back; R brings the normal game back', async () => {
@@ -339,7 +344,7 @@ const tests = {
   async builders() {
     reset(true); const t0 = Date.now(), say = t => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(4)} s  ${t}`);
     const skip = /[\\/](preview|history)([\\/]|$)/, donors = fs.readdirSync(path.join(HERE, 'cars')).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(HERE, 'cars', f))).donor);
-    for (const d of ['tools', 'kit', 'extracted', 'build']) { wipe(path.join(MOD, d)); fs.cpSync(path.join(HERE, d), path.join(MOD, d), { recursive: true, preserveTimestamps: true, filter: f => !skip.test(f.slice(HERE.length)) || /livery/.test(f) }); }
+    for (const d of ['tools', 'kit', 'extracted', 'build', 'cars', 'tracks']) { wipe(path.join(MOD, d)); fs.cpSync(path.join(HERE, d), path.join(MOD, d), { recursive: true, preserveTimestamps: true, filter: f => !skip.test(f.slice(HERE.length)) || /livery/.test(f) }); }
     for (const f of ['HRDFPERSISTENT.bff', 'GUIVEHICLEIMAGES.bff', 'Vehicles/vehiclespersistent.bff', 'GUITRACKLOGOS.bff', 'GUITRACKMAPS.bff', 'GUITRACKPHOTOS.bff', 'TRACKS/TRACKSHAREGROUP.GRP', ...fs.readdirSync(path.join(REAL, 'Pakfiles/TRACKS')).filter(f => /long_beach|dynamik|porsche_leipzig/i.test(f)).map(f => 'TRACKS/' + f), ...fs.readdirSync(path.join(REAL, 'Pakfiles/Vehicles')).filter(f => donors.some(d => f.toLowerCase().startsWith(d.toLowerCase()))).map(f => 'Vehicles/' + f)]) copy(path.join(REAL, 'Pakfiles', f), at('Pakfiles/' + f));
     START = snapshot(GAME); for (const k of Object.keys(require.cache)) if (k.startsWith(MOD)) delete require.cache[k]; S = require(path.join(MOD, 'tools/session.js')); say('copied');
     const walk = async (answers, until) => { for (let i = 0; i < 60; i++) { const p = pending(); if (p.kind === 'end' || p.question === until) return p; if (p.kind !== 'question') { await run('do ' + p.name); say('did ' + p.name); } else await run(['answer', p.question, answers[p.question] || (p.q.pick ? 'good' : p.question === 'maps-wanted' ? 'no' : 'yes')]); } };
