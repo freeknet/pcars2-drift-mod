@@ -1,12 +1,12 @@
 // Tests session.js on throw-away game trees with tiny archives. The real game folder is only read.
 //   node tools/test-session.js [scratch folder]                 all groups side by side, about a minute and a half
-//   node tools/test-session.js [scratch folder] <group>         one group: paths, kills1, kills2, kills3, window, trouble, real
+//   node tools/test-session.js [scratch folder] <group>         one group: paths, kills1, kills2, kills3, window, trouble, strange, real
 //   node tools/test-session.js [scratch folder] builders        by hand only: the real build tools on a copy (needs 3 GB and some minutes)
 // The build tools, tune.js and telemetry.js are replaced by small stand-ins, except in "real" and "builders".
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), assert = require('assert'), { PassThrough } = require('stream');
 const { spawn, spawnSync } = require('child_process');
-const FLAGS = ['--no-warnings', '--experimental-ffi'], GROUPS = ['paths', 'kills1', 'kills2', 'kills3', 'window', 'trouble', 'real'];
+const FLAGS = ['--no-warnings', '--experimental-ffi'], GROUPS = ['paths', 'kills1', 'kills2', 'kills3', 'window', 'trouble', 'strange', 'real'];
 const BASE = path.resolve(process.argv[2] || path.join(os.tmpdir(), 'driftmod-session')), group = process.argv[3];
 const REAL = path.resolve(__dirname, '..', '..'), HERE = path.resolve(__dirname, '..');
 if (BASE.toLowerCase().startsWith(REAL.toLowerCase())) throw new Error('the scratch folder must be outside the game folder');
@@ -97,7 +97,7 @@ let START, S;
 function reset(realArchives) { tree(realArchives); START = snapshot(GAME); S = require(path.join(MOD, 'tools/session.js')); }
 // Runs a command line in this process. Closed game, enough disk space, no OneDrive unless a test says so.
 let out = '';
-const calm = { docs: DOCS, safe: SAFE, processes: () => '"explorer.exe","1"', free: () => 1e12, flush() {} };
+const calm = { docs: DOCS, safe: SAFE, processes: () => '"explorer.exe","1"', free: () => 1e12, flush() {}, shares: () => false };
 async function run(line, o = {}) { out = ''; process.exitCode = 0; await S.main(Array.isArray(line) ? line : line.split(' '), { ...calm, log: t => { out += t + '\n'; }, ...o }); return out; }
 const ctx = (o = {}) => S.context({ ...calm, log() {}, ...o }), state = () => S.find(ctx()), pending = o => S.pending(ctx(o), state());
 const calls = () => { const f = path.join(MOD, 'calls.txt'), t = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; fs.rmSync(f, { force: true }); return t; };
@@ -245,7 +245,7 @@ const tests = {
       await guide('\n\nY'); assert.deepEqual(Object.keys(state().answers), ['stock-menu']); let t = await guide('YQ'); assert.match(t, /Welcome back/);
       await guide('B' + 'N' + 'Q'); assert.equal(state().answers['shared-memory'].value, 'no'); assert.equal(state().old.length, 1);
       t = await guide('YQ'); assert.match(t, /seven cars and two tracks/); assert.ok(!state().answers['stock-record'], 'no recording without shared memory');
-      await guide('\nYQ'); verify({ ...S.STOCK, stage: 'all' }, 'installed'); t = await guide('R' + 'B' + 'R' + '\n' + 'Q'); assert.match(t, /normal game is back. I compared/); same(START, snapshot(GAME), 'R');
+      await guide('\nYQ'); verify({ ...S.STOCK, stage: 'all' }, 'installed'); t = await guide('R' + 'B' + 'R' + '\n' + 'Q'); assert.match(t, /normal game is back. Its two start files are the same as the safe copies/); same(START, snapshot(GAME), 'R');
       t = await guide('\nQ'); verify({ ...S.STOCK, stage: 'all' }, 'in again'); assert.equal(pending().question, 'cars-listed');
     });
     await test('a hang: note, advice and crash logs reach the report', async () => {
@@ -261,6 +261,15 @@ const tests = {
     await test('an empty recording is offered again, a problem in the check too', async () => {
       write(at('Pakfiles/0000/patch.bff'), 'foreign'); let t = await guide('\n\nQ'); assert.match(t, /PROBLEM +There is something in the folder/); assert.match(t, /solve the problem above/); wipe(at('Pakfiles/0000'));
       write(path.join(MOD, 'norecord.txt'), ''); t = await guide('\nYYY\nSQ'); assert.match(t, /last recording was empty/); assert.equal(state().answers['stock-record'].value, 'skip');
+    });
+    await test('going back asks first when files must change; the shared memory setting is seen by the tool', async () => {
+      await play({}, { until: 'menu' }); let t = await guide('BSQ'); assert.match(t, /have to change the files in the game first/); assert.equal(pending().question, 'menu', 'stayed'); t = await guide('B\nQ'); assert.equal(pending().question, 'stock-record'); await run('stock');
+      reset(); await play({}, { until: 'shared-memory' }); t = await guide('Q', { processes: () => '"pCARS2AVX.exe","1"', shares: () => true }); assert.match(t, /is set already/); assert.equal(state().answers['shared-memory'].value, 'yes'); t = await guide('BQ'); assert.equal(pending().question, 'stock-menu', 'B goes past what the tool saw itself');
+    });
+    await test('odd folder names, with test.cmd and the picture opener', async () => {
+      const odd = path.join(ROOT, "ä ö [x] (1) 100% & 'q' ,;= ^ !y!"), dir = path.join(odd, 'Project CARS 2/_DriftMod'); fs.mkdirSync(path.join(odd, 'Project CARS 2/Pakfiles'), { recursive: true }); for (const f of ['pCARS2.exe', BOOT, PHYS, SPLASH]) fs.copyFileSync(at(f), path.join(odd, 'Project CARS 2', f)); fs.cpSync(MOD, dir, { recursive: true });
+      const r = spawnSync('cmd.exe', ['/c', `""${path.join(dir, 'test.cmd')}" status --safe "${SAFE}""`], { encoding: 'utf8', windowsVerbatimArguments: true, cwd: os.tmpdir() }); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /Session: +none yet/);
+      const script = path.join(dir, 'a picture ä 100%.vbs'), mark = path.join(dir, 'opened.txt'); write(script, 'Set f = CreateObject("Scripting.FileSystemObject")\r\nf.CreateTextFile(f.GetParentFolderName(WScript.ScriptFullName) & "\\opened.txt").Close'); ctx().show(script); for (let i = 0; i < 100 && !fs.existsSync(mark); i++) await new Promise(r => setTimeout(r, 100)); assert.ok(fs.existsSync(mark), 'opened');
     });
     await test('test.cmd starts the session and passes options on', () => {
       const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${path.join(MOD, 'test.cmd')}" status --safe "${SAFE}""`], { encoding: 'utf8', windowsVerbatimArguments: true, cwd: os.tmpdir() }); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Session: +none yet[\s\S]*Next: /);
@@ -311,7 +320,7 @@ const tests = {
     await test('changed answers, wrong commands, a new session, a second window', async () => {
       await assert.rejects(run('answer f40 yes'), /not a question that was asked/); await play({}, { until: 'f40-kit' }); await assert.rejects(run('answer f40-kit maybe'), /yes, no, partly, hang, skip/); await assert.rejects(run('do f40-2'), /not the step for this point/); await assert.rejects(run('do record'), /nothing to record/);
       await run('answer f40 hang'); assert.equal(pending().name, 'f40-1'); await run('answer f40 yes'); assert.equal(pending().question, 'f40-kit'); await run('again menu'); assert.equal(pending().question, 'menu'); await run('answer menu yes'); assert.equal(pending().question, 'f40-kit');
-      write(path.join(MOD, 'runs/session.lock'), String(process.ppid)); await assert.rejects(run('do mod'), /Another test window/); write(path.join(MOD, 'runs/session.lock'), '999999'); await run('do mod');
+      const fd = fs.openSync(path.join(MOD, 'runs/session.lock'), fs.constants.O_RDWR | fs.constants.O_CREAT | 0x10000000); await assert.rejects(run('do mod'), /Another test window/); await assert.rejects(run('answer menu no'), /Another test window/); fs.closeSync(fd); write(path.join(MOD, 'runs/session.lock'), String(process.ppid)); await run('do mod');
       const first = state().dir; await run('new'); assert.notEqual(state().dir, first); assert.ok(fs.existsSync(first)); assert.equal(pending().kind, 'check'); await play({}, { until: 'stock-menu' }); assert.equal(pending().kind, 'question'); await play({}); await stockAgain('second session');
       const s = state(); write(path.join(s.dir, 'session.json'), '{"game'); assert.ok(state().answers.menu, 'the copy of the session file takes over');
       await assert.rejects(S.main(['status'], { ...calm, game: ROOT }), /not a Project CARS 2 folder/);
@@ -323,6 +332,58 @@ const tests = {
     await test('--game: another copy of the game keeps its own session', async () => {
       const other = path.join(ROOT, 'second'); fs.mkdirSync(path.join(other, 'Pakfiles'), { recursive: true }); for (const f of ['pCARS2.exe', BOOT, PHYS, SPLASH]) fs.copyFileSync(at(f), path.join(other, f)); const before = snapshot(other), o = { game: other };
       await run('do check', o); await run('answer stock-menu yes', o); assert.ok(!state(), 'the first game has no session'); await run('answer stock-drive yes', o).catch(e => assert.match(e.message, /not a question/)); for (const q of ['shared-memory no', 'stock-drive yes']) await run('answer ' + q, o); await run('do everything', o); same(START, snapshot(GAME, /^_DriftMod(\/|$)/), 'first game'); await run('stock', o); same(before, snapshot(other), 'second game');
+    });
+  },
+
+  // Things that other programs, the owner or a crash can do between two steps
+  async strange() {
+    const list = 'vehicles/vehiclelist.lst', store = path.join(MOD, 'backup'), kept = name => fs.readdirSync(path.join(store, 'edited'), { recursive: true }).some(f => String(f).endsWith(name));
+    const only = async (re, files, what) => { await run('stock'); assert.match(out, re); const now = snapshot(GAME); for (const f of files) { assert.ok(now[f], f + ' is kept'); delete now[f]; } same(START, now, what); };
+    await test('a file of ours was changed: "stock" keeps it and says so, the next install moves it to the backup', async () => {
+      await play({}, { until: 'cars-listed' }); fs.appendFileSync(at(list), 'mine\r\n'); await only(/Left over: these files were changed[\s\S]*vehiclelist\.lst[\s\S]*normal game is back/i, ['Vehicles/vehiclelist.lst'], 'all but the changed file');
+      await run('do mod'); assert.match(out, /I kept that version here/); assert.ok(kept('vehiclelist.lst')); verify({ ...S.STOCK, stage: 'all' }, 'in again'); await stockAgain('changed file moved away');
+    });
+    await test('a file of the owner in our folder is kept, and he hears about it', async () => {
+      await play({}, { until: 'cars-listed' }); write(at('Vehicles/Drift_F40/my photo.png'), 'mine'); await only(/Left over: these folders[\s\S]*Drift_F40/, ['Vehicles/Drift_F40', 'Vehicles/Drift_F40/my photo.png'], 'all but the photo');
+    });
+    await test('the car list is changed by something else during the list test', async () => {
+      await play({ 'cars-listed': 'no' }, { until: 'list-test' }); await run('do list-test'); fs.appendFileSync(at(list), 'mine\r\n'); await only(/normal game is back/, ['Vehicles/vehiclelist.lst'], 'list test'); fs.rmSync(at(list)); await play({ 'cars-listed': 'no' }); await stockAgain('later');
+    });
+    await test('another program puts its own BOOTFLOW.bff there', async () => {
+      await play({}, { until: 'cars-listed' }); write(at(BOOT), 'another mod'); assert.equal(pending().kind, 'step'); await run('do mod'); assert.ok(kept('BOOTFLOW.bff')); verify({ ...S.STOCK, stage: 'all' }, 'ours again'); await stockAgain('foreign start file');
+    });
+    await test('old locks whose number now belongs to another program', async () => {
+      await play({}, { until: 'everything' }); write(path.join(store, 'installer.lock'), String(process.ppid)); write(path.join(MOD, 'runs/session.lock'), String(process.ppid)); await run('do everything'); await stockAgain('old locks');
+    });
+    await test('the build changes between the check and the install', async () => {
+      await play({}, { until: 'everything' }); fs.rmSync(path.join(MOD, 'build/lists/vehiclelist.add.txt')); await assert.rejects(run('do everything'), /not complete right now[\s\S]*Drift_F40 is not in the lists/); same(START, snapshot(GAME), 'no list');
+      reset(); await play({}, { until: 'everything' }); fs.rmSync(path.join(MOD, 'build/cars/Pakfiles/Vehicles/Drift_R34.bff')); await assert.rejects(run('do everything'), /archives are missing for Drift_R34/); same(START, snapshot(GAME), 'no archive');
+    });
+    await test('the safe copy: changed, deleted, held by another program', async () => {
+      const safe = path.join(SAFE, 'BOOTFLOW.bff'); await play({}, { until: 'cars-listed' }); write(safe, 'x'); await run('stock'); assert.match(out, /copy of BOOTFLOW\.bff[\s\S]*was changed by something[\s\S]*start files are the original ones/); same(START, snapshot(GAME), 'copy changed');
+      reset(); await play({}, { until: 'everything' }); wipe(SAFE); await run('do everything'); assert.equal(hash(safe), START[BOOT].split(' ')[2], 'made again before the install'); wipe(store); await stockAgain('backup lost, copy made again');
+    });
+    await test('after "stock" the saved list of files is gone, so files of another mod are safe', async () => {
+      await play({}, { until: 'cars-listed' }); await stockAgain('first'); assert.ok(!fs.existsSync(path.join(SAFE, 'drift-mod-files.json'))); wipe(store); write(at('Vehicles/Drift_F40/Drift_F40.crd'), 'Drift_F40 normal'); await run('stock'); assert.equal(read('Vehicles/Drift_F40/Drift_F40.crd'), 'Drift_F40 normal');
+    });
+    await test('a tuning change is cut off between the car and its history', async () => {
+      for (const damage of [t => t.replace('{', '{"tweak":1,'), t => t.slice(0, 40)]) {
+        reset(); await play({ 'feel-f40-1': 'spins on entry' }, { until: 'tune' }); const file = path.join(MOD, 'cars/Drift_F40.json'), text = fs.readFileSync(file, 'utf8'), s = state();
+        write(path.join(s.dir, 'session.json'), JSON.stringify({ ...s, dir: undefined, tuning: { key: 'feel-f40-1', lines: 0, spec: text } })); write(file, damage(text)); const r = await play({ 'feel-f40-1': 'spins on entry' }); assert.equal(r.end, 'done'); assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).tweak, 1, 'changed once'); await stockAgain('tuning');
+      }
+    });
+    await test('tuning a test version of the F40 builds that version again; only the last change can be taken back', async () => {
+      calls(); await play({ 'f40-kit': 'no', 'f40-3': 'no', 'feel-f40-1': 'spins on entry', 'feel-f40-2': 'spins on entry' }, { until: 'feel-f40-3' }); const log = calls(); assert.ok(!/tune\.js \S+ build/.test(log), log); assert.match(log, /make\.js 2\n[^]*tune\.js Drift_F40 spins on entry\nmake\.js 2\n/); assert.match(read('Vehicles/Drift_F40/Drift_F40.crd'), / 2$/);
+      await assert.rejects(run('answer better-f40-1 no'), /Take the later one back first: answer better-f40-2 no/); await run('answer better-f40-2 no'); await run('do tune-back'); await run('answer better-f40-1 no'); await run('do tune-back'); assert.equal(JSON.parse(fs.readFileSync(path.join(MOD, 'cars/Drift_F40.json'), 'utf8')).tweak, 0);
+    });
+    await test('a damaged session file, an answer without its files, no saved games', async () => {
+      await play({}, { until: 'everything' }); await assert.rejects(run('answer menu yes'), /not in the game yet. First: do everything/); const file = path.join(state().dir, 'session.json'); for (const text of ['{}', '[]', '']) { write(file, text); assert.ok(state().answers['stock-menu'], 'the copy is used'); }
+      reset(); wipe(path.join(DOCS, 'Project CARS 2')); await run('do check'); assert.match(out, /found no saved games/); assert.ok(!/will be backed up/.test(out));
+    });
+    await test('the last screen names what does not work, and what was skipped', async () => {
+      const end = () => S.screen(ctx(), state(), pending()); await play({ 'other-cars': 'no', r34: 'hang', 'f40-wheels': 'no', leipzig: 'skip' }); assert.match(end(), /not everything\s+in it works[^]*wheels of the F40: they are missing[^]*R34 Drift: it hangs or crashes. Leave this car alone[^]*skipped 1 question,/); assert.ok(!/Have fun/.test(end()));
+      await run('new'); await play({ 'other-cars': 'skip' }); assert.ok(!state().answers.gt86, 'no five more questions'); reset(); await play({}); assert.match(end(), /Have fun/); assert.ok(!/skipped|Not right/.test(end()));
+      reset(); await play({ menu: 'no', 'menu-long-beach': 'no' }, { until: 'tracks-listed' }); assert.match(end(), /One new track: "Drift Leipzig"/);
     });
   },
 

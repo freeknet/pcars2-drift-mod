@@ -15,14 +15,15 @@ Steps 1 to 3 take about 20 minutes and two game starts. If something does not wo
 
 - The game closed, and your wheel or controller connected.
 - OneDrive paused. The tool shows you how.
-- A short track you like, for example Oschersleben C, with clear weather and no other cars.
+- A short track you like, for example Oschersleben, "C Course". "Quick Play", "Private Testing" lets you drive there alone.
 - Stay offline as long as the mod is in the game.
 
 ## Good to know
 
 - You can close the window at any time, even while it works. Open `test.cmd` again and it goes on from there.
 - `B` takes back your last answer. `S` skips a question.
-- **Back to the normal game:** press `R`. Your game is then exactly as before, checked against the safe copy.
+- **Back to the normal game:** press `R`. Your game is then as before, and the two exchanged start files are compared with the safe copy. If you or another program changed one of the new files, the tool leaves it there and names it.
+- Your saved games are copied before the first install, and `R` does not touch them. If you ever want the old ones back: `docs/install.md`, "--restore-saves".
 - If the game hangs: wait two minutes, press Ctrl+Shift+Esc, click Project CARS 2, "End task". Then answer `H`.
 
 ## For the assistant
@@ -37,10 +38,15 @@ Run these in `_DriftMod`. `--dry-run` works with `do` and `stock`, and changes n
 | `node tools/session.js answer <question> <yes, no, partly, hang or skip> ["note"]` | Also changes an earlier answer |
 | `node tools/session.js again <question>` | Takes an answer back, so that it is asked again |
 | `node tools/session.js report` | All answers, what they mean, recordings, crash files |
-| `node tools/session.js stock` | Back to the normal game |
+| `node tools/session.js stock` | Back to the normal game. Says what it compared, and what is left over |
 | `node tools/session.js new` | A new session, the old one is kept |
 | `node tools/test-session.js` | Self-test on a fake game |
 
+- One window works at a time. A second one says so and waits for you. After a crash nothing has to be cleaned up.
+- An answer counts only when its files are in the game. A step refuses to copy a build that became incomplete.
+- Only the last tuning change of a car can be taken back. For an earlier one, take the later ones back first.
+- Files that something else changed are moved to `backup/edited/` at the next install, never deleted.
+- `build/test-version.json` says which version `build/` holds.
 - Everything is kept in `runs/session-<date>/`: `session.json`, `log.txt` with all the tools said, `report.txt`.
 - The next step is worked out from the answers and from what is really in the game. So it is fine to install or uninstall by hand in between.
 - A newer full build in `build/` is noticed, and the tool offers to install it. After using `tools/tune.js` by hand: `do mod`.

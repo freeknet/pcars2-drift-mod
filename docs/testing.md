@@ -13,9 +13,9 @@ Nothing here has been run in the game yet. The telemetry tool passed its self-te
    ```
    function tele { node --no-warnings --experimental-ffi tools/telemetry.js @args }
    ```
-3. In the game: Options > System > Shared Memory = "Project CARS 2". UDP can stay off.
+3. In the game: Options > System > "Use Shared Memory" = "Project CARS 2". UDP can stay off.
 4. Use a windowed or borderless mode, so you can see the readout next to the game.
-5. Fix these and do not change them during the whole plan: one short track with run-off (suggestion: Oschersleben C, in the files `Anhalt_C_Circuit`), clear weather, fixed time, no AI cars, damage off, tyre wear off, the same driving aids, the same controller settings.
+5. Fix these and do not change them during the whole plan: one short track with run-off (suggestion: Oschersleben, "C Course", in the files `Anhalt_C_Circuit`), Quick Play > Private Testing, clear weather, fixed time, no AI cars, damage off, tyre wear off, the same driving aids, the same controller settings.
 6. Stay offline while modded files are installed.
 
 ## The drive script
@@ -44,7 +44,7 @@ This proves the tool and gives the numbers everything else is compared with.
 |---|---|
 | Numbers follow the car, version accepted | Pass |
 | "the game is not running" while it runs | The process has another name than pCARS2 or pCARS2AVX. Report it |
-| "is missing" or "shares Project CARS 1 data" | The Shared Memory option is off or on the wrong setting. If changing it does not help, restart the game |
+| "is missing" or "shares Project CARS 1 data" | The option "Use Shared Memory" is off or on the wrong setting. If changing it does not help, restart the game |
 | "version is ..., this tool knows version 9 only" | The game shares another layout. Stop, the tool must be adapted |
 | "Shared memory is not changing" while you drive | The game hangs, or this build does not count its writes. Report it |
 | `steer` is negative when you turn right | Only the words left and right are swapped in the report. The angles stay correct |
