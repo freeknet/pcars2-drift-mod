@@ -46,3 +46,7 @@ The work was paused at 20:15 and restarted at 21:45. If your brief matches a row
 - Liveries: `kit/f40/livery/`
 - Installer and telemetry check: `tools/install.js`, `tools/telemetry.js`, their tests, `docs/install.md`, `docs/testing.md`
 Run slow test suites in independent parts at the same time where that is safe, and keep your own check scripts to about a minute.
+
+## OneDrive (checked 27 December, 00:18)
+
+OneDrive runs on this PC, as `OneDrive.Sync.Service.exe`, and is signed in. An earlier note here or in the chat that it was not running is wrong: that check looked for the old name `OneDrive.exe`. Files in the game folder and in `_DriftMod/build` report sync state 4 (waiting to upload). Over 20 seconds it moved no data. Pause it before every install and test; `tools/session.js` asks for that and looks for both names.

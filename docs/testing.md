@@ -1,6 +1,8 @@
 # In-game test plan
 
-You start the game and drive. The tools only watch. Do the steps in order: each one rules out a cause for the next one.
+**The normal way is the guided session:** double-click `test.cmd`, see `docs/test-session.md`. It installs everything at once and goes to the smaller steps below only when something fails.
+
+This page is the long version. Use it to look up what a failure means, or to do a step by hand. You start the game and drive, the tools only watch.
 
 Nothing here has been run in the game yet. The telemetry tool passed its self-test against a simulated game. Everything about how the real game reacts is an expectation from reading its files.
 
@@ -11,9 +13,9 @@ Nothing here has been run in the game yet. The telemetry tool passed its self-te
    ```
    function tele { node --no-warnings --experimental-ffi tools/telemetry.js @args }
    ```
-3. In the game: Options > System > Shared Memory = "Project CARS 2". UDP can stay off.
+3. In the game: Options > System > "Use Shared Memory" = "Project CARS 2". UDP can stay off.
 4. Use a windowed or borderless mode, so you can see the readout next to the game.
-5. Fix these and do not change them during the whole plan: one short track with run-off (suggestion: Oschersleben C, in the files `Anhalt_C_Circuit`), clear weather, fixed time, no AI cars, damage off, tyre wear off, the same driving aids, the same controller settings.
+5. Fix these and do not change them during the whole plan: one short track with run-off (suggestion: Oschersleben, "C Course", in the files `Anhalt_C_Circuit`), Quick Play > Private Testing, clear weather, fixed time, no AI cars, damage off, tyre wear off, the same driving aids, the same controller settings.
 6. Stay offline while modded files are installed.
 
 ## The drive script
@@ -42,7 +44,7 @@ This proves the tool and gives the numbers everything else is compared with.
 |---|---|
 | Numbers follow the car, version accepted | Pass |
 | "the game is not running" while it runs | The process has another name than pCARS2 or pCARS2AVX. Report it |
-| "is missing" or "shares Project CARS 1 data" | The Shared Memory option is off or on the wrong setting. If changing it does not help, restart the game |
+| "is missing" or "shares Project CARS 1 data" | The option "Use Shared Memory" is off or on the wrong setting. If changing it does not help, restart the game |
 | "version is ..., this tool knows version 9 only" | The game shares another layout. Stop, the tool must be adapted |
 | "Shared memory is not changing" while you drive | The game hangs, or this build does not count its writes. Report it |
 | `steer` is negative when you turn right | Only the words left and right are swapped in the report. The angles stay correct |
@@ -179,7 +181,7 @@ Which value to try first (engineering judgement, not measured):
 | `LiveTrace.txt` | Physics trace. Only exists if it was switched on |
 | Nothing new | Also a result. The game has no load log, so find the file by removing half of the changes, then half of the rest |
 
-To get back to the stock game at any time: `uninstall.cmd`.
+To get back to the stock game at any time: `uninstall.cmd`, or the key R in `test.cmd`. The second one also takes out the on-screen maps (`Pakfiles/0000`), which `uninstall.cmd` does not know.
 
 ## Commands
 
