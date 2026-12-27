@@ -34,7 +34,7 @@ You can run `install.cmd` again after every new build. It writes only the files 
 
 ## Commands
 
-`install.cmd` without options shows the menu. With options, or from a terminal:
+In PowerShell, put `.\` in front: `.\install.cmd status`. `install.cmd` without options shows the menu. With options, or from a terminal:
 
 | Command | Effect |
 |---|---|

@@ -488,7 +488,11 @@ function uninstall(ctx) {
   }
   locked(ctx, () => {
     if (man) {
-      undo(ctx, man);
+      try { undo(ctx, man); } catch (e) {
+        const now = readManifest(ctx);
+        e.half = !!now && now.state !== 'installed'; // session.js has its own words for this
+        throw e;
+      }
       ctx.log('Uninstalled. BOOTFLOW.bff and PHYSICSPERSISTENT.bff match their original hashes.');
     } else {
       const left = readLeftovers(ctx);
@@ -545,5 +549,5 @@ if (require.main === module) {
     });
     if (rest.length || !['install', 'uninstall', 'status'].includes(command)) throw new Error('usage: install.js [install|uninstall|status] [--stage A1|cars|all] [--dry-run] [--game <path>] [--docs <path>] [--replace-edited] [--restore-saves]');
     run(command, { stage: v.stage, game: v.game, docs: v.docs, dryRun: v['dry-run'], replaceEdited: v['replace-edited'], restoreSaves: v['restore-saves'] });
-  } catch (e) { console.error('ERROR: ' + e.message); process.exitCode = 1; }
+  } catch (e) { console.error('ERROR: ' + e.message + (e.half ? '\nThe game is only half put back. Do not start it yet. Close other programs, then run uninstall.cmd again.' : '')); process.exitCode = 1; }
 }
