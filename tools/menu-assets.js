@@ -516,6 +516,7 @@ function build(root, what) {
   const out = path.join(root, 'build/menu'), { cars, tracks, needs } = plan(root, what);
   const made = needs.map(n => ({ n, data: ddsWrite(n.draw(), n.like) })); // all of it first: a bad picture must not cost the old ones
   for (const d of what ? [what] : ['cars', 'tracks', 'preview']) fs.rmSync(path.join(out, d), { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  if (what && fs.existsSync(path.join(out, 'preview'))) for (const f of fs.readdirSync(path.join(out, 'preview'))) if (/^track/.test(f) === (what === 'tracks')) fs.rmSync(path.join(out, 'preview', f));
   const done = new Map(); // folder, format and origin -> file names
   for (const { n, data } of made) {
     const im = ddsRead(data), dest = path.join(out, n.part, n.file);

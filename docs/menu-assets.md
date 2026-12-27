@@ -79,7 +79,7 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 | Livery names | the car's `.rcf` | `Game_VehicleLiveryNames`, holds only "Custom Livery" [data] |
 
 - **Cars:** 218 of the 234 stock cars have no entry for their name, so raw names are the normal case. [data] The 7 new names have none either and are shorter than the longest stock name (41 letters). [data]
-- **Tracks:** our track files now use names with spaces, "Drift Long Beach" and "Drift Leipzig". They have no entry, so expect them exactly like that. [code, test 2]
+- **Tracks:** our track files now use names with spaces, "Drift Long Beach" and "Drift Silverstone". They have no entry, so expect them exactly like that. [code, test 2]
 - 52 stock tracks have a `ShortTrackName` with an underscore and no entry, such as `Azure_Coast_S1` or `Brands_GP`. **The stock game therefore already shows how such names look, wherever the short name is used.** [data, test 2]
 - The text lookup allows spaces [code], but no stock track has one in any of these fields [data], so other uses of the name are untested. Oulton Park has spaces only in the `Name` field. If a screen shows our names wrongly, go back to underscores in `tracks/*.json`.
 - The names that link files together (`Name`, `ScenegraphFile`, folder and file names) keep their underscores.
@@ -136,12 +136,12 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 | Flat map | `GUI/trackmaps/<Track>.dds` | GUITRACKMAPS | 150 | Probably nothing: nothing in the exe uses this folder name [code], and 4 stock tracks have no such map [data] |
 | Map in the race display | a `<Map name="<Track>">` entry in `GUI/HUD/hud_maps.xml` and its picture | IGPHASEHUD, Dir/GUI | 154 | No map during the race [code, 0xA03900]. See the next section |
 
-- The four without a flat map: Besos_Rx, Dynamik_Strecke (donor of Drift_Leipzig), Fiorano, Short_ueber_Laguna. [data]
+- The four without a flat map: Besos_Rx, Dynamik_Strecke, Fiorano, Short_ueber_Laguna. [data]
 - Photos are found by `Track Group`. Both drift tracks keep the donor's group, so `GUI/TrackPhotos/Drift_Long_Beach.dds` (8 MB) in `build/tracks` is not needed. [code]
 - For photos the game drops only the **first** space of the group name. [code, 0x755CA0] Use groups with at most one space, or underscores as stock does. The tool follows the same rule.
 - `XLASTID` is **not** unique in stock: 159 and 181 are each used by two listed tracks. Listed tracks go up to 181, unlisted ones up to 213. The new tracks use 170 and 171, which are free. [data]
 - Way points in an `.aiw` are not always stored in driving order. Following the second number of `PTRS` gives steps under 25 m on all 154 tracks. In file order 122 tracks are fine too, but Long Beach jumps 769 m. [data]
-- The drawn maps are not mirrored: `hud_maps.xml` gives world positions for its map corners, and all 153 entries that could be compared have the same handedness as ours. [data] The tilted maps lie like the stock ones for Long Beach and Leipzig (seen side by side). Stock flat maps are often turned further, Long Beach by 45 degrees; ours are not.
+- The drawn maps are not mirrored: `hud_maps.xml` gives world positions for its map corners, and all 153 entries that could be compared have the same handedness as ours. [data] The tilted map of Long Beach lies like the stock one (seen side by side). Stock flat maps are often turned further, Long Beach by 45 degrees; ours are not.
 
 ## Map in the race display
 
@@ -171,12 +171,12 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 | Entry for each of the 154 listed tracks, with a picture | all there |
 | Third and fourth `Coord` worked out from the first two | within 0.5 m on all 154. 15 stock entries write decimals with a comma (`-870,419`); a reader that stops at the comma is up to 2.2 m off on 11 of them. Ours use points |
 | The track's own AI line, moved into the picture | on 140 of 154 tracks every point is on painted ground, the lowest is 93% (Azure Coast stage 3). "Painted" means an alpha over 60 of 255. Some stock pictures are paler: with a limit of 110 only 126 are complete and the lowest is 68% (Emirates Raceway GP) |
-| Long Beach and Dynamik Strecke, our donors | every point |
+| Long Beach and Northampton Classic, our donors | every point |
 | The same with a wrong map | the middle track drops to 56% (25 m east), 55% (25 m north), 20% (mirrored) and 8% (quarter turn), so the check does notice |
 
 ### What we add
 
-Entries `drift_long_beach` and `drift_leipzig` with the four `Coord` lines of the donor, and copies of the donor's pictures with the course drawn on them: amber line 6 m wide, green dot at the start, red dot at the finish, white dots for cones. All of the line lies on the painted road. [ran] Previews: `build/patch/preview/`.
+Entries `drift_long_beach` and `drift_silverstone` with the four `Coord` lines of the donor, and copies of the donor's pictures with the course drawn on them: amber line 6 m wide, green dot at the start, red dot at the finish, white dots for cones. All of the line lies on the painted road. [ran] Previews: `build/patch/preview/`.
 
 ### How it is delivered
 
@@ -199,7 +199,7 @@ Entries `drift_long_beach` and `drift_leipzig` with the four `Coord` lines of th
 `vehicles/physics/ffb/ffb_specialize.rg` has a record for 43 scanned tracks: 41 with a road noise of 0.6, Indianapolis Oval with 0.0 and its road course with 0.2. All others get 1.0, a rougher wheel. [data] The name in the record is compared with the track key, not with `Name`: all 43 match a key, only 39 match a `Name`. [data] Case does not matter, and a track without a record gets `track_default`. [code, 0x10953A0]
 
 - Long Beach is listed, so `Drift_Long_Beach` should be too. The record is in `build/lists/ffb_specialize.add.txt`.
-- Dynamik Strecke is not listed, so `Drift_Leipzig` gets no record. It then feels like its donor.
+- Northampton_Classic is not listed, so `Drift_Silverstone` gets no record. It then feels like its donor.
 
 `tools/install.js` adds the record before `END`, at stage "all" only. With our file the result is the stock text plus this one record. [ran] That the wheel feels smoother is open. [test 7]
 
@@ -234,7 +234,7 @@ Stock is not strict. One listed car picture is 512 x 128 without mip levels (For
 
 ## Install
 
-`tools/build-cars.js` and `tools/track-build.js` already copy the donor's images unchanged, so nothing is missing without `build/menu`. The images here replace 140 of those copies, so that a drift car can be told apart from its donor. Only the flat map of Drift_Leipzig is extra, because its donor has none. [data]
+`tools/build-cars.js` and `tools/track-build.js` already copy the donor's images unchanged, so nothing is missing without `build/menu`. The images here replace those copies, so that a drift car or track can be told apart from its donor. [data]
 
 `tools/install.js` reads `build/menu/cars` and `build/menu/tracks` and lets them win. A dry run of stage "all" on 26 December (22:12) listed 135 car and 6 track pictures, four merged lists and no clash. `build/patch/` is not part of it: copy that by hand. [ran]
 

@@ -24,7 +24,8 @@ function loadVenue(stock) {
   const env = get(`tracks/_data/dynamic/physics/${l}.env.xml`).toString('latin1');
   const collisions = get(`tracks/${l}/physics/dynamic_collisions.xml`).toString('latin1');
   const models = new Set([...collisions.matchAll(/<PxRigidDynamic>\s*<Name>([^<]+)/g)].map(m => m[1]));
-  const v = { stock, files, meshes, env, props: T.parseEnv(env), models, ai: T.parseAiw(get(`tracks/_data/aiw/${l}.aiw`).toString('latin1')).main, ground: T.ground(meshes), walls: T.barriers(meshes) };
+  const aiw = get(`tracks/_data/aiw/${l}.aiw`).toString('latin1');
+  const v = { stock, files, meshes, env, props: T.parseEnv(env), models, aiw, ai: T.parseAiw(aiw).main, ground: T.ground(meshes), walls: T.barriers(meshes) };
   // Distance from a point to where the paving ends or a barrier stands, looking along (dx, dz).
   v.edge = (x, z, y, d, max = 30) => {
     for (let s = 0.25; s <= max; s += 0.25) {
@@ -41,14 +42,8 @@ function build(spec, venue) {
   const { ai, ground, walls, edge } = venue, lineY = (x, z) => ai.reduce((b, w) => { const d = (w.pos[0] - x) ** 2 + (w.pos[2] - z) ** 2; return d < b[0] ? [d, w.pos[1]] : b; }, [Infinity, 0])[1];
 
   // 1. The drift line: fixed points, or stretches of the AI line pulled towards the middle of the road.
-  const pts = [];
-  for (const p of spec.line) {
-    if (Array.isArray(p)) { pts.push(p); continue; }
-    for (let i = p.wps[0]; i <= p.wps[1]; i += p.step || 4) {
-      const a = T.onLine(ai, i), w = p.max || 9, R = Math.min(w, edge(a.x, a.z, a.y, a.right)), L = Math.min(w, edge(a.x, a.z, a.y, a.right.map(v => -v))), o = (R - L) / 2 * (p.mid ?? 0.6);
-      pts.push([a.x + a.right[0] * o, a.z + a.right[1] * o]);
-    }
-  }
+  const pts = [], onRoad = (i, mid, w = 9) => { const a = T.onLine(ai, i), R = Math.min(w, edge(a.x, a.z, a.y, a.right)), L = Math.min(w, edge(a.x, a.z, a.y, a.right.map(v => -v))), o = (R - L) / 2 * mid; return [a.x + a.right[0] * o, a.z + a.right[1] * o]; };
+  for (const p of spec.line) if (Array.isArray(p)) pts.push(p); else for (let i = p.wps[0]; i <= p.wps[1]; i += p.step || 4) pts.push(onRoad(i, p.mid ?? 0.6, p.max));
   const line = T.curve(pts, 1).map(([x, z]) => { const h = ground.near(x, z, lineY(x, z)); return { x, z, y: h ? h.y : NaN, surface: h && h.surface }; });
   const dir = i => { const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], l = Math.hypot(b.x - a.x, b.z - a.z); return [(b.x - a.x) / l, (b.z - a.z) / l]; };
   const spot = p => { const q = Array.isArray(p) ? p : (a => [a.x, a.z])(T.onLine(ai, p.wp)); let best = 0; line.forEach((c, i) => { if (Math.hypot(c.x - q[0], c.z - q[1]) < Math.hypot(line[best].x - q[0], line[best].z - q[1])) best = i; }); return best; };
@@ -104,7 +99,29 @@ function build(spec, venue) {
   }).sort((a, b) => a.free - b.free), pinch = width.find(w => w.free < Math.min(7.5, w.road));
   if (pinch) errors.push(`props leave only ${pinch.free.toFixed(1)} m at ${pinch.x.toFixed(0)}, ${pinch.z.toFixed(0)}`);
   const radius = line.map((_, i) => { const a = line[Math.max(0, i - 6)], b = line[i], c = line[Math.min(line.length - 1, i + 6)], A = Math.hypot(b.x - a.x, b.z - a.z), B = Math.hypot(c.x - b.x, c.z - b.z), C = Math.hypot(c.x - a.x, c.z - a.z), s = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x); return Math.abs(s) < 1e-6 ? Infinity : -A * B * C / (2 * s); }); // positive = right
-  return { line, dir, spot, radius, added, kept, props, removed: venue.props.length - kept.length, errors, tight, narrowest: width[0], length: T.spaced(line.map(c => [c.x, c.z]), 1).length - 1 };
+
+  // 4. Start places. The first one is on the drift line, spec.start metres before the START gate, the others stand behind it in
+  // two rows, along the drift line and before that along the road. A place that does not fit moves further back.
+  const places = [];
+  if (spec.start) {
+    const gate = spec.groups.find(g => g.id === 'START'), near = ai.reduce((b, w, i) => Math.hypot(w.pos[0] - line[0].x, w.pos[2] - line[0].z) < Math.hypot(ai[b].pos[0] - line[0].x, ai[b].pos[2] - line[0].z) ? i : b, 0);
+    const road = []; for (let i = near - 100; i < near - 1; i += 3) road.push(onRoad(i, 1));
+    const way = T.spaced(T.curve([...road, ...line.slice(0, spot(gate.gate) + 1).map(c => [c.x, c.z])], 1), 0.5), step = T.length(way) / (way.length - 1), from = way.length - 1 - Math.round(spec.start / step);
+    const n = T.gridPlaces(venue.aiw).length, stands = props.map(at);
+    for (let k = 0, i = from; k < n && i > 8; i--) {
+      const a = way[i - 6], b = way[i + 6], l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], r = [f[1], -f[0]], y0 = lineY(...way[i]);
+      const [R, L] = [edge(...way[i], y0, r, 10), edge(...way[i], y0, r.map(v => -v), 10)], side = k ? (R - L) / 2 + (k % 2 ? 1 : -1) * Math.min(3.2, (R + L) / 2 - 2) : 0;
+      const x = way[i][0] + r[0] * side, z = way[i][1] + r[1] * side, h = ground.near(x, z, y0), up = d => -(h.n[0] * d[0] + h.n[2] * d[1]) / h.n[1];
+      const why = !h || [-2.4, 2.4].some(u => [-1.1, 1.1].some(w => { const c = ground.near(x + f[0] * u + r[0] * w, z + f[1] * u + r[1] * w, h.y); return !c || !T.PAVED.has(c.surface) || Math.abs(c.y - h.y) > 0.4; })) ? 'is not on paving'
+        : walls.distance(x, z, h.y) < 2 ? 'is next to a barrier' : stands.some(([px, pz]) => Math.abs((px - x) * f[0] + (pz - z) * f[1]) < 3.5 && Math.abs((px - x) * r[0] + (pz - z) * r[1]) < 1.6) ? 'stands on a prop' : null;
+      if (why && k) continue;
+      if (why) errors.push('the first start place ' + why);
+      places.push({ pos: [x, h.y + 0.05, z], ori: [Math.atan(up(f)), Math.atan2(-f[0], -f[1]), -Math.atan(up(r))] });
+      i -= Math.round((k++ ? 4.5 : 7.5) / step) - 1;
+    }
+    if (places.length < n) errors.push(`room for only ${places.length} of ${n} start places`);
+  }
+  return { line, dir, spot, radius, places, added, kept, props, removed: venue.props.length - kept.length, errors, tight, narrowest: width[0], length: T.spaced(line.map(c => [c.x, c.z]), 1).length - 1 };
 }
 
 module.exports = { MOD, readSpec, readArchive, loadVenue, build };

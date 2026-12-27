@@ -1,0 +1,33 @@
+{
+  "name": "Drift_Silverstone",
+  "title": "Drift Silverstone: the old airfield at Becketts",
+  "stock": "Northampton_Classic",
+  "cone": "cone_lg_red_loda",
+  "coneMass": 10,
+  "trd": { "TrackName": "Drift Silverstone", "ShortTrackName": "Drift Silverstone", "Track_Location": "Drift Silverstone", "Track_Variation": "Becketts", "Track Description": "Drift course, the old airfield at Becketts", "XLASTID": "171" },
+  "start": 50,
+  "remove": [
+    { "model": "gen_cornercone", "box": [485, -910, 560, -745] },
+    { "model": "dyn_fence", "box": [540, -890, 590, -790] }
+  ],
+  "line": [
+    { "wps": [180, 230], "step": 5, "mid": 0 },
+    [542, -797], [550, -812], [554.6, -828], [554, -843], [549, -855], [540.5, -865], [529, -872], [516, -875], [502.5, -874], [490, -869], [480, -861], [472.5, -850], [468.5, -837], [468.5, -824], [473, -811],
+    [481, -800], [491, -789.5], [498.3, -780], [502, -770], [502.5, -760], [500, -750], [495, -741.5], [486, -730], [475, -715.5], [461, -695], [447, -673.3]
+  ],
+  "groups": [
+    { "id": "START", "kind": "gate", "model": "cone_lg_green_loda", "gate": { "wp": 195 }, "inset": 0.8, "note": "Run-up of about 130 m to the flick." },
+    { "id": "FLICK", "kind": "gate", "gate": { "wp": 220 }, "inset": 0.8, "note": "Initiate here: weight to the left, then in to the right." },
+    { "id": "OZ1", "kind": "zone", "side": "left", "from": { "wp": 234 }, "to": { "wp": 242 }, "inset": 1, "step": 6, "note": "Fast entry, the tail runs along the edge of the road." },
+    { "id": "IC1", "kind": "clip", "side": "right", "near": [551, -817], "gap": 3, "note": "First inner point, nose close to the cones." },
+    { "id": "OZ2", "kind": "zone", "side": "left", "from": [545, -859], "to": [501, -873.5], "gap": 5.5, "step": 6, "note": "The bend tightens to R 43. Hold the car wide." },
+    { "id": "IC2", "kind": "clip", "side": "right", "near": [510, -875], "gap": 3, "note": "Second inner point, at the bottom of the pad." },
+    { "id": "OZ3", "kind": "zone", "side": "left", "from": [472.5, -850], "to": [468.5, -826], "gap": 5, "step": 6, "note": "West side, grass behind the cones." },
+    { "id": "IC3", "kind": "clip", "side": "right", "near": [475, -808], "gap": 3, "note": "Third inner point, then change direction." },
+    { "id": "OZ4", "kind": "zone", "side": "right", "from": [489, -791.5], "to": [500, -777], "gap": 5, "step": 6, "note": "Outside of the left-hander, R 41." },
+    { "id": "IC4", "kind": "clip", "side": "left", "near": [502.5, -765], "gap": 3, "note": "Round the end of the grass, then up the road." },
+    { "id": "FINISH", "kind": "gate", "gate": [469, -707], "inset": 0.8, "note": "Turn round in the old runway on the left and go once more." },
+    { "id": "POST1", "kind": "marker", "model": "cone_lg_green_loda", "points": [[497, -832], [496.2, -833.4], [497.8, -833.4]], "note": "Donuts round this post, inside the big bend." },
+    { "id": "POST2", "kind": "marker", "model": "cone_lg_green_loda", "points": [[525, -832], [524.2, -833.4], [525.8, -833.4]], "note": "Second post, 28 m away, for figures of eight." }
+  ]
+}

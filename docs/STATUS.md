@@ -5,6 +5,7 @@ Read this first when picking the work up again. Then read `docs/HANDOFF.md` (rul
 **Nothing has been installed or run in the game yet.** The owner wants all offline work finished first, then one combined test session. The save is backed up in `backup/save-2026-12-26` (on the PC only).
 
 ## Finished and checked
+- **Tracks, 27 December, 12:30:** the game listed Drift Long Beach but not Drift Leipzig, because its donor belongs to an add-on. Leipzig is out, **Drift Silverstone** (Becketts, no add-on) takes its place. On both tracks the car now starts on the road 50 m before the START gate instead of in the pits. Not driven yet. Reasons and course: `docs/track.md`
 - Archive reader and writer, physics codec, mesh writer, preview renderer, car builder, seven car specs, Drift Long Beach
 - Installer and telemetry: 25 of 25 and all self-tests pass; stock files came back identical after simulated errors and kills
 - Gold mesh wheels for the F40. The normal build uses a plain gold of the game. Our own brushed gold is ready in the builder, in two ways, off by default: `tools/build-cars.js --gold 1` or `2`. The guided session offers it at the end (`kit/f40/wheel-material/README.md`)
@@ -15,14 +16,14 @@ Read this first when picking the work up again. Then read `docs/HANDOFF.md` (rul
 - On-screen track maps (optional patch in `build/patch`), road noise record, menu picture import
 
 ## Checked earlier
-- (checked 22:25) Drift Leipzig as an add-only build; names with spaces; track numbers 170 and 171
+- (checked 22:25) names with spaces; track numbers 170 and 171
 - (checked 22:25) Power formula, new easy MX-5 (581 Nm, 380 hp), `tools/tune.js`
 
 ## Final build, in this order
 1. (done 22:30) the car builder takes the liveries, a `menuPower` key and 32-bit torque values
 2. `node kit/f40/build-kit.js`, then `node kit/f40/sweep/sweep.js` (must say "room OK")
 3. `node --no-warnings --experimental-ffi tools/livery.js`, then copy `kit/f40/livery/preview/menu_1..3.png` to `cars/Drift_F40/`. `node kit/f40/build-kit.js --menu` draws the plain `menu.png` there, which puts the kit on the stock liveries too.
-4. `tools/build-cars.js` (all cars), `tools/track-build.js` if the courses changed (last built 26 December, 22:22; nothing they are made from has changed since)
+4. `tools/build-cars.js` (all cars), `tools/track-build.js` if the courses changed (last built 27 December, 12:30)
 5. `tools/menu-assets.js cars`, then `tracks`, then `check`
 6. All tests: test-mesh, test-track, test-install (in parts), test-session, test-tune, livery check, kit check. test-telemetry alone, because it measures times. If `build/tests/f40-steps/make.js` was run, run it once more with 4: that is the normal build
 7. `node tools/install.js --dry-run --stage A1`, then `cars` and `all`, on the real folder

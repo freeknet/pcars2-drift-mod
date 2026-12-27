@@ -1,7 +1,5 @@
 // Readers for Project CARS 2 track data: .csm (collision mesh), .aiw (AI line), .gcl (track area), .env.xml (props).
 'use strict';
-const fs = require('fs');
-
 // .csm: u32 version (330), then per mesh: u32 size, PhysX 3 cooked triangle mesh, u32 surface index.
 function parseCsm(b) {
   const meshes = [];
@@ -73,6 +71,39 @@ function parseAiw(text) {
   return { head, wps, main: wps.filter(q => !q.branchID) };
 }
 
+// The start places in [GRID]. Ori is pitch, heading, roll: forward is (-sin h, -cos h) in x/z, pitch goes up with the road ahead, roll with the road to the left.
+const gridPlaces = text => [...text.slice(text.indexOf('[GRID]'), text.indexOf('[ROLLING START]')).matchAll(/GridIndex=(\d+)\r?\nPos=\(([^)]*)\)\r?\nOri=\(([^)]*)/g)].map(([, i, p, o]) => ({ index: +i, pos: p.split(',').map(Number), ori: o.split(',').map(Number) }));
+
+// Moves the start places and takes the pits out, as in the stock tracks that have none (Anhalt_C_Circuit, Dynamik_Strecke):
+// [PITS] is empty, no waypoint belongs to a pit lane (branch 1) or a pit spot (branch 106 and up), and trackstate lacks bit 2.
+// `places` are { pos, ori } in the order of the stock list. Each place has a waypoint of its own (branch 2 + index), which hangs on
+// a lap waypoint of its own, 32 m or more behind it (28 to 46 m in stock). If place and waypoint were more than 0.1 m apart the game would work these out anew (0xECE020).
+function moveStart(text, places) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n', slots = gridPlaces(text), from = text.search(/^\\\\0\r?$/m), num = (v, d) => v.map(q => (+q.toFixed(d) || 0).toFixed(d)).join(',');
+  if (from < 0 || places.length !== slots.length) throw new Error('unexpected .aiw layout');
+  const all = text.slice(from).split(/^\\\\\d+\r?\n/m).slice(1).map((raw, i) => ({ i, raw, branch: +raw.match(/^wp_branchID=\((\d+)/m)[1], ptr: raw.match(/^WP_PTRS=\(([^)]*)/m)[1].split(',').map(Number), pos: raw.match(/^wp_pos=\(([^)]*)/m)[1].split(',').map(Number), score: raw.match(/^wp_score=\(([^)]*)/m)[1].split(',').map(Number) }));
+  const kept = all.filter(w => w.branch !== 1 && (w.branch < 106 || w.branch === 999)), at = new Map(kept.map((w, k) => [w.i, k])), main = kept.filter(w => !w.branch), gap = (w, p) => Math.hypot(w.pos[0] - p[0], w.pos[2] - p[2]);
+  for (const w of main) if (!at.has(w.ptr[0]) || !at.has(w.ptr[1])) throw new Error(`waypoint ${w.i} of the lap leads into the pit lane`);
+  for (const w of main) if (w.ptr[2] >= 0 && all[w.ptr[2]].branch !== 999) w.ptr[2] = -1; // pit lane, pit spot or old start place
+  places.forEach((p, k) => {
+    const w = kept.find(q => q.branch === 2 + slots[k].index); if (!w) throw new Error('no waypoint for start place ' + slots[k].index);
+    const near = main.reduce((a, b) => gap(b, p.pos) < gap(a, p.pos) ? b : a), next = all[near.ptr[1]], dx = next.pos[0] - near.pos[0], dz = next.pos[2] - near.pos[2];
+    let link = near, back = 0; while (back < 32 || link.ptr[2] >= 0) { const prev = all[link.ptr[0]]; back += gap(prev, link.pos); link = prev; if (back > 400) throw new Error('no free waypoint behind a start place'); }
+    w.pos = [p.pos[0], p.pos[1] + 0.05, p.pos[2]]; w.score = [near.score[0], near.score[1] + ((p.pos[0] - near.pos[0]) * dx + (p.pos[2] - near.pos[2]) * dz) / Math.hypot(dx, dz)];
+    w.ptr[0] = link.i; link.ptr[2] = w.i; w.moved = true;
+  });
+  const block = (w, k) => {
+    let s = w.raw.replace(/^(WP_PTRS=\()[^)]*/m, (_, a) => a + [...w.ptr.slice(0, 3).map(v => at.get(v) ?? -1), w.ptr[3]].join(','));
+    if (w.moved) s = s.replace(/^(wp_pos=\()[^)]*/m, (_, a) => a + num(w.pos, 4)).replace(/^(wp_score=\()[^)]*/m, (_, a) => `${a}${w.score[0]},${w.score[1].toFixed(3)}`);
+    return `\\\\${k}${eol}${s}`;
+  };
+  const list = places.map((p, k) => [`GridIndex=${slots[k].index}`, `Pos=(${num(p.pos, 3)})`, `Ori=(${num(p.ori, 3)})`, ''].join(eol)).join('');
+  const section = (s, name, next, body) => { const a = s.indexOf(`[${name}]${eol}`), b = s.indexOf(`[${next}]${eol}`); if (a < 0 || b < a) throw new Error(`no [${name}] in the .aiw`); return s.slice(0, a) + `[${name}]${eol}${body}${eol}` + s.slice(b); };
+  let head = section(section(section(text.slice(0, from), 'GRID', 'ROLLING START', list), 'TELEPORT', 'CLIPPING POINTS', list), 'PITS', 'Waypoint', eol);
+  head = head.replace(/^(trackstate=)(\d+)/m, (_, a, v) => a + (v & ~2)).replace(/^(number_waypoints=)\d+/m, (_, a) => a + kept.length);
+  return head + kept.map(block).join('');
+}
+
 // .env.xml: one <data class="EnvironmentObject"> per prop; row-major matrix, translation in the last row.
 const PROP = /[ \t]*<data class="EnvironmentObject" id="(0x[0-9A-F]+)">\s*<prop name="Name" data="([^"]*)" \/>\s*<prop name="World Matrix" data="([^"]*)" \/>\s*<\/data>\r?\n/g;
 function parseEnv(text) {
@@ -115,16 +146,6 @@ function withParents({ names, pairs }, archive) {
   return out.length ? out : [archive];
 }
 
-// Run table of an archive: [first file, count] of files the game reads in one go.
-function runTable(file) {
-  const fd = fs.openSync(file, 'r'), part = (pos, n) => { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, pos); return b; };
-  try {
-    const h = part(0, 0x130), size = h.readUInt32LE(0x128); if (!size) return [];
-    const t = part(h.readUInt32LE(0x124), size);
-    return Array.from({ length: t.readUInt32LE(8) }, (_, i) => [t.readUInt32LE(16 + 16 * i), t.readUInt32LE(20 + 16 * i)]);
-  } finally { fs.closeSync(fd); }
-}
-
 // Point on the AI line at a (fractional) waypoint. The game's x/z axes seen from above, z up the page, are not
 // mirrored, so "right" is (dz, -dx) of the direction of travel.
 function onLine(line, i) {
@@ -147,6 +168,7 @@ function curve(P, step = 1) {
 }
 
 // Points along a polyline, evenly spaced, ends included.
+const length = P => P.reduce((s, p, i) => i ? s + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0, 0);
 function spaced(P, step) {
   const len = [0]; for (let i = 1; i < P.length; i++) len.push(len[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const n = Math.max(1, Math.round(len.at(-1) / step)), out = [];
@@ -177,4 +199,4 @@ function barriers(meshes, cell = 10) {
   return { blocked, distance, segments: S };
 }
 
-module.exports = { parseCsm, parseAiw, parseEnv, writeEnv, parseGroups, withParents, runTable, ground, barriers, onLine, curve, spaced, SURFACES, PAVED, WALLS };
+module.exports = { parseCsm, parseAiw, parseEnv, writeEnv, parseGroups, withParents, gridPlaces, moveStart, ground, barriers, onLine, curve, length, spaced, SURFACES, PAVED, WALLS };

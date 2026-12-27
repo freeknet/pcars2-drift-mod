@@ -181,10 +181,10 @@ Start from A1 or A2, then:
 - New `.trd` in its own folder with `ScenegraphFile` = `<new>.sgx`, and a line in `tracklist.lst`.
 - `<new>.bff`, all five season files and `<new>_Physics.bff` = byte copies of the donor's. Do not leave one out: a missing file probably stops loading.
 - Every file from the table above, loose, under the new key and folder.
-- This is what `tools/track-build.js` makes for Long Beach. Its loose `.gcl` is harmless and unused.
+- This is what `tools/track-build.js` makes for Long Beach and Silverstone. The game loads Long Beach this way. Its loose `.gcl` is harmless and unused.
 - Donors of this kind without `DLC ID`: autodromo_algarve, azure_circuit, badenring_historic, bannochbrae1, bathurst, belgian_forest_circuit, belgian_forest_historic, belgian_forest_karting_circuit, bologna, chesterfield, fuji, hell_rallycross, heusden, jin_ding, le_mans_kart_int, loheac, long_beach, monterey, moravia, northampton_classic, oulton_park (3), sampala, sugo, wildcrest, wisconsin_raceway.
 
-**C2. Donor with a `[Group]` parent (Leipzig and most others): merge, leave the group table alone. Fallback, confidence medium.** Pack `<new>.bff` from `<donor>.bff` plus `<venue>[Group].bff`, and each season file from the season's own two archives, with `--stream`. The new name is not in the table, so the game takes these six files. Only adds files.
+**C2. Donor with a `[Group]` parent (most tracks with several layouts): merge, leave the group table alone. Fallback, confidence medium, not used now.** `docs/track.md` says where the code for it is. Pack `<new>.bff` from `<donor>.bff` plus `<venue>[Group].bff`, and each season file from the season's own two archives, with `--stream`. The new name is not in the table, so the game takes these six files. Only adds files.
 
 **C3. Same donor, changed `TRACKSHAREGROUP.GRP`. Confidence: low to medium.** Smaller, but it replaces a stock file, which the installer refuses. The table is read as a plain file, so a copy inside `Pakfiles/00nn/patch.bff` should win over the one on disk [guess].
 

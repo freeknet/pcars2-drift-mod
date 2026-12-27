@@ -28,6 +28,7 @@ function map(spec, venue, course) {
   for (let x = Math.ceil(x0 / step) * step; x < x1; x += step) { const [a] = P(x, 0); o.push(`<path class="g" d="M${a} 0V${H.toFixed(0)}"/>`); text(a + 3, 11, x, 'gl'); }
   for (let z = Math.ceil(z0 / step) * step; z < z1; z += step) { const b = P(0, z)[1]; o.push(`<path class="g" d="M0 ${b}H${W.toFixed(0)}"/>`); text(3, b - 3, z, 'gl'); }
   o.push(`<path d="${venue.ai.map((w, i, A) => (i && Math.hypot(w.pos[0] - A[i - 1].pos[0], w.pos[2] - A[i - 1].pos[2]) < 30 ? 'L' : 'M') + P(w.pos[0], w.pos[2]).join(' ')).join('')}" fill="none" stroke="#2f6fde" stroke-width="1" stroke-dasharray="3 4" opacity=".75"/>`);
+  for (const [i, { pos: [x, , z], ori: [, h] }] of course.places.entries()) { const [a, b] = P(x, z); o.push(`<path d="M${(-2.3 * k).toFixed(1)} ${-k}H${(1.6 * k).toFixed(1)}L${(2.3 * k).toFixed(1)} 0L${(1.6 * k).toFixed(1)} ${k}H${(-2.3 * k).toFixed(1)}Z" fill="${i ? 'none' : '#fff'}" stroke="#fff" transform="translate(${a} ${b}) rotate(${(Math.atan2(Math.cos(h), -Math.sin(h)) * 180 / Math.PI).toFixed(1)})"><title>start place ${i}</title></path>`); }
   const L = course.line.map(c => P(c.x, c.z));
   o.push(`<path d="M${L.map(p => p.join(' ')).join('L')}" fill="none" stroke="#ffd338" stroke-width="3.2" stroke-linejoin="round"/>`);
   for (let i = 40; i < L.length - 6; i += 60) { const d = course.dir(i), a = Math.atan2(-d[1], d[0]) * 180 / Math.PI; o.push(`<path d="M-5-5L6 0L-5 5Z" fill="#10151d" transform="translate(${L[i].join(' ')}) rotate(${a.toFixed(0)})"/>`); }
@@ -44,6 +45,7 @@ function map(spec, venue, course) {
   let y = top + 14; const X = W + 18, row = (mark, s, c) => { o.push(mark.replace('@', y - 4)); text(X + 22, y, s, c); y += 20; };
   const dot = (f, s = '#fff') => `<circle cx="${(X + 7).toFixed(0)}" cy="@" r="5" fill="${f}" stroke="${s}"/>`, dash = (c, e = '') => `<path d="M${X.toFixed(0)} @h15" stroke="${c}" stroke-width="3" ${e}/>`;
   row(dash('#ffd338'), 'drift line, arrows show direction'); row(dash('#2f6fde', 'stroke-dasharray="3 3"'), 'stock AI line'); row(dash('#b3261e'), 'barrier');
+  if (course.places.length) row(dot('#fff', '#8a93a3'), 'start places, the car stands on the filled one');
   row(dot('#0b7a3b'), 'gate'); row(dot('#d1007a'), 'inner clipping point (3 cones)'); row(dot('#5b2bd9'), 'outer zone, cones on its far side'); if (spec.groups.some(g => g.kind === 'marker')) row(dot('#0b5fa5'), 'practice post'); row(dot('#fff', '#c2410c'), 'stock prop, kept');
   y += 10;
   for (const g of spec.groups) {

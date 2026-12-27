@@ -56,9 +56,7 @@ for (const [nr, line] of lines.entries()) {
   const edited = [`Tracks/_Data/Dynamic/Physics/${name}.env.xml`, `Tracks/_Data/AIW/${name}.aiw`, `Tracks/${name}/Physics/dynamic_collisions.xml`], want = new Map();
   for (const src of new Set(own[nr].values())) for (const [n, d] of readArchive('Pakfiles/' + src, n => own[nr].get(n) === src)) { const to = rename(n, spec.stock, name); want.set(to, renamed(d, n, to)); }
   const wrong = [...want].filter(([f, d]) => !files.includes(f) || (!edited.includes(f) && !d.equals(read(f)))).map(([f]) => f);
-  ok(`${name}: ${want.size} files under the stock track's name in ${new Set(own[nr].values()).size} archives, all have a copy, contents as stock except path hash, props, AI file and cone weight`, !wrong.length, wrong.join(' '));
-  const text = d => d.toString('latin1').split(/\r?\n/), A = text(want.get(edited[1])), B = text(read(edited[1])), diff = B.filter((l, k) => l !== A[k]);
-  ok(`${name}: AI file differs from stock in ${diff.length} line(s)`, A.length === B.length && diff.length <= 1, diff.join(' '));
+  ok(`${name}: ${want.size} files under the stock track's name in ${new Set(own[nr].values()).size} archives, all have a copy, contents as stock except path hash, props, start places and cone weight`, !wrong.length, wrong.join(' '));
 
   // Props.
   const env = read(edited[0]).toString('latin1'), P = T.parseEnv(env), n = +env.match(/Object Array" elements="(\d+)/)[1], fresh = P.filter(p => !venue.env.includes(p.raw));
@@ -72,41 +70,40 @@ for (const [nr, line] of lines.entries()) {
   for (const p of fresh) { const h = venue.ground.near(p.m[12], p.m[14], p.m[13]), m = p.m; worst = Math.max(worst, h ? Math.abs(h.y - m[13]) : 99); tilt = Math.max(tilt, Math.acos(Math.min(1, m[4] * h.n[0] + m[5] * h.n[1] + m[6] * h.n[2])) * 180 / Math.PI); det = Math.max(det, Math.abs(1 - (m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8])))); }
   ok(`${name}: new props stand on the collision surface`, worst < 0.005 && tilt < 0.5 && det < 1e-4, `height error at most ${(worst * 1000).toFixed(2)} mm, tilt ${tilt.toFixed(2)} degrees`);
 
-  // The course. Lap distances are the ones the AI file stores for its waypoints, about 5 m apart.
+  // The course, and the start places in the AI file.
+  const stockAi = venue.aiw, ai = read(edited[1]).toString('latin1');
   if (fresh.length) {
-    const c = build(spec, venue), spot = p => p.raw ? [p.m[12], p.m[14]] : [p.x, p.z], aiw = read(edited[1]).toString('latin1');
+    const c = build(spec, venue), spot = p => p.raw ? [p.m[12], p.m[14]] : [p.x, p.z];
     ok(`${name}: the course has no problems and the build holds its props`, !c.errors.length && P.length === c.props.length && P.every((p, k) => Math.hypot(p.m[12] - spot(c.props[k])[0], p.m[14] - spot(c.props[k])[1]) < 0.01), [`narrowest ${c.narrowest.free.toFixed(1)} m`, `nearest barrier ${c.tight.toFixed(2)} m`, ...c.errors].join(', '));
-    const lap = +aiw.match(/lap_length=\(?([\d.]+)/i)[1], behind = +aiw.match(/RaceType="TimeAttack"\r?\nDistanceBehindGrid=([\d.]+)/)[1], grid = aiw.match(/GridIndex=0\r?\nPos=\(([^)]*)/)[1].split(',').map(Number);
-    const along = (x, z) => venue.ai.reduce((b, w) => { const d = Math.hypot(w.pos[0] - x, w.pos[2] - z); return d < b[0] ? [d, w.score[1]] : b; }, [Infinity])[1], gate = c.added.filter(p => p.group === 'START');
-    const run = ((along((gate[0].x + gate[1].x) / 2, (gate[0].z + gate[1].z) / 2) - along(grid[0], grid[2]) + behind) % lap + lap) % lap;
-    ok(`${name}: time trial starts 25 to 60 m before the START gate`, run > 25 && run < 60, `about ${run.toFixed(0)} m, if counted from the first grid place`);
-  }
+    // The car stands on the first place when there are no pits. Forward is (-sin h, -cos h).
+    const grid = T.gridPlaces(ai), stand = grid.map(({ pos: [x, y, z], ori: [, h] }) => {
+      const f = [-Math.sin(h), -Math.cos(h)], r = [f[1], -f[0]], rel = (a, b) => [(a - x) * f[0] + (b - z) * f[1], (a - x) * r[0] + (b - z) * r[1]];
+      const wheels = [0, 2.4, -2.4].flatMap(u => (u ? [1.1, -1.1] : [0]).map(w => venue.ground.near(x + f[0] * u + r[0] * w, z + f[1] * u + r[1] * w, y)));
+      return { x, z, f, paved: wheels.every(q => q && T.PAVED.has(q.surface) && Math.abs(q.y - y) < 0.45) && Math.abs(y - wheels[0].y - 0.05) < 0.002, wall: venue.walls.distance(x, z, y), prop: Math.min(...P.map(p => { const [a, b] = rel(p.m[12], p.m[14]); return Math.hypot(Math.max(0, Math.abs(a) - 2.4), Math.max(0, Math.abs(b) - 1)); })) };
+    }), at = p => c.line.reduce((b, q, k) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(c.line[b].x - p.x, c.line[b].z - p.z) ? k : b, 0), one = stand[0], k0 = at(one), gate = c.added.filter(p => p.group === 'START'), k1 = at({ x: (gate[0].x + gate[1].x) / 2, z: (gate[0].z + gate[1].z) / 2 });
+    const run = T.length(c.line.slice(k0, k1 + 1).map(q => [q.x, q.z])), off = Math.hypot(c.line[k0].x - one.x, c.line[k0].z - one.z), dir = c.dir(k0), turn = Math.acos(Math.min(1, one.f[0] * dir[0] + one.f[1] * dir[1])) * 180 / Math.PI;
+    ok(`${name}: the first start place is on the drift line, 40 to 60 m before the START gate, and faces along it`, k1 > k0 && run >= 40 && run <= 60 && off < 1 && turn < 10, `${run.toFixed(0)} m before, ${off.toFixed(2)} m off the line, turned ${turn.toFixed(1)} degrees`);
+    const least = key => Math.min(...stand.map(s => s[key])), apart = Math.min(...stand.flatMap((s, i) => stand.slice(0, i).map(q => Math.hypot(s.x - q.x, s.z - q.z))));
+    ok(`${name}: all ${grid.length} start places are on paving, clear of barriers, props and each other`, stand.every(s => s.paved) && least('wall') >= 2 && least('prop') > 0.5 && apart > 5, `barrier ${least('wall').toFixed(1)} m or more, nearest prop ${least('prop').toFixed(1)} m from a car, cars ${apart.toFixed(1)} m apart`);
+
+    // The rest of the AI file: no pits, exactly as stock tracks without pits have it, and a waypoint graph without loose ends.
+    const part = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b)), wps = s => [...s.matchAll(/^\\\\(\d+)\r?\n((?:[^\\].*\n?)*)/gm)].map(([, n, raw]) => ({ n: +n, raw, branch: +raw.match(/branchID=\((\d+)/)[1], ptr: raw.match(/WP_PTRS=\(([^)]*)/)[1].split(',').map(Number), pos: raw.match(/wp_pos=\(([^)]*)/)[1].split(',').map(Number) }));
+    const none = ['Anhalt_C_Circuit', 'Dynamik_Strecke'].map(t => [...readArchive(`Pakfiles/TRACKS/${t}_Physics.bff`, n => n.endsWith(`/${t.toLowerCase()}.aiw`)).values()][0].toString('latin1')), state = s => +s.match(/trackstate=(\d+)/)[1];
+    const W = wps(ai), S = wps(stockAi), stays = w => !w.branch || w.branch === 999;
+    ok(`${name}: no pits, as in stock tracks without them`, none.every(s => part(s, '[PITS]', '[Waypoint]') === part(ai, '[PITS]', '[Waypoint]') && state(s) === state(ai)) && W.every(w => stays(w) || w.branch > 1 && w.branch < 106), `trackstate ${state(ai)}, stock ${state(stockAi)}, ${S.length - W.length} pit waypoints less`);
+    const slots = W.filter(w => !stays(w)), lapWps = W.filter(w => !w.branch), bare = w => w.raw.replace(/WP_PTRS=.*/, '');
+    ok(`${name}: the waypoints are numbered and linked without gaps`, +ai.match(/number_waypoints=(\d+)/)[1] === W.length && W.every((w, i) => w.n === i && w.ptr.slice(0, 3).every(p => p >= -1 && p < W.length)) && lapWps.every(w => W[w.ptr[1]].ptr[0] === w.n && W[w.ptr[0]].ptr[1] === w.n), `${lapWps.length} on the lap`);
+    ok(`${name}: each start place has its waypoint, linked to the lap behind it`, slots.length === grid.length && grid.every(g => { const w = slots.find(q => q.branch === 2 + g.index), back = w && W[w.ptr[0]], d = back && Math.hypot(back.pos[0] - g.pos[0], back.pos[2] - g.pos[2]); return w && Math.hypot(...w.pos.map((v, i) => v - g.pos[i])) < 0.1 && w.ptr[1] === w.n && !back.branch && back.ptr[2] === w.n && d > 25 && d < 75; }));
+    const rest = s => part(s, '[Features]', '[GRID]') + part(s, '[ROLLING START]', '[TELEPORT]') + part(s, 'times=', 'number_waypoints') + part(s, 'lap_length', '\\\\0');
+    ok(`${name}: everything else in the AI file is stock`, rest(ai) === rest(stockAi) && W.filter(stays).map(bare).join() === S.filter(stays).map(bare).join() && part(ai, '[TELEPORT]', '[CLIPPING POINTS]').slice(10) === part(ai, '[GRID]', '[ROLLING START]').slice(6));
+  } else ok(`${name}: AI file is stock`, ai === stockAi);
 
   const weight = d => d.toString('latin1').replace(/(<Mass>)[^<]*/g, '$1'), heavy = want.get(edited[2]).toString('latin1'), now = read(edited[2]).toString('latin1'), light = fresh.length && spec.coneMass;
   ok(`${name}: ${light ? `only the new cones weigh ${spec.coneMass} kg` : 'weights are stock'}`, now === (light ? [...new Set(fresh.map(p => p.model))].reduce((x, m) => setMass(x, m, spec.coneMass), heavy) : heavy) && weight(want.get(edited[2])) === weight(read(edited[2])));
 
-  // Archives: byte copies, or new ones that hold every file of the donor's, in order, with the track's own files swapped in.
+  // Archives.
   const G = f => 'Pakfiles/TRACKS/' + f + '.bff', seven = ['', 'SPR_', 'SUM_', 'AUT_', 'WIN_', 'SNO_'].map(x => [x + name, donor(x + spec.stock)]).concat([[name + '_Physics', donor(spec.stock + '_Physics')]]);
   ok(`${name}: all seven archives are there, and the group file does not know them`, seven.every(([f]) => files.includes(G(f)) && !inGroups(f)), `${(seven.reduce((n, [f]) => n + fs.statSync(path.join(root, G(f))).size, 0) / 2 ** 20).toFixed(0)} MB`);
-  if (sha(path.join(root, G(name + '_Physics'))) === sha(path.join(bff.GAME, seven[6][1][0]))) {
-    ok(`${name}: the archives are exact copies and the donor has no parent archive`, seven.every(([f, from]) => from.length === 1 && sha(path.join(root, G(f))) === sha(path.join(bff.GAME, from[0]))));
-    continue;
-  }
-  const slash = n => n.replace(/\\/g, '/').toLowerCase(), digest = d => crypto.createHash('md5').update(d).digest('hex');
-  for (const [f, from] of seven) {
-    const pak = bff.open(path.join(root, G(f))), have = pak.entries.map(e => slash(e.name)), lost = [], other = [], order = [[], []], tables = []; let at = 0, swapped = 0;
-    const mine = new Map(pak.entries.map(e => [slash(e.name), e]));
-    for (const p of from) {
-      const src = bff.open(p), runs = T.runTable(path.join(bff.GAME, p)), end = runs.reduce((n, r) => n + r[1], 0);
-      src.entries.forEach((e, i) => {
-        const to = rename(slash(e.name), spec.stock, name), own = to && files.includes(to), n = own ? to.toLowerCase() : slash(e.name); order[i < end ? 0 : 1].push(n); if (own) swapped++;
-        if (!mine.has(n)) lost.push(n); else if (digest(pak.read(mine.get(n))) !== digest(own ? read(to) : src.read(e))) other.push(n);
-      });
-      tables.push(...runs.map(([first, count]) => [first + at, count])); at += end; src.close();
-    }
-    pak.close();
-    ok(`${name}: ${f}.bff = ${from.map(p => path.basename(p, '.bff')).join(' + ')}`, !lost.length && !other.length && new Set(have).size === have.length && have.join() === order.flat().join() && JSON.stringify(T.runTable(path.join(root, G(f)))) === JSON.stringify(tables),
-      [`${have.length} files, ${tables.length} runs, ${swapped} under the new name`, ...lost.slice(0, 3).map(n => 'missing ' + n), ...other.slice(0, 3).map(n => 'different ' + n)].join(', '));
-  }
+  ok(`${name}: the archives are exact copies and the donor has no parent archive`, seven.every(([f, from]) => from.length === 1 && sha(path.join(root, G(f))) === sha(path.join(bff.GAME, from[0]))));
 }
 console.log(bad ? bad + ' check(s) FAILED' : 'all checks passed'); process.exitCode = bad ? 1 : 0;

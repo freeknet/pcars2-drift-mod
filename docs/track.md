@@ -1,19 +1,21 @@
 # Drift tracks
 
-**Nothing here has been run in the game.** File formats and checks are proven against stock files. How the game loads and shows them is read from `pCARS2AVX.exe` only. Hex numbers are RVAs.
+Long Beach is listed, loads and can be driven in the game (27 December). Silverstone and the new start places have not been in the game yet. File formats and checks are proven against stock files. How the game loads and shows them is read from `pCARS2AVX.exe`. Hex numbers are RVAs.
 
 ## What you get
 
 | Shown as | Course | On | Number | Archives |
 |---|---|---|---|---|
 | **Drift Long Beach**, "Turns 9 to 11" | `Drift_Long_Beach`, 42 new cones | stock Long Beach, no `DLC ID` | 170 | byte copies of the stock ones, 514 MB |
-| **Drift Leipzig**, "Skid Pad" | `Drift_Leipzig`, 98 new cones | stock Dynamik_Strecke: paddock, 120 m skid pad, hill. `DLC ID` porschepack, kept | 171 | new ones, packed by us, 501 MB |
+| **Drift Silverstone**, "Becketts" | `Drift_Silverstone`, 53 new cones | stock Northampton_Classic (Silverstone Classic), no `DLC ID` | 171 | byte copies of the stock ones, 397 MB |
 
-Both are in `build/tracks/` (64 files, 1063 MB) and only add files. The installer's list gets one line for each.
+Both are in `build/tracks/` (70 files, 959 MB) and only add files. The installer's list gets one line for each.
 
-Leipzig is the better place to practise: wide, a skid pad, long corners. Long Beach is the safer first test, because its archives are exact stock copies.
+Silverstone is the better place to practise: wide, flat, no barrier within 13 m, and two posts for donuts. Long Beach is a street course between walls.
 
-Maps: `tracks/Drift_Long_Beach.svg`, `tracks/Drift_Leipzig.svg`. Courses: the `.json` files beside them.
+Maps: `tracks/Drift_Long_Beach.svg`, `tracks/Drift_Silverstone.svg`. Courses: the `.json` files beside them.
+
+**Why there is no Drift Leipzig any more.** It was made from Dynamik_Strecke, which belongs to an add-on (`DLC ID` porschepack). The clone kept that mark, as every clone must, and the game did not list it: it only offers tracks of an add-on that the add-on's own list names. That list and the marks stay as they are. So a donor must have no `DLC ID`.
 
 ## Commands
 
@@ -22,37 +24,35 @@ Run with `node --no-warnings --experimental-ffi`.
 | Command | Does |
 |---|---|
 | `tools/track-map.js Drift_Long_Beach` | checks the course, draws the map |
-| `tools/track-build.js` | builds both tracks into `build/tracks/` and `build/lists/tracklist.add.txt`. About 1 to 2 minutes, most of it packing Leipzig |
-| `tools/track-build.js Drift_Leipzig` | builds only that one and removes the other from `build/tracks/` |
-| `tools/track-build.js --list Drift_Leipzig` | builds nothing. Both tracks stay built, only the named one is in the game's track list. Takes a second |
+| `tools/track-build.js` | builds both tracks into `build/tracks/` and `build/lists/tracklist.add.txt`. A few seconds, more if the archives are copied for the first time |
+| `tools/track-build.js Drift_Silverstone` | builds only that one and removes the other from `build/tracks/` |
+| `tools/track-build.js --list Drift_Silverstone` | builds nothing. Both tracks stay built, only the named one is in the game's track list. Takes a second |
 | `... --out <folder>` | the same somewhere else: under `_DriftMod/build` or outside the game folder. A build deletes files in `<folder>/tracks` that it does not make, so use a folder of its own |
-| `tools/test-track.js [--out <folder>]` | checks a build of one or both tracks, about 15 seconds |
+| `tools/test-track.js [--out <folder>]` | checks a build of one or both tracks, about 10 seconds |
 
-You can edit a course and build again while the mod is installed. The builder reads the stock `.trd` files from `extracted/BOOTFLOW`, so keep that folder. After an edit always run the builder: Leipzig's archives hold a second copy of the cone file, and the game takes that one first.
+After a change of a course also run `tools/menu-assets.js tracks`: the menu pictures show the line. You can edit a course and build again while the mod is installed. The builder reads the stock `.trd` files from `extracted/BOOTFLOW`, so keep that folder.
 
 ## If a track does not work: fewer moving parts
 
 After each step, install again.
 
-1. **One track alone:** `tools/track-build.js --list Drift_Long_Beach` (or `Drift_Leipzig`). The other one's files stay but the game never asks for them. Naming both brings both back.
-2. **Leipzig works, Long Beach does not:** `tools/track-build.js --repack`. Long Beach then gets its archives made the way Leipzig's are. The likely cause would be the loose scene or physics files, which only Long Beach depends on.
-3. **Long Beach works, Leipzig does not:** our own archives are the likely cause. Play Long Beach. There is no second recipe for Leipzig that leaves stock files alone.
-4. **Neither works:** `tools/track-build.js --plain`. Same new entries with the stock props and AI file. If these load, the cones or the start position are at fault.
-5. `tools/track-build.js --limits-off Dynamik_Strecke`: no new track. One loose file, the stock `.trd` with the two limit switches on. The skid pad and its 140 stock cones are already there. This changes a stock track's data. Uninstalling removes it.
+1. **One track alone:** `tools/track-build.js --list Drift_Long_Beach` (or `Drift_Silverstone`). The other one's files stay but the game never asks for them. Naming both brings both back.
+2. **Neither works:** `tools/track-build.js --plain`. Same new entries with the stock props and AI file. If these load, the cones or the start places are at fault.
+3. `tools/track-build.js --limits-off Dynamik_Strecke`: no new track. One loose file, the stock `.trd` with the two limit switches on. A round area of 120 m and 140 stock cones are already there. This changes a stock track's data. Uninstalling removes it.
 
 Run `track-build.js` without options to get the full version back.
 
 ## In-game test, in this order
 
-1. Track selection: "Drift Leipzig" and "Drift Long Beach" are there, under D, as two entries of their own. Note any underscore, blank or cut-off text, here, on the loading screen and in the race.
-2. Long Beach loads, and the road, buildings and pit lane look like stock. Then the same for Leipzig: look for white or missing trees, cones and buildings, because its shared textures come from our own archive.
-3. Leipzig in one other season (autumn or winter), because each season is a separate archive.
-4. Cones stand at the START gates, on the ground, and fall over when hit. Long Beach: hitting one should be a light tap, not a jolt.
-5. Cutting a corner and driving backwards give no warning or penalty.
-6. Time trial starts on the run-up: Long Beach about 45 m before the START gate, Leipzig about 40 m. This is reckoned from the first grid place; if the game counts from the start line instead, it is about 40 and 20 m.
-   Use time trial or practice without AI cars. The stock AI line passes 1.4 to 2.3 m from Long Beach's inner cones and 0.4 to 2.2 m from Leipzig's, so AI cars will probably hit them.
-7. Stock Long Beach and stock Dynamik_Strecke still load and are unchanged.
-8. Save a car setup on a drift track, restart the game and load it. This shows whether the game keeps the new tracks apart.
+1. Track selection: "Drift Long Beach" and "Drift Silverstone" are there, under D, as two entries of their own. Note any underscore, blank or cut-off text, here, on the loading screen and in the race.
+2. Both load, and the road, buildings and trees look like stock.
+3. "Private Testing": the car stands on the road, 50 m before the START gate, and faces it. It should not be in the pits, and the game should not drive it. Note where a restart and "return to pits" put it.
+4. Silverstone in one other season (autumn or winter), because each season is a separate archive.
+5. Cones stand at the START gates, on the ground, and fall over when hit, with a light tap, not a jolt.
+6. Cutting a corner and driving backwards give no warning or penalty.
+7. Practise without AI cars. The stock AI line passes 1.4 to 2.3 m from Long Beach's inner cones and 2.0 m from Silverstone's outer cones (OZ2), so AI cars will probably hit them.
+8. Stock Long Beach and stock Silverstone Classic still load and are unchanged.
+9. Save a car setup on a drift track, restart the game and load it. This shows whether the game keeps the new tracks apart.
 
 ## The courses
 
@@ -60,11 +60,19 @@ All props are placed from the drift line and measured on the venue's own collisi
 
 **Long Beach**, 686 m line: START, 150 m run-up, FLICK, turn 9 right (29 m radius), turn 10 left (48 m), turn 11 right hairpin (10 m), FINISH. The cones are 0.8 m high and 0.4 m wide in the collision data. They weigh 50 kg in stock and 10 kg here, see below. The free road is never narrower than about 9 m across the drift line (at the hairpin; measured from the mesh, cones and barriers counted). After the finish, follow the circuit round.
 
-**Leipzig**, 1974 m line of a 2183 m lap: paddock sweep, long right, link road, half a lap of the skid pad (about 47 m radius), loop, tight right, 10 m hill, long left. Two posts 28 m apart in the middle of the pad are for donuts and figures of eight. The 36 safety pillows (800 to 1200 kg each) and the pad's old cone ring are removed. At the tight right, a stock row of 12 cones crossed the junction 2.6 m from the drift line and left 6.2 m of an 18 m wide road. It is replaced by a row farther out (OZ3B), which leaves 10 m. The LINK gate stands in the wide junction and leaves 8 m, the cones of OZ3, OZ4 and the finish stand on the grass, and the inner cones of the hill leave about 8 m. What is left is the road itself: about 440 m of the line are only 6.5 to 7 m wide, and no cone narrows them. (`track-map.js` measures in 0.25 m steps and says 6.0 for the same place.) The nearest barrier is 3.2 m from the drift line.
+**Silverstone**, 647 m line on the old airfield at Becketts, clockwise: START, 130 m run-up on a 15 m wide road, FLICK, a long right that starts fast (about R 130) along the outer edge of the road and tightens to R 43 on the pad, 245 degrees in all, change of direction, left round the end of the grass (R 41, 75 degrees), FINISH back on the road. For the next run turn round in the old runway on the left, 40 m wide, some 30 m after the FINISH gate. The line comes back up the same road it went down, so this is a course for one car at a time.
+
+- Four outer zones, four inner clipping points, 53 cones in all. Two posts 28 m apart inside the big right are for donuts and figures of eight. They are at least 27 m from the line.
+- The pad is about 107 m across and flat (2 m of fall over the whole line). Cones never leave less than 8.5 m, the nearest barrier is 13 m away.
+- Its surface is LOWGRIPROADS: grip 0.96 where ROADS has 1.00 and grass 0.6 to 0.7 (`terrainpool.mrdf`). That is a 4 % loss, hardly more than nothing.
+- The line crosses the painted kerb inside Becketts once, at the start of OZ2. It is 3 to 4 cm high.
+- 92 stock props are removed: 14 corner markers on the inner edge of the road and the five rows of catch fence right behind OZ1.
+
+**Start places.** Without pit spots in the AI file the game puts the car on the first start place in "Private Testing" (seen on stock Anhalt_C_Circuit). With them it starts in the pits and is driven out, on Long Beach 1.9 km before the first cones. Time trial cannot be chosen in this copy. So `start` in a course, in metres, does two things in the AI file: it takes the pits out as stock tracks without pits have it, and it moves all start places. The first is on the drift line that far before the START gate and faces along it. The others stand behind it in two rows, on paving, at least 2 m from barriers and clear of props.
 
 Edit a course in its `.json`. `line` is the drift line: points `[x, z]`, or stretches of the AI line. A group sits `gap` metres from that line, `inset` metres in from the road edge, or `verge` metres outside it on the grass. The build stops if a cone is off the paving (or, with `verge`, not on grass), behind or within 0.35 m of a barrier, within 1.5 m of the line or within 0.6 m of another prop, if props leave less than 7.5 m of a road that is wider, or if the line comes within 3 m of a barrier.
 
-**Cone weight.** `coneMass` in a course sets the weight of the cone models it adds, in the track's own `dynamic_collisions.xml`. The game hands the number to its physics as it is (0x133A450). Long Beach uses 10 kg instead of 50. Stock objects go down to 5 kg (Oulton Park poles), so 10 is inside the stock range. No stock cone is lighter than 20 kg, which is what Leipzig's cones weigh; those are left alone.
+**Cone weight.** `coneMass` in a course sets the weight of the cone models it adds, in the track's own `dynamic_collisions.xml`. The game hands the number to its physics as it is (0x133A450). Both courses use 10 kg instead of 50. Stock objects go down to 5 kg (Oulton Park poles), so 10 is inside the stock range. No stock cone is lighter than 20 kg. A stock cone of the same model on that track becomes lighter too.
 
 ## How a new track entry works
 
@@ -91,24 +99,11 @@ The scene and physics files are looked up in memory first (what the track's arch
 
 For the scene the game looks for the track in `TRACKSHAREGROUP.GRP` (0x98F760) and loads its archives plus their parents. If the name is not in there, it loads `X.bff` and the season file, for example `SUM_X.bff`, and nothing else. Stock Long Beach works that way. `X_Physics.bff` is always opened by name. So a new track needs seven archives and no change to the group file.
 
-- **Long Beach**: byte copies of the stock seven. The files under the new name lie loose beside them.
-- **Leipzig**: its donor shares `Porsche_Leipzig[Group].bff` with two other tracks, so `tools/track-build.js` packs the parts into new archives:
-
-| New archive | Made of | Files | MB |
-|---|---|---|---|
-| `Drift_Leipzig.bff` | `Porsche_Leipzig[Group]` + `Dynamik_Strecke` | 1899 | 312 |
-| `SPR_`, `SUM_`, `AUT_`, `WIN_`, `SNO_Drift_Leipzig.bff` | the season's own two | 239 to 256 each | 34, 34, 37, 31, 49 |
-| `Drift_Leipzig_Physics.bff` | `Dynamik_Strecke_Physics` | 10 | 3.4 |
-
-- **Order**: shared part first. The game puts the season archive into its queue, then the plain one, each followed by its parent (0x98F760, 0xA9AF30), and reads the queue from the back (0x991290). So stock reads shared, own, season shared, season own. Ours are read in the same order.
-- **Runs** (files read in one go) are kept as in stock, one part after the other. Files outside the runs go to the end, as in stock.
-- **Duplicates**: the parts share no path, in any season. If they ever did, the build would stop.
-- **Own files**: the 16 files that carry the donor's name (scene, lights, props, AI line, collision mesh and so on) are swapped for ours under the new name, as in a stock track's archive. The same files also lie loose.
-- **Limits**: 1899 files and 1581 runs are below the largest stock track archive (4662 and 3763).
+Both donors stand alone like that, so the seven archives are byte copies of the stock ones, and the files under the new name lie loose beside them. The game takes Long Beach this way (27 December). Most other tracks share a `[Group]` archive with their other layouts. The new name would miss that part, so the builder refuses such a donor. Packing both parts into new archives was done for Drift Leipzig and is in the repo's history (e647fb9, `merge` in `tools/track-build.js`), but the game never got to load the result.
 
 Left out: 3D grass (`Pakfiles/TRACKS/livegrass/X.bff`). The game checks that this one exists (0x992706), and 13 listed stock tracks have none. The HUD map is tied to stock names in `hud_maps.xml` inside `IGPHASEHUD.bff`, so expect no HUD map. `build/patch/` has an optional extra file for that, see `docs/menu-assets.md`.
 
-Force feedback: `ffb_specialize.rg` gives some tracks, Long Beach among them, 0.6 road noise instead of 1.0. `build/lists/ffb_specialize.add.txt` adds our Long Beach. Leipzig's donor is not in the file, so Leipzig needs no line. Details are in `docs/menu-assets.md`.
+Force feedback: `ffb_specialize.rg` gives some tracks, Long Beach among them, 0.6 road noise instead of 1.0. `build/lists/ffb_specialize.add.txt` adds our Long Beach. Northampton_Classic is not in the file, so Silverstone needs no line. Details are in `docs/menu-assets.md`.
 
 ## Names and numbers
 
@@ -116,10 +111,10 @@ Force feedback: `ffb_specialize.rg` gives some tracks, Long Beach among them, 0.
 
 | `.trd` field | Where the code uses it | Drift tracks |
 |---|---|---|
-| `TrackName` | track selection, second list (the layouts of a place, or all tracks), and its details panel, championship and career screens, race display ("Track Name") (0x1C2070, 0x3D3960, 0x1177C0, 0x141B50) | Drift Long Beach, Drift Leipzig |
+| `TrackName` | track selection, second list (the layouts of a place, or all tracks), and its details panel, championship and career screens, race display ("Track Name") (0x1C2070, 0x3D3960, 0x1177C0, 0x141B50) | Drift Long Beach, Drift Silverstone |
 | `ShortTrackName` | championship rounds (0x1CA940) | same |
 | `Track_Location` | track selection, first list: one entry for each different text, sorted by it (0x1C2AB0). Ours differ from stock, so each drift track is an entry of its own. Also leaderboard screen, online game browser with one entry per location, and what telemetry programs get (0x283780, 0x2BF820, 0x16E5F0) | same |
-| `Track_Variation` | details panel, leaderboard screen, telemetry programs | Turns 9 to 11, Skid Pad |
+| `Track_Variation` | details panel, leaderboard screen, telemetry programs | Turns 9 to 11, Becketts |
 | `Track Description` | details panel, never translated (0x3D3960) | one line |
 | `Location`, `Country` | country text and flag | stock |
 | `Track Group` | photo, play-time statistics | stock |
@@ -142,7 +137,7 @@ Force feedback: `ffb_specialize.rg` gives some tracks, Long Beach among them, 0.
 - **`object_properties.xml`**: damage scale and heavy-obstacle flag per model. May be empty.
 - **`triggers.xml`**: boxes for start line, sectors and pit lane. `Material CRC` is the type.
 - **`.csm`**: u32 330, then per mesh: size, PhysX 3 cooked mesh, surface index.
-- **`.aiw`**: text. Grid, rolling start, teleport and pit spots, then waypoints about 5 m apart with position and road half-widths. It also has a leftover drift section: `clippingpoints=N` under `[Features]`, then `Index=` and `Pos=(x,y,z)` under `[CLIPPING POINTS]`. 20 of 154 stock files hold 1 to 3 points, and `driftversion` is 0 in all of them. What the game does with them was not traced, so our courses leave the section alone.
+- **`.aiw`**: text. Grid, rolling start, teleport and pit spots, then waypoints about 5 m apart with position and road half-widths. `wp_branchID` is 0 for the lap, 1 for the pit lane, 2 + i for start place i, 106 + j for pit spot j, 999 for extra lines. `WP_PTRS` = previous, next, branch that leaves here, own branch. Bit 2 of `trackstate` = there is a pit lane. A start place is 5 cm above the ground, `Ori` = pitch, heading, roll in radians, forward = (-sin h, -cos h) in x/z. Its waypoint lies 5 cm higher and must be within 0.1 m of it, or the game works all of them out anew (0xECE020). A car takes its pit spot if there is one, otherwise its start place (0x10043F0). It also has a leftover drift section: `clippingpoints=N` under `[Features]`, then `Index=` and `Pos=(x,y,z)` under `[CLIPPING POINTS]`. 20 of 154 stock files hold 1 to 3 points, and `driftversion` is 0 in all of them. What the game does with them was not traced, so our courses leave the section alone.
 - **`.gcl`**: header, 100 m cells, triangles with a type (1 = road). Partly decoded, copied unchanged.
 - **`.trd`**: declarations, then values. A new field needs both.
 - **`TRACKSHAREGROUP.GRP`**: `BGRP`, version, name count, pair count, name lengths, names, pairs (archive, parent). Only read here.

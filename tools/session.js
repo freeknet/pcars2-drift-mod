@@ -20,7 +20,7 @@ const MOD = path.resolve(__dirname, '..'), FLAGS = ['--no-warnings', '--experime
 const BOOT = 'Pakfiles/BOOTFLOW.bff', PHYS = 'Pakfiles/PHYSICSPERSISTENT.bff', SPLASH = 'Pakfiles/BOOTSPLASH.bff';
 const PATCHES = 'Pakfiles/0000', PATCH = PATCHES + '/patch.bff', CARLIST = 'vehicles/vehiclelist.lst';
 const TMP = '.driftmod-tmp'; // the installer's name for half-written files, so that its clean-up finds ours too
-const LB = 'Drift_Long_Beach', LZ = 'Drift_Leipzig';
+const LB = 'Drift_Long_Beach', SV = 'Drift_Silverstone';
 const CARS = { mx5: 'Drift_MX5_Easy', f40: 'Drift_F40', gt86: 'Drift_GT86', r34: 'Drift_R34', bmw: 'Drift_BMW_1M', escort: 'Drift_Escort', mustang66: 'Drift_Mustang66' };
 const HOURS = 36e5, VERSIONS = 'build/test-version.json'; // which version build/ holds
 
@@ -136,7 +136,7 @@ function logScan(c, s, mark) {
 const count = name => { try { return fs.readFileSync(path.join(MOD, 'build/lists', name), 'utf8').split('\n').filter(l => l.trim()).length; } catch { return 0; } };
 // What a dry run says about parts that are missing in build/. A build can also break or change after the safety check, so this runs before every install.
 function gaps(text, want) {
-  const cars = want.cars === 'plain-car' ? [CARS.mx5] : Object.values(CARS), tracks = want.stage !== 'all' || want.tracks === 'skid-pad' ? [] : [LB, LZ].filter(t => !/^only-/.test(want.tracks) || want.tracks === 'only-' + t);
+  const cars = want.cars === 'plain-car' ? [CARS.mx5] : Object.values(CARS), tracks = want.stage !== 'all' || want.tracks === 'skid-pad' ? [] : [LB, SV].filter(t => !/^only-/.test(want.tracks) || want.tracks === 'only-' + t);
   const listed = name => { try { return fs.readFileSync(path.join(MOD, 'build/lists', name), 'latin1').toLowerCase(); } catch { return ''; } }, lists = listed('vehiclelist.add.txt') + listed('tracklist.add.txt');
   return [...(want.stage === 'A1' ? [] : [...cars, ...tracks]).filter(n => !lists.includes(n.toLowerCase() + (tracks.includes(n) ? '.trd' : '.crd'))).map(n => n + ' is not in the lists of the build.'),
     ...text.split('\n').filter(l => /^NOTE: (archives are missing|in the build but in no list|build\/tracks does not)/.test(l) && !(/^only-/.test(want.tracks) && /in no list/.test(l) && !/\.crd/i.test(l)))]; // with one track only, the other one is there but not listed
@@ -234,9 +234,9 @@ function carBuild(c, s, label) {
 }
 function trackBuild(c, s, label, have) {
   const all = fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)), one = /^only-(.+)$/.exec(label), run = (...a) => tool(c, s, 'tools/track-build.js', a);
-  const full = ['normal', 'only-' + LB, 'only-' + LZ].includes(have); // both tracks are built, only the list differs
+  const full = ['normal', 'only-' + LB, 'only-' + SV].includes(have); // both tracks are built, only the list differs
   if (one) { if (!full) run(); return run('--list', one[1]); }
-  return label === 'normal' ? full ? run('--list', ...all) : run() : run(...{ plain: ['--plain'], repack: ['--repack'], 'skid-pad': ['--limits-off', 'Dynamik_Strecke'] }[label]);
+  return label === 'normal' ? full ? run('--list', ...all) : run() : run(...{ plain: ['--plain'], 'skid-pad': ['--limits-off', 'Dynamik_Strecke'] }[label]);
 }
 function build(c, s, kind, label) {
   const have = built(kind), keep = value => place(c, path.join(MOD, VERSIONS), Buffer.from(JSON.stringify({ ...versions(), [kind]: value })));
@@ -406,14 +406,14 @@ function flow({ ask, go, note, end, tuned, gold, trouble, open }) {
   const plainCar = () => { go({ cars: 'plain-car' }); const ok = works('plain-car'); note(ok ? 'One plain copy of a normal car works. So the fault is in our changes or in another car.' : 'Not even one plain copy of a normal car works.'); return ok; };
 
   go({ stage: 'all' });
-  let tracks = [LB, LZ], cars = true, f40 = false, rims = false, mx5 = false, menu = works('menu');
+  let tracks = [LB, SV], cars = true, f40 = false, rims = false, mx5 = false, menu = works('menu');
   if (!menu && boot() === 'small') { go({ stage: 'all' }); menu = works('menu-small'); }
   if (!menu) {
     go({ stage: 'cars' });
     if (!works('menu-cars')) { plainCar(); stop('cars-break-menu'); }
     note('The menu opens with our cars, but not with both tracks.');
     go({ stage: 'all', tracks: 'only-' + LB }); if (works('menu-long-beach')) tracks = [LB];
-    else { go({ tracks: 'only-' + LZ }); if (works('menu-leipzig')) tracks = [LZ]; else { tracks = []; go({ stage: 'cars', tracks: 'normal' }); } }
+    else { go({ tracks: 'only-' + SV }); if (works('menu-silverstone')) tracks = [SV]; else { tracks = []; go({ stage: 'cars', tracks: 'normal' }); } }
   }
 
   const listed = ask('cars-listed'); if (listed === 'partly') trouble('cars-listed');
@@ -467,14 +467,12 @@ function flow({ ask, go, note, end, tuned, gold, trouble, open }) {
   }
 
   if (tracks.length) {
-    const ids = { [LB]: 'long-beach', [LZ]: 'leipzig' }, ok = tracks.filter(t => works(ids[t])); for (const t of ok) if (ask(ids[t]) === 'partly') trouble(ids[t]);
+    const ids = { [LB]: 'long-beach', [SV]: 'silverstone' }, ok = tracks.filter(t => works(ids[t])); for (const t of ok) if (ask(ids[t]) === 'partly') trouble(ids[t]);
     if (tracks.length === 2 && !ok.length) {
       go({ tracks: 'plain' });
-      if (works('tracks-plain')) note('A track loads without our cones: the cones or the start position are at fault.');
+      if (works('tracks-plain')) note('A track loads without our cones: the cones or the start places are at fault.');
       else { tracks = []; go({ tracks: 'skid-pad' }); note(`Neither new track loads. The normal track with the round area ${works('skid-pad') ? 'works' : 'fails too'}.`, 'track-build.js --plain fails, now --limits-off Dynamik_Strecke is in the game.'); }
-    } else if (tracks.length === 2 && ok[0] === LZ) {
-      go({ tracks: 'repack' }); if (works('long-beach-repack')) note('Drift Long Beach works when it is packed in another way.', 'Always build with: track-build.js --repack', true); else { tracks = ok; go({ tracks: 'only-' + LZ }); note('Drift Long Beach does not load.'); }
-    } else if (ok.length < tracks.length) { note(`${ok.length || tracks[0] === LZ ? 'Drift Leipzig' : 'Drift Long Beach'} does not load.`); tracks = ok; if (ok.length) go({ tracks: 'only-' + LB }); }
+    } else if (ok.length < tracks.length) { note(`${THING[ids[tracks.find(t => !ok.includes(t))]]} does not load.`); tracks = ok; if (ok.length) go({ tracks: 'only-' + ok[0] }); }
   }
   if (cars && ask('other-cars') === 'no') for (const id of ['gt86', 'r34', 'bmw', 'escort', 'mustang66']) fine(id);
 
@@ -511,7 +509,7 @@ function pending(c, s) {
 
 // ---- the words ----
 const nameOf = id => (readJson(path.join(MOD, 'cars', id + '.json')) || { vehicleName: id }).vehicleName;
-const THING = { 'cars-listed': 'The list of cars', 'tracks-listed': 'The list of tracks', 'f40-kit': 'The body kit of the F40', 'f40-wheels': 'The wheels of the F40', 'f40-liveries': 'The paints of the F40', 'gold-1': 'The new gold wheels of the F40', 'gold-2': 'The new gold wheels of the F40', maps: 'The map on the screen', 'long-beach': 'Drift Long Beach', leipzig: 'Drift Leipzig' };
+const THING = { 'cars-listed': 'The list of cars', 'tracks-listed': 'The list of tracks', 'f40-kit': 'The body kit of the F40', 'f40-wheels': 'The wheels of the F40', 'f40-liveries': 'The paints of the F40', 'gold-1': 'The new gold wheels of the F40', 'gold-2': 'The new gold wheels of the F40', maps: 'The map on the screen', 'long-beach': 'Drift Long Beach', silverstone: 'Drift Silverstone' };
 const wrongLine = ({ id, value }) => `${CARS[id] ? nameOf(CARS[id]) : THING[id]}: ${QUESTIONS[id]().say[value]}${CARS[id] && value !== 'partly' ? '. Leave this car alone for now' : ''}`;
 const RTR = '"Ford Mustang RTR Spec - 5D"', TAKE_OUT = 'I take the mod out. The game is then exactly as it was before.';
 const LOADS = { yes: 'it loads and drives', no: 'it does not', hang: 'it hangs or crashes', partly: 'it loads, but something is wrong' }, SLOW = 'If it is still loading after three minutes, it hangs.';
@@ -533,14 +531,14 @@ const QUESTIONS = {
 
   menu: () => ({ part: 2, step: ['everything', 'Now I put the whole mod into the game: seven cars and two tracks. This takes a minute or two.'], do: 'Start the game.', see: 'The main menu, the same as before.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
   'cars-listed': () => ({ part: 2, do: 'Open the car selection and choose the class "Drift".', see: 'Nine cars. These seven are new:\n' + Object.values(CARS).map(id => '  ' + nameOf(id)).join('\n'), ask: 'Are the seven new cars there?', say: { yes: 'all seven', no: 'none of them', partly: 'some are missing', hang: 'the game hangs or crashes' } }),
-  'tracks-listed': () => ({ part: 2, do: 'Open the track selection and look under D.', see: 'Two new tracks: "Drift Leipzig" and "Drift Long Beach".', ask: 'Are both there?', say: { yes: 'both', no: 'neither', partly: 'only one, or the name looks odd', hang: 'the game hangs or crashes' } }),
+  'tracks-listed': () => ({ part: 2, do: 'Open the track selection and look under D.', see: 'Two new tracks: "Drift Long Beach" and "Drift Silverstone".', ask: 'Are both there?', say: { yes: 'both', no: 'neither', partly: 'only one, or the name looks odd', hang: 'the game hangs or crashes' } }),
   mx5: () => ({ part: 2, do: `Choose the car "${nameOf(CARS.mx5)}" and the same track as before. Drive a little. It is the easiest car for drifting.`, see: `The track loads, the car stands on the road and drives. ${SLOW}`, ask: 'Does it load and drive?', say: LOADS }),
   f40: () => ({ part: 2, do: `Same track, now with the car "${nameOf(CARS.f40)}".\nChoose the paint "Drift Red #32" (the game calls paints liveries).`, see: 'The track loads. The front wheels turn much further than on a normal car.', ask: 'Does it load and drive?', say: LOADS }),
   'f40-kit': () => ({ part: 2, picture: F40PIC, do: 'Look at the F40 from an outside camera.', see: 'A red F40 with a black roof and number 32, wide wheel arches, a low front lip, side skirts and a tall rear wing.\nBehind the rear wheels the bodywork is cut away, so that the wide tyres show. That is meant to be so.\nThe cockpit view does not show the kit. That is normal.', ask: 'Is the body kit there?', say: KIT }),
   'f40-wheels': () => ({ part: 2, picture: F40PIC, do: 'Look at the wheels. Steer all the way left and right, then drive off.', see: 'Wide gold wheels that touch the road, steer and spin, and do not cut through the arches.', ask: 'Are the wheels right?', say: { yes: 'they are right', no: 'they are missing or in the wrong place', partly: 'almost, something is off' } }),
   'f40-liveries': () => ({ part: 2, do: 'Go back to the car selection. Look at the F40 in our three paints:\n  Drift Red #32, Drift White #73, Drift Black #06', see: 'Three different designs. The body kit is red on the red car, white on the white car and lime green on the black car.\nOnly the big 3D car counts, not the small pictures.', ask: 'Are all three right?', say: { yes: 'all three', no: 'none of them', partly: 'some are right, some are not' } }),
-  'long-beach': () => ({ part: 2, picture: 'tracks/Drift_Long_Beach.svg', do: 'Choose the track "Drift Long Beach", with any car that worked. Drive through the cones.', see: `The streets of Long Beach with rows of cones. The cones stand on the road and fall over when you hit them. ${SLOW}`, ask: 'Does it load, and can you drift there?', say: LOADS }),
-  leipzig: () => ({ part: 2, picture: 'tracks/Drift_Leipzig.svg', do: 'Choose the track "Drift Leipzig", with any car that worked.', see: `A big round area, a link road and a small hill, all with cones. ${SLOW}`, ask: 'Does it load, and can you drift there?', say: LOADS }),
+  'long-beach': () => ({ part: 2, picture: 'tracks/Drift_Long_Beach.svg', do: 'Choose the track "Drift Long Beach", with any car that worked. Drive through the cones.', see: `The streets of Long Beach with rows of cones. The car stands on the road, a short way before two green cones. The cones stand on the road and fall over when you hit them. ${SLOW}`, ask: 'Does it load, and can you drift there?', say: LOADS }),
+  silverstone: () => ({ part: 2, picture: 'tracks/Drift_Silverstone.svg', do: 'Choose the track "Drift Silverstone", with any car that worked. Drive through the cones.', see: `The old airfield circuit. The car stands on the road, a short way before two green cones. After them comes a wide area of tarmac with rows of cones. ${SLOW}`, ask: 'Does it load, and can you drift there?', say: LOADS }),
   'other-cars': () => ({ part: 2, do: 'Now have fun with the other five cars, on any track:\n' + ['gt86', 'r34', 'bmw', 'escort', 'mustang66'].map(k => '  ' + nameOf(CARS[k])).join('\n'), see: 'Each one loads and drives.', ask: 'Are all five fine?', say: { yes: 'all five', no: 'at least one is not' } }),
   gt86: () => single('gt86'), r34: () => single('r34'), bmw: () => single('bmw'), escort: () => single('escort'), mustang66: () => single('mustang66'),
 
@@ -552,7 +550,7 @@ const QUESTIONS = {
   'menu-small': () => ({ ...QUESTIONS.menu(), step: ['everything', 'That way works. I put the whole mod on top of it.'] }),
   'menu-cars': () => ({ ...QUESTIONS.menu(), step: ['cars-only', 'I add the seven cars, but not the tracks.'] }),
   'menu-long-beach': () => ({ ...QUESTIONS.menu(), step: ['one-track', 'The cars are fine. I add one track, Drift Long Beach.'] }),
-  'menu-leipzig': () => ({ ...QUESTIONS.menu(), step: ['other-track', 'I try the other track instead, Drift Leipzig.'] }),
+  'menu-silverstone': () => ({ ...QUESTIONS.menu(), step: ['other-track', 'I try the other track instead, Drift Silverstone.'] }),
   'plain-car': () => ({ part: 2, step: ['plain-car', 'I leave only one drift car in: an exact copy of the normal Mazda, without our changes.'], do: `Start the game. In the class "Drift", choose the car "${nameOf(CARS.mx5)}" and your usual track.`, see: 'It looks and drives like the normal Radbul Mazda.', ask: 'Does it load and drive?', say: LOADS }),
   'list-test': () => ({ part: 2, step: ['list-test', 'A small test: I take one old car off the list of the game for a moment.'], do: 'Start the game. Look for the car "Agajanian Watson Roadster".', see: 'The car is gone.', ask: 'Is it gone?', say: { yes: 'it is gone', no: 'it is still there', hang: 'the game hangs or crashes' } }),
   'stock-car': () => ({ part: 2, do: `Same track, now with a car of the normal game: ${RTR}.`, see: 'It loads and drives as always.', ask: 'Does it load and drive?', say: LOADS }),
@@ -564,9 +562,8 @@ const QUESTIONS = {
   'f40-3': () => ({ part: 2, step: ['f40-3', 'The front works. Now I add our wheels.'], do: 'Start the game and load the same car. Look at the wheels, steer left and right, drive off.', see: 'Wide gold wheels that touch the road, steer and spin. At the rear they stick out. That is right for this step.', ask: 'Are the wheels right?', say: { yes: 'they are right', no: 'they are missing or in the wrong place', partly: 'almost, something is off', hang: 'the game hangs or crashes' } }),
   'f40-3-packed': () => ({ ...QUESTIONS['f40-3'](), step: ['f40-3-packed', 'That works. Now I add our wheels, packed in the same way.'] }),
   'f40-4-packed': () => ({ ...QUESTIONS['f40-kit'](), step: ['f40-4-packed', 'That works. Now the complete F40, packed in the same way.'], do: `Start the game. Choose the car "${nameOf(CARS.f40)}" with the paint "Drift Red #32" and your usual track.\nLook at it from an outside camera.` }),
-  'tracks-plain': () => ({ part: 2, step: ['tracks-plain', 'I put simpler versions of both tracks in, without our cones. This takes two or three minutes.'], do: 'Start the game and choose the track "Drift Long Beach". If it fails, try "Drift Leipzig".', see: 'The track loads and you can drive.', ask: 'Does at least one of them load?', say: { yes: 'at least one', no: 'neither', hang: 'the game hangs or crashes on both' } }),
+  'tracks-plain': () => ({ part: 2, step: ['tracks-plain', 'I put simpler versions of both tracks in, without our cones.'], do: 'Start the game and choose the track "Drift Long Beach". If it fails, try "Drift Silverstone".', see: 'The track loads and you can drive.', ask: 'Does at least one of them load?', say: { yes: 'at least one', no: 'neither', hang: 'the game hangs or crashes on both' } }),
   'skid-pad': () => ({ part: 2, step: ['skid-pad', 'I take our two tracks out. Instead I switch off the lap penalties on a normal track that has a big round area for drifting.'], do: 'Start the game. Choose the track "Porsche Leipzig On-road Circuit", layout "Dynamic Circuit". Slide across the round area.', see: 'Your lap is not cancelled when you cut across.', ask: 'Does it work?', say: { yes: 'the lap still counts', no: 'the lap is cancelled, or the track does not load', hang: 'the game hangs or crashes' } }),
-  'long-beach-repack': () => ({ ...QUESTIONS['long-beach'](), step: ['long-beach-repack', 'I pack Drift Long Beach in another way. This takes two or three minutes.'], do: 'Start the game and choose the track "Drift Long Beach", with any car that worked.' }),
 
   'gold-wanted': () => ({ part: 3, picture: GOLDPIC, do: 'The main test is done. Here is an extra: your own brushed gold wheels for the F40.\nThe wheels you have now use a plain gold that the game brings along. The new ones use our own colours, and no game has ever loaded those. I put them in and you start the game once more. If they do not work, the wheels you have now come back. The picture shows both, drawn by us.', ask: 'Do you want to try them?', say: { yes: 'yes', no: 'no, thanks' } }),
   'gold-1': () => ({ part: 3, picture: GOLDPIC, step: ['gold-1', 'I put your brushed gold wheels on the F40. Nothing else changes.'], do: `Start the game. Choose the car "${nameOf(CARS.f40)}" with the paint "Drift Red #32" and your usual track.\nLook at the wheels from outside, in the sun if you can. Then drive off and look again.`, see: 'Warm brushed gold with fine lines, and a polished outer ring.\nAt speed the spokes blur, but the wheels stay gold.', ask: 'Are the wheels right?', say: { yes: 'they are right', no: 'they are white, black, patchy or missing', partly: 'they are gold, but something is odd', hang: 'the game hangs or crashes' } }),
@@ -577,7 +574,7 @@ const QUESTIONS = {
   maps: () => ({ part: 3, step: ['maps', 'I add the file with the maps.'], do: 'Start the game. Drive on one of our tracks, then on a normal track.', see: 'Our track has a small map with the drift course in amber. The map of the normal track looks as before.', ask: 'Do the maps work?', say: { yes: 'they do', no: 'no map on our track', partly: 'a map, but something is wrong', hang: 'the game hangs or crashes' } }),
 };
 function question(id, s, want) {
-  if (id === 'tracks-listed' && want && /^only-/.test(want.tracks)) return { id, ...QUESTIONS[id](), see: `One new track: "${want.tracks === 'only-' + LB ? THING['long-beach'] : THING.leipzig}". I left the other one out.`, ask: 'Is it there?', say: { yes: 'it is there', no: 'it is not', partly: 'the name looks odd', hang: 'the game hangs or crashes' } };
+  if (id === 'tracks-listed' && want && /^only-/.test(want.tracks)) return { id, ...QUESTIONS[id](), see: `One new track: "${want.tracks === 'only-' + LB ? THING['long-beach'] : THING.silverstone}". I left the other one out.`, ask: 'Is it there?', say: { yes: 'it is there', no: 'it is not', partly: 'the name looks odd', hang: 'the game hangs or crashes' } };
   if (id === 'maps-wanted' && s && s.answers['gold-wanted']) { const q = QUESTIONS[id](); return { id, ...q, do: q.do.replace(/^.*? Here is an extra/, 'Here is another extra') }; }
   if (QUESTIONS[id]) return { id, ...QUESTIONS[id]() };
   const [, kind, car, n] = /^(feel|better)-(\w+)-(\d+)$/.exec(id), name = nameOf(CARS[car]), shared = !(s.answers['shared-memory'] && s.answers['shared-memory'].value === 'no'), t = s.tune[`feel-${car}-${kind === 'better' ? n : n - 1}`];
