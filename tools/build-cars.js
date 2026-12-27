@@ -204,9 +204,9 @@ function readKit(k) {
   return { nodes, folder: kit.folder };
 }
 
-// Puts the kit into a .vhf. Returns the new .vhf, its meshes and where each new wheel sits. `has` tells whether the game can find a path.
+// Puts the kit into a .vhf. Returns the new .vhf, its meshes and, for each corner with a new wheel, where its rim, tyre and blur wheel sit. `has` tells whether the game can find a path.
 function fitKit(kit, buf, has, log) {
-  const doc = vdfm.parseVhf(buf), scene = vdfm.sceneOf(doc), lods = () => vdfm.nodesOf(scene), meshes = new Map(), ours = new Set(), moved = {}, wheels = {};
+  const doc = vdfm.parseVhf(buf), scene = vdfm.sceneOf(doc), lods = () => vdfm.nodesOf(scene), meshes = new Map(), ours = new Set(), moved = {}, wheels = {}, radius = new Map();
   const matrixOf = n => scene.kids[scene.kids.indexOf(n) - 1], kind = name => (name.match(/_(WHEEL|TIRE)_(LF|RF|LR|RR)(_BLUR)?_LOD0$/) || [])[0]; // the game finds wheels by this part of the name
   const levelsOf = n => vdfm.nodesOf(n).map(k => k.at.type === 'DAMAGE' ? vdfm.nodesOf(k)[0] : k);
   const body = lods().find(n => /_BODY_LOD0$/.test(n.at.Name)) || fail('kit: this car has no _BODY_LOD0 node to copy the settings from');
@@ -231,7 +231,7 @@ function fitKit(kit, buf, has, log) {
       const old = lods().find(k => k.at.Name === n.replaces) || fail(`kit: this car has no ${n.replaces}`), m = matrixOf(old), corner = n.parent.replace('wheel_', '');
       if (+m.at.id !== n.matrix.id || !vdfm.CORNERS.includes(corner)) fail(`kit: ${n.part} was made for another .vhf (matrix ${n.matrix.id}, here ${m.at.id})`);
       if (!kind(n.replaces) || kind(n.part + '_LOD0') !== kind(n.replaces)) fail(`kit: ${n.part} cannot stand in for ${n.replaces}`);
-      if (/_TIRE_/.test(n.part)) wheels[corner] = { offset: n.matrix.offset, radius: n.levels[0].box[4] };
+      if (/_TIRE_/.test(n.part)) radius.set(n.part + '_LOD0', n.levels[0].box[4]);
       const from = offsetOf(m); moved[corner] ??= n.matrix.offset.map((v, i) => Math.round(1e4 * (v - from[i])) / 1e4);
       scene.kids[scene.kids.indexOf(old)] = makeLod(n, m.at.id, old); Object.assign(m.at, place);
       log('model ' + n.replaces, f6(from), `${n.part} at ${place.Offset}`);
@@ -247,6 +247,7 @@ function fitKit(kit, buf, has, log) {
     const by = moved[(n.at.Name.match(/_(?:DISC|CALIPER)_(LF|RF|LR|RR)_LOD0$/) || [])[1]], m = matrixOf(n);
     if (by) { const old = m.at.Offset; m.at.Offset = f6(offsetOf(m).map((v, i) => v + by[i])); log('model ' + n.at.Name, old, m.at.Offset); }
   }
+  for (const c in moved) wheels[c] = lods().filter(n => (kind(n.at.Name) || '').includes(`_${c}_`)).map(n => ({ name: n.at.Name, offset: offsetOf(matrixOf(n)), radius: radius.get(n.at.Name) }));
   scene.at.matrices = String(lods().length + 1); scene.at.subobjects = String(lods().length);
   // The sphere round the whole car must hold our parts too.
   const ball = scene.kids[0].at, far = n => Math.hypot(...offsetOf(matrixOf(n)).map((v, i) => v + vec(n.kids[0].at.Centre)[i] - vec(ball.Centre)[i])) + +n.kids[0].at.Radius;
@@ -257,11 +258,11 @@ function fitKit(kit, buf, has, log) {
   return { vhf: vdfm.buildVhf(doc), meshes, wheels };
 }
 
-// The wheels are placed twice: by the .vhf for the eye, by the .vdfm for the physics. Both must say the same.
+// The wheels are placed twice: by the .vhf for the eye, by the .vdfm for the physics. Both must say the same, for every part of a new wheel.
 function checkStance(data, wheels) {
-  for (const [corner, w] of Object.entries(wheels)) {
+  for (const [corner, parts] of Object.entries(wheels)) for (const w of parts) {
     const i = vdfm.CORNERS.indexOf(corner), real = [0, 1, 2].map(k => data.readFloatLE(0x58 + 12 * i + 4 * k)), radius = data.readFloatLE(0x8C + 8 * i) / 2;
-    if (real.some((v, k) => Math.abs(v - w.offset[k]) > 0.01) || Math.abs(radius - w.radius) > 0.01) fail(`kit: wheel ${corner} sits at ${f6(w.offset)} with radius ${w.radius.toFixed(3)}, but the physics has ${f6(real)} and ${radius.toFixed(3)}. Set "wheels" to fit the kit`);
+    if (real.some((v, k) => Math.abs(v - w.offset[k]) > 0.01) || Math.abs(radius - (w.radius ?? radius)) > 0.01) fail(`kit: ${w.name} sits at ${f6(w.offset)}${w.radius ? ` with radius ${w.radius.toFixed(3)}` : ''}, but the physics has ${f6(real)} and ${radius.toFixed(3)}. Set "wheels" to fit the kit, and swap rim, tyre and blur wheel together`);
   }
 }
 
@@ -276,7 +277,7 @@ function exhaustProps(file, crd) {
 
 // ---- one car ----
 const REQUIRED = ['id', 'vehicleName', 'shortName', 'model', 'donor', 'vehicleClass', 'vehicleGroup', 'driveline'];
-const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'wheels', 'ownModel', 'kit', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
+const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'wheels', 'ownModel', 'kit', 'liveries', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
 
 function checkSpec(s, file) {
   if (!isObject(s)) fail('the spec must be one JSON object');
@@ -287,7 +288,7 @@ function checkSpec(s, file) {
   if (file !== s.id + '.json') fail(`the file name must be ${s.id}.json`);
   if ([...stock.keys()].some(p => base(p).split('.')[0] === lc(s.id)) || listed.has(lc(s.id)) || allCrds.some(c => lc(prop(c.text, 'Name')) === lc(s.id))) fail(`"${s.id}" is a stock name`);
   for (const k of [...EDITABLE, 'tyre', 'physicsFrom', 'driveline', 'wheels', 'kit']) if (s[k] !== undefined && !isObject(s[k])) fail(`"${k}" must be an object`);
-  if (s.ownModel !== undefined && typeof s.ownModel !== 'boolean') fail('"ownModel" must be true or false');
+  for (const k of ['ownModel', 'liveries']) if (s[k] !== undefined && typeof s[k] !== 'boolean') fail(`"${k}" must be true or false`);
   if (s.kit) {
     for (const k of Object.keys(s.kit)) if (!['parts', 'only', 'exhausts', 'packed'].includes(k)) fail(`kit: unknown key "${k}"`);
     if (typeof s.kit.parts !== 'string') fail('kit: "parts" must be the path of a parts.json');
@@ -400,7 +401,7 @@ function prepare(s, xlastId, packed) {
 
   // Setup, sounds, liveries and animation go by the car's name. Cockpit, driver and render model stay the donor's.
   put(`${dir}${donor.ref('Vehicle Properties')}.cgp`, `${dir}${id}.cgp`);
-  const own = require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
+  const own = s.liveries === false ? null : require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
   for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, own && x.endsWith('.rcf') ? b => own.list(b, x === '_hr.rcf') : undefined);
   if (own) for (const [p, data] of own.files) add(p, data);
   for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`);
@@ -411,7 +412,8 @@ function prepare(s, xlastId, packed) {
     const open = new Set(donor.archives.flatMap(a => a.names)), has = p => open.has(lc(p)) || alwaysOpen.has(lc(p));
     const kit = readKit(s.kit), { vhf, meshes, wheels } = fitKit(kit, renameCar(read(`${dir}${model}.vhf`), model, id), has, log);
     checkStance(doc.data, wheels);
-    if (s.wheels && !Object.keys(wheels).length) log.warn('the physics moves the wheels, but the kit has no wheels to show there');
+    const left = vdfm.CORNERS.filter((c, i) => s.wheels?.[i < 2 ? 'front' : 'rear'] && !wheels[c]);
+    if (left.length) log.warn('the physics moves the wheels, but the kit has none to show there: ' + left.join(' '));
     const parts = [[`${dir}${id}.vhf`, vhf], ...meshes];
     if (!packed && !s.kit.packed) for (const [p, data] of parts) add(p, data);
     else { // our own livery archive in place of the copy. The donor's livery files come from the donor's archive, which is open from the start

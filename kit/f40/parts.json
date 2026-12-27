@@ -18,8 +18,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FRONT_LODA.meb",
-     "vertices": 49166,
-     "triangles": 42168,
+     "vertices": 28375,
+     "triangles": 29428,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
@@ -27,10 +27,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
      "bounds": {
-      "min": [ -1.165213, 0.05196, -2.576332 ],
-      "max": [ 1.165213, 0.766292, 0.803784 ],
-      "centre": [ 0, 0.409126, -0.886274 ],
-      "radius": 2.058501
+      "min": [ -1.13497, 0.064972, -2.555668 ],
+      "max": [ 1.13497, 0.738702, 0.816069 ],
+      "centre": [ 0, 0.401837, -0.8698 ],
+      "radius": 2.039114
      },
      "holds": [
       "SPLITTER",
@@ -39,13 +39,13 @@
       "CANARDS_L",
       "CANARDS_R",
       "FRONT_HARDWARE",
+      "SKIRT_L",
       "SILL_L",
       "SILL_VENT_L",
-      "SKIRT_L",
       "SKIRT_HARDWARE_L",
+      "SKIRT_R",
       "SILL_R",
       "SILL_VENT_R",
-      "SKIRT_R",
       "SKIRT_HARDWARE_R",
       "FLARE_LF",
       "FLARE_RF",
@@ -60,8 +60,8 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_FRONT_LODB.meb",
-     "vertices": 8059,
-     "triangles": 7044,
+     "vertices": 6281,
+     "triangles": 6504,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
@@ -69,10 +69,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
      "bounds": {
-      "min": [ -1.157728, 0.051369, -2.575009 ],
-      "max": [ 1.157728, 0.76604, 0.803751 ],
-      "centre": [ 0, 0.408704, -0.885629 ],
-      "radius": 2.053823
+      "min": [ -1.121846, 0.064457, -2.555012 ],
+      "max": [ 1.121846, 0.738727, 0.817841 ],
+      "centre": [ 0, 0.401592, -0.868585 ],
+      "radius": 2.032685
      },
      "holds": [
       "SPLITTER",
@@ -81,14 +81,12 @@
       "CANARDS_L",
       "CANARDS_R",
       "FRONT_HARDWARE",
+      "SKIRT_L",
       "SILL_L",
       "SILL_VENT_L",
-      "SKIRT_L",
-      "SKIRT_HARDWARE_L",
+      "SKIRT_R",
       "SILL_R",
       "SILL_VENT_R",
-      "SKIRT_R",
-      "SKIRT_HARDWARE_R",
       "FLARE_LF",
       "FLARE_RF",
       "FLARE_LF_PLASTIC",
@@ -114,8 +112,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_REAR_LODA.meb",
-     "vertices": 40364,
-     "triangles": 42244,
+     "vertices": 33409,
+     "triangles": 35430,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -124,10 +122,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_LIGHTS.mtx"
      ],
      "bounds": {
-      "min": [ -1.141837, 0.054, -0.165 ],
-      "max": [ 1.141837, 1.643319, 2.498097 ],
-      "centre": [ 0, 0.848659, 1.166548 ],
-      "radius": 1.762161
+      "min": [ -1.151499, 0.056, -0.122016 ],
+      "max": [ 1.151499, 1.493417, 2.336483 ],
+      "centre": [ 0, 0.774709, 1.107233 ],
+      "radius": 1.735983
      },
      "holds": [
       "FLARE_LR",
@@ -138,27 +136,27 @@
       "FLARE_RR_CARBON",
       "FLARE_LR_METAL",
       "FLARE_RR_METAL",
-      "REAR_WING",
-      "REAR_WING_MOUNTS",
-      "REAR_FASTENERS",
       "REAR_DUCKTAIL",
+      "REAR_FASTENERS",
       "REAR_BUMPER",
       "REAR_GRILLE",
-      "REAR_BLADES",
       "REAR_EXHAUST",
       "REAR_EXHAUST_GLOW",
       "REAR_DIFFUSER",
       "ROOF_SCOOP",
       "ROOF_CARBON",
       "ROOF_DUCT",
-      "ROOF_FASTENERS"
+      "REAR_WING",
+      "REAR_WING_ENDS",
+      "REAR_WING_FASTENERS",
+      "REAR_WING_NECKS"
      ]
     },
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_REAR_LODB.meb",
-     "vertices": 9466,
-     "triangles": 8930,
+     "vertices": 9064,
+     "triangles": 8340,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -167,10 +165,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_LIGHTS.mtx"
      ],
      "bounds": {
-      "min": [ -1.13926, 0.054, -0.165 ],
-      "max": [ 1.13926, 1.645, 2.5 ],
-      "centre": [ 0, 0.8495, 1.1675 ],
-      "radius": 1.767937
+      "min": [ -1.148102, 0.056, -0.125144 ],
+      "max": [ 1.148102, 1.493033, 2.338 ],
+      "centre": [ 0, 0.774517, 1.106428 ],
+      "radius": 1.7346
      },
      "holds": [
       "FLARE_LR",
@@ -179,18 +177,18 @@
       "FLARE_RR_PLASTIC",
       "FLARE_LR_CARBON",
       "FLARE_RR_CARBON",
-      "REAR_WING",
-      "REAR_WING_MOUNTS",
       "REAR_DUCKTAIL",
       "REAR_BUMPER",
       "REAR_GRILLE",
-      "REAR_BLADES",
       "REAR_EXHAUST",
       "REAR_EXHAUST_GLOW",
       "REAR_DIFFUSER",
       "ROOF_SCOOP",
       "ROOF_CARBON",
-      "ROOF_DUCT"
+      "ROOF_DUCT",
+      "REAR_WING",
+      "REAR_WING_ENDS",
+      "REAR_WING_NECKS"
      ]
     }
    ]
@@ -210,8 +208,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_WHEEL_LF_LODA.meb",
-     "vertices": 8135,
-     "triangles": 6562,
+     "vertices": 18103,
+     "triangles": 24134,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -219,20 +217,21 @@
       "min": [ -0.165, -0.238, -0.238 ],
       "max": [ 0.165, 0.238, 0.238 ],
       "centre": [ 0, 0, 0 ],
-      "radius": 0.28809
+      "radius": 0.288109
      },
      "holds": [
       "WHEEL_LF_LIP",
       "WHEEL_LF_CENTRE",
       "WHEEL_LF_NUT",
+      "WHEEL_LF_BLACK",
       "WHEEL_LF_BOLTS"
      ]
     },
     {
      "lod": "LODB",
      "file": "DRIFT_F40_WHEEL_LF_LODB.meb",
-     "vertices": 1510,
-     "triangles": 1290,
+     "vertices": 2897,
+     "triangles": 2872,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -245,7 +244,8 @@
      "holds": [
       "WHEEL_LF_LIP",
       "WHEEL_LF_CENTRE",
-      "WHEEL_LF_NUT"
+      "WHEEL_LF_NUT",
+      "WHEEL_LF_BLACK"
      ]
     }
    ]
@@ -319,8 +319,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_WHEEL_LF_BLUR_LODA.meb",
-     "vertices": 4129,
-     "triangles": 5380,
+     "vertices": 7361,
+     "triangles": 10790,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -328,19 +328,21 @@
       "min": [ -0.165, -0.238, -0.238 ],
       "max": [ 0.165, 0.238, 0.238 ],
       "centre": [ 0, 0, 0 ],
-      "radius": 0.28809
+      "radius": 0.288109
      },
      "holds": [
       "WHEEL_LF_BLUR_LIP",
+      "WHEEL_LF_BLUR_CENTRE",
       "WHEEL_LF_BLUR_DISC",
-      "WHEEL_LF_BLUR_NUT"
+      "WHEEL_LF_BLUR_NUT",
+      "WHEEL_LF_BLUR_BLACK"
      ]
     },
     {
      "lod": "LODB",
      "file": "DRIFT_F40_WHEEL_LF_BLUR_LODB.meb",
-     "vertices": 832,
-     "triangles": 910,
+     "vertices": 1221,
+     "triangles": 1432,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -352,8 +354,10 @@
      },
      "holds": [
       "WHEEL_LF_BLUR_LIP",
+      "WHEEL_LF_BLUR_CENTRE",
       "WHEEL_LF_BLUR_DISC",
-      "WHEEL_LF_BLUR_NUT"
+      "WHEEL_LF_BLUR_NUT",
+      "WHEEL_LF_BLUR_BLACK"
      ]
     }
    ]
@@ -373,8 +377,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_WHEEL_RF_LODA.meb",
-     "vertices": 8135,
-     "triangles": 6562,
+     "vertices": 18103,
+     "triangles": 24134,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -382,20 +386,21 @@
       "min": [ -0.165, -0.238, -0.238 ],
       "max": [ 0.165, 0.238, 0.238 ],
       "centre": [ 0, 0, 0 ],
-      "radius": 0.28809
+      "radius": 0.288109
      },
      "holds": [
       "WHEEL_RF_LIP",
       "WHEEL_RF_CENTRE",
       "WHEEL_RF_NUT",
+      "WHEEL_RF_BLACK",
       "WHEEL_RF_BOLTS"
      ]
     },
     {
      "lod": "LODB",
      "file": "DRIFT_F40_WHEEL_RF_LODB.meb",
-     "vertices": 1510,
-     "triangles": 1290,
+     "vertices": 2897,
+     "triangles": 2872,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -408,7 +413,8 @@
      "holds": [
       "WHEEL_RF_LIP",
       "WHEEL_RF_CENTRE",
-      "WHEEL_RF_NUT"
+      "WHEEL_RF_NUT",
+      "WHEEL_RF_BLACK"
      ]
     }
    ]
@@ -482,8 +488,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_WHEEL_RF_BLUR_LODA.meb",
-     "vertices": 4129,
-     "triangles": 5380,
+     "vertices": 7361,
+     "triangles": 10790,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -491,19 +497,21 @@
       "min": [ -0.165, -0.238, -0.238 ],
       "max": [ 0.165, 0.238, 0.238 ],
       "centre": [ 0, 0, 0 ],
-      "radius": 0.28809
+      "radius": 0.288109
      },
      "holds": [
       "WHEEL_RF_BLUR_LIP",
+      "WHEEL_RF_BLUR_CENTRE",
       "WHEEL_RF_BLUR_DISC",
-      "WHEEL_RF_BLUR_NUT"
+      "WHEEL_RF_BLUR_NUT",
+      "WHEEL_RF_BLUR_BLACK"
      ]
     },
     {
      "lod": "LODB",
      "file": "DRIFT_F40_WHEEL_RF_BLUR_LODB.meb",
-     "vertices": 832,
-     "triangles": 910,
+     "vertices": 1221,
+     "triangles": 1432,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -515,8 +523,10 @@
      },
      "holds": [
       "WHEEL_RF_BLUR_LIP",
+      "WHEEL_RF_BLUR_CENTRE",
       "WHEEL_RF_BLUR_DISC",
-      "WHEEL_RF_BLUR_NUT"
+      "WHEEL_RF_BLUR_NUT",
+      "WHEEL_RF_BLUR_BLACK"
      ]
     }
    ]
@@ -536,8 +546,30 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_WHEEL_LR_LODA.meb",
-     "vertices": 8568,
-     "triangles": 6712,
+     "vertices": 18702,
+     "triangles": 24894,
+     "material": [
+      "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
+     ],
+     "bounds": {
+      "min": [ -0.21, -0.255, -0.255 ],
+      "max": [ 0.21, 0.255, 0.255 ],
+      "centre": [ 0, 0, 0 ],
+      "radius": 0.328879
+     },
+     "holds": [
+      "WHEEL_LR_LIP",
+      "WHEEL_LR_CENTRE",
+      "WHEEL_LR_NUT",
+      "WHEEL_LR_BLACK",
+      "WHEEL_LR_BOLTS"
+     ]
+    },
+    {
+     "lod": "LODB",
+     "file": "DRIFT_F40_WHEEL_LR_LODB.meb",
+     "vertices": 2989,
+     "triangles": 3032,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -551,27 +583,7 @@
       "WHEEL_LR_LIP",
       "WHEEL_LR_CENTRE",
       "WHEEL_LR_NUT",
-      "WHEEL_LR_BOLTS"
-     ]
-    },
-    {
-     "lod": "LODB",
-     "file": "DRIFT_F40_WHEEL_LR_LODB.meb",
-     "vertices": 1551,
-     "triangles": 1290,
-     "material": [
-      "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
-     ],
-     "bounds": {
-      "min": [ -0.21, -0.255, -0.255 ],
-      "max": [ 0.21, 0.255, 0.255 ],
-      "centre": [ 0, 0, 0 ],
-      "radius": 0.328799
-     },
-     "holds": [
-      "WHEEL_LR_LIP",
-      "WHEEL_LR_CENTRE",
-      "WHEEL_LR_NUT"
+      "WHEEL_LR_BLACK"
      ]
     }
    ]
@@ -645,8 +657,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_WHEEL_LR_BLUR_LODA.meb",
-     "vertices": 4202,
-     "triangles": 5380,
+     "vertices": 7985,
+     "triangles": 11550,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -654,19 +666,21 @@
       "min": [ -0.21, -0.255, -0.255 ],
       "max": [ 0.21, 0.255, 0.255 ],
       "centre": [ 0, 0, 0 ],
-      "radius": 0.328799
+      "radius": 0.328879
      },
      "holds": [
       "WHEEL_LR_BLUR_LIP",
+      "WHEEL_LR_BLUR_CENTRE",
       "WHEEL_LR_BLUR_DISC",
-      "WHEEL_LR_BLUR_NUT"
+      "WHEEL_LR_BLUR_NUT",
+      "WHEEL_LR_BLUR_BLACK"
      ]
     },
     {
      "lod": "LODB",
      "file": "DRIFT_F40_WHEEL_LR_BLUR_LODB.meb",
-     "vertices": 873,
-     "triangles": 910,
+     "vertices": 1303,
+     "triangles": 1592,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -678,8 +692,10 @@
      },
      "holds": [
       "WHEEL_LR_BLUR_LIP",
+      "WHEEL_LR_BLUR_CENTRE",
       "WHEEL_LR_BLUR_DISC",
-      "WHEEL_LR_BLUR_NUT"
+      "WHEEL_LR_BLUR_NUT",
+      "WHEEL_LR_BLUR_BLACK"
      ]
     }
    ]
@@ -699,8 +715,30 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_WHEEL_RR_LODA.meb",
-     "vertices": 8568,
-     "triangles": 6712,
+     "vertices": 18702,
+     "triangles": 24894,
+     "material": [
+      "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
+     ],
+     "bounds": {
+      "min": [ -0.21, -0.255, -0.255 ],
+      "max": [ 0.21, 0.255, 0.255 ],
+      "centre": [ 0, 0, 0 ],
+      "radius": 0.328879
+     },
+     "holds": [
+      "WHEEL_RR_LIP",
+      "WHEEL_RR_CENTRE",
+      "WHEEL_RR_NUT",
+      "WHEEL_RR_BLACK",
+      "WHEEL_RR_BOLTS"
+     ]
+    },
+    {
+     "lod": "LODB",
+     "file": "DRIFT_F40_WHEEL_RR_LODB.meb",
+     "vertices": 2989,
+     "triangles": 3032,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -714,27 +752,7 @@
       "WHEEL_RR_LIP",
       "WHEEL_RR_CENTRE",
       "WHEEL_RR_NUT",
-      "WHEEL_RR_BOLTS"
-     ]
-    },
-    {
-     "lod": "LODB",
-     "file": "DRIFT_F40_WHEEL_RR_LODB.meb",
-     "vertices": 1551,
-     "triangles": 1290,
-     "material": [
-      "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
-     ],
-     "bounds": {
-      "min": [ -0.21, -0.255, -0.255 ],
-      "max": [ 0.21, 0.255, 0.255 ],
-      "centre": [ 0, 0, 0 ],
-      "radius": 0.328799
-     },
-     "holds": [
-      "WHEEL_RR_LIP",
-      "WHEEL_RR_CENTRE",
-      "WHEEL_RR_NUT"
+      "WHEEL_RR_BLACK"
      ]
     }
    ]
@@ -808,8 +826,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_WHEEL_RR_BLUR_LODA.meb",
-     "vertices": 4202,
-     "triangles": 5380,
+     "vertices": 7985,
+     "triangles": 11550,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -817,19 +835,21 @@
       "min": [ -0.21, -0.255, -0.255 ],
       "max": [ 0.21, 0.255, 0.255 ],
       "centre": [ 0, 0, 0 ],
-      "radius": 0.328799
+      "radius": 0.328879
      },
      "holds": [
       "WHEEL_RR_BLUR_LIP",
+      "WHEEL_RR_BLUR_CENTRE",
       "WHEEL_RR_BLUR_DISC",
-      "WHEEL_RR_BLUR_NUT"
+      "WHEEL_RR_BLUR_NUT",
+      "WHEEL_RR_BLUR_BLACK"
      ]
     },
     {
      "lod": "LODB",
      "file": "DRIFT_F40_WHEEL_RR_BLUR_LODB.meb",
-     "vertices": 873,
-     "triangles": 910,
+     "vertices": 1303,
+     "triangles": 1592,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
@@ -841,8 +861,10 @@
      },
      "holds": [
       "WHEEL_RR_BLUR_LIP",
+      "WHEEL_RR_BLUR_CENTRE",
       "WHEEL_RR_BLUR_DISC",
-      "WHEEL_RR_BLUR_NUT"
+      "WHEEL_RR_BLUR_NUT",
+      "WHEEL_RR_BLUR_BLACK"
      ]
     }
    ]

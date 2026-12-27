@@ -3,7 +3,7 @@
 //   joints() places where parts of two different modules cut into each other (most are wanted: one panel runs into the next)
 'use strict';
 const path = require('path'), stance = require('./stance.json'), wheels = require('./parts/wheels.js');
-const MODULES = ['front', 'skirts', 'flares', 'rear', 'roof'], RAD = Math.PI / 180;
+const MODULES = ['front', 'skirts', 'flares', 'rear', 'roof', 'wing'], RAD = Math.PI / 180;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const triangle = (p, t) => [0, 1, 2].map(k => { const i = 3 * p.indices[t + k]; return [p.positions[i], p.positions[i + 1], p.positions[i + 2]]; });
 const load = detail => MODULES.flatMap(module => require(`./parts/${module}.js`).build({ stance, detail }).map(p => ({ ...p, module })));

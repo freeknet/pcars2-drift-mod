@@ -133,7 +133,8 @@ function tidy(soup) {
 }
 // Soup -> indexed mesh. Normals are averaged over faces that meet at less than `crease` degrees, weighted by the size of the
 // flat area each belongs to: big planes stay flat and the narrow bevels between them shade as a rounded edge.
-function mesh(soup, { mirror = false, crease = 50 } = {}) {
+// `even` weights by angle only, for skins that are curved everywhere.
+function mesh(soup, { mirror = false, crease = 50, even = false } = {}) {
   const flip = t => [t[0], t[2], t[1]].map(p => [-p[0], p[1], p[2], p[3], p[4]]);
   const own = soup.filter(([a, b, c]) => Math.hypot(...cross(sub(b, a), sub(c, a))) > 1e-10), all = mirror ? [...own, ...own.map(flip)] : own;
   const ids = new Map(), id = p => { const k = place(p); if (!ids.has(k)) ids.set(k, ids.size); return ids.get(k); };
@@ -145,7 +146,7 @@ function mesh(soup, { mirror = false, crease = 50 } = {}) {
   const put = (p, n) => { const k = [...p.map(x => x.toFixed(6)), ...n.map(x => x.toFixed(4))].join(); if (!seen.has(k)) { seen.set(k, out.positions.length / 3); out.positions.push(p[0], p[1], p[2]); out.normals.push(...n); out.uvs.push(p[3], p[4]); } return seen.get(k); };
   own.forEach((t, i) => { const f = F[i]; t.forEach((p, k) => {
     const g = new Map(); for (const j of at[f.v[k]]) if (dot(F[j].n, f.n) >= cos) { const r = root(j), s = g.get(r) || [0, 0, 0], q = F[j], m = q.v.indexOf(f.v[k]), e = norm(sub(q.t[(m + 1) % 3], q.t[m])), h = norm(sub(q.t[(m + 2) % 3], q.t[m])), w = Math.acos(Math.max(-1, Math.min(1, dot(e, h)))); g.set(r, s.map((x, c) => x + q.n[c] * w)); }
-    let n = [0, 0, 0]; for (const [r, s] of g) { const u = norm(s), w = size.get(r); n = n.map((x, c) => x + u[c] * w); } if (mirror && Math.abs(p[0]) < 1e-6) n[0] = 0; n = norm(n); if (!(dot(n, f.n) > 0.2)) n = f.n;
+    let n = [0, 0, 0]; for (const [r, s] of g) { const u = norm(s), w = size.get(r); n = n.map((x, c) => x + (even ? s[c] : u[c] * w)); } if (mirror && Math.abs(p[0]) < 1e-6) n[0] = 0; n = norm(n); if (!(dot(n, f.n) > 0.2)) n = f.n;
     out.indices.push(put(p, n)); }); });
   if (mirror) { const c = out.positions.length / 3, m = out.indices.length; for (let i = 0; i < c; i++) { out.positions.push(-out.positions[3 * i], out.positions[3 * i + 1], out.positions[3 * i + 2]); out.normals.push(-out.normals[3 * i], out.normals[3 * i + 1], out.normals[3 * i + 2]); out.uvs.push(out.uvs[2 * i], out.uvs[2 * i + 1]); } for (let i = 0; i < m; i += 3) out.indices.push(out.indices[i] + c, out.indices[i + 2] + c, out.indices[i + 1] + c); }
   return out;
@@ -153,7 +154,7 @@ function mesh(soup, { mirror = false, crease = 50 } = {}) {
 // Collects meshes by part name; one material per part.
 function kit() {
   const parts = new Map();
-  return { add(name, material, soup, opt) { const m = mesh(tidy(soup), opt); if (!parts.has(name)) parts.set(name, { name, parent: 'body', material, positions: [], normals: [], uvs: [], indices: [] }); const p = parts.get(name), o = p.positions.length / 3; for (const k of ['positions', 'normals', 'uvs']) for (const x of m[k]) p[k].push(x); for (const i of m.indices) p.indices.push(i + o); }, parts: () => [...parts.values()] };
+  return { add(name, material, soup, opt) { const m = mesh(opt && opt.even ? soup : tidy(soup), opt); if (!parts.has(name)) parts.set(name, { name, parent: 'body', material, positions: [], normals: [], uvs: [], indices: [] }); const p = parts.get(name), o = p.positions.length / 3; for (const k of ['positions', 'normals', 'uvs']) for (const x of m[k]) p[k].push(x); for (const i of m.indices) p.indices.push(i + o); }, parts: () => [...parts.values()] };
 }
 const lib = { sub, dot, cross, norm, lerp, mix, rad, table, corners, inset, plate, slice, cutAt, mapped, outward, track, lengths, bends, sweep, fold, loft, lathe, rivets, rivet, rivetRow, rod, along, mesh, kit };
 
@@ -172,9 +173,9 @@ const facePath = near => bends(FACE, 0.045, 14, near ? 5 : 2);
 // fender's shoulder: every measure below runs from its value in the middle to the fender's at the end.
 function ducktail(K, stance, near) {
   const T = flares.tail(stance), path = facePath(near), s = lengths(path), P = track(path, s, 1), end = s.at(-1), run = (...rows) => table(rows);
-  const lip = run([0, 0.036], [0.60, 0.034], [0.78, 0.022], [0.88, -0.004], [end - 0.06, -T.lean(T.crest)], [end, -T.lean(T.crest)]), high = run([0, 0.868], [0.35, 0.865], [0.60, 0.857], [0.80, 0.843], [end - 0.06, T.crest], [end, T.crest]);
+  const lip = run([0, 0.036], [0.60, 0.034], [0.78, 0.022], [0.88, -0.004], [end - 0.06, -T.lean(T.corner)], [end, -T.lean(T.corner)]), high = run([0, 0.870], [0.35, 0.867], [0.60, 0.8615], [0.72, 0.859], [0.80, 0.8575], [end - 0.06, T.corner], [end, T.corner]);
   const ease = (a, b) => u => { const t = Math.min(1, Math.max(0, (u - a) / (b - a))); return t * t * (3 - 2 * t); }, soft = ease(0.62, end - 0.05); // 0 = lip, 1 = fender shoulder
-  const inner = [[0, 0, 0.7905, 1.907], [0.30, 0.300, 0.7905, 1.907], [0.66, 0.655, 0.786, 1.907], [0.80, 0.755, 0.7805, 1.918], [0.90, 0.822, 0.776, 1.945], [end, T.foot[0], T.E[1] - 0.0035, T.z + GAP]], at = k => run(...inner.map(r => [r[0], r[k]])), [ix, iy, iz] = [1, 2, 3].map(at); // flange edge on the deck
+  const inner = [[0, 0, 0.7905, 1.868], [0.30, 0.300, 0.7905, 1.868], [0.66, 0.655, 0.790, 1.874], [0.80, 0.755, 0.785, 1.905], [0.90, 0.822, 0.777, 1.945], [end, T.foot[0], T.E[1] - 0.0035, T.z + GAP]], at = k => run(...inner.map(r => [r[0], r[k]])), [ix, iy, iz] = [1, 2, 3].map(at); // flange edge on the deck
   const cols = flares.COLUMNS(near), ring = u => {
     const k = soft(u), on = (d, y) => { const [x, z] = P(u, d); return [x, y, z]; }, S = on(lip(u), high(u)), E = [ix(u), iy(u) + 0.0035, iz(u)];
     const under = on(lerp(-0.016, -T.lean(0.775), k), lerp(0.820, 0.775, k)), low = on(-T.lean(TOP + GAP), TOP + GAP), away = norm([S[0] - E[0], 0, S[2] - E[2]]);
@@ -183,7 +184,7 @@ function ducktail(K, stance, near) {
     return [low, under, F, ...cols.flatMap(([piece, ws]) => ws.map(skin[piece])), [E[0], E[1] - 0.034, E[2]], back];
   };
   const extra = near ? [0.20, 0.45, 0.66, 0.72, 0.76, 0.84, 0.87, end - 0.012] : [0.70, 0.88], us = [...s, ...extra].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 0.006);
-  K.add('REAR_DUCKTAIL', 'paint', loft(us.map(ring), { openStart: true }), { mirror: true, crease: 44 });
+  K.add('REAR_DUCKTAIL', 'paint', loft(us.map(ring), { openStart: true }), { mirror: true, crease: 72, even: true });
   if (near) { const pts = []; for (let x = 0.075; x < 0.72; x += 0.15) pts.push([x, 0]); K.add('REAR_FASTENERS', 'metal', rivets(pts, (u, v, w) => { const y = iy(u) + 0.0052 + w; return [ix(u), y, iz(u) + 0.018]; }, 0), { mirror: true, crease: 75 }); }
 }
 
@@ -196,17 +197,16 @@ function bumper(K, near) {
   if (near) K.add('REAR_FASTENERS', 'metal', rivets(rivetRow(out, (u, v) => u > 0.23 && u < 0.85 && v < 0.40, 0.15, 0.018, seam), sw.M, 0), { mirror: true, crease: 75 });
   const behind = (poly, d) => K.add('REAR_GRILLE', 'plastic', fold(plate(poly, { t: 0.003, bevel: 0, open: seam }), sw, (u, v, w) => sw.M(u, v, w - d)), { mirror: true });
   behind([[0, 0.412], [0.83, 0.412], [0.83, 0.492], [0, 0.492]], 0.024);                    // dark backing behind the slots
-  behind([[end - 0.03, 0.16], [end + 0.022, 0.16], [end + 0.022, 0.80], [end - 0.03, 0.80]], 0.015); // and behind the panel gap to the fender
-  // Shelf and cheeks that close the pocket between the frame and the stock tail, round the lights.
-  K.add('REAR_GRILLE', 'plastic', mapped(plate([[0, 2.02], [0.845, 2.02], [0.845, 2.062], [0.79, 2.088], [0.56, 2.114], [0, 2.126]], { t: 0.004, bevel: 0, open: seam }), (u, v, w) => [u, 0.490 + w, v]), { mirror: true });
-  K.add('REAR_GRILLE', 'plastic', mapped(plate([[2.00, 0.494], [2.070, 0.494], [2.050, 0.748], [2.00, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [0.832 + 0.010 * (v - 0.494) / 0.24 + w, v, u]), { mirror: true });
-  // Lower valance between bumper and diffuser: dark panel with two slats a side.
-  K.add('REAR_GRILLE', 'plastic', mapped(plate([[0.20, 0.085], [0.80, 0.085], [0.80, 0.36], [0.20, 0.36]], { t: 0.004, bevel: 0 }), (u, v, w) => [u, v, 2.062 + w]), { mirror: true });
-  for (const y of near ? [0.235, 0.29] : [0.26]) K.add('REAR_BLADES', 'carbon', mapped(plate([[0.25, 0], [0.79, 0], [0.79, 0.05], [0.25, 0.05]], { t: 0.006, bevel: near ? 0.0015 : 0 }), (u, v, w) => [u, y + w - v * 0.42, 2.060 + v]), { mirror: true });
+  behind([[end - 0.03, 0.16], [end + 0.022, 0.16], [end + 0.022, 0.80], [0.876, 0.80], [0.876, 0.715], [end - 0.03, 0.715]], 0.015); // and behind the panel gaps to fender and ducktail
+  // Painted shelf and cheeks that close the pocket between the frame and the stock tail, round the lights.
+  K.add('REAR_BUMPER', 'paint', mapped(plate([[0, 2.02], [0.845, 2.02], [0.845, 2.062], [0.79, 2.088], [0.56, 2.114], [0, 2.126]], { t: 0.004, bevel: 0, open: seam }), (u, v, w) => [u, 0.490 + w, v]), { mirror: true });
+  K.add('REAR_BUMPER', 'paint', mapped(plate([[2.00, 0.494], [2.070, 0.494], [2.050, 0.748], [2.00, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [0.832 + 0.010 * (v - 0.494) / 0.24 + w, v, u]), { mirror: true });
+  // Lower valance between bumper and diffuser: one dark panel, clear of the stock body, whose box ends at z 2.090.
+  behind([[0.20, 0.125], [0.796, 0.125], [0.800, 0.158], [0.845, 0.158], [0.845, 0.36], [0.20, 0.36]], 0.014);
 }
 
 function exhaust(K, near) {
-  const shield = [[0, 0.115], [0.234, 0.115], [0.250, 0.335], [0.200, 0.425], [0, 0.425]], flat = (u, v, w) => [u, v, 2.094 + w];
+  const shield = [[0, 0.115], [0.234, 0.115], [0.250, 0.335], [0.200, 0.425], [0, 0.425]], flat = (u, v, w) => [u, v, 2.104 + w];
   K.add('REAR_EXHAUST', 'metal', mapped(plate(shield, { t: 0.005, bevel: near ? 0.0015 : 0, open: seam }), flat), { mirror: true });
   if (near) K.add('REAR_FASTENERS', 'metal', rivets([[0.224, 0.15], [0.230, 0.30], [0.075, 0.355], [0.155, 0.355], [0.075, 0.165]], flat, 0.005), { mirror: true, crease: 75 });
   // Three slash-cut tips with a rolled lip and a clamp ring, over the stock outlets.
@@ -217,20 +217,24 @@ function exhaust(K, near) {
   for (const [wall, core] of [tip(0, EXHAUSTS[2][2], true), tip(EXHAUSTS[0][0], EXHAUSTS[0][2])]) { K.add('REAR_EXHAUST', 'metal', wall, { mirror: true, crease: 62 }); K.add('REAR_EXHAUST_GLOW', 'glow', core, { mirror: true, crease: 60 }); }
 }
 
-// Short diffuser that stays under the bumper: ramps end at z 2.30, fins at z 2.33 and y 0.33.
+// Diffuser: one tunnel a side under a ramp that ends in a small upturned lip. The trailing edge follows the tail in plan, so the corners
+// tuck in. Fins hang under the ramp and stay below y 0.32. Drawn at full length; squeeze() shortens it towards the outside.
 function diffuser(K, near) {
-  const Z0 = 1.80, rise = (h, l, p) => z => 0.063 + h * Math.max(0, (z - 1.94) / l) ** p, side = rise(0.165, 0.36, 1.35), mid = rise(0.055, 0.30, 1.3);
-  const ramp = (x0, x1, z1, f, open) => { const n = near ? 10 : 4, zs = [Z0, ...Array.from({ length: n + 1 }, (_, i) => lerp(1.94, z1, i / n))], P = track(zs.map(z => [z, f(z)]), zs, 1); const s = cutAt(plate([[x0, Z0], [x1, Z0], [x1, z1], [x0, z1]], { t: 0.008, bevel: near ? 0.002 : 0, back: near ? 0.002 : 0, open }), 1, zs.slice(1, -1)); return mapped(s, (u, v, w) => { const [z, y] = P(v, w); return [u, y, z]; }); };
-  K.add('REAR_DIFFUSER', 'carbon', ramp(0, 0.236, 2.24, mid, seam), { mirror: true, crease: 40 });
-  K.add('REAR_DIFFUSER', 'carbon', ramp(0.236, 0.80, 2.30, side), { mirror: true, crease: 40 });
-  const upstand = [[0.24, 0], [0.80, 0], [0.80, 0.022], [0.24, 0.022]]; K.add('REAR_DIFFUSER', 'carbon', mapped(plate(upstand, { t: 0.004, bevel: near ? 0.001 : 0 }), (u, v, w) => [u, side(2.30) + v, 2.298 + w - v * 0.3]), { mirror: true });
-  // Three fins a side pass through the ramp; the outer plate closes it under the bumper corner.
-  const fin = [[1.90, 0.054], [2.13, 0.054], [2.285, 0.135], [2.330, 0.318], [2.300, 0.330], [2.19, side(2.19) + 0.030], [2.06, side(2.06) + 0.014], [1.96, 0.078]], outer = [[1.86, 0.054], [2.13, 0.054], [2.290, 0.140], [2.333, 0.318], [2.300, 0.332], [2.21, 0.275], [2.10, 0.225], [1.98, 0.165], [1.88, 0.11]];
-  const stand = (poly, r, x, t) => K.add('REAR_DIFFUSER', 'carbon', mapped(plate(near ? corners(poly, r, 3) : poly, { t, bevel: near ? 0.002 : 0, back: near ? 0.002 : 0 }), upright(x)), { mirror: true });
-  for (const x of [0.236, 0.424, 0.612]) stand(fin, [0.03, 0.06, 0.05, 0.010, 0.010, 0.04, 0, 0], x - 0.004, 0.008);
-  stand(outer, [0.02, 0.06, 0.05, 0.010, 0.010, 0.03, 0.03, 0.02, 0.02], 0.795, 0.010);
-  if (near) K.add('REAR_FASTENERS', 'metal', rivets([[2.02, 0.125], [2.15, 0.175]], upright(0.795), 0.010), { mirror: true, crease: 75 });
-  K.add('REAR_DIFFUSER', 'carbon', mapped(plate([[0.80, 1.86], [0.895, 1.86], [0.895, 2.00], [0.80, 2.085]], { t: 0.008, bevel: near ? 0.002 : 0 }), (u, v, w) => [u, 0.150 + w, v]), { mirror: true });
+  const Z0 = 1.80, Z1 = 2.325, rise = (h, z1, p) => z => 0.063 + h * Math.max(0, (z - 1.92) / (z1 - 1.92)) ** p, side = rise(0.190, Z1, 1.25), mid = rise(0.055, 2.24, 1.3), FINS = [0.236, 0.424, 0.612, 0.80];
+  const reach = table([[0.236, Z1], [0.424, 2.312], [0.612, 2.285], [0.80, 2.240]]), squeeze = (x, z) => Z0 + (z - Z0) * (reach(x) - Z0) / (Z1 - Z0);
+  const edge = { bevel: near ? 0.002 : 0, back: near ? 0.002 : 0 }, add = (soup, M) => K.add('REAR_DIFFUSER', 'carbon', mapped(soup, M), { mirror: true, crease: 40 });
+  const ramp = (x0, x1, z1, f, lip, open) => {
+    const n = near ? 10 : 4, zs = [Z0, ...Array.from({ length: n + 1 }, (_, i) => lerp(1.92, z1, i / n))], ks = [...zs, z1 + lip], P = track([...zs.map(z => [z, f(z)]), [z1 + 0.3 * lip, f(z1) + 0.95 * lip]], ks, 1);
+    add(cutAt(cutAt(plate([[x0, Z0], [x1, Z0], [x1, z1 + lip], [x0, z1 + lip]], { t: 0.008, ...edge, open }), 1, ks.slice(1, -1)), 0, FINS.filter(x => x > x0 && x < x1)), (u, v, w) => { const [z, y] = P(v, w); return [u, y, open ? z : squeeze(u, z)]; });
+  };
+  ramp(0, 0.236, 2.24, mid, 0.012, seam); ramp(0.236, 0.80, Z1, side, 0.020);
+  const fin = [[1.90, 0.056], [2.20, 0.056], [2.304, 0.092], [2.338, 0.268], [2.318, 0.274], [2.20, side(2.20) + 0.016], [2.06, side(2.06) + 0.014], [1.95, 0.080]];
+  const outer = [[1.795, 0.056], [2.20, 0.056], [2.306, 0.092], [2.352, 0.306], [2.322, 0.316], [2.22, 0.262], [2.08, 0.190], [1.96, 0.140], [1.82, 0.100]];
+  const stand = (poly, r, x, t) => add(plate(near ? corners(poly, r, 3) : poly, { t, ...edge }), (u, v, w) => [x + w, v, squeeze(x, u)]);
+  for (const x of FINS.slice(0, 3)) stand(fin, [0.03, 0.03, 0.014, 0.008, 0.008, 0.03, 0, 0], x - 0.004, 0.008);
+  stand(outer, [0.02, 0.03, 0.014, 0.010, 0.012, 0.03, 0.03, 0.02, 0.02], 0.795, 0.010);
+  if (near) K.add('REAR_FASTENERS', 'metal', rivets([[2.02, 0.105], [2.17, 0.150]], (u, v, w) => [0.795 + w, v, squeeze(0.80, u)], 0.010), { mirror: true, crease: 75 });
+  add(plate([[0.80, 1.86], [0.895, 1.86], [0.895, 1.985], [0.80, 2.040]], { t: 0.008, bevel: near ? 0.002 : 0 }), (u, v, w) => [u, 0.150 + w, v]); // closes the floor to the fender
 }
 
 // Mouths of the three tips, for the "Exhaust Position" entries of the car's .crd (stock: x 0 and +-0.09, y 0.26, z 2.04).
