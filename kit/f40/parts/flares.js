@@ -1,6 +1,7 @@
 // Wide over-fenders for the F40 kit (contract: kit/CONTRACT.md).
-// Each fender is one smooth skin swept around the wheel arch: flank -> rounded shoulder -> flat top -> thin flange on the body, then a
-// foot that runs down under the body skin. The rear flank runs on into the rear bumper, and the rear shoulder into the ducktail.
+// Each fender is one smooth skin swept around the wheel arch: a flank that leans in -> a crisp crest -> a top that runs down into bonnet or
+// deck -> a thin flange on the body, then a foot that goes down under the body skin. The rear flank runs on into the rear bumper, and the rear
+// crest into the ducktail. A thin black liner hides the stock skin that would show inside the arch.
 // Only the left side (x > 0) is modelled; the right side is its exact mirror. `node flares.js` runs the clearance and mesh checks.
 'use strict';
 
@@ -13,53 +14,124 @@ const mean = l => mul(l.reduce((a, b) => add(a, b)), 1 / l.length), towards = (a
 const around = l => l.reduce((t, p, i) => add(t, cross(p, l[(i + 1) % l.length])), [0, 0, 0]); // axis a closed outline runs round
 const uniq = list => [...list].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 1e-6);
 const table = rows => x => { let i = 0; while (i < rows.length - 2 && x > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0]))); };
-const smooth = rows => { const f = table(rows); return x => { const i = rows.findIndex(r => r[0] >= x); if (i <= 0) return f(x); const [a, b] = [rows[i - 1], rows[i]]; return a[1] + (b[1] - a[1]) * step((x - a[0]) / (b[0] - a[0])); }; }; // the same without kinks
 const step = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, ramp = (d, e) => (d + Math.hypot(d, e)) / 2; // ramp: max(0, d) with a soft corner of size e
+// Smooth curve steered by evenly spaced rows of numbers (cubic B-spline): it starts at the first row, ends at the last and has no kinks.
+const spline = rows => t => {
+  const n = rows.length - 1, k = Math.min(n - 1, Math.max(0, Math.floor(t))), s = Math.min(1, Math.max(0, t - k)), q = 1 - s;
+  const row = i => i < 0 ? add(mul(rows[0], 2), rows[1], -1) : i > n ? add(mul(rows[n], 2), rows[n - 1], -1) : rows[i];
+  return [q ** 3, 3 * s ** 3 - 6 * s * s + 4, 3 * q ** 3 - 6 * q * q + 4, s ** 3].reduce((v, w, i) => add(v, row(k - 1 + i), w / 6), rows[0].map(() => 0));
+};
 
 // ---------- shape tables (metres, left side) ----------
 const SEAM = { z: 1.975, half: 0.950, corner: 0.858, low: 0.140 }; // where the rear fender meets the bumper and the ducktail; `corner` is the shoulder before it is rounded, the crest you see is at y 0.835
 const lean = y => 0.0235 * (ramp(y - 0.45, 0.03) / 0.35) ** 2 + 0.20 * ramp(0.42 - y, 0.012); // rear side view: leans in above y 0.45, folds under below 0.42
 const BELL = 0.012; // the flank swells by this much towards the arch
 const slots = (n, u0, u1, w0, w1) => Array.from({ length: n }, (_, i) => ({ kind: 'louvre', on: 'top', u0: u0 + (u1 - u0) * i / n, u1: u0 + (u1 - u0) * (i + 0.66) / n, w0, w1 })); // a row of louvres
+// ribs: one row per third of a u step along the fender, each steers a smooth curve.
+//   z, y: the crest line in side view, before it is rounded; round: size of that rounding (small = crisp highlight)
+//   flange, rise: width of the flange and height of its inner end; leave, land: how much steeper than a straight line the top leaves the crest and reaches the flange (above 0 = full, below 0 = hollow); soft: size of the last bend
 const SHAPES = {
   front: {
-    lip: 0.347, width: 1.054, round: 0.046, ends: [0.10, 0.10], flankColumns: 6,
-    plan: d => 0.022 * (d / 0.5) ** 2, lean: y => 0.016 * (Math.max(0, y - 0.45) / 0.35) ** 2 + 0.020 * (Math.max(0, 0.31 - y) / 0.21) ** 2,
-    // shoulder line in side view: z, y, corner blend
-    outline: [[-1.715, 0.10], [-1.708, 0.41, 0.09], [-1.515, 0.738, 0.13], [-1.000, 0.745, 0.13], [-0.805, 0.47, 0.08], [-0.790, 0.10]],
+    lip: 0.347, width: 1.054, ends: [0.10, 0.10], flankColumns: 9,
+    plan: d => 0.022 * (d / 0.5) ** 2, lean: y => 0.016 * (Math.max(0, y - 0.45) / 0.35) ** 2 + 0.020 * (Math.max(0, 0.31 - y) / 0.21) ** 2 + 0.26 * ramp(y - 0.71, 0.025),
+    ribs: [
+      [-1.715, 0.100, 0.044, 0.034, 0.005, -0.2, -0.3, 0.05], [-1.716, 0.205, 0.044, 0.034, 0.005, -0.18, -0.28, 0.05], [-1.713, 0.310, 0.042, 0.034, 0.004, -0.12, -0.2, 0.05],
+      [-1.695, 0.425, 0.036, 0.028, 0.002, -0.05, -0.08, 0.05], [-1.645, 0.545, 0.029, 0.024, 0.002, 0, 0, 0.05], [-1.565, 0.668, 0.023, 0.034, 0.02, 0, 0, 0.045],
+      [-1.455, 0.764, 0.018, 0.044, 0.046, 0, 0, 0.04], [-1.325, 0.820, 0.016, 0.046, 0.061, -0.02, -0.04, 0.05], [-1.185, 0.840, 0.016, 0.046, 0.07, -0.04, -0.06, 0.05],
+      [-1.045, 0.828, 0.017, 0.04, 0.055, -0.05, -0.08, 0.045], [-0.930, 0.766, 0.021, 0.032, 0.022, -0.05, -0.08, 0.035], [-0.862, 0.655, 0.026, 0.028, 0.004, -0.04, -0.1, 0.035],
+      [-0.822, 0.545, 0.03, 0.028, 0.003, -0.04, -0.1, 0.035], [-0.802, 0.410, 0.034, 0.034, 0.005, -0.02, -0.05, 0.03], [-0.793, 0.260, 0.04, 0.034, 0.005, 0, 0, 0.03],
+      [-0.790, 0.100, 0.044, 0.034, 0.005, 0, 0, 0.03],
+    ],
     // how far the lip's return may reach inwards, by angle around the arch: the turning tyre sweeps close by
     inward: [[0, 0.075], [20, 0.060], [40, 0.036], [60, 0.022], [90, 0.020]],
-    // flange edge: points on the body skin with the skin's direction, six per outline corner, read off the plain-text collision shape; the three beside the headlight are eased by up to 8 mm
+    // flange edge: points on the body skin with the skin's direction, six per u step, read off the plain-text collision shape; the first seven are the line against the front bumper
     edge: [
       [0.906, 0.1, -1.845, 0.993, 0.083, -0.086], [0.901, 0.139, -1.842, 0.974, 0.147, -0.17], [0.895, 0.178, -1.839, 0.947, 0.206, -0.246], [0.883, 0.219, -1.834, 0.917, 0.257, -0.305], [0.867, 0.272, -1.827, 0.889, 0.301, -0.345], [0.846, 0.345, -1.817, 0.863, 0.346, -0.368],
       [0.828, 0.418, -1.795, 0.826, 0.412, -0.385], [0.82, 0.481, -1.761, 0.754, 0.52, -0.401], [0.820, 0.541, -1.721, 0.624, 0.666, -0.41], [0.795, 0.578, -1.684, 0.437, 0.806, -0.399], [0.757, 0.594, -1.647, 0.257, 0.895, -0.364], [0.715, 0.609, -1.604, 0.135, 0.939, -0.318],
-      [0.674, 0.629, -1.546, 0.078, 0.961, -0.265], [0.655, 0.654, -1.472, 0.065, 0.976, -0.21], [0.647, 0.666, -1.384, 0.075, 0.985, -0.155], [0.646, 0.672, -1.289, 0.091, 0.99, -0.111], [0.65, 0.679, -1.19, 0.114, 0.99, -0.077], [0.676, 0.682, -1.106, 0.162, 0.986, -0.047],
-      [0.722, 0.682, -1.028, 0.265, 0.964, -0.018], [0.789, 0.673, -0.963, 0.441, 0.897, 0.01], [0.851, 0.654, -0.914, 0.663, 0.748, 0.028], [0.893, 0.618, -0.876, 0.846, 0.532, 0.03], [0.913, 0.568, -0.842, 0.946, 0.324, 0.021], [0.923, 0.508, -0.811, 0.985, 0.173, 0.011],
-      [0.931, 0.444, -0.784, 0.997, 0.074, 0.004], [0.933, 0.379, -0.763, 1, 0.011, 0.001], [0.93, 0.316, -0.749, 1, -0.031, 0], [0.922, 0.256, -0.739, 0.998, -0.056, 0], [0.913, 0.2, -0.732, 0.998, -0.071, 0], [0.904, 0.149, -0.726, 0.997, -0.078, 0],
+      [0.674, 0.629, -1.546, 0.078, 0.961, -0.265], [0.655, 0.654, -1.472, 0.065, 0.976, -0.21], [0.647, 0.666, -1.384, 0.075, 0.985, -0.155], [0.646, 0.672, -1.289, 0.091, 0.99, -0.111], [0.65, 0.679, -1.19, 0.114, 0.99, -0.077], [0.668, 0.688, -1.09, 0.15, 0.986, -0.047],
+      [0.704, 0.691, -0.995, 0.24, 0.964, -0.018], [0.772, 0.687, -0.912, 0.41, 0.91, 0.01], [0.848, 0.663, -0.852, 0.66, 0.75, 0.028], [0.895, 0.620, -0.815, 0.846, 0.532, 0.03], [0.914, 0.568, -0.797, 0.946, 0.324, 0.021], [0.924, 0.508, -0.788, 0.985, 0.173, 0.011],
+      [0.931, 0.444, -0.778, 0.997, 0.074, 0.004], [0.933, 0.379, -0.763, 1, 0.011, 0.001], [0.93, 0.316, -0.749, 1, -0.031, 0], [0.922, 0.256, -0.739, 0.998, -0.056, 0], [0.913, 0.2, -0.732, 0.998, -0.071, 0], [0.904, 0.149, -0.726, 0.997, -0.078, 0],
       [0.896, 0.101, -0.72, 0.997, -0.083, 0],
     ],
     foot: table([[0, 0.04], [1.2, 0.03], [1.7, 0.016], [2.7, 0.012], [3, 0.022], [3.35, 0.024], [3.6, 0.045], [4.3, 0.05], [5, 0.04]]), // depth below the skin
     slant: table([[1.3, 0], [1.8, 1.2], [2.7, 1.2], [3.1, 0]]), // the foot runs inboard as it goes down, away from the tyre at full lock
     rivets: [0.95, 3.35], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
-    flange: smooth([[1.4, 0.034], [1.9, 0.046], [2.1, 0.046], [2.6, 0.034]]), rise: smooth([[1.0, 0.005], [1.85, 0.034], [2.05, 0.034], [2.8, 0.005], [3.0, 0.005], [3.65, 0.015], [4.4, 0.005]]), // width, and height of its inner end
-    holes: [...slots(5, 2.24, 2.90, 0.09, 0.68)],
+    holes: [...slots(5, 2.24, 2.90, 0.09, 0.68), { kind: 'vent', on: 'top', u0: 3.50, u1: 4.36, w0: 0.16, w1: 0.90, depth: [0.030, 0.024], vanes: 3, chord: [0.012, 0.014, -0.022] }],
   },
   rear: {
-    lip: 0.362, width: 1.143, round: 0.050, ends: [0.075, SEAM.low], flankColumns: 10, seam: 4,
-    plan: d => d < 0 ? 0.030 * (d / 0.5) ** 2 : (1.143 - BELL - SEAM.half) * step((d - 0.300) / 0.445), lean,
-    outline: [[0.735, 0.075], [0.688, 0.40, 0.08], [0.640, 0.735, 0.10], [1.060, 0.843, 0.16], [SEAM.z, SEAM.corner], [SEAM.z, SEAM.low]],
+    lip: 0.362, width: 1.143, ends: [0.075, SEAM.low], flankColumns: 12, seam: 4,
+    plan: d => d < 0 ? 0.030 * (d / 0.5) ** 2 : (1.143 - BELL - SEAM.half) * step((d - 0.300) / 0.445), lean: (y, z) => lean(y) + 0.26 * ramp(y - 0.77, 0.05) * (1 - step((z - 1.48) / (SEAM.z - 1.48))),
+    ribs: [
+      [0.785, 0.075, 0.03, 0.036, 0.005, 0, 0, 0.03], [0.783, 0.190, 0.03, 0.036, 0.005, 0, 0, 0.03], [0.777, 0.300, 0.028, 0.036, 0.005, 0, 0, 0.03],
+      [0.765, 0.410, 0.025, 0.036, 0.005, 0, 0, 0.03], [0.744, 0.525, 0.022, 0.036, 0.005, 0, 0, 0.03], [0.700, 0.660, 0.018, 0.036, 0.005, 0, 0, 0.03],
+      [0.670, 0.738, 0.016, 0.036, 0.006, 0, 0, 0.03], [0.702, 0.776, 0.016, 0.036, 0.008, -0.06, -0.08, 0.04], [0.848, 0.843, 0.018, 0.036, 0.008, -0.12, -0.16, 0.05],
+      [1.080, 0.878, 0.018, 0.036, 0.008, -0.15, -0.2, 0.06], [1.360, 0.890, 0.022, 0.034, 0.008, -0.14, -0.18, 0.05], [1.660, 0.877, 0.034, 0.026, 0.006, -0.07, -0.08, 0.04],
+      [SEAM.z, SEAM.corner, 0.05, 0.014, 0.005, 0, 0, 0.03],
+    ], below: [SEAM.z, SEAM.low], // past the seam the panel ends in a straight edge along the bumper, down to here
     inward: [[0, 0.150], [5, 0.150], [12, 0.050], [18, 0.014], [90, 0.014]],
     edge: [
       [0.906, 0.099, 0.665, 0.95, -0.311, -0.001], [0.916, 0.15, 0.655, 0.994, -0.108, -0.002], [0.921, 0.199, 0.645, 0.996, -0.093, -0.002], [0.928, 0.25, 0.635, 0.997, -0.076, -0.002], [0.934, 0.302, 0.625, 0.997, -0.074, -0.002], [0.941, 0.356, 0.616, 0.997, -0.076, -0.002],
-      [0.948, 0.41, 0.605, 0.997, -0.076, -0.002], [0.944, 0.466, 0.592, 0.999, 0.043, -0.003], [0.94, 0.523, 0.578, 0.999, 0.045, -0.003], [0.936, 0.58, 0.565, 0.998, 0.064, -0.003], [0.934, 0.641, 0.551, 0.993, 0.119, -0.003], [0.913, 0.698, 0.547, 0.901, 0.431, -0.044],
-      [0.895, 0.734, 0.582, 0.818, 0.574, -0.045], [0.892, 0.747, 0.653, 0.424, 0.905, -0.045], [0.896, 0.751, 0.736, 0.392, 0.919, -0.045], [0.896, 0.758, 0.817, 0.366, 0.93, -0.045], [0.895, 0.765, 0.898, 0.337, 0.94, -0.045], [0.893, 0.772, 0.969, 0.296, 0.954, -0.045],
-      [0.89, 0.778, 1.06, 0.061, 0.998, -0.014], [0.888, 0.781, 1.203, 0.043, 0.999, -0.013], [0.886, 0.781, 1.365, 0.054, 0.999, 0.007], [0.883, 0.778, 1.517, 0.05, 0.999, 0.007], [0.877, 0.777, 1.67, 0.054, 0.999, 0.007], [0.867, 0.775, 1.825, 0.073, 0.997, 0.007],
+      [0.948, 0.41, 0.605, 0.997, -0.076, -0.002], [0.944, 0.466, 0.592, 0.999, 0.043, -0.003], [0.94, 0.523, 0.578, 0.999, 0.045, -0.003], [0.936, 0.58, 0.565, 0.998, 0.064, -0.003], [0.932, 0.655, 0.549, 0.985, 0.17, -0.01], [0.920, 0.696, 0.550, 0.92, 0.38, -0.03],
+      [0.899, 0.730, 0.564, 0.77, 0.63, -0.04], [0.876, 0.754, 0.594, 0.50, 0.86, -0.04], [0.850, 0.772, 0.664, 0.27, 0.962, -0.04], [0.823, 0.785, 0.770, 0.14, 0.99, -0.025], [0.808, 0.791, 0.885, 0.10, 0.995, -0.015], [0.805, 0.793, 1.000, 0.10, 0.995, -0.012],
+      [0.807, 0.795, 1.11, 0.10, 0.995, -0.010], [0.817, 0.796, 1.23, 0.10, 0.995, -0.005], [0.838, 0.793, 1.36, 0.10, 0.995, 0], [0.861, 0.788, 1.505, 0.09, 0.996, 0.004], [0.873, 0.782, 1.66, 0.07, 0.998, 0.007], [0.867, 0.777, 1.825, 0.073, 0.997, 0.007],
       [0.85, 0.775, 1.975, 0.074, 0.997, 0.007],
     ],
     foot: table([[0, 0.04], [2, 0.04], [2.6, 0.03], [4, 0.03]]), slant: () => 0, rivets: [1.05, 3.55],
-    flange: table([[3.2, 0.036], [4, 0.014]]), rise: () => 0.005,
-    holes: [{ kind: 'mouth', on: 'top', u0: 1.02, u1: 1.72, w0: 0.10, w1: 0.86 }, ...slots(6, 3.06, 3.52, 0.14, 0.86), { kind: 'vent', on: 'flank', u0: 4.20, u1: 4.86, w0: 0.21, w1: 0.56, depth: [0.046, 0.026], vanes: 6, chord: [-0.034, 0.014, -0.012] }],
+    holes: [{ kind: 'mouth', on: 'top', u0: 1.09, u1: 1.76, w0: 0.10, w1: 0.86 }, ...slots(6, 2.36, 2.98, 0.10, 0.84), { kind: 'vent', on: 'flank', u0: 4.20, u1: 4.86, w0: 0.21, w1: 0.56, depth: [0.046, 0.026], vanes: 6, chord: [-0.034, 0.014, -0.012] }],
   },
+};
+// Black liner: a thin band just outside the stock skin round the wheel arch, which would otherwise show in body colour between tyre and arch lip.
+// Rows run from the front leg over the top to the rear leg; each has five points (from just inside the stock edge outwards), measured from the wheel
+// centre: z, y, and the skin's own x, read off standin.js. The liner lies `off` outside that skin.
+const LINER = { off: 0.005,
+  front: [
+    [-0.312, -0.21, 0.886, -0.394, -0.21, 0.876, -0.452, -0.21, 0.867, -0.5, -0.21, 0.859, -0.504, -0.21, 0.8583],
+    [-0.319, -0.15, 0.892, -0.398, -0.15, 0.883, -0.454, -0.15, 0.874, -0.5, -0.15, 0.868, -0.504, -0.15, 0.867],
+    [-0.327, -0.1, 0.902, -0.403, -0.1, 0.892, -0.456, -0.1, 0.885, -0.5, -0.1, 0.878, -0.504, -0.1, 0.8773],
+    [-0.333, -0.05, 0.904, -0.406, -0.05, 0.895, -0.458, -0.05, 0.887, -0.5, -0.05, 0.88, -0.504, -0.05, 0.8793],
+    [-0.339, 0, 0.902, -0.422, 0, 0.891, -0.482, 0, 0.881, -0.53, 0, 0.873, -0.534, 0, 0.8723],
+    [-0.334, 0.09, 0.897, -0.406, 0.109, 0.886, -0.456, 0.122, 0.877, -0.497, 0.133, 0.869, -0.5009, 0.134, 0.8682],
+    [-0.302, 0.174, 0.892, -0.36, 0.208, 0.879, -0.4, 0.231, 0.868, -0.433, 0.25, 0.857, -0.4365, 0.252, 0.8552],
+    [-0.244, 0.244, 0.888, -0.284, 0.284, 0.873, -0.311, 0.311, 0.855, -0.334, 0.334, 0.819, -0.3347, 0.3347, 0.8167],
+    [-0.166, 0.288, 0.886, -0.188, 0.326, 0.868, -0.203, 0.352, 0.842, -0.215, 0.373, 0.805, -0.2155, 0.3739, 0.8027],
+    [-0.082, 0.304, 0.888, -0.094, 0.351, 0.863, -0.103, 0.384, 0.821, -0.11, 0.41, 0.765, -0.1103, 0.411, 0.7631],
+    [0, 0.312, 0.892, 0, 0.362, 0.863, 0, 0.397, 0.817, 0, 0.425, 0.758, 0, 0.426, 0.7551],
+    [0.082, 0.306, 0.898, 0.095, 0.353, 0.876, 0.103, 0.385, 0.845, 0.11, 0.411, 0.803, 0.111, 0.4149, 0.7943],
+    [0.163, 0.282, 0.911, 0.194, 0.337, 0.891, 0.217, 0.375, 0.862, 0.234, 0.406, 0.814, 0.2359, 0.4095, 0.8065],
+    [0.239, 0.239, 0.923, 0.284, 0.284, 0.915, 0.315, 0.315, 0.904, 0.341, 0.341, 0.891, 0.3523, 0.3523, 0.8832],
+    [0.299, 0.172, 0.935, 0.343, 0.198, 0.934, 0.373, 0.216, 0.932, 0.398, 0.23, 0.93, 0.4085, 0.2359, 0.9288],
+    [0.325, 0.087, 0.94, 0.368, 0.099, 0.941, 0.398, 0.107, 0.941, 0.423, 0.113, 0.945, 0.4308, 0.1149, 0.945],
+    [0.34, 0, 0.944, 0.384, 0, 0.944, 0.415, 0, 0.944, 0.439, 0, 0.944, 0.443, 0, 0.9442],
+    [0.347, -0.05, 0.939, 0.391, -0.05, 0.936, 0.421, -0.05, 0.935, 0.445, -0.05, 0.934, 0.449, -0.05, 0.9343],
+    [0.354, -0.1, 0.918, 0.395, -0.1, 0.9135, 0.423, -0.1, 0.913, 0.445, -0.1, 0.913, 0.449, -0.1, 0.9132],
+    [0.358, -0.128, 0.9165, 0.397, -0.128, 0.9155, 0.424, -0.128, 0.9155, 0.445, -0.128, 0.9155, 0.449, -0.128, 0.9172],
+    [0.361, -0.15, 0.908, 0.399, -0.15, 0.908, 0.424, -0.15, 0.908, 0.445, -0.15, 0.908, 0.449, -0.15, 0.9081],
+    [0.368, -0.21, 0.894, 0.403, -0.21, 0.894, 0.426, -0.21, 0.895, 0.445, -0.21, 0.895, 0.449, -0.21, 0.895],
+  ],
+  rear: [
+    [-0.413, -0.255, 0.918, -0.448, -0.255, 0.905, -0.471, -0.255, 0.904, -0.49, -0.255, 0.904, -0.502, -0.255, 0.904],
+    [-0.413, -0.185, 0.918, -0.448, -0.185, 0.918, -0.471, -0.185, 0.917, -0.49, -0.185, 0.917, -0.502, -0.185, 0.92],
+    [-0.403, -0.135, 0.924, -0.442, -0.135, 0.923, -0.469, -0.135, 0.923, -0.49, -0.135, 0.922, -0.502, -0.135, 0.926],
+    [-0.393, -0.085, 0.945, -0.441, -0.085, 0.944, -0.473, -0.085, 0.944, -0.5, -0.085, 0.943, -0.512, -0.085, 0.946],
+    [-0.385, -0.035, 0.955, -0.472, -0.035, 0.954, -0.534, -0.035, 0.953, -0.585, -0.035, 0.953, -0.597, -0.035, 0.953],
+    [-0.379, 0, 0.956, -0.468, 0, 0.955, -0.533, 0, 0.955, -0.585, 0, 0.954, -0.597, 0, 0.954],
+    [-0.354, 0.095, 0.952, -0.446, 0.119, 0.952, -0.512, 0.137, 0.952, -0.565, 0.151, 0.952, -0.577, 0.154, 0.952],
+    [-0.314, 0.181, 0.955, -0.398, 0.23, 0.952, -0.458, 0.264, 0.947, -0.507, 0.292, 0.943, -0.517, 0.298, 0.942],
+    [-0.253, 0.253, 0.952, -0.312, 0.312, 0.944, -0.355, 0.355, 0.931, -0.389, 0.389, 0.913, -0.397, 0.397, 0.909],
+    [-0.172, 0.298, 0.948, -0.204, 0.354, 0.935, -0.228, 0.395, 0.916, -0.247, 0.428, 0.887, -0.253, 0.438, 0.876],
+    [-0.089, 0.333, 0.942, -0.1, 0.372, 0.93, -0.108, 0.401, 0.916, -0.114, 0.425, 0.897, -0.117, 0.437, 0.888],
+    [0, 0.344, 0.94, 0, 0.384, 0.926, 0, 0.414, 0.909, 0, 0.438, 0.885, 0, 0.45, 0.869],
+    [0.089, 0.333, 0.944, 0.1, 0.372, 0.931, 0.108, 0.402, 0.918, 0.114, 0.427, 0.9, 0.117, 0.439, 0.891],
+    [0.172, 0.298, 0.951, 0.206, 0.356, 0.938, 0.231, 0.4, 0.919, 0.251, 0.436, 0.89, 0.257, 0.446, 0.879],
+    [0.244, 0.244, 0.956, 0.324, 0.324, 0.945, 0.382, 0.382, 0.924, 0.429, 0.429, 0.889, 0.437, 0.437, 0.883],
+    [0.307, 0.177, 0.956, 0.432, 0.249, 0.948, 0.523, 0.302, 0.935, 0.598, 0.345, 0.919, 0.608, 0.351, 0.919],
+    [0.346, 0.093, 0.954, 0.483, 0.129, 0.951, 0.584, 0.157, 0.94, 0.666, 0.179, 0.924, 0.678, 0.182, 0.924],
+    [0.363, 0, 0.956, 0.472, 0, 0.956, 0.551, 0, 0.954, 0.615, 0, 0.948, 0.627, 0, 0.946],
+    [0.366, -0.035, 0.957, 0.466, -0.035, 0.957, 0.538, -0.035, 0.955, 0.597, -0.035, 0.95, 0.609, -0.035, 0.948],
+    [0.371, -0.085, 0.947, 0.508, -0.085, 0.941, 0.608, -0.085, 0.927, 0.69, -0.085, 0.902, 0.702, -0.085, 0.902],
+    [0.376, -0.135, 0.924, 0.511, -0.135, 0.916, 0.61, -0.135, 0.902, 0.69, -0.135, 0.879, 0.702, -0.135, 0.875],
+    [0.38, -0.185, 0.908, 0.513, -0.185, 0.906, 0.611, -0.185, 0.898, 0.69, -0.185, 0.878, 0.702, -0.185, 0.878],
+  ],
 };
 const T = 0.008, THIN = 0.0035, TRIM = 0.036, RIVET_IN = 0.016; // skin thickness, flange edge, carbon strip width, rivet distance from an edge
 
@@ -88,32 +160,26 @@ class Mesh {
   }
 }
 
-// ---------- fender surface: u runs corner to corner along the shoulder line, w runs across each of the pieces below ----------
+// ---------- fender surface: u runs along the crest line, w runs across each of the pieces below ----------
 function fender(shape, wheel) {
-  const { outline: O, lip: R, round: CH, edge: A } = shape, zc = wheel.z, yc = wheel.y, last = O.length - 1, seam = shape.seam ?? last;
-  const seg = i => Math.hypot(O[i + 1][0] - O[i][0], O[i + 1][1] - O[i][1]);
-  const blend = O.map((k, i) => i && i < last && k[2] ? [k[2] / seg(i - 1), k[2] / seg(i)] : [0, 0]);
-  const shoulder = u => { // every corner is rounded by a quadratic
-    const i = Math.round(u), [b0, b1] = blend[i], P = k => O[k].slice(0, 2);
-    if (u > i - b0 && u < i + b1) return bez(mix(P(i), P(i - 1), b0), P(i), mix(P(i), P(i + 1), b1), u < i ? 0.5 * (u - i + b0) / b0 : 0.5 + 0.5 * (u - i) / b1);
-    const k = Math.min(last - 1, Math.floor(u)); return mix(P(k), P(k + 1), u - k);
-  };
+  const { ribs, lip: R, edge: A } = shape, zc = wheel.z, yc = wheel.y, seam = shape.seam ?? (ribs.length - 1) / 3, last = shape.below ? seam + 1 : seam;
+  const curve = spline(ribs), rib = u => curve(u * 3), crest = u => rib(u).slice(0, 2);
   const line = u => { // smooth curve through the edge points
     const x = Math.min(A.length - 1, u * 6), i = Math.min(A.length - 2, Math.floor(x)), t = x - i, [a, b, c, d] = [A[Math.max(0, i - 1)], A[i], A[i + 1], A[Math.min(A.length - 1, i + 2)]];
     const v = b.map((q, k) => q + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * q + 4 * c[k] - d[k] + t * (3 * (q - c[k]) + d[k] - a[k])))); return { a: v.slice(0, 3), n: unit(v.slice(3)) };
   };
-  const X = (z, y) => { const d = y > yc ? Math.hypot(z - zc, y - yc) : Math.abs(z - zc); return shape.width - shape.plan(z - zc) - shape.lean(y) - BELL * step((d - R - 0.034) / 0.08); };
+  const X = (z, y) => { const d = y > yc ? Math.hypot(z - zc, y - yc) : Math.abs(z - zc); return shape.width - shape.plan(z - zc) - shape.lean(y, z) - BELL * step((d - R - 0.034) / 0.12); };
   const on = ([z, y]) => [X(z, y), y, z], flankN = (z, y) => { const e = 1e-4; return unit([1, -(X(z, y + e) - X(z, y - e)) / (2 * e), -(X(z + e, y) - X(z - e, y)) / (2 * e)]); };
   const lipAt = q => { // arch opening: circle about the wheel centre above the hub, straight legs below
     const dz = q[0] - zc, dy = q[1] - yc, l = Math.hypot(dz, dy), r = dy <= 0 ? [Math.sign(dz), 0] : [dz / l, dy / l]; return { p: [zc + r[0] * R, dy <= 0 ? q[1] : yc + r[1] * R], r };
   };
   const memo = new Map(), section = u => {
     const key = u.toFixed(7); if (memo.has(key)) return memo.get(key);
-    let s; if (u > seam + 1e-9) { const top = [O[seam][0], O[seam][1] - CH], q = mix(top, O[last], u - seam); s = { q, L: lipAt(q) }; }
+    let s; if (u > seam + 1e-9) { const [z, y, round] = rib(seam), q = mix([z, y - round], shape.below, u - seam); s = { q, L: lipAt(q) }; }
     else {
-      const e = 1e-4, o = shoulder(u), t = unit(sub(shoulder(Math.min(seam, u + e)), shoulder(Math.max(0, u - e)))), q = add(o, [t[1], -t[0]], CH), { a, n } = line(u), S = on(o), E = add(a, n, THIN), w = sub(S, E), d = shape.foot(u);
-      const across = unit(add(w, n, -dot(w, n))), G = add(add(E, across, shape.flange(u)), n, shape.rise(u)), foot = add(add(a, n, -d), across, -d * shape.slant(u));
-      s = { q, L: lipAt(q), n, across, foot, slant: shape.slant(u), ...skin({ F: on(q), S, G, E }, CH) };
+      const e = 1e-4, [z, y, round, flange, rise, leave, land, soft] = rib(u), t = unit(sub(crest(Math.min(seam, u + e)), crest(Math.max(0, u - e)))), q = add([z, y], [t[1], -t[0]], round), { a, n } = line(u), S = on([z, y]), E = add(a, n, THIN), w = sub(S, E), d = shape.foot(u);
+      const across = unit(add(w, n, -dot(w, n))), G = add(add(E, across, flange), n, rise), foot = add(add(a, n, -d), across, -d * shape.slant(u));
+      s = { q, L: lipAt(q), n, across, foot, slant: shape.slant(u), G, ...skin({ F: on(q), S, G, E }, round, soft, { up: n, leave, land }) };
     }
     memo.set(key, s); return s;
   };
@@ -123,25 +189,30 @@ function fender(shape, wheel) {
     const p = point(u, piece, w); if (piece === 'flank') return { p, n: flankN(p[2], p[1]) };
     const e = 2e-3, du = sub(point(Math.min(seam, u + e), piece, w), point(Math.max(0, u - e), piece, w)), dw = sub(point(u, piece, Math.min(1, w + 0.02)), point(u, piece, Math.max(0, w - 0.02))); return { p, n: unit(cross(dw, du)) };
   };
-  return { last, seam, blend, seg, X, on, flankN, section, at, zc, yc, R };
+  return { last, seam, crest, X, on, flankN, section, at, zc, yc, R };
 }
-// The cross-section above the flank, shared with the ducktail: F flank end, S sharp shoulder, G foot of the top, E flange edge.
-function skin({ F, S, G, E }, round, soft = 0.03) {
-  const L = len(sub(G, S)), a = towards(S, G, Math.min(round, 0.55 * L)), b = towards(G, S, Math.min(soft, 0.35 * L)), c = towards(G, E, Math.min(0.02, 0.6 * len(sub(E, G))));
-  return { S, E, shoulder: w => bez(F, S, a, w), top: w => mix(a, b, w), fillet: w => bez(b, G, c, w), flange: w => mix(c, E, w) };
+// The cross-section above the flank, shared with the ducktail: F flank end, S sharp crest, G foot of the top, E flange edge.
+// The top is a straight line from S to G, unless `leave` and `land` (slopes against that line, `up` is outwards) bow it.
+function skin({ F, S, G, E }, round, soft = 0.03, { up = [0, 1, 0], leave = 0, land = 0 } = {}) {
+  const L = len(sub(G, S)), d = unit(sub(G, S)), v = unit(add(up, d, -dot(up, d))), out = unit(add(d, v, leave)), back = unit(add(mul(d, -1), v, land));
+  const a = add(S, out, Math.min(round, 0.55 * L)), b = add(G, back, Math.min(soft, 0.35 * L)), c = towards(G, E, Math.min(0.02, 0.6 * len(sub(E, G)))), k = len(sub(b, a)) / 3, p = add(a, out, k), q = add(b, back, k);
+  return { S, E, shoulder: w => bez(F, S, a, w), top: w => mix(bez(a, p, q, w), bez(p, q, b, w), w), fillet: w => bez(b, G, c, w), flange: w => mix(c, E, w) };
 }
 const COLUMNS = near => near ? [['shoulder', [1, 2, 3, 4, 5, 6].map(k => k / 6)], ['top', [1 / 3, 2 / 3, 1]], ['fillet', [0.5, 1]], ['flange', [1]]] : [['shoulder', [0.5, 1]], ['top', [1]], ['fillet', [1]], ['flange', [1]]];
-function stations(F, dist, round, extra = []) {
-  const us = [0, F.last, F.seam, ...extra];
-  for (let i = 0; i < F.last; i++) { const a = i + F.blend[i][1], b = i + 1 - F.blend[i + 1][0], n = Math.max(1, Math.round(F.seg(i) * (b - a) / dist)); for (let k = 0; k <= n; k++) us.push(a + (b - a) * k / n); }
-  for (let i = 1; i < F.last; i++) for (let k = 1; k < round; k++) us.push(i - F.blend[i][0] + (F.blend[i][0] + F.blend[i][1]) * k / round);
+const FENDER_COLUMNS = near => near ? [['shoulder', [1, 2, 3, 4, 5, 6].map(k => k / 6)], ['top', [1, 2, 3, 4, 5, 6].map(k => k / 6)], ['fillet', [1 / 3, 2 / 3, 1]], ['flange', [1]]] : [['shoulder', [0.5, 1]], ['top', [0.5, 1]], ['fillet', [1]], ['flange', [1]]];
+// Where to cut the fender along u: closer together where the crest line bends. One step is at most `dist` metres or `bend` degrees.
+function stations(F, dist, bend, extra = []) {
+  const N = 1500, us = [0, F.last, F.seam, ...extra], cost = [0]; let old = null;
+  for (let i = 1; i <= N; i++) { const [u0, u1] = [i - 1, i].map(k => F.seam * k / N), d = sub(F.crest(u1), F.crest(u0)), a = Math.atan2(d[1], d[0]), turn = old === null ? 0 : Math.abs(Math.atan2(Math.sin(a - old), Math.cos(a - old))); old = a; cost.push(cost[i - 1] + len(d) / dist + turn * 180 / Math.PI / bend); }
+  const n = Math.ceil(cost[N]); for (let k = 1, i = 0; k < n; k++) { while (cost[i] < cost[N] * k / n) i++; us.push(F.seam * i / N); }
+  if (F.last > F.seam) { const drop = len(sub(F.section(F.last).q, F.section(F.seam).q)), m = Math.ceil(drop / dist); for (let k = 1; k < m; k++) us.push(F.seam + k / m); }
   return uniq(us).filter((u, i, l) => !i || extra.includes(u) || u === F.seam || u === F.last || (u - l[i - 1] > 0.012 && !extra.some(e => Math.abs(e - u) < 0.012)));
 }
 
 // ---------- the painted shell, its dark underside and all visible edges ----------
 function shell(paint, under, F, us, holes, near, flankColumns) {
   const inHoles = piece => holes.filter(h => h.on === piece).flatMap(h => [h.w0, h.w1]), nf = near ? flankColumns : Math.ceil(flankColumns * 0.6);
-  const cols = [['flank', [...Array(nf + 1).keys()].map(k => (k / nf) ** 1.3)], ...COLUMNS(near)].flatMap(([piece, ws]) => {
+  const cols = [['flank', [...Array(nf + 1).keys()].map(k => (k / nf) ** 1.3)], ...FENDER_COLUMNS(near)].flatMap(([piece, ws]) => {
     const must = inHoles(piece), all = uniq([...ws.filter(w => !must.some(m => Math.abs(m - w) < 0.05)), ...must]);
     return all.map((w, k) => ({ piece, w, inner: !near || must.includes(w) || w === 0 || w === 1 || (piece === 'flank' && k % 3 === 0) || w === 0.5 })); // the near underside uses fewer columns; the far skin is too coarse for that, it would show through
   });
@@ -204,9 +275,12 @@ function rivetRow(m, gap, from, to, at) { // evenly spaced along the curve at(x)
 }
 const lift = (F, h) => (u, w, up = 0) => { const q = F.at(u, h.on, w); return add(q.p, q.n, up); };
 function louvre(m, F, h, near) { // one wide blade per slot: its front edge dips into the slot, its rear edge stands 7 mm proud and leaves a dark gap behind it
-  const P = lift(F, h), w0 = h.w0 - 0.01, w1 = h.w1 + 0.01, prof = near ? [[-0.04, -0.003], [0.2, 0.0025], [0.45, 0.0055], [0.70, 0.007]] : [[0, 0.001], [1.02, 0.007]], spans = near ? 3 : 1, at = (f, w, up) => P(h.u0 + (h.u1 - h.u0) * f, w, up);
+  const P = lift(F, h), w0 = h.w0 - 0.01, w1 = h.w1 + 0.01, prof = near ? [[-0.04, -0.006], [0.2, -0.003], [0.45, 0], [0.70, 0.002]] : [[0, 0.001], [1.02, 0.007]], spans = near ? 3 : 1, at = (f, w, up) => P(h.u0 + (h.u1 - h.u0) * f, w, up);
   m.loft(Array.from({ length: spans + 1 }, (_, i) => { const w = w0 + (w1 - w0) * i / spans; return [...prof.map(([f, up]) => at(f, w, up)), ...prof.toReversed().map(([f, up]) => at(f, w, up - 0.003))]; }));
-  if (near) for (const [a, b] of [[w0, w0 + 0.014], [w1 - 0.014, w1]]) m.loft([a, b].map(w => [at(0.14, w, -0.004), at(0.68, w, 0.006), at(0.98, w, -0.004)])); // side cheeks
+  if (near) for (const [a, b] of [[w0, w0 + 0.014], [w1 - 0.014, w1]]) m.loft([a, b].map(w => [at(0.14, w, -0.004), at(0.68, w, 0.001), at(0.98, w, -0.004)])); // side cheeks
+}
+function slotFloor(m, F, h) { // the dark underside of the skin looks down only, so each slot gets a floor that looks up
+  const P = lift(F, h), n = 6; for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map(k => h.w0 + (h.w1 - h.w0) * k / n); m.flat([P(h.u0, a, -T), P(h.u1, a, -T), P(h.u1, b, -T), P(h.u0, b, -T)], F.at((h.u0 + h.u1) / 2, h.on, (a + b) / 2).n); }
 }
 const corners = (F, h) => [h.u0, ...Array.from({ length: F.last }, (_, i) => i).filter(i => i > h.u0 && i < h.u1), h.u1];
 function grille(m, F, h, { vanes, chord, near }) { // slim carbon frame with vanes that run from the surface inwards along `chord`
@@ -221,25 +295,35 @@ function grille(m, F, h, { vanes, chord, near }) { // slim carbon frame with van
 const deep = (h, w) => { const [a, b] = h.depth; return a + (b - a) * (w - h.w0) / (h.w1 - h.w0); }; // a vent is shallower at its rear edge, where the fender closes in on the body
 function tray(m, F, h) { // dark box behind a vent, so that it reads as an opening and hides the stock body
   const us = uniq([...corners(F, h), ...[1, 2, 3].map(k => h.u0 + (h.u1 - h.u0) * k / 4)]), L = lift(F, h), P = (u, w, d) => L(u, w, -d), mid = P((h.u0 + h.u1) / 2, (h.w0 + h.w1) / 2, (T + deep(h, (h.w0 + h.w1) / 2)) / 2);
-  const wall = (a, b) => { const f = [P(...a, T), P(...b, T), P(...b, deep(h, b[1])), P(...a, deep(h, a[1]))]; m.flat(f, sub(mid, mean(f))); };
+  const wall = (a, b) => { const f = [P(...a, T), P(...b, T), P(...b, deep(h, b[1])), P(...a, deep(h, a[1]))]; const o = sub(mean(f), mid); m.flat(f, mul(o, -1)); m.flat(f, o); }; // both sides, the arch side is seen past the tyre
   for (let i = 0; i + 1 < us.length; i++) { const [a, b] = [us[i], us[i + 1]], floor = [[a, h.w0], [b, h.w0], [b, h.w1], [a, h.w1]].map(([u, w]) => P(u, w, deep(h, w))), up = F.at((a + b) / 2, h.on, 0.5).n; m.flat(floor, up); m.flat(floor.map(p => add(p, up, -0.003)), mul(up, -1)); for (const w of [h.w0, h.w1]) wall([a, w], [b, w]); }
   for (const u of [h.u0, h.u1]) wall([u, h.w0], [u, h.w1]);
 }
-function duct(m, F, h, near) { // dark box behind the intake mouth
-  const P = lift(F, h), ring = [[h.u0, h.w0], [h.u0, h.w1], [h.u1, h.w1], [h.u1, h.w0]].map(([u, w]) => P(u, w, -T)), mid = mean(ring), back = ring.map(p => add(mix(p, mid, 0.15), [0, 0, 0.11]));
-  ring.forEach((p, i) => { const q = (i + 1) % 4, f = [p, ring[q], back[q], back[i]]; m.flat(f, sub(mid, p)); if (near) m.flat(f.map(v => add(v, unit(sub(v, mid)), 0.003)), sub(p, mid)); });
-  m.flat(back, [0, 0, -1]); if (near) m.flat(back.map(p => add(p, [0, 0, 0.003])), [0, 0, 1]);
+function duct(m, F, h) { // dark box behind the intake mouth; both sides, the arch side is seen past the tyre
+  const P = lift(F, h), ring = [[h.u0, h.w0], [h.u0, h.w1], [h.u1, h.w1], [h.u1, h.w0]].map(([u, w]) => P(u, w, -T)), mid = mean(ring), back = ring.map(p => { const q = add(mix(p, mid, 0.15), [0, 0, 0.11]); q[2] = Math.min(q[2], 0.83); return q; }); // stays 50 mm ahead of the tyre
+  ring.forEach((p, i) => { const q = (i + 1) % 4, f = [p, ring[q], back[q], back[i]]; m.flat(f, sub(mid, p)); m.flat(f.map(v => add(v, unit(sub(v, mid)), 0.003)), sub(p, mid)); });
+  m.flat(back, [0, 0, -1]); m.flat(back.map(p => add(p, [0, 0, 0.003])), [0, 0, 1]);
+}
+
+function liner(m, rows, zc, yc) { // one skin that looks outwards, with its inner edge turned in by 30 mm so that the stock edge stays dark from below too
+  const row = (i, k) => rows[Math.min(rows.length - 1, Math.max(0, i))][k], cut = 2, G = Array.from({ length: (rows.length - 1) * cut + 1 }, (_, s) => { // a smooth curve through the rows
+    const i = Math.floor(s / cut), t = s / cut - i, r = rows[0].map((_, k) => { const [a, b, c, d] = [-1, 0, 1, 2].map(o => row(i + o, k)); return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); });
+    const p = [0, 3, 6, 9, 12].map(k => [r[k + 2] + LINER.off, yc + r[k + 1], zc + r[k]]); return [add(p[0], [-0.030 - LINER.off, 0, 0]), ...p];
+  });
+  const n = (i, j) => { const at = (a, b) => G[Math.min(G.length - 1, Math.max(0, a))][Math.min(5, Math.max(1, b))]; const v = unit(cross(sub(at(i, j + 1), at(i, j - 1)), sub(at(i + 1, j), at(i - 1, j)))); return v[0] < 0 ? mul(v, -1) : v; };
+  const V = G.map((r, i) => r.map((p, j) => j ? m.vert(p, n(i, j), [p[2], p[1]]) : null));
+  for (let i = 0; i + 1 < G.length; i++) { for (let j = 1; j < 5; j++) m.quad(V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]); const f = [G[i][0], G[i + 1][0], G[i + 1][1], G[i][1]]; m.flat(f, [0, yc - f[0][1], zc - f[0][2]]); }
 }
 
 // ---------- assembly ----------
 function buildLeft(end, stance, near) {
   const shape = SHAPES[end], holes = shape.holes.filter(h => near || h.kind !== 'louvre'), // the far version lays its louvres on a closed skin
-     F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh() };
-  shell(M.paint, M.plastic, F, stations(F, near ? 0.045 : 0.12, near ? 8 : 4, holes.flatMap(h => [h.u0, h.u1])), holes, near, shape.flankColumns);
-  archLip(M.carbon, F, shape, near);
+     F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh(), liner: new Mesh() };
+  shell(M.paint, M.plastic, F, stations(F, near ? 0.045 : 0.13, near ? 7 : 24, holes.flatMap(h => [h.u0, h.u1])), holes, near, shape.flankColumns);
+  archLip(M.carbon, F, shape, near); liner(M.liner, LINER[end], F.zc, F.yc);
   for (const h of shape.holes) {
-    if (h.kind === 'mouth') { duct(M.plastic, F, h, near); grille(M.carbon, F, h, { vanes: 2, chord: [0, 0.018, 0.07], near }); }
-    if (h.kind === 'louvre') louvre(M.carbon, F, h, near);
+    if (h.kind === 'mouth') { duct(M.plastic, F, h); grille(M.carbon, F, h, { vanes: 2, chord: [0, 0.018, 0.07], near }); }
+    if (h.kind === 'louvre') { louvre(M.carbon, F, h, near); if (near) slotFloor(M.plastic, F, h); }
     if (h.kind === 'vent') { tray(M.plastic, F, h); grille(M.carbon, F, h, { ...h, near }); }
   }
   if (near) {
@@ -252,12 +336,18 @@ const mirror = a => a.map((v, i) => i % 3 ? v : -v), reverse = a => a.map((_, i)
 function build({ stance, detail = 'near' }) {
   return [['front', 'F'], ['rear', 'R']].flatMap(([end, tag]) => Object.entries(buildLeft(end, stance, detail !== 'far')).filter(([, m]) => m.indices.length).flatMap(([material, { positions, normals, uvs, indices }]) => {
     const name = side => `FLARE_${side}${tag}${material === 'paint' ? '' : '_' + material.toUpperCase()}`;
-    return [{ name: name('L'), parent: 'body', material, positions, normals, uvs, indices }, { name: name('R'), parent: 'body', material, positions: mirror(positions), normals: mirror(normals), uvs: [...uvs], indices: reverse(indices) }];
+    const look = material === 'liner' ? 'plastic' : material; return [{ name: name('L'), parent: 'body', material: look, positions, normals, uvs, indices }, { name: name('R'), parent: 'body', material: look, positions: mirror(positions), normals: mirror(normals), uvs: [...uvs], indices: reverse(indices) }];
   }));
 }
 // For rear.js: the seam plane, the side lean, and the fender's last cross-section, so that bumper and ducktail start exactly where it ends.
-const tail = stance => { const F = fender(SHAPES.rear, stance.rear), { S, E, foot } = F.section(F.seam), n = F.section(F.seam).n, across = F.section(F.seam).across; return { ...SEAM, lean, round: SHAPES.rear.round, S, E, G: add(add(E, across, SHAPES.rear.flange(F.seam)), n, SHAPES.rear.rise(F.seam)), foot }; };
-module.exports = { build, SHAPES, SEAM, lean, fender, skin, COLUMNS, tail };
+const tail = stance => { const F = fender(SHAPES.rear, stance.rear), { S, E, G, foot } = F.section(F.seam); return { ...SEAM, lean, round: SHAPES.rear.ribs.at(-1)[2], S, E, G, foot }; };
+// For skirts.js: how far out the rear fender's front leg reaches at (z, y), so that the sill can run onto it.
+const leg = stance => { const F = fender(SHAPES.rear, stance.rear); return (z, y) => {
+  let a = 0, b = 1.6; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; F.crest(m)[1] < y ? a = m : b = m; }
+  const pts = [['flange', [1, 0]], ['fillet', [0.75, 0.5, 0.25]], ['top', [1, 0.8, 0.6, 0.4, 0.2, 0]], ['shoulder', [0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0]]].flatMap(([p, ws]) => ws.map(w => F.at(a, p, w).p));
+  const i = pts.findIndex(p => p[2] > z); return i < 0 ? F.X(z, y) : i ? mix(pts[i - 1], pts[i], (z - pts[i - 1][2]) / (pts[i][2] - pts[i - 1][2]))[0] : pts[0][0];
+}; };
+module.exports = { build, leg, SHAPES, SEAM, lean, fender, skin, COLUMNS, LINER, tail };
 // ---------- checks: node kit/f40/parts/flares.js ----------
 // Smallest gap to the wheel through steer and travel comes from ../check.js, which uses the real tyre and rim shape. The arch is cut close to
 // the rounded tyre shoulder on purpose: a square-edged cylinder of the full rim width would overlap the front carbon lip by 8 mm.

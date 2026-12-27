@@ -3,6 +3,7 @@
 //   node kit/f40/build-kit.js              everything
 //   node kit/f40/build-kit.js --no-render  meshes and parts.json only
 //   node kit/f40/build-kit.js --render     renders only
+//   node kit/f40/build-kit.js --menu       cars/Drift_F40/menu.png only: the plain red car for the menu (see docs/menu-assets.md)
 'use strict';
 const fs = require('fs'), path = require('path'), { Worker, isMainThread, workerData } = require('worker_threads');
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(ROOT, 'build', 'kit', 'f40'), PREVIEW = path.join(__dirname, 'preview');
@@ -31,7 +32,8 @@ function turned(p, deg) { // steer a wheel part about the upright axis through i
   const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), rot = a => { const o = a.slice(); for (let i = 0; i < o.length; i += 3) { o[i] = a[i] * c + a[i + 2] * s; o[i + 2] = -a[i] * s + a[i + 2] * c; } return o; };
   return { ...p, positions: rot(p.positions), normals: rot(p.normals) };
 }
-const scene = ({ detail = 'near', steer = 0, hull = true, only } = {}) => [...(hull ? require('./standin.js').build() : []), ...(only ? only.flatMap(n => require(`./parts/${n}.js`).build({ stance, detail })) : body(detail)), ...rolling(detail).map(p => ({ ...p, material: p.finish === 'polish' ? 'polish' : p.look || p.material })).map(p => ({ ...(p.parent.endsWith('F') && steer ? turned(p, steer) : p), offset: centre(p.parent.slice(6)) }))];
+const shine = p => ({ ...p, material: p.finish === 'polish' ? 'polish' : p.look || p.material }); // picture colour: lips and exhaust pipes are polished
+const scene = ({ detail = 'near', steer = 0, hull = true, only } = {}) => [...(hull ? require('./standin.js').build() : []), ...(only ? only.flatMap(n => require(`./parts/${n}.js`).build({ stance, detail })) : body(detail)).map(shine), ...rolling(detail).map(shine).map(p => ({ ...(p.parent.endsWith('F') && steer ? turned(p, steer) : p), offset: centre(p.parent.slice(6)) }))];
 // Floor for the pictures: the car's shadow along the light of tools/render.js and a darker patch under the car, both blurred, fading into the background far out.
 function floor(parts, { eye, target, fov }) {
   const S = 0.025, NX = 256, NZ = 328, X0 = -NX * S / 2, Z0 = -NZ * S / 2, mask = () => new Float32Array(NX * NZ), sun = mask(), under = mask(), colours = {}, out = new Map();
@@ -103,6 +105,10 @@ function fit() {
 module.exports = { ROOT, OUT, stance, body, rolling, blur, centre, scene, draw, meshes, write, fit, VIEWS, COLOURS };
 if (isMainThread && require.main === module) (async () => {
   const has = a => process.argv.includes(a);
+  if (has('--menu')) { // same camera as the game's menu pictures, opened up so that our wing has free space round it; no floor, no shadow
+    const file = path.join(ROOT, 'cars', 'Drift_F40', 'menu.png'), { COLOURS: base, MENU_VIEW } = require('./standin.js'); fs.mkdirSync(path.dirname(file), { recursive: true });
+    render(scene(), { ...MENU_VIEW, fov: 23, width: 2080, height: 800, ground: false, colours: { ...base, ...COLOURS }, file }); return console.log(file);
+  }
   if (!has('--render')) { fit(); write(); }
   if (!has('--no-render')) { await draw(Object.entries(VIEWS).map(([n, view]) => ({ file: path.join(PREVIEW, `final-${n}.png`), view }))); console.log('pictures in', PREVIEW); }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

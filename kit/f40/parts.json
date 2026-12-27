@@ -18,8 +18,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FRONT_LODA.meb",
-     "vertices": 28375,
-     "triangles": 29428,
+     "vertices": 33558,
+     "triangles": 36954,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
@@ -27,10 +27,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
      "bounds": {
-      "min": [ -1.13497, 0.064972, -2.555668 ],
-      "max": [ 1.13497, 0.738702, 0.816069 ],
-      "centre": [ 0, 0.401837, -0.8698 ],
-      "radius": 2.039114
+      "min": [ -1.138959, 0.063402, -2.536124 ],
+      "max": [ 1.138959, 0.83062, 0.851176 ],
+      "centre": [ 0, 0.447011, -0.842474 ],
+      "radius": 2.058455
      },
      "holds": [
       "SPLITTER",
@@ -54,14 +54,16 @@
       "FLARE_LF_CARBON",
       "FLARE_RF_CARBON",
       "FLARE_LF_METAL",
-      "FLARE_RF_METAL"
+      "FLARE_RF_METAL",
+      "FLARE_LF_LINER",
+      "FLARE_RF_LINER"
      ]
     },
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_FRONT_LODB.meb",
-     "vertices": 6281,
-     "triangles": 6504,
+     "vertices": 10322,
+     "triangles": 10714,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
@@ -69,10 +71,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
      "bounds": {
-      "min": [ -1.121846, 0.064457, -2.555012 ],
-      "max": [ 1.121846, 0.738727, 0.817841 ],
-      "centre": [ 0, 0.401592, -0.868585 ],
-      "radius": 2.032685
+      "min": [ -1.127987, 0.064028, -2.535012 ],
+      "max": [ 1.127987, 0.829501, 0.851472 ],
+      "centre": [ 0, 0.446765, -0.84177 ],
+      "radius": 2.052819
      },
      "holds": [
       "SPLITTER",
@@ -92,7 +94,9 @@
       "FLARE_LF_PLASTIC",
       "FLARE_RF_PLASTIC",
       "FLARE_LF_CARBON",
-      "FLARE_RF_CARBON"
+      "FLARE_RF_CARBON",
+      "FLARE_LF_LINER",
+      "FLARE_RF_LINER"
      ]
     }
    ]
@@ -112,8 +116,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_REAR_LODA.meb",
-     "vertices": 33409,
-     "triangles": 35430,
+     "vertices": 37799,
+     "triangles": 42684,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -122,10 +126,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_LIGHTS.mtx"
      ],
      "bounds": {
-      "min": [ -1.151499, 0.056, -0.122016 ],
-      "max": [ 1.151499, 1.493417, 2.336483 ],
-      "centre": [ 0, 0.774709, 1.107233 ],
-      "radius": 1.735983
+      "min": [ -1.150644, 0.056, -0.122016 ],
+      "max": [ 1.150644, 1.523807, 2.33464 ],
+      "centre": [ 0, 0.789904, 1.106312 ],
+      "radius": 1.787591
      },
      "holds": [
       "FLARE_LR",
@@ -136,13 +140,15 @@
       "FLARE_RR_CARBON",
       "FLARE_LR_METAL",
       "FLARE_RR_METAL",
+      "FLARE_LR_LINER",
+      "FLARE_RR_LINER",
       "REAR_DUCKTAIL",
       "REAR_FASTENERS",
       "REAR_BUMPER",
       "REAR_GRILLE",
+      "REAR_DIFFUSER",
       "REAR_EXHAUST",
       "REAR_EXHAUST_GLOW",
-      "REAR_DIFFUSER",
       "ROOF_SCOOP",
       "ROOF_CARBON",
       "ROOF_DUCT",
@@ -155,8 +161,8 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_REAR_LODB.meb",
-     "vertices": 9064,
-     "triangles": 8340,
+     "vertices": 11016,
+     "triangles": 10502,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -165,10 +171,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_LIGHTS.mtx"
      ],
      "bounds": {
-      "min": [ -1.148102, 0.056, -0.125144 ],
-      "max": [ 1.148102, 1.493033, 2.338 ],
-      "centre": [ 0, 0.774517, 1.106428 ],
-      "radius": 1.7346
+      "min": [ -1.147545, 0.056, -0.125144 ],
+      "max": [ 1.147545, 1.523753, 2.336152 ],
+      "centre": [ 0, 0.789876, 1.105504 ],
+      "radius": 1.786019
      },
      "holds": [
       "FLARE_LR",
@@ -177,12 +183,14 @@
       "FLARE_RR_PLASTIC",
       "FLARE_LR_CARBON",
       "FLARE_RR_CARBON",
+      "FLARE_LR_LINER",
+      "FLARE_RR_LINER",
       "REAR_DUCKTAIL",
       "REAR_BUMPER",
       "REAR_GRILLE",
+      "REAR_DIFFUSER",
       "REAR_EXHAUST",
       "REAR_EXHAUST_GLOW",
-      "REAR_DIFFUSER",
       "ROOF_SCOOP",
       "ROOF_CARBON",
       "ROOF_DUCT",

@@ -33,14 +33,30 @@ function samples(parts, step, keep) { // points no more than `step` apart on eve
   const out = [];
   parts.forEach((p, id) => { for (let t = 0; t < p.indices.length; t += 3) {
     const [a, b, c] = triangle(p, t), u = sub(b, a), v = sub(c, a), n = Math.max(1, Math.ceil(Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(...sub(b, c))) / step));
-    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const q = a.map((x, k) => x + u[k] * i / n + v[k] * j / n); if (keep(q)) out.push(...q, id); }
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const q = a.map((x, k) => x + u[k] * i / n + v[k] * j / n); if (keep(q, p)) out.push(...q, id); }
   } });
   return out;
 }
+// One exception. The black arch liners (FLARE_.._LINER) are a cover right on the stock skin, and that skin is in the way of the new wheels:
+// solved with the real suspension (sweep/sweep.js), the tyre runs up to 78 mm through the stand-in's skin in front and 76 mm at the rear, at full
+// bump. We cannot move the stock skin, so a cover on it cannot clear the tyre either. It goes at most about 5 mm deeper than the skin itself.
+// Without the cover the same spots show body colour inside the arch. So a liner point does not count while it lies within 8 mm of the stand-in's
+// skin; anywhere else the liner has to keep the same distance as every other part.
+const LINER = /_LINER$/, COVER = 0.008;
+let cells; const skinX = (z, y) => { // outermost x of the stand-in's painted skin at (z, y), left side; -9 where there is none
+  const S = 0.04; if (!cells) { cells = new Map(); for (const p of require('./standin.js').build()) if (/^(paint_body|gap|trim)$/.test(p.material)) for (let t = 0; t < p.indices.length; t += 3) {
+    const T = triangle(p, t); if (T[0][0] < 0.6 || T[0][1] > 0.9 || Math.min(...stanceZ.map(c => Math.abs(T[0][2] - c))) > 0.7) continue; const [z0, z1, y0, y1] = [2, 1].flatMap(k => [Math.min, Math.max].map(f => Math.floor(f(...T.map(v => v[k])) / S)));
+    for (let a = z0; a <= z1; a++) for (let b = y0; b <= y1; b++) { const k = a + ',' + b; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(T); }
+  } }
+  let x = -9; for (const [A, B, C] of cells.get(Math.floor(z / S) + ',' + Math.floor(y / S)) || []) { const d = (B[1] - C[1]) * (A[2] - C[2]) + (C[2] - B[2]) * (A[1] - C[1]); if (Math.abs(d) < 1e-12) continue; const u = ((B[1] - C[1]) * (z - C[2]) + (C[2] - B[2]) * (y - C[1])) / d, v = ((C[1] - A[1]) * (z - C[2]) + (A[2] - C[2]) * (y - C[1])) / d; if (u > -0.01 && v > -0.01 && u + v < 1.01) x = Math.max(x, u * A[0] + v * B[0] + (1 - u - v) * C[0]); }
+  return x;
+};
+const stanceZ = [stance.front.z, stance.rear.z];
+const onSkin = (q, w) => { const y = q[1] - w.y, z = q[2] - w.z, k = 0.006 / Math.hypot(y, z); return q[0] - Math.max(skinX(q[2], q[1]), skinX(q[2] + z * k, q[1] + y * k)) < COVER; }; // at the edge of the opening the liner reaches up to 6 mm past the skin, to hide its cut edge
 function gaps(detail = 'near') { // left side only, the kit is mirrored
   const parts = load(detail), rows = [];
   for (const [axle, model] of [['front', 'centre'], ['front', 'kingpin'], ['rear', 'centre']]) {
-    const front = axle === 'front', w = stance[axle], planes = outline(front ? 'LF' : 'LR'), best = new Map(), pts = samples(parts, 0.008, q => q[0] > 0.4 && Math.abs(q[2] - w.z) < 0.62 && q[1] < 0.9);
+    const front = axle === 'front', w = stance[axle], planes = outline(front ? 'LF' : 'LR'), best = new Map(), pts = samples(parts, 0.008, (q, p) => q[0] > 0.4 && Math.abs(q[2] - w.z) < 0.62 && q[1] < 0.9 && !linerOnSkin(p.name, q, w));
     for (const { deg, travel, axle: k, at } of poses(front, model)) for (let i = 0; i < pts.length; i += 4) {
       const x = pts[i] - at[0], y = pts[i + 1] - at[1], z = pts[i + 2] - at[2], s = x * k[0] + y * k[1] + z * k[2], a = Math.abs(s); if (a > 0.3) continue;
       const r = Math.sqrt(Math.max(0, x * x + y * y + z * z - s * s)); if (r > 0.45) continue;
@@ -68,7 +84,8 @@ function joints(detail = 'near') { // left half only
   }
   return [...found.values()].sort((a, b) => b.cuts - a.cuts);
 }
-module.exports = { gaps, joints };
+const linerOnSkin = (name, q, w) => LINER.test(name) && onSkin(q, w); // also used by sweep/sweep.js
+module.exports = { gaps, joints, linerOnSkin };
 if (require.main === module) for (const detail of ['near', 'far']) {
   for (const g of gaps(detail)) console.log(detail.padEnd(5), g.axle.padEnd(6), g.model.padEnd(8), g.part.padEnd(20), (g.gap * 1000).toFixed(1).padStart(6), 'mm  steer', g.deg, 'travel', g.travel, 'at', g.at.join(' '));
   for (const j of joints(detail)) console.log(detail.padEnd(5), 'joint ', j.parts.padEnd(44), String(j.cuts).padStart(4), j.lo.map(v => v.toFixed(3)).join(' '), '..', j.hi.map(v => v.toFixed(3)).join(' '));

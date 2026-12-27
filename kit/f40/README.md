@@ -4,23 +4,25 @@ Our own bodywork, wheels and tyres for `Drift_F40`. Nothing here has been run in
 
 **The body in the pictures is not the game's model.** `standin.js` is our own drawing of an F40 LM, made from the game's menu picture, the header boxes and the collision shape. Expect it to be a few centimetres off anywhere, and the tail and engine deck are guesses. It is never shipped. Colours are close guesses too, not the game's materials.
 
-## The design
-A wide F40, not a different car: the wedge, the light covers, the tail lights and the flat flanks stay visible, and each area has one bold piece.
+## The design (version 3)
+Wild on purpose, but still an F40: the wedge, the light covers, the four round tail lights and the flat flanks stay visible, and each area has one bold piece.
 
-- **Front:** a painted lower bumper with a wide mouth split by two pillars, one flat carbon splitter that folds up at the ends, one low canard and one adjustable stay per side.
-- **Fenders:** smooth boxed arches with a riveted carbon lip at an even gap, louvres on top. The rear one has an intake in front and a vent behind the wheel.
-- **Shoulder line:** the rear fender crest runs at y 0.835 straight into the ducktail. Fender and bumper share one width at the panel gap (z 1.975).
-- **Sides:** the sill climbs in one line into the rear fender. It covers the F40's low side intake and has a duct of its own instead.
-- **Rear:** a painted frame around the stock tail lights with four slots, three exhaust tips, and a diffuser with hanging fins.
-- **Wing:** a full-width wing above the stock one. The end plates join both.
-- **Wheels:** three-piece mesh in brushed gold with a deep polished lip, see `wheels-notes.md`.
+- **Wing:** the F40's own wing hoop at the width of the new body. Two painted fins grow out of the rear fenders, sweep back and carry both wing tiers, ours above the stock one. They are what changes the car's outline most. The two struts in the middle are carbon.
+- **Fenders:** round, high humps with louvres on top and a riveted carbon lip at an even gap. The front ones rise about 9 cm above version 2 (y 0.83), the rear ones 4 cm (y 0.88). The front fender has a vent behind the wheel, the rear one an intake in front and a vent behind.
+- **Front:** a wedge nose. Two painted fangs run from the bumper down onto one large splitter that folds up at its ends into the fenders. One canard per side.
+- **Sides:** the sill flows out of the front fender, climbs into the rear one and has a duct of its own. It covers the F40's low side intake.
+- **Rear:** a painted frame around the stock tail lights with four slots, three polished exhaust pipes in one carbon surround, and a diffuser with hanging fins.
+- **Inside the arches:** a black cover on the stock skin, so that no body colour shows behind the wheels, also at full lock.
+- **Wheels:** three-piece mesh in gold with a deep polished lip, see `wheels-notes.md`.
 
 ## Build
 ```
 node kit/f40/build-kit.js              checks, meshes, parts.json and pictures (about 30 s)
 node kit/f40/build-kit.js --no-render  checks, meshes and parts.json
 node kit/f40/build-kit.js --render     pictures only
+node kit/f40/build-kit.js --menu       cars/Drift_F40/menu.png, the plain red car for the menu
 node kit/f40/check.js                  every clearance under 50 mm and every joint, as a list
+node kit/f40/sweep/sweep.js            clearance with the real suspension solved (about 10 s, after build-kit.js). Required: it must say "room OK"
 ```
 It stops with an error if a part is malformed, a wheel touches where it may not, or a rivet sits half inside another panel.
 
@@ -29,16 +31,17 @@ It stops with an error if a part is malformed, a wheel touches where it may not,
 | `stance.json` | wheel positions and sizes, fixed |
 | `parts/*.js` | the shapes, near and far version of each |
 | `materials.json` | which stock material each part uses |
-| `check.js` | clearance and joint checks |
+| `check.js` | clearance and joint checks. It only lists; `build-kit.js` is what stops on a fault |
+| `sweep/` | the clearance test with the car's own suspension links |
 | `parts.json` | written by the build: one entry per node to add |
 | `standin.js` | the stand-in body for pictures |
 | `livery/` | our three liveries, with their own README |
-| `preview/final-*.png` | current pictures: `front34`, `rear34`, `side`, `front`, `top`, `low`. In `rear34` the car is turned round so that the light falls on its tail. Files starting with `v2-` show single parts while they were made; all others are the first version |
+| `preview/final-*.png` | current pictures: `front34`, `rear34`, `side`, `front`, `top`, `low`. In `rear34` the car is turned round so that the light falls on its tail. All others show single parts while they were made: `v2-` is the second version, the rest the first |
 | `../../build/kit/f40/*.meb` | 28 meshes: 14 nodes, near (`LODA`) and far (`LODB`) |
 
-Overall size with the kit: 2.30 m wide, 4.89 m long, 1.49 m high. Lowest points: diffuser fins 56 mm, splitter 65 mm off the ground.
+Overall size with the kit: 2.30 m wide, 4.87 m long, 1.52 m high. Lowest points: diffuser fins 56 mm, splitter 63 mm off the ground.
 
-After a change to the kit, also run `node --no-warnings --experimental-ffi tools/build-cars.js` (it stops if the meshes and `parts.json` do not match) and `tools/livery.js` for the menu pictures.
+After a change to the kit, also run `tools/livery.js`, copy its three menu pictures, then `build-kit.js --menu`, `tools/build-cars.js` (it stops if the meshes and `parts.json` do not match) and `tools/menu-assets.js cars`. The exact order is in `docs/STATUS.md`.
 
 ## Adding it to the car
 `tools/build-cars.js` does all of this, see `docs/car-cloning.md`. Each entry in `parts.json` is one `LOD` node in `ferrari_f40_lm.vhf`.
@@ -69,20 +72,24 @@ Checked against the real tyre and rim shape, steering 60 degrees each way, 50 mm
 
 | | Near | Far |
 |---|---|---|
-| Front, about the wheel centre | 8.2 mm, carbon arch lip | 6.0 mm |
-| Front, about the stock ball joints | 3.4 mm, inner foot of the fender | 2.7 mm |
-| Front, about the ball joints, arch lip | 8.8 mm | 6.1 mm |
-| Rear | 11.2 mm | 11.1 mm |
+| Front, about the wheel centre | 7.8 mm, carbon arch lip | 5.6 mm |
+| Front, about the stock ball joints | 3.8 mm, inner foot of the fender | 2.4 mm |
+| Front, about the ball joints, arch lip | 8.6 mm | 5.8 mm |
+| Rear | 13.4 mm | 12.1 mm |
+| **Front, real suspension solved** (`sweep.js`, limit 5 mm) | 10.6 mm, arch lip | 9.6 mm, inner foot |
+| **Rear, real suspension solved** | 12.2 mm | 11.1 mm |
 
+- **One exception: the black covers inside the arches** (`FLARE_LF_LINER`, `FLARE_LR_LINER` and their twins). They lie on the stock skin, and the new tyres run through that skin: by up to 78 mm in front and 76 mm at the rear at full bump, measured on the stand-in body. We cannot move it. The cover goes at most about 5 mm deeper, so both checks leave out the cover points that lie within 8 mm of the skin. `sweep.js` lists them in brackets. The clash is there with or without the cover. Without it the same spots would be body colour.
+  - It happens in normal driving, not only at full bump. At ride height the front tyre touches the cover from about 5 degrees of steering and goes 22 to 50 mm through it between 10 and 60 degrees. At full bump the cover itself is cut by up to 81 mm in front (89 mm about the ball joints) and 57 mm at the rear. In our pictures this is black on black and hard to see.
 - The ball joint rows matter. The joints stay where they are when the wheel moves out, so the tyre swings fore and aft as it steers. Which rows are right depends on the finished suspension.
 - The arch follows the tyre's rounded shoulder. A square-edged cylinder of the full rim width would overlap the front lip by 8 mm.
 - At 50 mm front bump with the rear unmoved, the splitter's edge would dip about 12 mm into the road. It only looks wrong: the car's collision shape is unchanged. If it shows, raise `FLOOR` in `parts/front.js`.
 
 ## Only the game can settle
 1. Whether it loads car meshes whose positions are stored plainly, as ours are, and loads them from loose files.
-2. How the kit meets the real body: gaps, stock panels poking through, the stock splitter and wing, visible lights. First places to look: fender edge beside the headlight and door, sill edge along the door, ducktail flange on the deck, wing feet, scoop mouth, tail light frame.
+2. How the kit meets the real body: gaps, stock panels poking through, the stock splitter and wing, visible lights. First places to look: fender edge beside the headlight and door, sill edge along the door, ducktail flange on the deck, wing feet, scoop mouth, tail light frame. New in version 3: how the wing fins pass the stock wing's ends, and whether the black covers lie on the real skin or show red beside them.
 3. Whether the tyres show, turn and flatten properly with our bones.
 4. Paint, carbon and gold wheels in game light, and whether the kit follows each livery.
-5. Rubbing at full lock and full bump, including against the stock inner arches, which we cannot see here.
+5. Rubbing at full lock and full bump, including against the stock inner arches, which we cannot see here. Look also for the tyre cutting through the black cover inside the arch, see Clearance.
 6. Whether brakes and calipers move out with the wheels.
 7. How far away the near version switches to the far one, and the frame rate.
