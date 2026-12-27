@@ -279,6 +279,9 @@ function louvre(m, F, h, near) { // one wide blade per slot: its front edge dips
   m.loft(Array.from({ length: spans + 1 }, (_, i) => { const w = w0 + (w1 - w0) * i / spans; return [...prof.map(([f, up]) => at(f, w, up)), ...prof.toReversed().map(([f, up]) => at(f, w, up - 0.003))]; }));
   if (near) for (const [a, b] of [[w0, w0 + 0.014], [w1 - 0.014, w1]]) m.loft([a, b].map(w => [at(0.14, w, -0.004), at(0.68, w, 0.001), at(0.98, w, -0.004)])); // side cheeks
 }
+function slotFloor(m, F, h) { // the dark underside of the skin looks down only, so each slot gets a floor that looks up
+  const P = lift(F, h), n = 6; for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map(k => h.w0 + (h.w1 - h.w0) * k / n); m.flat([P(h.u0, a, -T), P(h.u1, a, -T), P(h.u1, b, -T), P(h.u0, b, -T)], F.at((h.u0 + h.u1) / 2, h.on, (a + b) / 2).n); }
+}
 const corners = (F, h) => [h.u0, ...Array.from({ length: F.last }, (_, i) => i).filter(i => i > h.u0 && i < h.u1), h.u1];
 function grille(m, F, h, { vanes, chord, near }) { // slim carbon frame with vanes that run from the surface inwards along `chord`
   const P = lift(F, h), W = len(sub(P(h.u0, h.w0), P(h.u0, h.w1))) / (h.w1 - h.w0), e = 0.007 / W, us = uniq([...corners(F, h), ...Array.from({ length: near ? 7 : 3 }, (_, i) => h.u0 + (h.u1 - h.u0) * i / (near ? 6 : 2))]), v = 0.007 * (h.u1 - h.u0) / len(sub(P(h.u0, 0.5), P(h.u1, 0.5)));
@@ -292,14 +295,14 @@ function grille(m, F, h, { vanes, chord, near }) { // slim carbon frame with van
 const deep = (h, w) => { const [a, b] = h.depth; return a + (b - a) * (w - h.w0) / (h.w1 - h.w0); }; // a vent is shallower at its rear edge, where the fender closes in on the body
 function tray(m, F, h) { // dark box behind a vent, so that it reads as an opening and hides the stock body
   const us = uniq([...corners(F, h), ...[1, 2, 3].map(k => h.u0 + (h.u1 - h.u0) * k / 4)]), L = lift(F, h), P = (u, w, d) => L(u, w, -d), mid = P((h.u0 + h.u1) / 2, (h.w0 + h.w1) / 2, (T + deep(h, (h.w0 + h.w1) / 2)) / 2);
-  const wall = (a, b) => { const f = [P(...a, T), P(...b, T), P(...b, deep(h, b[1])), P(...a, deep(h, a[1]))]; m.flat(f, sub(mid, mean(f))); };
+  const wall = (a, b) => { const f = [P(...a, T), P(...b, T), P(...b, deep(h, b[1])), P(...a, deep(h, a[1]))]; const o = sub(mean(f), mid); m.flat(f, mul(o, -1)); m.flat(f, o); }; // both sides, the arch side is seen past the tyre
   for (let i = 0; i + 1 < us.length; i++) { const [a, b] = [us[i], us[i + 1]], floor = [[a, h.w0], [b, h.w0], [b, h.w1], [a, h.w1]].map(([u, w]) => P(u, w, deep(h, w))), up = F.at((a + b) / 2, h.on, 0.5).n; m.flat(floor, up); m.flat(floor.map(p => add(p, up, -0.003)), mul(up, -1)); for (const w of [h.w0, h.w1]) wall([a, w], [b, w]); }
   for (const u of [h.u0, h.u1]) wall([u, h.w0], [u, h.w1]);
 }
-function duct(m, F, h, near) { // dark box behind the intake mouth
+function duct(m, F, h) { // dark box behind the intake mouth; both sides, the arch side is seen past the tyre
   const P = lift(F, h), ring = [[h.u0, h.w0], [h.u0, h.w1], [h.u1, h.w1], [h.u1, h.w0]].map(([u, w]) => P(u, w, -T)), mid = mean(ring), back = ring.map(p => { const q = add(mix(p, mid, 0.15), [0, 0, 0.11]); q[2] = Math.min(q[2], 0.83); return q; }); // stays 50 mm ahead of the tyre
-  ring.forEach((p, i) => { const q = (i + 1) % 4, f = [p, ring[q], back[q], back[i]]; m.flat(f, sub(mid, p)); if (near) m.flat(f.map(v => add(v, unit(sub(v, mid)), 0.003)), sub(p, mid)); });
-  m.flat(back, [0, 0, -1]); if (near) m.flat(back.map(p => add(p, [0, 0, 0.003])), [0, 0, 1]);
+  ring.forEach((p, i) => { const q = (i + 1) % 4, f = [p, ring[q], back[q], back[i]]; m.flat(f, sub(mid, p)); m.flat(f.map(v => add(v, unit(sub(v, mid)), 0.003)), sub(p, mid)); });
+  m.flat(back, [0, 0, -1]); m.flat(back.map(p => add(p, [0, 0, 0.003])), [0, 0, 1]);
 }
 
 function liner(m, rows, zc, yc) { // one skin that looks outwards, with its inner edge turned in by 30 mm so that the stock edge stays dark from below too
@@ -319,8 +322,8 @@ function buildLeft(end, stance, near) {
   shell(M.paint, M.plastic, F, stations(F, near ? 0.045 : 0.13, near ? 7 : 24, holes.flatMap(h => [h.u0, h.u1])), holes, near, shape.flankColumns);
   archLip(M.carbon, F, shape, near); liner(M.liner, LINER[end], F.zc, F.yc);
   for (const h of shape.holes) {
-    if (h.kind === 'mouth') { duct(M.plastic, F, h, near); grille(M.carbon, F, h, { vanes: 2, chord: [0, 0.018, 0.07], near }); }
-    if (h.kind === 'louvre') louvre(M.carbon, F, h, near);
+    if (h.kind === 'mouth') { duct(M.plastic, F, h); grille(M.carbon, F, h, { vanes: 2, chord: [0, 0.018, 0.07], near }); }
+    if (h.kind === 'louvre') { louvre(M.carbon, F, h, near); if (near) slotFloor(M.plastic, F, h); }
     if (h.kind === 'vent') { tray(M.plastic, F, h); grille(M.carbon, F, h, { ...h, near }); }
   }
   if (near) {
