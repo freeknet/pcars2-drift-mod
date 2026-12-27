@@ -105,6 +105,21 @@ Write down what you see. Go on to step 4 only if all wheels are there.
 - Load the car five times. All five must work.
 - Last, with damage switched on: our parts have no dented version. They should stay straight while the stock body dents.
 
+## After step 4: your own brushed gold wheels
+
+The wheels of steps 3 and 4 use a plain gold spot of a stock picture. Our own brushed gold has never been loaded by the game, so it comes last and alone. `test.cmd` offers it at the end of the guided session. By hand it is **6** in `steps.cmd`, or `make.js 4 --gold 1`.
+
+**Good:** warm brushed gold with fine lines, and a polished outer ring. At speed the spokes blur, but the wheels stay gold.
+
+| You see | It means |
+|---|---|
+| Wheels white, black, patchy or missing | the game does not find our textures this way. Try **7**, the second way |
+| Gold, but the light on them looks wrong | the swap of one texture is not allowed. Try **7** |
+| The game hangs | go back to step 4. The second way has one more unknown, so do not try it next |
+| Both ways fail | go back to step 4 and report it |
+
+The numbers are the ways in `kit/f40/wheel-material/README.md`. If one works, put `"gold": 1` or `"gold": 2` under `"kit"` in `cars/Drift_F40.json`. Then every normal build has it.
+
 ## Going back
 
 - **One step back:** `steps.cmd` with the lower number, then `install.cmd`, option 2.

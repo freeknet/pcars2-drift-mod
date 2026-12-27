@@ -10,12 +10,12 @@ Read this first when picking the work up again. Then read `docs/HANDOFF.md` (rul
 - Gold mesh wheels for the F40 (stock colours on; own brushed gold ready behind `wheels.finish`)
 - Three F40 liveries, in the car build; the eight stock ones show the plain red car with the kit in the menu
 - F40 kit v3 (26 December, 23:55), wilder than v2: wing fins growing out of the rear fenders, higher fenders, wedge nose with fangs, black covers inside the arches. In `kit/f40`, `build/kit/f40`, `build/cars` and `build/menu`. Kit check, real-suspension sweep (9.6 mm at the closest, limit 5), test-mesh, livery check, test-tune and menu check pass. One known exception, the arch covers: `kit/f40/README.md`, Clearance
+- F40 kit v3, second check (27 December, 00:30) with separate code: mirrors, mesh rules, clearance, lights, near against far and the built car hold. Two small faults in `flares.js` fixed and everything that depends on it rebuilt: the vent and intake boxes in the fenders had no outer sides, so one could look through them from the wheel arch, and the slots under the fender louvres had no floor facing up
 - On-screen track maps (optional patch in `build/patch`), road noise record, menu picture import
 
 ## Built, being checked
 - (checked 22:25) Drift Leipzig as an add-only build; names with spaces; track numbers 170 and 171
 - (checked 22:25) Power formula, new easy MX-5 (581 Nm, 380 hp), `tools/tune.js`
-- F40 kit v3: a second pair of eyes on geometry, design and the built car
 
 ## Final build, in this order
 1. (done 22:30) the car builder takes the liveries, a `menuPower` key and 32-bit torque values

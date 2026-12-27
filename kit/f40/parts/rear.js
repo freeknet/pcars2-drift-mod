@@ -76,17 +76,17 @@ const cutAt = (soup, axis, list) => list.reduce((s, x) => slice(s, p => p[axis] 
 // Turn a closed soup (or a half that is open on x = 0) so that all faces point outwards.
 function outward(soup) { let vol = 0; for (const [a, b, c] of soup) vol += dot(a, cross(b, c)); return vol < 0 ? soup.map(([a, b, c]) => [a, c, b]) : soup; }
 const mapped = (soup, M) => outward(soup.map(t => t.map(p => [...M(p[0], p[1], p[2]), p[3], p[4]])));
-// Polyline with a parameter k per point and mitred parallel offsets: f(k, off) -> [a, b]. first = fixed normal at the start.
-function track(pts, ks, side = 1, first) {
+// Polyline with a parameter k per point and mitred parallel offsets: f(k, off) -> [a, b]. first = fixed normal at the start, own = fixed normals by point.
+function track(pts, ks, side = 1, first, own = []) {
   const n = pts.slice(1).map((q, i) => { const p = pts[i], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [side * -(q[1] - p[1]) / l, side * (q[0] - p[0]) / l]; });
-  const m = pts.map((_, i) => { if (first && !i) return first; const a = n[Math.max(0, i - 1)], b = n[Math.min(n.length - 1, i)], d = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / d, (a[1] + b[1]) / d]; });
+  const m = pts.map((_, i) => { if (first && !i) return first; if (own[i]) return own[i]; const a = n[Math.max(0, i - 1)], b = n[Math.min(n.length - 1, i)], d = 1 + a[0] * b[0] + a[1] * b[1]; return [(a[0] + b[0]) / d, (a[1] + b[1]) / d]; });
   return (k, off = 0) => { let i = 0; while (i < pts.length - 2 && k > ks[i + 1]) i++; const t = (k - ks[i]) / (ks[i + 1] - ks[i]); return [0, 1].map(c => lerp(pts[i][c] + off * m[i][c], pts[i + 1][c] + off * m[i + 1][c], t)); };
 }
 const lengths = pts => pts.reduce((s, p, i) => { s.push(i ? s[i - 1] + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0); return s; }, []);
 // Round the sharp bends of an open polyline, cutting back c on both sides: a bevel (n = 1) or an arc of n pieces.
 const bends = (pts, c, min = 14, n = 1) => pts.flatMap((p, i) => { const a = pts[i - 1], b = pts[i + 1]; if (!a || !b) return [p]; let g = Math.abs(Math.atan2(b[1] - p[1], b[0] - p[0]) - Math.atan2(p[1] - a[1], p[0] - a[0])); g = Math.min(g, 2 * Math.PI - g); if (g < rad(min)) return [p]; const s = mix(p, a, c / Math.hypot(a[0] - p[0], a[1] - p[1])), e = mix(p, b, c / Math.hypot(b[0] - p[0], b[1] - p[1])); return Array.from({ length: n + 1 }, (_, k) => mix(mix(s, p, k / n), mix(p, e, k / n), k / n)); });
 // Sheet swept along a plan-view path [x, z] with an upright profile [v, d, y] (d = outwards). Gives the map and its fold lines.
-function sweep(path, profile) { const s = lengths(path), P = track(path, s, 1), Q = track(profile.map(r => [r[1], r[2]]), profile.map(r => r[0]), -1); return { s, v: profile.map(r => r[0]), M: (u, v, w) => { const [d, y] = Q(v, w), [x, z] = P(u, d); return [x, y, z]; } }; }
+function sweep(path, profile) { const s = lengths(path), P = track(path, s, 1, undefined, path.own), Q = track(profile.map(r => [r[1], r[2]]), profile.map(r => r[0]), -1); return { s, v: profile.map(r => r[0]), M: (u, v, w) => { const [d, y] = Q(v, w), [x, z] = P(u, d); return [x, y, z]; } }; }
 const fold = (soup, sw, M = sw.M) => mapped(cutAt(cutAt(soup, 0, sw.s.slice(1, -1)), 1, sw.v.slice(1, -1)), M);
 // Skin over a row of closed loops with equal point counts.
 function loft(loops, { caps = true, openStart = false } = {}) {
@@ -159,53 +159,69 @@ function kit() {
 const lib = { sub, dot, cross, norm, lerp, mix, rad, table, corners, inset, plate, slice, cutAt, mapped, outward, track, lengths, bends, sweep, fold, loft, lathe, rivets, rivet, rivetRow, rod, along, mesh, kit };
 
 // ---------- rear end ----------
-// The rear fender ends in the plane z = SEAM.z. The bumper and the ducktail start 3 mm behind it with the same cross-section, taken
-// from flares.js, so the flank and the shoulder line run through and only a thin panel gap shows.
-const flares = require('./flares.js'), GAP = 0.003;
+// The rear fender ends in the plane z = SEAM.z. The bumper and the ducktail start right there with the same cross-section, direction and
+// normals, taken from flares.js, so fender and tail are one surface without a line.
+const flares = require('./flares.js'), { SEAM } = flares;
 const upright = x => (u, v, w) => [x + w, v, u]; // sheet drawn in (z, y), standing at x
 const seam = (a, b) => Math.abs(a[0]) < 1e-9 && Math.abs(b[0]) < 1e-9;
 const TOP = 0.744; // bumper and ducktail meet here without a gap; the bumper's bevelled edge is the only line
-// Tail face seen from above, [x, z]: nearly flat, round the corner, then straight forward to the fender.
-const FACE = [[0, 2.140], [0.10, 2.140], [0.30, 2.137], [0.56, 2.128], [0.80, 2.108], [0.950, 2.040], [0.950, flares.SEAM.z + GAP]];
-const facePath = near => bends(FACE, 0.045, 14, near ? 5 : 2);
+// Tail face seen from above, [x, z]: nearly flat, then one round corner (cubic) that meets the fender in the direction it comes in.
+const FACE = [[0, 2.140], [0.10, 2.140], [0.30, 2.137], [0.56, 2.128], [0.72, 2.1145]];
+const facePath = near => {
+  const n = near ? 12 : 5, a = FACE.at(-1), d = [SEAM.half, SEAM.z], k = (flares.SHAPES.rear.width - SEAM.half) * SEAM.taper / (SEAM.z - 1.2255), b = [a[0] + 0.136, a[1] - 0.0115], c = [d[0] - 0.112 * k / Math.hypot(k, 1), d[1] + 0.112 / Math.hypot(k, 1)];
+  const curve = Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, q = 1 - t; return { p: [0, 1].map(j => q ** 3 * a[j] + 3 * q * q * t * b[j] + 3 * q * t * t * c[j] + t ** 3 * d[j]), v: [0, 1].map(j => q * q * (b[j] - a[j]) + 2 * q * t * (c[j] - b[j]) + t * t * (d[j] - c[j])) }; });
+  // In the fender every thickness is measured straight sideways. Round the corner that turns slowly into the usual square to the surface.
+  const own = [...FACE.map(() => null), ...curve.map(({ v }, i) => { const t = (i + 1) / n, l = Math.hypot(...v), T = [v[0] / l, v[1] / l], N = [-T[1], T[0]], m = t * t * (3 - 2 * t), end = Math.hypot(k, 1); return N.map((x, j) => x * lerp(1, 1 / end, m) + T[j] * k / end * m); })];
+  return Object.assign([...FACE, ...curve.map(c => c.p)], { own });
+};
 
 // Closed wedge: flange on the deck, long ramp, lip, fascia that ends above the tail lights. Towards the corner the lip turns into the
 // fender's shoulder: every measure below runs from its value in the middle to the fender's at the end.
 function ducktail(K, stance, near) {
-  const T = flares.tail(stance), path = facePath(near), s = lengths(path), P = track(path, s, 1), end = s.at(-1), run = (...rows) => table(rows);
+  const T = flares.tail(stance), path = facePath(near), s = lengths(path), P = track(path, s, 1, undefined, path.own), end = s.at(-1), run = (...rows) => table(rows);
   const lip = run([0, 0.050], [0.60, 0.046], [0.78, 0.026], [0.88, -0.004], [end - 0.06, -T.lean(T.corner)], [end, -T.lean(T.corner)]), high = run([0, 0.890], [0.35, 0.886], [0.60, 0.875], [0.72, 0.866], [0.80, 0.8595], [end - 0.06, T.corner], [end, T.corner]);
   const ease = (a, b) => u => { const t = Math.min(1, Math.max(0, (u - a) / (b - a))); return t * t * (3 - 2 * t); }, soft = ease(0.62, end - 0.05); // 0 = lip, 1 = fender shoulder
-  const inner = [[0, 0, 0.7905, 1.868], [0.30, 0.300, 0.7905, 1.868], [0.66, 0.655, 0.790, 1.874], [0.80, 0.755, 0.785, 1.905], [0.90, 0.822, 0.777, 1.945], [end, T.foot[0], T.E[1] - 0.0035, T.z + GAP]], at = k => run(...inner.map(r => [r[0], r[k]])), [ix, iy, iz] = [1, 2, 3].map(at); // flange edge on the deck
+  const inner = [[0, 0, 0.7905, 1.868], [0.30, 0.300, 0.7905, 1.868], [0.66, 0.655, 0.790, 1.874], [0.80, 0.755, 0.785, 1.905], [0.90, 0.822, 0.777, 1.945], [end, T.foot[0], T.E[1] - 0.0035, T.z]], at = k => run(...inner.map(r => [r[0], r[k]])), [ix, iy, iz] = [1, 2, 3].map(at); // flange edge on the deck
   const cols = flares.COLUMNS(near), ring = u => {
     const k = soft(u), on = (d, y) => { const [x, z] = P(u, d); return [x, y, z]; }, S = on(lip(u), high(u)), E = [ix(u), iy(u) + 0.0035, iz(u)];
     const under = on(lerp(-0.016, -T.lean(0.775), k), lerp(0.820, 0.775, k)), low = on(-T.lean(TOP), TOP), away = norm([S[0] - E[0], 0, S[2] - E[2]]);
-    const G = [0, 1, 2].map(i => lerp([E[0] + away[0] * 0.034, E[1] + 0.004, E[2] + away[2] * 0.034][i], T.G[i] + (i === 2 ? GAP : 0), k)), round = lerp(0.009, T.round, k), F = mix(S, under, Math.min(0.95, round / Math.hypot(...sub(under, S))));
+    const G = [0, 1, 2].map(i => lerp([E[0] + away[0] * 0.034, E[1] + 0.004, E[2] + away[2] * 0.034][i], T.G[i], k)), round = lerp(0.009, T.round, k), F = u === end ? T.F : mix(S, under, Math.min(0.95, round / Math.hypot(...sub(under, S))));
     const skin = flares.skin({ F, S, G, E }, round, lerp(0.10, 0.03, k)), back = on(lerp(-0.070, -0.045, k), TOP);
     return [low, under, F, ...cols.flatMap(([piece, ws]) => ws.map(skin[piece])), [E[0], E[1] - 0.034, E[2]], back];
   };
-  const extra = near ? [0.20, 0.45, 0.66, 0.72, 0.76, 0.84, 0.87, end - 0.012] : [0.70, 0.88], us = [...s, ...extra].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 0.006);
+  const extra = near ? [0.20, 0.45, 0.66, 0.72, 0.76, 0.84, 0.87] : [0.70, 0.88], us = [...s, ...extra].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 0.006);
   K.add('REAR_DUCKTAIL', 'paint', loft(us.map(ring), { openStart: true }), { mirror: true, crease: 72, even: true });
   if (near) { const pts = []; for (let x = 0.075; x < 0.72; x += 0.15) pts.push([x, 0]); K.add('REAR_FASTENERS', 'metal', rivets(pts, (u, v, w) => { const y = iy(u) + 0.0052 + w; return [ix(u), y, iz(u) + 0.018]; }, 0), { mirror: true, crease: 75 }); }
 }
 
-// Bumper: a tail face with two long slots a side, folding round the corner into the fender. Its lower corners are cut on one straight
-// slant, and the diffuser's outer fence stands parallel to it.
+// Bumper: a tail face with two long slots a side, folding round the corner into the fender. Its lower edge is level in the middle,
+// then rises round the corner and runs on as the edge of the fender's wheel opening; one carbon lip follows it all the way.
 const NOTCH = [[0, 0.395], [0.190, 0.395], [0.250, 0.335]]; // middle opening for the exhaust, filled by the frame below
-function bumper(K, near) {
-  const path = facePath(near), rows = [0.10, 0.14, ...(near ? [0.30, 0.40] : [0.36]), 0.42, ...(near ? [0.44, 0.48, 0.60] : [0.50]), TOP, 0.80], sw = sweep(path, rows.map(y => [y, -flares.lean(y), y])), end = sw.s.at(-1);
-  const out = [...NOTCH, [0.765, 0.335], [0.862, 0.140], [end, 0.140], [end, TOP], [0.872, TOP], [0.858, 0.545], [0.818, 0.505], [0, 0.505]], R = [0, 0.01, 0.01, 0.03, 0.012, 0, 0, 0, 0.03, 0.03, 0];
+const FALL = Math.atan(Math.tan(rad(SEAM.fall)) * Math.cos(Math.atan((flares.SHAPES.rear.width - SEAM.half) * SEAM.taper / (SEAM.z - 1.2255)))); // slope of the cut edge at the seam, along the panel
+const cutLine = (end, near) => { // lower edge from the middle to the seam, [u, y]: level, one round corner above the diffuser's outer fence, then a rising curve into the fender's cut edge
+  const n = near ? 6 : 2, arc = (p, q, r) => Array.from({ length: n + 1 }, (_, i) => mix(mix(p, q, i / n), mix(q, r, i / n), i / n)), a = [0.725, 0.335], b = [0.775, 0.335], c = [0.830, 0.3625], d = [end, SEAM.low], k = (c[1] - b[1]) / (c[0] - b[0]), m = Math.tan(FALL), u = (d[1] - m * d[0] - c[1] + k * c[0]) / (k - m); // u: where the lines through c and d meet
+  return [...arc(a, b, c), ...arc(c, [u, c[1] + k * (u - c[0])], d).slice(1)];
+};
+function bumper(K, stance, near) {
+  const path = facePath(near), T = flares.tail(stance), own = T.rows(near), rows = [0.10, 0.14, ...(near ? [0.30, 0.40] : [0.36]), 0.42, ...own.filter(y => y < TOP - 0.004), TOP, 0.80], sw = sweep(path, rows.map(y => [y, -flares.lean(y), y])), end = sw.s.at(-1), last = u => Math.abs(u - end) < 1e-9;
+  const cut = cutLine(end, near), panel = cut.map(([u, y], i) => i === cut.length - 1 ? [u, own[0]] : [u, y + 0.003]), out = [...NOTCH, ...panel, [end, TOP], [0.872, TOP], [0.858, 0.545], [0.818, 0.505], [0, 0.505]], R = [0, 0.01, 0.01, ...cut.map(() => 0), 0, 0, 0.03, 0.03, 0], shut = (a, b) => seam(a, b) || last(a[0]) && last(b[0]) || a[1] === TOP && b[1] === TOP; // no edge where it runs on into the fender and the ducktail; it starts 3 mm inside its lip
   const slot = (a, b) => [[a, 0.428], [b - 0.018, 0.428], [b, 0.478], [a + 0.018, 0.478]], slots = [slot(0.07, 0.41), slot(0.45, 0.79)];
-  K.add('REAR_BUMPER', 'paint', fold(plate(near ? corners(out, R, 3) : out, { holes: near ? slots.map(h => corners(h, 0.012, 2)) : slots, t: 0.009, bevel: near ? 0.002 : 0, open: seam }), sw, (u, v, w) => sw.M(u, v, w - 0.009)), { mirror: true });
-  if (near) K.add('REAR_FASTENERS', 'metal', rivets(rivetRow(out, (u, v) => u > 0.29 && u < 0.80 && v < 0.40 && v > 0.30, 0.15, 0.018, seam), sw.M, 0), { mirror: true, crease: 75 });
+  K.add('REAR_BUMPER', 'paint', fold(plate(near ? corners(out, R, 3) : out, { holes: near ? slots.map(h => corners(h, 0.012, 2)) : slots, t: 0.009, bevel: near ? 0.002 : 0, open: shut }), sw, (u, v, w) => sw.M(u, v, w - 0.009)), { mirror: true });
+  // The carbon lip of the wheel opening runs on along the bumper's lower edge, slimmer and slimmer, into the exhaust frame.
+  const line = [...cut].reverse().concat([[0.246, 0.335]]), at = lengths(line), total = at.at(-1), steps = Math.ceil(total / (near ? 0.022 : 0.07)), run = [...at, ...Array.from({ length: steps }, (_, i) => total * i / steps)].sort((a, b) => a - b).filter((s, i, l) => !i || s - l[i - 1] > 0.004 || s === total), L = track(line, at, -1), E = (s, d) => { const [p, q] = [Math.max(0, s - 0.003), Math.min(total, s + 0.003)].map(x => L(x)), l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], w = Math.max(0, 1 - s / 0.12), turn = Math.tan(FALL) * w * w * (3 - 2 * w), b = L(s); return [b[0] + d * (t[1] - t[0] * turn), b[1] + d * (-t[0] - t[1] * turn)]; }, wide = s => lerp(0.030, 0.020, Math.min(1, s / 0.45));
+  const ring = s => { const W = wide(s); return (near ? [[0, -0.011], [0, 0.004], [0.004, 0.008], [W - 0.005, 0.008], [W, 0.003], [W, -0.002], [0.006, -0.002], [0.006, -0.011]] : [[0, -0.011], [0, 0.008], [W, 0.008], [W, -0.002]]).map(([d, w]) => { const [u, v] = E(s, d); return sw.M(u, v, w); }); };
+  K.add('REAR_DIFFUSER', 'carbon', loft(run.map(ring)), { mirror: true, crease: 28 });
+  if (near) { const n = Math.floor((total - 0.03) / 0.09); K.add('REAR_FASTENERS', 'metal', rivets(Array.from({ length: n }, (_, i) => { const s = 0.074 + 0.09 * i; return E(s, wide(s) / 2); }).filter(p => p[0] > 0.29), sw.M, 0.008), { mirror: true, crease: 75 }); }
+  K.add('REAR_BUMPER', 'paint', fold(plate([[end - 0.012, SEAM.low + 0.012], [end + 0.010, SEAM.low + 0.012], [end + 0.010, TOP + 0.05], [end - 0.012, TOP + 0.05]], { t: 0.002, bevel: 0 }), sw, (u, v, w) => sw.M(u, v, w - 0.0065)), { mirror: true }); // painted strip behind the joint with the fender, in case a hair of light gets through
   const behind = (poly, d) => K.add('REAR_GRILLE', 'plastic', fold(plate(poly, { t: 0.003, bevel: 0, open: seam }), sw, (u, v, w) => sw.M(u, v, w - d)), { mirror: true });
   behind([[0, 0.412], [0.83, 0.412], [0.83, 0.492], [0, 0.492]], 0.024);                    // dark backing behind the slots
-  behind([[end - 0.03, 0.16], [end + 0.022, 0.16], [end + 0.022, 0.80], [end - 0.03, 0.80]], 0.015); // and behind the panel gap to the fender
+  behind([[end - 0.02, 0.16], [end + 0.02, 0.16], [end + 0.02, 0.47], [end - 0.02, 0.47]], 0.019);   // and behind the joint of the dark corner with the cover beside the wheel
   // Painted shelf and cheeks that close the pocket between the frame and the stock tail, round the lights.
   K.add('REAR_BUMPER', 'paint', mapped(plate([[0, 2.02], [0.845, 2.02], [0.845, 2.062], [0.79, 2.088], [0.56, 2.114], [0, 2.126]], { t: 0.004, bevel: 0, open: seam }), (u, v, w) => [u, 0.490 + w, v]), { mirror: true });
   K.add('REAR_BUMPER', 'paint', mapped(plate([[2.00, 0.494], [2.070, 0.494], [2.050, 0.748], [2.00, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [0.832 + 0.010 * (v - 0.494) / 0.24 + w, v, u]), { mirror: true });
   K.add('REAR_BUMPER', 'paint', mapped(plate([[0.833, 0.494], [0.880, 0.494], [0.885, 0.748], [0.843, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [u, v, 2.066 - 0.020 * (v - 0.494) / 0.254 - w]), { mirror: true }); // from the cheek to the frame: no dark slot beside the outer light
   // Lower valance between bumper and diffuser: one dark panel, clear of the stock body, whose box ends at z 2.090.
-  behind([[0.23, 0.125], [0.796, 0.125], [0.800, 0.158], [0.845, 0.158], [0.845, 0.36], [0.23, 0.36]], 0.014);
+  behind([[0.23, 0.125], [0.796, 0.125], [0.800, 0.158], [end, 0.158], [end, 0.49], [0.80, 0.42], [0.72, 0.36], [0.23, 0.36]], 0.014); // it runs on round the corner, under the cut edge, to the cover beside the wheel
 }
 
 // Exhaust: three straight-cut pipes with rolled lips side by side, in a deep carbon frame. The frame cuts 8 mm into the bumper all round
@@ -245,7 +261,7 @@ function diffuser(K, near) {
   const stand = (poly, r, f, t) => add(plate(near ? corners(poly, r, 3) : poly, { t, ...edge }), (u, v, w) => { const x = at(f, v); return [x + w - t / 2, v, squeeze(x, u)]; });
   for (const f of FINS.slice(0, 3)) stand(fin, [0.03, 0.03, 0.014, 0.008, 0.008, 0.03, 0, 0], f, 0.008);
   stand(outer, [0.02, 0.03, 0.014, 0.010, 0.012, 0.03, 0.03, 0.02, 0.02], FINS[3], 0.010);
-  add(plate([[0.82, 1.86], [0.895, 1.86], [0.895, 1.985], [0.82, 2.030]], { t: 0.008, bevel: near ? 0.002 : 0 }), (u, v, w) => [u, 0.150 + w, v]); // closes the floor to the fender
+  add(plate([[0.80, 1.635], [0.918, 1.635], [0.928, 1.650], [0.928, 1.84], [0.914, 1.965], [0.892, 2.005], [0.82, 2.045], [0.80, 2.045]], { t: 0.008, bevel: near ? 0.002 : 0 }), (u, v, w) => [u, 0.143 + w, v]); // floor edge under the black flank, from the tyre to the fence
 }
 
 // The pipes wear the same polished spot of the stock parts sheet as the wheel lips.
@@ -254,7 +270,27 @@ function polished(p) {
   const k = Math.min(perMetre, size / Math.max(hi[0] - lo[0], hi[1] - lo[1])); return { ...p, finish: 'polish', streams: { uv0: p.uvs.map((v, i) => at[i & 1] + k * (v - (lo[i & 1] + hi[i & 1]) / 2)) } };
 }
 
+// The bumper's skin round the corner takes the normals of the curve it is folded from, so that no fold shows in the reflections.
+function rounded(p, near, only) {
+  const path = facePath(near), n = path.length, normals = [...p.normals], own = i => { const m = path.own[i], t = tangent(i); return m ? -m[0] * t[1] + m[1] * t[0] : 1; }, tangent = i => { const a = path[Math.max(0, i - 1)], b = path[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  for (let i = 0; i < p.positions.length; i += 3) {
+    const side = Math.sign(p.positions[i]), x = side * p.positions[i], y = p.positions[i + 1], z = p.positions[i + 2], d = flares.lean(y); if (x < 0.72) continue;
+    let best = [9]; for (let k = FACE.length - 1; k + 1 < n; k++) { const [a, b] = [path[k], path[k + 1]], ab = [b[0] - a[0], b[1] - a[1]], t = Math.min(1, Math.max(0, ((x - a[0]) * ab[0] + (z - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2))), off = Math.hypot(a[0] + ab[0] * t - x, a[1] + ab[1] * t - z); if (off < best[0]) best = [off, k, t]; }
+    const g = lerp(own(best[1]), own(best[1] + 1), best[2]); if (only && !only(p.positions, i) || Math.abs(best[0] - d * g) > 0.003) continue; // the inner side and the edges keep theirs
+    const t = norm([...mix(tangent(best[1]), tangent(best[1] + 1), best[2]), 0]), s = (flares.lean(y + 1e-3) - flares.lean(y - 1e-3)) / 2e-3, v = norm([-t[1], s * g, t[0]]), old = [side * normals[i], normals[i + 1], normals[i + 2]];
+    if (dot(v, old) > 0.9) for (let k = 0; k < 3; k++) normals[i + k] = v[k] * (k ? 1 : side);
+  }
+  return { ...p, normals };
+}
+// Along the seam the tail takes the fender's own normals, so that light runs across without a line.
+function joined(p, T) {
+  const on = [...T.points, ...Array.from({ length: 41 }, (_, i) => T.flank(SEAM.low + (T.F[1] - SEAM.low) * i / 40))], normals = [...p.normals];
+  for (let i = 0; i < p.positions.length; i += 3) { if (Math.abs(p.positions[i + 2] - SEAM.z) > 1e-5) continue; const side = Math.sign(p.positions[i]), q = [side * p.positions[i], p.positions[i + 1], p.positions[i + 2]], best = on.reduce((a, b) => Math.hypot(...sub(b.p, q)) < Math.hypot(...sub(a.p, q)) ? b : a);
+    const n = [side * normals[i], normals[i + 1], normals[i + 2]]; if (Math.hypot(...sub(best.p, q)) < 0.011 && dot(n, best.n) > 0.65) for (let k = 0; k < 3; k++) normals[i + k] = best.n[k] * (k ? 1 : side); }
+  return { ...p, normals };
+}
+
 // Mouths of the three pipes, for the "Exhaust Position" entries of the car's .crd (stock: x 0 and +-0.09, y 0.26, z 2.04).
 const EXHAUSTS = [[0.142, 0.265, 2.262], [-0.142, 0.265, 2.262], [0, 0.265, 2.290]];
-function build({ stance, detail = 'near' } = {}) { const near = detail !== 'far', K = kit(); ducktail(K, stance, near); bumper(K, near); exhaust(K, near); diffuser(K, near); return K.parts().map(p => p.name === 'REAR_EXHAUST' ? polished(p) : p); }
+function build({ stance, detail = 'near' } = {}) { const near = detail !== 'far', K = kit(); ducktail(K, stance, near); bumper(K, stance, near); exhaust(K, near); diffuser(K, near); return K.parts().map(p => p.name === 'REAR_EXHAUST' ? polished(p) : p.name === 'REAR_BUMPER' ? joined(rounded(p, near), flares.tail(stance)) : p.name === 'REAR_DUCKTAIL' ? joined(rounded(p, near, (at, i) => Math.abs(at[i + 1] - TOP) < 1e-5), flares.tail(stance)) : p); }
 module.exports = { build, lib, EXHAUSTS };
