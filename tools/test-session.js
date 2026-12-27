@@ -161,7 +161,7 @@ const tests = {
     await scenario('menu: only the other track works', { menu: H, 'menu-long-beach': H }, ['everything', 'boot-files', 'cars-only', 'one-track', 'other-track'], 'done');
     await scenario('menu: no track works', { menu: H, 'menu-long-beach': H, 'menu-leipzig': F }, ['everything', 'boot-files', 'cars-only', 'one-track', 'other-track', 'mod'], 'done');
     await scenario('menu: the stand-in archive helps and stays', { menu: F, boot: F }, ['everything', 'boot-files', 'boot-small', 'everything'], 'done', /BOOTSPLASH/);
-    await scenario('menu: the groundwork fails in every way', { menu: F, boot: F, 'boot-small': H, 'boot-first': F, 'boot-second': F }, ['everything', 'boot-files', 'boot-small', 'boot-first', 'boot-second', 'mod'], 'boot-fails', /Neither half/);
+    await scenario('menu: the groundwork fails in every way', { menu: F, boot: F, 'boot-small': H, 'boot-first': F, 'boot-second': F }, ['everything', 'boot-files', 'boot-small', 'boot-first', 'boot-second', 'mod'], 'boot-fails', /Neither of/);
     await scenario('menu: the cars break it', { menu: F, 'menu-cars': H }, ['everything', 'boot-files', 'cars-only', 'plain-car', 'mod'], 'cars-break-menu', /One plain copy/);
     await scenario('no cars listed, but the list is read', { 'cars-listed': F }, ['everything', 'list-test', 'mod'], 'done-no-cars', /reads our car list/);
     await scenario('the list is not read', { 'cars-listed': F, 'list-test': F }, ['everything', 'list-test', 'mod'], 'list-ignored');
@@ -234,10 +234,10 @@ const tests = {
   async window() {
     const guide = async (keys, o = {}) => { const input = new PassThrough(), lines = [], old = console.log; console.log = (...a) => lines.push(a.join(' ')); input.end(keys); try { await S.main([], { ...calm, ui: S.terminal(input, false), log: t => lines.push(t), ...o }); } finally { console.log = old; } return lines.join('\n'); };
     await test('happy path with keys only', async () => {
-      // An owner who closes the game when told to, and has it running for every question
-      const shown = [], ui = S.terminal(new PassThrough().end('\n\nYYY\nY\nYYYYYVYYYYYYNS0S0Q'), false), real = ui.key; let playing = false;
-      ui.key = async keys => { const k = await real(keys); playing = 'YVN0'.includes(k) || k === 'S' || k === 'ENTER' && keys.includes('S'); return k; };
-      const text = await guide('', { ui, show: f => shown.push(path.basename(f)), processes: () => playing ? '"pCARS2AVX.exe","1"' : '' });
+      // An owner with OneDrive, who closes the game when told to and has it running for every question
+      const shown = [], ui = S.terminal(new PassThrough().end('\nY\nYYY\nY\nYYYYYVYYYYYYNS0S0Q'), false), real = ui.key; let playing = false;
+      ui.key = async keys => { const k = await real(keys); if (state().checked) playing = 'YVN0'.includes(k) || k === 'S' || k === 'ENTER' && keys.includes('S'); return k; };
+      const text = await guide('', { ui, show: f => shown.push(path.basename(f)), cloud: [GAME], processes: () => '"OneDrive.Sync.Service.exe","1"\r\n' + (playing ? '"pCARS2AVX.exe","1"' : '') }); assert.match(text, /Pause syncing/); assert.ok(!/The game is closed\. Start it/.test(text));
       assert.match(text, /That was the last question/); assert.deepEqual(shown, ['front34-1.png']); assert.match(text, /I measured 120 seconds: Ford Mustang RTR Spec - 5D, Oschersleben C\s+Course,\s+top\s+speed 144 km\/h/); assert.match(text, /The drift mod is still in the game/);
       verify(pending().want, 'end'); await stockAgain('window'); fs.writeFileSync(path.join(BASE, 'happy-path.txt'), text);
     });

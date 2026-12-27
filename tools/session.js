@@ -327,11 +327,11 @@ function flow({ ask, go, note, end, tuned, gold }) {
 
   // Part 2: everything at once, and smaller steps only where something fails
   const boot = () => { // is it the exchanged start files?
-    go({ stage: 'A1' }); if (works('boot')) return note('The groundwork alone is fine.', 'Stage A1 works.');
-    go({ phys: 'small' }); if (works('boot-small')) { note('The groundwork needed a slightly different way.', 'PHYSICSPERSISTENT.bff must be a copy of BOOTSPLASH.bff instead of missing. install.js does not do that yet.'); return 'small'; }
+    go({ stage: 'A1' }); if (works('boot')) return note('The two exchanged start files alone are fine.', 'Stage A1 works.');
+    go({ phys: 'small' }); if (works('boot-small')) { note('The start files had to be exchanged in a slightly different way.', 'PHYSICSPERSISTENT.bff must be a copy of BOOTSPLASH.bff instead of missing. install.js does not do that yet.'); return 'small'; }
     go({ phys: 'stock' }); const first = works('boot-first');
     go({ phys: 'gone', boot: 'stock' }); const second = works('boot-second');
-    note(first && second ? 'Each half of the groundwork is fine alone, but not both together.' : first || second ? 'Only one half of the groundwork works.' : 'Neither half of the groundwork works.', `Only BOOTFLOW exchanged: ${first ? 'works' : 'fails'}. Only PHYSICSPERSISTENT removed: ${second ? 'works' : 'fails'}.`);
+    note(first && second ? 'Each of the two start files can be exchanged alone, but not both together.' : first || second ? 'Only one of the two start files can be exchanged.' : 'Neither of the two start files can be exchanged.', `Only BOOTFLOW exchanged: ${first ? 'works' : 'fails'}. Only PHYSICSPERSISTENT removed: ${second ? 'works' : 'fails'}.`);
     stop('boot-fails');
   };
   const plainCar = () => { go({ cars: 'plain-car' }); const ok = works('plain-car'); note(ok ? 'One plain copy of a normal car works. So the fault is in our changes or in another car.' : 'Not even one plain copy of a normal car works.'); return ok; };
@@ -458,10 +458,10 @@ const QUESTIONS = {
   gt86: () => single('gt86'), r34: () => single('r34'), bmw: () => single('bmw'), escort: () => single('escort'), mustang66: () => single('mustang66'),
 
   // Only when something fails
-  boot: () => ({ part: 2, step: ['boot-files', 'I take the cars and tracks out again and leave only the groundwork in. That shows where to look.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
-  'boot-small': () => ({ part: 2, step: ['boot-small', 'I try the groundwork in a slightly different way.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
-  'boot-first': () => ({ part: 2, step: ['boot-first', 'I try only the first half of the groundwork.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
-  'boot-second': () => ({ part: 2, step: ['boot-second', 'I try only the second half of the groundwork. This is the last try of this kind.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
+  boot: () => ({ part: 2, step: ['boot-files', 'I take the cars and tracks out again. Only the two exchanged start files of the game stay in. That shows where to look.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
+  'boot-small': () => ({ part: 2, step: ['boot-small', 'I exchange the two start files in a slightly different way.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
+  'boot-first': () => ({ part: 2, step: ['boot-first', 'I exchange only the first of the two start files.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
+  'boot-second': () => ({ part: 2, step: ['boot-second', 'I exchange only the second start file. This is the last try of this kind.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
   'menu-small': () => ({ ...QUESTIONS.menu(), step: ['everything', 'That way works. I put the whole mod on top of it.'] }),
   'menu-cars': () => ({ ...QUESTIONS.menu(), step: ['cars-only', 'I add the seven cars, but not the tracks.'] }),
   'menu-long-beach': () => ({ ...QUESTIONS.menu(), step: ['one-track', 'The cars are fine. I add one track, Drift Long Beach.'] }),
@@ -478,7 +478,7 @@ const QUESTIONS = {
   'f40-3-packed': () => ({ ...QUESTIONS['f40-3'](), step: ['f40-3-packed', 'That works. Now I add our wheels, packed in the same way.'] }),
   'f40-4-packed': () => ({ ...QUESTIONS['f40-kit'](), step: ['f40-4-packed', 'That works. Now the complete F40, packed in the same way.'], do: `Start the game. Choose the car "${nameOf(CARS.f40)}" with the paint "Drift Red #32" and your usual track.\nLook at it from an outside camera.` }),
   'tracks-plain': () => ({ part: 2, step: ['tracks-plain', 'I put simpler versions of both tracks in, without our cones. This takes two or three minutes.'], do: 'Start the game and choose the track "Drift Long Beach". If it fails, try "Drift Leipzig".', see: 'The track loads and you can drive.', ask: 'Does at least one of them load?', say: { yes: 'at least one', no: 'neither', hang: 'the game hangs or crashes on both' } }),
-  'skid-pad': () => ({ part: 2, step: ['skid-pad', 'I take our two tracks out. Instead I switch off the lap penalties on a normal track that has a big round area for drifting.'], do: 'Start the game. Choose the track Porsche Leipzig, layout "Dynamic Circuit". Slide across the round area.', see: 'Your lap is not cancelled when you cut across.', ask: 'Does it work?', say: LOADS }),
+  'skid-pad': () => ({ part: 2, step: ['skid-pad', 'I take our two tracks out. Instead I switch off the lap penalties on a normal track that has a big round area for drifting.'], do: 'Start the game. Choose the track Porsche Leipzig, layout "Dynamic Circuit". Slide across the round area.', see: 'Your lap is not cancelled when you cut across.', ask: 'Does it work?', say: { yes: 'the lap still counts', no: 'the lap is cancelled, or the track does not load', hang: 'the game hangs or crashes' } }),
   'long-beach-repack': () => ({ ...QUESTIONS['long-beach'](), step: ['long-beach-repack', 'I pack Drift Long Beach in another way. This takes two or three minutes.'], do: 'Start the game and choose the track "Drift Long Beach", with any car that worked.' }),
 
   'maps-wanted': () => ({ part: 3, do: 'The main test is done. Here is an extra: a small map on the screen while you drive our two tracks.\nFor this I add one file to the game and you start it once more.', ask: 'Do you want to try it?', say: { yes: 'yes', no: 'no, thanks' } }),
@@ -496,7 +496,7 @@ const ENDS = {
   done: { text: 'That was the last question. The drift mod is in your game. Have fun!' },
   'done-no-cars': { text: 'That was the last question. The drift cars do not work yet, but the rest is in your game.\nThe assistant can find out more from the report.' },
   'game-broken': { text: 'The normal game has a problem of its own, without any mod.\nThat has to be solved first. Tell the assistant what happened.' },
-  'boot-fails': { text: 'The game does not accept our groundwork, in any of the ways I know. Without it there are no new cars or tracks.\nYour game is back to normal. There is one more way, with files from the internet. That is a download, so you decide.\nTalk to the assistant first.' },
+  'boot-fails': { text: 'The game does not accept the exchanged start files, in any of the ways I know. Without them there are no new cars or tracks.\nYour game is back to normal. There is one more way, with files from the internet. That is a download, so you decide.\nTalk to the assistant first.' },
   'cars-break-menu': { text: 'The game does not start with our cars in it. Your game is back to normal.\nThe assistant can find out more from the report.' },
   'cars-break-stock': { text: 'With our cars added, even the normal cars do not load. Your game is back to normal.\nThe assistant can find out more from the report.' },
   'list-ignored': { text: 'The game does not look at our list of cars, so new cars cannot show up. Your game is back to normal.\nThe assistant has to find another way.' },
@@ -588,7 +588,7 @@ function screen(c, s, p, keys) { // what the owner reads for one step or questio
   if (seen) return `${head}\n${seen}\n\n${q.ask}`;
   return head + '\n' + wrap(lines.join('\n')) + (q.see ? '\n\nYou should see:\n' + wrap(q.see.replace(/^/gm, '  ')) : '') + (keys && q.record ? '' : '\n\n' + q.ask);
 }
-const VERSION = { none: 'the normal game', A1: 'the groundwork only', cars: 'the drift cars', all: 'the drift cars and tracks', broken: 'a half-finished install' };
+const VERSION = { none: 'the normal game', A1: 'only the exchanged start files', cars: 'the drift cars', all: 'the drift cars and tracks', broken: 'a half-finished install' };
 function status(c, s) {
   const now = look(c, s), p = pending(c, s), safe = [BOOT, PHYS].every(a => fs.existsSync(safeOf(c, a)));
   const variant = s && s.world && now.man && s.world.date === now.man.date ? ['cars', 'tracks'].filter(k => s.world[k] !== 'normal' && now.stage !== 'A1').map(k => `${k}: ${s.world[k]}`).join(', ') : '';
