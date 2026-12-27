@@ -8,3 +8,9 @@ A part module `kit/f40/parts/<name>.js` exports `build({ stance, detail })` and 
 - detail: 'near' or 'far'. One material per part. At most 65535 vertices per part. Split vertices at hard edges so normals are right.
 - `stance` is kit/f40/stance.json: { front:{centreX,y,z,width,radius,rimRadius}, rear:{...}, maxSteerDeg, bump, droop }.
 `tools/render.js` draws contract parts to PNG: render(parts, { eye, target, width, height, fov, file, colours, wireHull }).
+
+# Lead's notes for assembly (added 18:58, read before final styling)
+- The stand-in body hides real details. Look at build/menu/preview/VehicleImages_Drift_F40__Drift_F40_livery_51.png (the game's own menu picture of this car). The real F40 LM ALREADY has a tall rear wing with end plates, and a front splitter, as part of its body mesh. We cannot remove them. The raised block at the tail of the collision hull is that wing (top at y 1.173).
+- So the new wing must look deliberate with the stock one still there: for example a clear upper element of a two-tier wing, mounts that read as rising past or from the stock end plates, end plates that visually join both tiers. Mounts must not pass through the stock wing blade if that can be avoided.
+- The new splitter and bumper lip must cover or sit clearly in front of the stock splitter, not fight it at the same height.
+- The stock tail panel, tail lights and headlights must stay visible.

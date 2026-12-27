@@ -27,3 +27,11 @@ Added while the build was running
 - Shared kit files: kit/CONTRACT.md (part format), kit/f40/stance.json (F40 wheel position and size), tools/render.js (preview PNGs, stable).
 - docs/loader-notes.md, docs/menu-assets.md and tools/bff-pack.js are being written by a separate team; check whether they exist and use them before deciding how a car or track is packaged.
 - This folder is a git repo. Do not run git commands that change it (add, commit, checkout, stash, reset); the lead commits finished work. extracted/, build/, backup/ and runs/ are ignored.
+
+PACKAGING DECISION (19:25, from docs/loader-notes.md, checked twice in the code, not yet run in game)
+- A car whose main or cockpit archive is missing probably never finishes loading. So every car must ship <clone>.bff and <clone>_cockpit.bff, plus <clone>_Livery.bff. In tools/build-cars.js the --archives recipe must be the DEFAULT; the all-loose recipe must need an explicit experimental flag.
+- Archive names come from the .crd file name.
+- A car with added kit parts must NOT ship <clone>.vhf.bml: the game reads it first and would ignore the edited .vhf.
+- Tracks: the same applies to the plain, season and physics archives of a new track key.
+- Our own archives come from tools/bff-pack.js (--stream for cars and tracks; { sector: 16 } from code for livery archives).
+- docs/car-cloning.md still says a missing archive is harmless; that is wrong and needs correcting.
