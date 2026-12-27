@@ -31,7 +31,7 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. Nothing here has been drive
 | Rear camber, toe | -1.9, 0 | -1.0, +0.2 | Flat contact for the 420 mm tyre, calmer in a straight line |
 | Caster | 5.2 | 7.0 | More self-steering into the slide (Mustang RTR FD: 12.2) |
 | Tyre | racing slick of the 300ZX | drift tyre of the Radbul | See below |
-| Fuel | 95 l | 41 l in the file | Less weight. **Both garage setups still fill 95 l**, about 40 kg more, so set the fuel in the garage |
+| Fuel | 95 l | 41 l in the file | Less weight. **The range now ends lower, so file and both garage setups give about 40 l** (changed 22:30) |
 | Gearbox group | `RWD_FORMULA_HEWLAND` | `RWD_MODERN_SEQUENTIAL_HIGHPOWER` | Used by both factory drift cars. Clutch 1500 Nm, engine about 801 Nm |
 
 **Default setups.** The builder copies the donor's setup file, and that stores settings as percentages. So I moved the ranges and kept the donor's positions. File and both default setups then agree, caster included. The exceptions are rear brake balance (34 or 36 percent), handbrake (0.70 in the file, 0.85 in the setups), fuel (41 and 95 l) and front tyre pressure (161 and 162 kPa). This relies on the reading of that file in `docs/handling.md`.

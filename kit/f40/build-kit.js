@@ -22,7 +22,7 @@ const VIEWS = {
   side: { eye: [10, 0.95, 0], target: [0, 0.66, 0], fov: 17.5 },
   front: { eye: [0, 0.85, -9], target: [0, 0.68, 0], fov: 15.5 },
   top: { eye: [0.01, 11, -0.04], target: [0, 0, -0.04], fov: 15.5 * 1.35 },
-  low: { eye: [2.45, 0.30, -4.35], target: [0.10, 0.60, -0.70], fov: 37 },
+  low: { eye: [2.45, 0.30, -4.35], target: [0.02, 0.56, -0.70], fov: 33.5 },
 };
 // Colours close to what the stock materials in materials.json give: gold wheel centres, polished lips, mid-grey metal.
 const COLOURS = { paint: [196, 20, 24], carbon: [50, 53, 60], plastic: [24, 24, 26], rim: [190, 150, 30], polish: [205, 208, 213], metal: [112, 114, 119], glow: [120, 44, 26] };
@@ -42,7 +42,7 @@ function floor(parts, { eye, target, fov }) {
   };
   for (const { positions: p, indices, offset: o = [0, 0, 0] } of parts) for (let t = 0; t < indices.length; t += 3) { const T = [0, 1, 2].map(k => [0, 1, 2].map(j => p[3 * indices[t + k] + j] + o[j])); cast(sun, [0.5 / 0.9, -0.45 / 0.9], T); if (T[0][1] < 0.45) cast(under, [0, 0], T); }
   const blur = (m, r, times) => { for (let k = 0; k < 2 * times; k++) { const n = mask(), d = k % 2 ? NX : 1; for (let i = 0; i < m.length; i++) { let s = 0; for (let j = -r; j <= r; j++) s += m[i + j * d] || 0; n[i] = s / (2 * r + 1); } m = n; } return m; };
-  const soft = blur(sun, 2, 2), dark = blur(under, 3, 3), quad = (name, colour, x, z, s) => {
+  const soft = blur(sun, 3, 2), dark = blur(under, 4, 3), quad = (name, colour, x, z, s) => {
     if (!out.has(name)) { out.set(name, { name, material: name, positions: [], normals: [], indices: [] }); colours[name] = colour; } const p = out.get(name), n = p.positions.length / 3;
     p.positions.push(x, 0, z, x, 0, z + s, x + s, 0, z + s, x + s, 0, z); p.normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); p.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
