@@ -1,5 +1,5 @@
 // Test for telemetry.js without the game. A second node process owns a shared memory block under a test name
-// and plays a drift whose angles, times and speeds are known. Takes about 40 seconds.
+// and plays a drift whose angles, times and speeds are known. Takes about 50 seconds.
 //   node --no-warnings --experimental-ffi tools/test-telemetry.js
 'use strict';
 const fs = require('fs'), path = require('path'), { spawn, spawnSync } = require('child_process');
@@ -74,7 +74,7 @@ function play(name) {
     put(mem, 'mSequenceNumber', ++seq);
   };
   const junk = () => writeCar(mem, { v: 60, angle: 80, yaw: 5, steer: 1, thr: 1, hb: 1 }); // must not be recorded outside driving
-  let t0 = performance.now(); while (performance.now() - t0 < 1000) { frame(1, junk); Sleep(8); }
+  let t0 = performance.now(); while (performance.now() - t0 < 3000) { frame(1, junk); Sleep(8); } // longer than the 2 seconds between two looks for the memory
   t0 = performance.now();
   for (let t; (t = (performance.now() - t0) / 1000) < LENGTH; n++) { frame(2, () => writeCar(mem, stateAt((performance.now() - t0) / 1000)), n % 10 === 5); Sleep(8); }
   t0 = performance.now(); while (performance.now() - t0 < 500) { frame(3, junk); Sleep(8); } // paused, then the process ends like a closed game
@@ -163,7 +163,7 @@ const straight = [1, () => ({ angle: 0 })];
   console.log(`-- full recording, ${LENGTH.toFixed(0)} seconds`);
   const out = path.join(__dirname, '..', 'runs', 'selftest-' + process.pid), name = 'pc2telemetry_test_' + process.pid;
   const rec = start(TOOL, 'record', 'synthetic', '--map', name, '--out', out, '--note', 'self test');
-  await wait(1500);
+  for (let i = 0; i < 100 && !rec.text.includes('Waiting: '); i++) await wait(100); // the process list can take a while on a busy PC
   check('waits with a clear message while there is no shared memory', /Waiting: the game/.test(rec.text), JSON.stringify(rec.text.trim().split('\n').pop()));
   const player = start(__filename, '--play', name);
   await player.done; await rec.done;
@@ -195,10 +195,10 @@ const straight = [1, () => ({ angle: 0 })];
   const cmp = cli('compare', 'stock', 'mod'); console.log(cmp.replace(/^/gm, '     '));
   check('compare shows the changed setting', /SteerLockRange: \[60,0,0\] -> \[65,0,0\]/.test(cmp));
   check('compare tells a real change from spread', /Average angle in drift .*real change/.test(cmp) && /Transitions .*no change/.test(cmp));
-  const lv = start(TOOL, 'live', '--map', name, '--seconds', '3'), p2 = start(__filename, '--play', name); await lv.done; p2.kill();
+  const lv = start(TOOL, 'live', '--map', name, '--seconds', '6'), p2 = start(__filename, '--play', name); await lv.done; p2.kill();
   const lines = lv.text.split('\n').filter(l => l.startsWith('ok, torn')), line = d => new RegExp(`^ok, torn \\d+  angle +\\+0\\.0 +7 km/h .*steer ${d}100%.*hb +0%.*g3.*tyres 70 70\\|90 90 C`);
-  check('live line, right then left lock', line('\\+').test(lines[0]) && line('-').test(lines.at(-1)), '\n     ' + lines[0] + '\n     ' + lines.at(-1));
-  const rs = start(TOOL, 'record', 'stop', '--map', name, '--out', out), p3 = start(__filename, '--play', name); await wait(4000); rs.stdin.write('\n'); await rs.done; p3.kill();
+  check('live line, right then left lock', lines.some(l => line('\\+').test(l)) && lines.slice(lines.findIndex(l => line('\\+').test(l))).some(l => line('-').test(l)), '\n     ' + lines[0] + '\n     ' + lines.at(-1));
+  const rs = start(TOOL, 'record', 'stop', '--map', name, '--out', out), p3 = start(__filename, '--play', name); for (let i = 0; i < 150 && !rs.text.includes('REC '); i++) await wait(100); await wait(1000); rs.stdin.write('\n'); await rs.done; p3.kill();
   check('Enter stops and saves', /stopped by you/.test(JSON.stringify(T.loadRun(path.join(out, fs.readdirSync(out).find(f => f.endsWith('-stop.csv')))).meta)));
 
   console.log('-- log-scan');

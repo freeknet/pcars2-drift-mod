@@ -260,23 +260,27 @@ function findSpec(carName) {
   }
   return null;
 }
-// Wheelbase in metres from the car's .vdfm: front-left z at 0x90, rear-left z at 0xA8.
+// Name, file and wheelbase of every car. Wheelbase in metres from the .vdfm: front-left z at 0x90, rear-left z at 0xA8.
 // The loose files in the game folder come first, because with the mod installed those are what the game loads.
-function wheelbase(carName, donor) {
+// Read once, before the drive starts: it takes 0.1 s or more, and frames would be lost meanwhile.
+let cars;
+function carIndex() {
+  if (cars) return cars;
+  cars = [];
   const plain = s => s.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
   const prop = (xml, n) => plain((new RegExp(`<prop name="${n}" data="([^"]*)"`).exec(xml) || [])[1] || '');
-  const physics = 'vehicles/physics/vehicles', roots = [[GAME, GAME], [path.join(MOD, 'extracted/BOOTFLOW'), path.join(MOD, 'extracted/PHYSICSPERSISTENT')]];
-  const search = fits => {
-    for (const [boot, phys] of roots) for (const f of filesUnder(path.join(boot, 'vehicles'), 1)) {
-      if (!/\.crd$/i.test(f)) continue;
-      const xml = fs.readFileSync(f, 'latin1'), v = path.join(phys, physics, prop(xml, 'Vehicle Physics Model') + '.vdfm');
-      if (!fits(f, xml) || !fs.existsSync(v)) continue;
-      const b = fs.readFileSync(v), wb = b.readFloatLE(0xA8) - b.readFloatLE(0x90);
-      if (wb > 1.5 && wb < 5) return +wb.toFixed(3);
-    }
-    return null;
-  };
-  return search((f, xml) => same(prop(xml, 'Vehicle Name'), carName)) || (donor ? search(f => same(path.basename(f, path.extname(f)), donor)) : null);
+  for (const [boot, phys] of [[GAME, GAME], [path.join(MOD, 'extracted/BOOTFLOW'), path.join(MOD, 'extracted/PHYSICSPERSISTENT')]]) for (const f of filesUnder(path.join(boot, 'vehicles'), 1)) {
+    if (!/\.crd$/i.test(f)) continue;
+    const xml = fs.readFileSync(f, 'latin1'), v = path.join(phys, 'vehicles/physics/vehicles', prop(xml, 'Vehicle Physics Model') + '.vdfm');
+    if (!fs.existsSync(v)) continue;
+    const b = fs.readFileSync(v), wb = b.length < 0xAC ? 0 : b.readFloatLE(0xA8) - b.readFloatLE(0x90);
+    if (wb > 1.5 && wb < 5) cars.push({ name: prop(xml, 'Vehicle Name'), file: path.basename(f, path.extname(f)), wheelbase: +wb.toFixed(3) });
+  }
+  return cars;
+}
+function wheelbase(carName, donor) {
+  const car = carIndex().find(c => same(c.name, carName)) || carIndex().find(c => same(c.file, donor));
+  return car ? car.wheelbase : null;
 }
 
 // ---------- record ----------
@@ -287,17 +291,18 @@ function runHeader(buf, label, note) {
     label, note: note || '', started: new Date().toISOString(), car, carClass: text(buf, 'mCarClassName'),
     track: text(buf, 'mTrackLocation'), layout: text(buf, 'mTrackVariation'), trackLength: cell(get(buf, 'mTrackLength')),
     gameBuild: get(buf, 'mBuildVersionNumber'), gears: get(buf, 'mNumGears'), maxRpm: cell(get(buf, 'mMaxRPM')),
-    settings: {
-      tyres: WHEELS.map((_, i) => text(buf, 'mTyreCompound', i, 40)), brakeBias: cell(get(buf, 'mBrakeBias')),
-      ambientC: cell(get(buf, 'mAmbientTemperature')), trackC: cell(get(buf, 'mTrackTemperature')), rain: cell(get(buf, 'mRainDensity')),
-      fuelLitres: cell(get(buf, 'mFuelLevel') * get(buf, 'mFuelCapacity')),
+    settings: { // rounded, so that compare does not report a drop of fuel as a changed setting
+      tyres: WHEELS.map((_, i) => text(buf, 'mTyreCompound', i, 40)), brakeBias: +get(buf, 'mBrakeBias').toFixed(3),
+      ambientC: Math.round(get(buf, 'mAmbientTemperature')), trackC: Math.round(get(buf, 'mTrackTemperature')), rain: +get(buf, 'mRainDensity').toFixed(1),
+      fuelLitres: Math.round(get(buf, 'mFuelLevel') * get(buf, 'mFuelCapacity')),
     },
     wheelbase: wheelbase(car, found && found.spec.donor), carSpec: found,
   };
 }
+const tidy = label => label.replace(/[^\w.-]+/g, '_'); // labels become file names
 async function record(label, opt) {
   if (!label) throw new Error('usage: record <label> [--note "..."] [--seconds n]');
-  label = label.replace(/[^\w.-]+/g, '_');
+  label = tidy(label);
   const dir = path.resolve(opt.out || RUNS); fs.mkdirSync(dir, { recursive: true });
   const cal = new Calibration(), files = [];
   let run = null, next = 0;
@@ -310,8 +315,10 @@ async function record(label, opt) {
     say(`Saved ${run.base}.csv (${run.rows} samples, ${run.last.toFixed(1)} s, ${run.head.tornDropped} torn reads dropped, ${run.head.framesMissed} frames missed)`);
     run = null;
   };
+  carIndex();
   console.log(`Recording "${label}" as soon as you drive. Enter or Ctrl+C stops and saves.`);
   const r = await watch({ ...opt, seconds: 0 }, (buf, stats) => {
+    const at = performance.now(); // before anything slow, so that the times fit the samples
     const state = get(buf, 'mGameState');
     if (state !== DRIVING) { if (Date.now() > next) { next = Date.now() + 500; status(`${run ? 'Recording is on hold' : 'Connected'}: ${GAME_STATE[state] || state}`); } return; }
     const id = text(buf, 'mCarName') + '|' + text(buf, 'mTrackLocation') + '|' + text(buf, 'mTrackVariation');
@@ -319,13 +326,13 @@ async function record(label, opt) {
     if (!run) {
       let base = path.join(dir, `${stamp(new Date())}-${label}`); for (let i = 2; fs.existsSync(base + '.csv'); i++) base = base.replace(/(~\d+)?$/, '~' + i);
       const head = runHeader(buf, label, opt.note);
-      run = { id, base, head, fd: fs.openSync(base + '.csv', 'wx'), lines: ['t,' + COLUMNS.map(c => c[0]).join(',')], rows: 0, last: 0, t0: performance.now(), torn0: stats.torn, missed0: stats.missed };
+      run = { id, base, head, fd: fs.openSync(base + '.csv', 'wx'), lines: ['t,' + COLUMNS.map(c => c[0]).join(',')], rows: 0, last: 0, t0: at, torn0: stats.torn, missed0: stats.missed };
       files.push(base + '.csv');
       fs.writeFileSync(base + '.json', JSON.stringify(head, null, 2)); // written now so a killed recording is still usable
       say(`Car "${head.car}", track "${head.track} ${head.layout}", wheelbase ${head.wheelbase || 'unknown'}, spec ${head.carSpec ? head.carSpec.file : 'none (stock car)'}`);
     }
     const s = decode(buf); cal.add(s);
-    run.last = (performance.now() - run.t0) / 1000; run.rows++;
+    run.last = (at - run.t0) / 1000; run.rows++;
     run.lines.push(run.last.toFixed(4) + ',' + COLUMNS.map(([n]) => cell(s[n])).join(','));
     if (run.lines.length >= 100) flush();
     if (Date.now() > next) { next = Date.now() + (tty ? 200 : 5000); status(`REC ${run.last.toFixed(0)}s  ` + readout(s, cal, stats)); }
@@ -498,7 +505,7 @@ function report(csv, opt) {
 function pickRuns(arg, dir) {
   if (/\.csv$/i.test(arg) && fs.existsSync(arg)) return [arg];
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.csv')).sort() : [];
-  const hit = files.filter(f => f === arg || f === arg + '.csv' || f.replace(/^\d{8}-\d{6}-/, '').replace(/(~\d+)?\.csv$/, '') === arg);
+  const hit = files.filter(f => f === arg || f === arg + '.csv' || f.replace(/^\d{8}-\d{6}-/, '').replace(/(~\d+)?\.csv$/, '') === tidy(arg));
   if (!hit.length) throw new Error(`no run "${arg}" in ${dir}. Have: ${files.join(', ') || 'none'}`);
   return hit.map(f => path.join(dir, f));
 }

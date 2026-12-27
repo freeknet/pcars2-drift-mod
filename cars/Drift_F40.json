@@ -129,5 +129,9 @@
       "radius": 0.345
     }
   },
+  "kit": {
+    "parts": "kit/f40/parts.json",
+    "exhausts": "kit/f40/parts/rear.js"
+  },
   "notes": "Mid-engined, so the same push turns it faster than the front-engined drift cars. What holds it: 57 deg steering lock with a quick 8:1 rack, locked rear axle, weight moved from 60 to 56 percent rear, more yaw inertia, the highest yaw damping used in any stock car, softer rear springs and bar, half the turbo inertia. Shorter final drive: third gear runs to 184 km/h and is on boost from about 85. Power stays at the stock 715 hp. The tie rods are moved so that both front wheels turn almost equally; the inner wheel then reaches 59.6 deg, just inside the 60 deg the body kit allows. The tyre file is shared with the Radbul and must keep its stock name. Reasons and maths: docs/f40-handling.md."
 }

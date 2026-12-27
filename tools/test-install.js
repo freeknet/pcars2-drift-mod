@@ -1,13 +1,17 @@
 // Tests install.js on a throw-away game tree. The real game folder is only read (a few archives are copied from it).
-//   node tools/test-install.js [scratch folder]
+//   node tools/test-install.js [scratch folder] [only tests matching this pattern]     (all of them take 6 to 9 minutes)
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), assert = require('assert');
-const { spawnSync } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const FLAGS = ['--no-warnings', '--experimental-ffi'];
-if (!process.execArgv.includes('--experimental-ffi')) process.exit(spawnSync(process.execPath, [...FLAGS, __filename, ...process.argv.slice(2)], { stdio: 'inherit' }).status);
+const ROOT = path.join(path.resolve(process.argv[2] || path.join(os.tmpdir(), 'driftmod-installer')), 'fake tree');
+if (!process.execArgv.includes('--experimental-ffi')) {
+  const code = spawnSync(process.execPath, [...FLAGS, __filename, ...process.argv.slice(2)], { stdio: 'inherit' }).status;
+  if (!code) fs.rmSync(ROOT, { recursive: true, force: true }); // only possible once the child has let go of the game's DLL
+  process.exit(code);
+}
 
 const REAL = path.resolve(__dirname, '..', '..');
-const ROOT = path.join(path.resolve(process.argv[2] || path.join(os.tmpdir(), 'driftmod-installer')), 'fake tree');
 const GAME = path.join(ROOT, 'Project CARS 2 (test copy)'), MOD = path.join(GAME, '_DriftMod'), DOCS = path.join(ROOT, 'My Documents é');
 const BUILD = path.join(MOD, 'build'), STORE = path.join(MOD, 'backup'), SAVES = path.join(DOCS, 'Project CARS 2');
 const BOOT = 'Pakfiles/BOOTFLOW.bff', PHYS = 'Pakfiles/PHYSICSPERSISTENT.bff', SPLASH = 'Pakfiles/BOOTSPLASH.bff';
@@ -25,7 +29,7 @@ function snapshot(root, withMod) {
   for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
     const full = path.join(e.parentPath, e.name), rel = path.relative(root, full).replace(/\\/g, '/');
     if (!withMod && /^_DriftMod(\/|$)/.test(rel)) continue;
-    out[rel] = e.isDirectory() ? 'folder' : `${fs.statSync(full).size} ${fs.statSync(full).mtimeMs} ${hash(full)}`;
+    out[rel] = e.isDirectory() ? 'folder' : `${fs.statSync(full).size} ${Math.floor(fs.statSync(full).mtimeMs)} ${hash(full)}`;
   }
   return out;
 }
@@ -46,6 +50,7 @@ for (const f of ['tools/install.js', 'tools/bff.js', 'tools/pc2-format.json', 'i
 }
 write(at('pCARS2.exe'), 'not a program, only a marker for the test');
 write(at('Vehicles/Textures/CustomLiveries/stock.dds'), 'stock livery');
+for (const f of ['pCARS2.exe', 'Vehicles/Textures/CustomLiveries/stock.dds']) fs.utimesSync(at(f), 1.5e9, 1.5e9); // whole seconds survive the copy that reset() makes
 write(path.join(SAVES, 'savegame/profile 1/default.sav'), crypto.randomBytes(5000));
 write(path.join(SAVES, 'graphicsconfigdx11.xml'), '<x/>');
 
@@ -62,11 +67,13 @@ function makeBuild() {
   write(path.join(BUILD, 'lists/tracklist.add.txt'), 'Tracks\\Drift_Pad\\@Drift_Pad.trd\n');
 }
 makeBuild();
+const PRISTINE = path.join(ROOT, 'pristine');
+fs.cpSync(GAME, PRISTINE, { recursive: true, preserveTimestamps: true });
 const START = snapshot(GAME), SAVES0 = snapshot(SAVES);
 
 // ---- running the installer ----
 const inst = require(path.join(MOD, 'tools/install.js'));
-const calm = { docs: DOCS, processes: () => '"explorer.exe","1"', free: () => 1e12 };
+const calm = { docs: DOCS, processes: () => '"explorer.exe","1"', free: () => 1e12, flush() {} }; // flushing 1,200 files takes 15 s; the install.cmd test does it for real
 let out = '';
 function run(cmd, o = {}) { out = ''; inst.run(cmd, { ...calm, log: s => { out += s + '\n'; }, ...o }); return out; }
 function fails(re, cmd, o) { assert.throws(() => run(cmd, o), e => { assert.match(e.message, re); return true; }); }
@@ -77,24 +84,23 @@ const isStock = what => same(START, snapshot(GAME), what);
 function steps(cmd, o) { const list = []; run(cmd, { ...o, step: s => list.push(s) }); return list; }
 // Runs in a child that dies on the spot at step n, like a power cut: no catch, no finally.
 function killAt(n, cmd, o = {}) {
-  const code = `let n=0;require(${JSON.stringify(path.join(MOD, 'tools/install.js'))}).run(${JSON.stringify(cmd)},{docs:${JSON.stringify(DOCS)},...${JSON.stringify(o)},processes:()=>'',free:()=>1e12,log(){},step(){if(++n===${n})process.kill(process.pid,'SIGKILL')}})`;
+  const code = `let n=0;require(${JSON.stringify(path.join(MOD, 'tools/install.js'))}).run(${JSON.stringify(cmd)},{docs:${JSON.stringify(DOCS)},...${JSON.stringify(o)},processes:()=>'',free:()=>1e12,flush(){},log(){},step(){if(++n===${n})process.kill(process.pid,'SIGKILL')}})`;
   const r = spawnSync(process.execPath, [...FLAGS, '-e', code], { encoding: 'utf8' });
   assert.notEqual(r.status, 0, 'the child should have died at step ' + n + ' ' + r.stderr);
 }
 
 let passed = 0, failed = 0;
 function test(name, fn) {
+  if (!new RegExp(process.argv[3] || '', 'i').test(name)) return;
   const t = Date.now();
   try { fn(); passed++; console.log(`ok    ${name} (${Date.now() - t} ms)`); }
-  catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 6).join('\n      ')}`); reset(); }
+  catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 6).map(l => l.slice(0, 400)).join('\n      ')}`); reset(); }
 }
 // After a failed test: give the next one a clean start.
 function reset() {
-  for (const e of fs.readdirSync(GAME)) if (!['_DriftMod', 'Pakfiles', 'pCARS2.exe', 'oo2core_4_win64.dll', 'GUI'].includes(e)) fs.rmSync(at(e), { recursive: true, force: true });
-  for (const f of [BOOT, PHYS]) fs.copyFileSync(path.join(REAL, f), at(f));
-  write(at('Vehicles/Textures/CustomLiveries/stock.dds'), 'stock livery');
-  fs.rmSync(STORE, { recursive: true, force: true });
-  makeBuild();
+  const dll = 'oo2core_4_win64.dll'; // loaded into this process, so Windows will not let it go
+  for (const e of fs.readdirSync(GAME)) if (e !== dll) fs.rmSync(at(e), { recursive: true, force: true });
+  fs.cpSync(PRISTINE, GAME, { recursive: true, preserveTimestamps: true, filter: p => !p.endsWith(dll) });
 }
 
 // ---- tests ----
@@ -118,7 +124,7 @@ test('stage A1 through install.cmd: bootfiles only, stock lists', () => {
   assert.equal(r.code, 0, r.out);
   assert.equal(hash(at(BOOT)), hash(at(SPLASH)));
   assert.ok(!fs.existsSync(at(PHYS)));
-  assert.ok(!fs.existsSync(at('vehicles/_data/effects/backfire')), 'backfire files must be left out');
+  assert.ok(!Object.keys(snapshot(GAME)).some(k => /backfire\/.*\.bmt$/i.test(k)), 'backfire materials must be left out');
   const files = Object.entries(snapshot(GAME)).filter(([k, v]) => v !== 'folder' && !(k in START)).length;
   assert.equal(files, 1239 - 2 - 2, 'loose files'); // 601 + 638, minus 2 backfire, minus 2 that this tree ships loose
   assert.ok(!text(VLIST).includes('Drift_Test'));
@@ -140,6 +146,7 @@ test('stage all: lists merged, files copied, saves and archives backed up', () =
   assert.match(d, /\r\nRECORD RWD_DRIFT_90 l_driveline\r\n\tname "DRIFT_TEST"\r\n\tcontents \S+\r\n\tdl:minhz\t3000\r\n\r\nEND\r\n$/);
   assert.ok(!/[^\r]\n/.test(v + d + t), 'only CRLF line ends');
   assert.equal(text('Pakfiles/TRACKS/Drift_Pad.bff'), 'track archive');
+  assert.match(out, /no main or cockpit archive in Pakfiles\/Vehicles for Drift_Test\./);
   const man = JSON.parse(fs.readFileSync(path.join(STORE, 'manifest.json')));
   same(SAVES0, snapshot(path.join(STORE, 'saves', man.saves)), 'saves backup');
   for (const a of [BOOT, PHYS]) assert.equal(hash(path.join(STORE, 'archives', man.archives[a].stock.slice(0, 12), path.basename(a))), hash(path.join(REAL, a)));
@@ -149,6 +156,7 @@ test('stage all: lists merged, files copied, saves and archives backed up', () =
 });
 
 test('reinstall writes only what changed, keeps the backup, removes dropped files', () => {
+  run('install');
   const b = snapshot(path.join(STORE, 'archives')), s = snapshot(path.join(STORE, 'saves'));
   write(path.join(MOD, CAR), '<crd two/>');
   fs.rmSync(path.join(BUILD, 'cars/vehicles/physics/chassis/drift_test.cdfbin'));
@@ -164,6 +172,7 @@ test('reinstall writes only what changed, keeps the backup, removes dropped file
 });
 
 test('an error at any point of an install rolls back by itself', () => {
+  run('uninstall');
   const total = steps('install').length; run('uninstall');
   const points = [1, 2, 3, 4, 5, 6, 7, 40, 41, total >> 1, total - 6, total - 5, total - 4, total - 3, total - 2, total - 1, total];
   for (const n of points) {
@@ -176,10 +185,12 @@ test('an error at any point of an install rolls back by itself', () => {
 });
 
 test('a killed install is undone by uninstall, and by the next install', () => {
+  run('uninstall');
   const total = steps('install').length; run('uninstall');
-  for (const n of [9, 10, total >> 2, total - 4, total - 3, total - 2, total]) {
+  for (const n of [9, 10, 11, 12, total >> 2, total - 6, total - 5, total - 4, total - 3, total - 2, total - 1, total]) {
     killAt(n, 'install');
-    if (fs.existsSync(path.join(STORE, 'manifest.json'))) { assert.match(run('status'), /INTERRUPTED/); fails(/interrupted/, 'install', { dryRun: true }); }
+    if (n > total - 2) assert.match(run('status'), /Installed:.* 0 changed, 0 missing/s); // only the copy of the finished manifest was not written yet
+    else if (fs.existsSync(path.join(STORE, 'manifest.json'))) { assert.match(run('status'), /INTERRUPTED/); fails(/interrupted/, 'install', { dryRun: true }); }
     run('uninstall'); isStock(`killed at step ${n} of ${total}`);
   }
   killAt(total >> 1, 'install');
@@ -189,6 +200,7 @@ test('a killed install is undone by uninstall, and by the next install', () => {
 });
 
 test('a killed reinstall and a killed uninstall both end at stock', () => {
+  run('install');
   write(path.join(MOD, CAR), '<crd three/>');
   killAt(4, 'install'); run('uninstall'); isStock('killed reinstall');
   run('install');
@@ -231,7 +243,8 @@ test('foreign or damaged archives are refused', () => {
   fs.copyFileSync(at(SPLASH), at(BOOT)); // what another bootfiles pack leaves behind
   fails(/not the stock ones/, 'install');
   fs.copyFileSync(path.join(REAL, BOOT), at(BOOT));
-  const b = fs.readFileSync(at(PHYS)), bad = Buffer.from(b); bad[bad.length >> 1] ^= 1; const t = fs.statSync(at(PHYS));
+  const b = fs.readFileSync(at(PHYS)), bad = Buffer.from(b), t = fs.statSync(at(PHYS)), pak = require(path.join(MOD, 'tools/bff.js')).open(at(PHYS));
+  bad[pak.entries[100].pos + 5] ^= 1; pak.close(); // inside a file: the gaps between files are not covered by any check
   fs.writeFileSync(at(PHYS), bad); fails(/CRC mismatch/, 'install');
   fs.writeFileSync(at(PHYS), b); fs.utimesSync(at(PHYS), t.atime, t.mtime);
   isStock('after refusals');
@@ -246,6 +259,47 @@ test('a damaged backup stops the uninstall before it removes anything, and is re
   fs.writeFileSync(f, good); fs.utimesSync(f, t.atime, t.mtime); run('uninstall'); isStock('after repair');
   fs.writeFileSync(f, 'broken'); run('install'); assert.equal(hash(f), hash(path.join(REAL, PHYS)));
   run('uninstall'); isStock('second round');
+});
+
+test('a lost or damaged manifest: the copy takes over, and without both nothing is claimed', () => {
+  const files = ['manifest.json', 'manifest.copy.json'].map(f => path.join(STORE, f));
+  for (const damage of [f => fs.rmSync(f), f => fs.writeFileSync(f, ''), f => fs.writeFileSync(f, '{"state":"inst'), f => fs.writeFileSync(f, '{}')]) {
+    run('install', { stage: 'A1' }); damage(files[0]);
+    assert.match(run('status'), /Using its copy[\s\S]*1235 good, 0 changed, 0 missing/); run('uninstall'); isStock('undone with the copy');
+  }
+  run('install', { stage: 'A1' }); const good = fs.readFileSync(files[0]);
+  for (const f of files) fs.writeFileSync(f, '{'); fails(/installed files is damaged[\s\S]*Good copies[\s\S]*BOOTFLOW\.bff[\s\S]*PHYSICSPERSISTENT\.bff/, 'uninstall');
+  for (const f of files) fs.rmSync(f); fails(/no list of installed files[\s\S]*Good copies/, 'uninstall'); assert.match(run('status'), /missing or replaced/);
+  fs.writeFileSync(files[0], good); run('uninstall'); isStock('with the manifest back');
+  fs.writeFileSync(path.join(STORE, 'leftovers.json'), '{'); run('install', { stage: 'A1' }); run('uninstall'); isStock('damaged leftovers.json');
+});
+
+test('read-only files do not stop an install or uninstall, and the flag comes back on the archives', () => {
+  const readOnly = f => !(fs.statSync(f).mode & 0o200);
+  for (const a of [BOOT, PHYS]) fs.chmodSync(at(a), 0o444);
+  run('install'); for (const f of [at(VLIST), path.join(STORE, 'manifest.json')]) fs.chmodSync(f, 0o444);
+  write(path.join(BUILD, 'lists/vehiclelist.add.txt'), ''); run('install'); assert.ok(!text(VLIST).includes('Drift_Test'));
+  fs.chmodSync(path.join(STORE, 'manifest.json'), 0o444); run('uninstall'); isStock('after uninstall');
+  for (const a of [BOOT, PHYS]) { assert.ok(readOnly(at(a)), a + ' was read-only before'); fs.chmodSync(at(a), 0o666); }
+  makeBuild();
+});
+
+test('a file held open by another program: install rolls back, uninstall can be repeated', () => {
+  const nap = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms), flag = path.join(ROOT, 'held.txt'), q = f => "'" + f.replace(/'/g, "''") + "'";
+  const held = (rel, fn) => { // node itself always shares its files, so PowerShell has to hold them
+    const p = spawn('powershell', ['-NoProfile', '-Command', `$f = [IO.File]::Open(${q(at(rel))}, 'Open', 'Read', 'Read'); Set-Content -LiteralPath ${q(flag)} 1; Start-Sleep 120`], { stdio: 'ignore' });
+    for (let i = 0; !fs.existsSync(flag); i++) { assert.ok(i < 300, 'the file could not be held'); nap(100); }
+    try { fn(); } finally { p.kill(); nap(500); fs.rmSync(flag); }
+  };
+  for (const a of [BOOT, PHYS]) held(a, () => { fails(/have this file open[\s\S]*back to stock/, 'install', { stage: 'A1' }); isStock(a + ' held during install'); });
+  run('install', { stage: 'A1' });
+  held(VLIST, () => { fails(/have this file open/, 'uninstall'); for (const a of [BOOT, PHYS]) assert.equal(hash(at(a)), hash(path.join(REAL, a)), 'the archives come back first'); });
+  run('uninstall'); isStock('uninstall repeated');
+});
+
+test('uninstall works without BOOTSPLASH.bff', () => {
+  run('install', { stage: 'A1' }); fs.renameSync(at(SPLASH), at(SPLASH) + '.away'); run('uninstall');
+  fs.renameSync(at(SPLASH) + '.away', at(SPLASH)); isStock('after uninstall');
 });
 
 test('an archive swapped by something else is moved aside, not lost', () => {
@@ -279,6 +333,17 @@ test('a build may use one folder per car, and stock data it changes is reported'
   run('uninstall'); isStock('after uninstall'); makeBuild();
 });
 
+test('menu pictures replace the ones in build/cars, and follow the stage', () => {
+  const pic = 'GUI/VehicleImages/VehicleImages_Drift_Test/Drift_Test_livery_51.dds';
+  write(path.join(BUILD, 'cars', pic), 'donor picture'); write(path.join(BUILD, 'menu/cars', pic), 'drift picture');
+  write(path.join(BUILD, 'menu/tracks/GUI/TrackLogos/Drift_Pad.dds'), 'logo'); write(path.join(BUILD, 'menu/preview/x.png'), 'not for the game');
+  run('install', { stage: 'cars' });
+  assert.equal(text(pic), 'drift picture'); assert.ok(!fs.existsSync(at('GUI/TrackLogos')) && !text(TLIST).includes('Drift_Pad') && !fs.existsSync(at('tracks/Drift_Pad')));
+  run('install'); assert.equal(text('GUI/TrackLogos/Drift_Pad.dds'), 'logo');
+  assert.ok(!Object.keys(snapshot(GAME)).some(k => k.endsWith('x.png')));
+  run('uninstall'); isStock('after uninstall'); makeBuild();
+});
+
 test('saved games: untouched by default, restored on request with the current ones copied first', () => {
   run('install');
   write(path.join(SAVES, 'graphicsconfigdx11.xml'), 'newer'); write(path.join(SAVES, 'new setup.xml'), 'made later');
@@ -307,5 +372,5 @@ test('the live process list and the Documents lookup work on this PC', () => {
   assert.match(list, /^"node\.exe"/im, 'the same pattern as for pCARS2.exe finds a program that is running');
 });
 
-console.log(`\n${passed} passed, ${failed} failed. Test tree: ${ROOT}`);
-if (failed) process.exitCode = 1; else fs.rmSync(ROOT, { recursive: true, force: true });
+console.log(`\n${passed} passed, ${failed} failed. ${failed ? 'The test tree was kept: ' + ROOT : ''}`);
+if (failed) process.exitCode = 1;

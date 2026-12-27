@@ -14,3 +14,8 @@ A part module `kit/f40/parts/<name>.js` exports `build({ stance, detail })` and 
 - So the new wing must look deliberate with the stock one still there: for example a clear upper element of a two-tier wing, mounts that read as rising past or from the stock end plates, end plates that visually join both tiers. Mounts must not pass through the stock wing blade if that can be avoided.
 - The new splitter and bumper lip must cover or sit clearly in front of the stock splitter, not fight it at the same height.
 - The stock tail panel, tail lights and headlights must stay visible.
+
+# Owner's wheel choice (added 20:05, overrides "keep the champagne split-spoke wheels")
+- The owner picked a wheel style from a photo: three-piece centre-lock motorsport mesh. Ten arms from the hub, each splitting into a Y, a notched centre ring with small bolts, brushed GOLD centre and a deep, stepped, POLISHED lip. No brand names or logos on ours.
+- kit/f40/parts/wheels.js is being rewritten for this by a separate wheel builder, who also owns the wheel entries in kit/f40/materials.json. Everybody else, the assembling lead included: do not edit wheels.js; build with whatever it exports (same function names and part slots as before). If it changes after your build, run kit/f40/build-kit.js again.
+- Sizes, slots, brake clearance and tyre shape stay as they are.

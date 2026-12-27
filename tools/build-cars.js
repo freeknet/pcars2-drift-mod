@@ -1,12 +1,13 @@
 // Builds add-on cars from cars/*.json: whole copies of the donor's three archives under the new name, plus a few new files.
 // The recipe and its reasons are in docs/car-cloning.md.
-//   node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--loose]
+//   node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose]
+// --packed puts body kit files into the car's own livery archive. Without it they are loose files.
 // --loose is an experiment: the donor's files loose instead of archives. By the game's code such a car never finishes loading.
 // Every spec is checked and prepared in memory first; the output folder is only touched when all of them are good.
 // Reads the stock archives, writes <out>/cars and the two lists <out>/lists/{vehiclelist,driveline}.add.txt.
 'use strict';
 const fs = require('fs'), path = require('path');
-const bff = require('./bff.js'), shcb = require('./shcb.js'), vdfm = require('./vdfm.js');
+const bff = require('./bff.js'), shcb = require('./shcb.js'), vdfm = require('./vdfm.js'), mesh = require('./mesh.js'), { pack, packTime } = require('./bff-pack.js');
 
 const MOD = path.resolve(__dirname, '..'), PHYS = 'vehicles\\physics\\';
 const lc = s => s.toLowerCase(), base = p => p.slice(p.lastIndexOf('\\') + 1);
@@ -29,7 +30,7 @@ function addArchive(file) {
   for (const e of pak.entries) { const n = lc(e.name.replace(/\//g, '\\')); names.push(n); if (!stock.has(n)) stock.set(n, () => pak.read(e)); }
   return { pak, names, read: i => pak.read(pak.entries[i]) };
 }
-for (const a of ['HRDFPERSISTENT', 'GUIVEHICLEIMAGES', 'Vehicles/vehiclespersistent']) addArchive(`Pakfiles/${a}.bff`);
+const alwaysOpen = new Set(['HRDFPERSISTENT', 'GUIVEHICLEIMAGES', 'Vehicles/vehiclespersistent'].flatMap(a => addArchive(`Pakfiles/${a}.bff`).names));
 const read = p => (stock.get(lc(p)) || fail('stock file not found: ' + p))();
 const text = p => read(p).toString('latin1');
 
@@ -179,9 +180,103 @@ function setWheels(data, suspension, wheels, log) {
   }
 }
 
+// ---- body kit: our own meshes, added to a copy of the donor's .vhf. The kit is described by a parts.json, see kit/f40/README.md ----
+// Names the game gives a meaning to (component tables at 0x1CEC7C0 and 0x230A670, the distances in vehicles\cars.lod, damage
+// and upgrade parts). A body part of ours with one of them would be hidden, animated or switched at the wrong distance.
+const SPECIAL = /WHEEL|TIRE|DISC|CALIPER|FENDER|SUSPENSION|WIPER|WINDOW|POPUP|_WING|EARLYZ|NEEDLE|CHASSIS|INTERIOR|SHADOW|DOOR|STEERING|LIGHT|BONNET|BOOT|BUMPER|HOOD|TRUNK|_KIT.._/i;
+const el = (tag, at, kids = []) => ({ tag, at, kids }), f6 = a => Array.from(a, v => (Math.abs(v) < 5e-7 ? 0 : +v).toFixed(6)).join(' ');
+const vec = s => s.trim().split(/\s+/).map(Number), offsetOf = m => vec(m.at.Offset);
+
+function readKit(k) {
+  const file = path.resolve(MOD, k.parts);
+  if (!fs.existsSync(file)) fail(`kit: ${k.parts} is missing. Run the kit build first`);
+  const kit = JSON.parse(fs.readFileSync(file, 'utf8')), all = kit.nodes.map(n => n.part);
+  for (const p of k.only || []) if (!all.includes(p)) fail(`kit: there is no part "${p}". Known: ${all.join(' ')}`);
+  const nodes = kit.nodes.filter(n => !k.only || k.only.includes(n.part)), folder = path.resolve(MOD, kit.source);
+  if (!nodes.length) fail('kit: no parts');
+  for (const n of nodes) n.levels = n.files.map((f, i) => {
+    const m = mesh.parse(fs.readFileSync(path.join(folder, f.file)));
+    if (f.lod !== 'LOD' + 'ABCD'[i] || f.file !== `${n.part}_${f.lod}.meb` || m.name !== f.file.slice(0, -4)) fail(`kit: ${f.file} is not named after its part and level`);
+    if (!mesh.isPlain(m)) fail(`kit: ${f.file} has no plain positions, so it is not one of our own meshes`);
+    if (m.vertexCount !== f.vertices) fail(`kit: ${f.file} and ${k.parts} are not from the same kit build. Build the kit again`);
+    return m;
+  });
+  return { nodes, folder: kit.folder };
+}
+
+// Puts the kit into a .vhf. Returns the new .vhf, its meshes and where each new wheel sits. `has` tells whether the game can find a path.
+function fitKit(kit, buf, has, log) {
+  const doc = vdfm.parseVhf(buf), scene = vdfm.sceneOf(doc), lods = () => vdfm.nodesOf(scene), meshes = new Map(), ours = new Set(), moved = {}, wheels = {};
+  const matrixOf = n => scene.kids[scene.kids.indexOf(n) - 1], kind = name => (name.match(/_(WHEEL|TIRE)_(LF|RF|LR|RR)(_BLUR)?_LOD0$/) || [])[0]; // the game finds wheels by this part of the name
+  const levelsOf = n => vdfm.nodesOf(n).map(k => k.at.type === 'DAMAGE' ? vdfm.nodesOf(k)[0] : k);
+  const body = lods().find(n => /_BODY_LOD0$/.test(n.at.Name)) || fail('kit: this car has no _BODY_LOD0 node to copy the settings from');
+  // Every level the stock node has gets filled. The loader takes each level's furthest distance from vehicles\cars.lod (0xCDD3B0):
+  // 12.5 m for the second one of a wheel, 63 m for the third. A wheel with two levels would likely vanish at 12.5 m. So our far
+  // mesh is used again for the levels we lack.
+  const makeLod = (n, id, like) => {
+    const kids = levelsOf(like).map((stockMesh, i) => {
+      const name = `${n.part}_LOD${'ABCD'[i]}`, m = { ...(n.levels[i] || n.levels.at(-1)), name }, file = `${kit.folder}${name}.meb`;
+      for (const t of m.materials) if (!has(t.path.replace(/\.mtx$/i, '.bmt'))) fail(`kit: ${name} uses ${t.path}, which this car does not have`);
+      if (has(file)) fail(`kit: ${file} exists in stock, and the stock file would win`);
+      meshes.set(lc(file), mesh.build(m));
+      const sphere = () => el('SPHERE', { Centre: f6([...m.sphere.slice(0, 3), 1]), Radius: f6([m.sphere[3]]) });
+      return el('NODE', { type: 'OBJECT', Name: name, MatrixNumber: id, instances: '1', userflags: stockMesh.at.userflags }, [el('RESOURCE', { Filename: file }), sphere()]);
+    });
+    const lod = el('NODE', { type: 'LOD', Name: n.part + '_LOD0', MatrixNumber: id, subobjects: String(kids.length) }, [structuredClone(kids[0].kids[1]), ...kids, el('CONTROL', { Distances: '0 '.repeat(kids.length) })]);
+    ours.add(lod); return lod;
+  };
+  for (const n of kit.nodes) {
+    const place = { Offset: f6(n.matrix.offset), Orientation: f6(n.matrix.orientation), Scale: f6([n.matrix.scale]), parent: String(n.matrix.parent) };
+    if (n.replaces) {
+      const old = lods().find(k => k.at.Name === n.replaces) || fail(`kit: this car has no ${n.replaces}`), m = matrixOf(old), corner = n.parent.replace('wheel_', '');
+      if (+m.at.id !== n.matrix.id || !vdfm.CORNERS.includes(corner)) fail(`kit: ${n.part} was made for another .vhf (matrix ${n.matrix.id}, here ${m.at.id})`);
+      if (!kind(n.replaces) || kind(n.part + '_LOD0') !== kind(n.replaces)) fail(`kit: ${n.part} cannot stand in for ${n.replaces}`);
+      if (/_TIRE_/.test(n.part)) wheels[corner] = { offset: n.matrix.offset, radius: n.levels[0].box[4] };
+      const from = offsetOf(m); moved[corner] ??= n.matrix.offset.map((v, i) => Math.round(1e4 * (v - from[i])) / 1e4);
+      scene.kids[scene.kids.indexOf(old)] = makeLod(n, m.at.id, old); Object.assign(m.at, place);
+      log('model ' + n.replaces, f6(from), `${n.part} at ${place.Offset}`);
+    } else {
+      if (SPECIAL.test(n.part + '_LOD0')) fail(`kit: "${n.part}" holds a word the game gives a meaning to. Choose another name`);
+      const id = String(lods().length + 1);
+      scene.kids.push(el('MATRIX', { id, ...place }), makeLod(n, id, body));
+      log('model ' + n.part, 'none', 'matrix ' + id);
+    }
+  }
+  // Discs and calipers go out with the wheels, as they sit on the wheel centre in stock.
+  for (const n of lods()) {
+    const by = moved[(n.at.Name.match(/_(?:DISC|CALIPER)_(LF|RF|LR|RR)_LOD0$/) || [])[1]], m = matrixOf(n);
+    if (by) { const old = m.at.Offset; m.at.Offset = f6(offsetOf(m).map((v, i) => v + by[i])); log('model ' + n.at.Name, old, m.at.Offset); }
+  }
+  scene.at.matrices = String(lods().length + 1); scene.at.subobjects = String(lods().length);
+  // The sphere round the whole car must hold our parts too.
+  const ball = scene.kids[0].at, far = n => Math.hypot(...offsetOf(matrixOf(n)).map((v, i) => v + vec(n.kids[0].at.Centre)[i] - vec(ball.Centre)[i])) + +n.kids[0].at.Radius;
+  const reach = f6([Math.max(+ball.Radius, ...[...ours].map(far))]);
+  log('model sphere radius', ball.Radius, reach); ball.Radius = reach;
+  const bad = vdfm.checkVhf(doc), walk = e => { if (e.tag === 'RESOURCE' && !has(e.at.Filename) && !meshes.has(lc(e.at.Filename))) bad.push(`${e.at.Filename} is nowhere`); e.kids.forEach(walk); };
+  walk(doc); if (bad.length) fail('kit: the new .vhf is wrong: ' + bad.join('; '));
+  return { vhf: vdfm.buildVhf(doc), meshes, wheels };
+}
+
+// The wheels are placed twice: by the .vhf for the eye, by the .vdfm for the physics. Both must say the same.
+function checkStance(data, wheels) {
+  for (const [corner, w] of Object.entries(wheels)) {
+    const i = vdfm.CORNERS.indexOf(corner), real = [0, 1, 2].map(k => data.readFloatLE(0x58 + 12 * i + 4 * k)), radius = data.readFloatLE(0x8C + 8 * i) / 2;
+    if (real.some((v, k) => Math.abs(v - w.offset[k]) > 0.01) || Math.abs(radius - w.radius) > 0.01) fail(`kit: wheel ${corner} sits at ${f6(w.offset)} with radius ${w.radius.toFixed(3)}, but the physics has ${f6(real)} and ${radius.toFixed(3)}. Set "wheels" to fit the kit`);
+  }
+}
+
+// Exhaust positions for the .crd from the EXHAUSTS list of a kit part file. The point the flame aims at keeps its distance.
+function exhaustProps(file, crd) {
+  const full = path.resolve(MOD, file), tips = fs.existsSync(full) && require(full).EXHAUSTS, at = (k, i) => (prop(crd, `Exhaust ${k} ${i + 1}`) || fail(`kit: the donor .crd has no exhaust ${i + 1}`)).split(';').map(Number);
+  if (!Array.isArray(tips) || !tips.length || tips.some(t => t.length !== 3 || !t.every(Number.isFinite))) fail(`kit: ${file} has no EXHAUSTS list`);
+  const props = { 'Number of Exhausts': tips.length }, put = a => a.map(v => v.toFixed(3)).join(';');
+  tips.forEach((t, i) => { const from = at('Position', i), to = at('Target Position', i); props[`Exhaust Position ${i + 1}`] = put(t); props[`Exhaust Target Position ${i + 1}`] = put(t.map((v, k) => v + to[k] - from[k])); });
+  return props;
+}
+
 // ---- one car ----
 const REQUIRED = ['id', 'vehicleName', 'shortName', 'model', 'donor', 'vehicleClass', 'vehicleGroup', 'driveline'];
-const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'wheels', 'ownModel', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
+const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'wheels', 'ownModel', 'kit', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
 
 function checkSpec(s, file) {
   if (!isObject(s)) fail('the spec must be one JSON object');
@@ -191,8 +286,15 @@ function checkSpec(s, file) {
   if (!/^[A-Za-z0-9_]{1,31}$/.test(s.id)) fail('"id" may hold letters, digits and _ only, 31 at most');
   if (file !== s.id + '.json') fail(`the file name must be ${s.id}.json`);
   if ([...stock.keys()].some(p => base(p).split('.')[0] === lc(s.id)) || listed.has(lc(s.id)) || allCrds.some(c => lc(prop(c.text, 'Name')) === lc(s.id))) fail(`"${s.id}" is a stock name`);
-  for (const k of [...EDITABLE, 'tyre', 'physicsFrom', 'driveline', 'wheels']) if (s[k] !== undefined && !isObject(s[k])) fail(`"${k}" must be an object`);
+  for (const k of [...EDITABLE, 'tyre', 'physicsFrom', 'driveline', 'wheels', 'kit']) if (s[k] !== undefined && !isObject(s[k])) fail(`"${k}" must be an object`);
   if (s.ownModel !== undefined && typeof s.ownModel !== 'boolean') fail('"ownModel" must be true or false');
+  if (s.kit) {
+    for (const k of Object.keys(s.kit)) if (!['parts', 'only', 'exhausts', 'packed'].includes(k)) fail(`kit: unknown key "${k}"`);
+    if (typeof s.kit.parts !== 'string') fail('kit: "parts" must be the path of a parts.json');
+    if (s.kit.only !== undefined && !(Array.isArray(s.kit.only) && s.kit.only.length)) fail('kit: "only" must be a list of part names');
+    if (s.kit.exhausts !== undefined && typeof s.kit.exhausts !== 'string') fail('kit: "exhausts" must be the path of a part file');
+    if (s.kit.packed !== undefined && typeof s.kit.packed !== 'boolean') fail('kit: "packed" must be true or false');
+  }
   if (s.torqueScale !== undefined && !(s.torqueScale > 0 && s.torqueScale <= 10)) fail('"torqueScale" must be above 0 and at most 10');
   if (s.tyre && Object.keys(s.tyre).length) fail('"tyre" values need a new tyre file, and the game only loads tyres listed in tyreshd.xml, which stays in a stock archive. Use physicsFrom.tyre to take another stock tyre');
   if (s.wheels) checkWheels(s.wheels);
@@ -217,18 +319,20 @@ const renameCar = (buf, from, to) => {
   return Buffer.from(t.replace(re, `$1${to}$3`), 'latin1');
 };
 
-function prepare(s, xlastId) {
+function prepare(s, xlastId, packed) {
   const lines = [], warnings = [], files = new Map();
   const log = (what, from, to) => { if (String(from) !== String(to)) lines.push(`  ${what}: ${from} -> ${to}`); };
   log.warn = m => warnings.push(m);
   const { id } = s, donor = carInfo(s.donor), N = lc(donor.name), dir = donor.dir;
 
   // Every renamed file goes through here. HRDF files carry the hash of their own path, so they get a new one.
-  const put = (src, dst, change = b => b) => {
-    let buf = change(read(src));
-    if (vdfm.isHrdf(buf)) buf = vdfm.restamp(buf, src, dst);
+  const add = (dst, buf) => {
     dst = lc(dst); if (stock.has(dst) || files.has(dst)) fail('would write the same file twice or replace a stock file: ' + dst);
     files.set(dst, buf);
+  };
+  const put = (src, dst, change = b => b) => {
+    const buf = change(read(src));
+    add(dst, vdfm.isHrdf(buf) ? vdfm.restamp(buf, src, dst) : buf);
   };
   const putIf = (src, dst, change) => { if (stock.has(lc(src))) put(src, dst, change); else lines.push(`  (the donor has no ${base(src)})`); };
 
@@ -244,7 +348,7 @@ function prepare(s, xlastId) {
   const dlc = donor.crd.match(/.*"DLC ID" data.*/g) || [];
   const crd = setProps(donor.crd, {
     'Name': id, 'Vehicle Name': s.vehicleName, 'ShortVehicleName': s.shortName, 'XLASTID': xlastId, 'VehicleModel': s.model,
-    'Vehicle Physics Model': id, 'Vehicle Properties': id, ...(s.ownModel ? { 'Vehicle Render Model': id + '.vhf' } : {}),
+    'Vehicle Physics Model': id, 'Vehicle Properties': id, ...(s.ownModel || s.kit ? { 'Vehicle Render Model': id + '.vhf' } : {}), ...(s.kit?.exhausts ? exhaustProps(s.kit.exhausts, donor.crd) : {}),
     ...(grouping ? { 'Grid Grouping': grouping } : {}), 'Vehicle Class': s.vehicleClass, 'Vehicle Group': s.vehicleGroup,
   }, log);
   if (String(crd.match(/.*"DLC ID" data.*/g) || []) !== String(dlc)) fail('the DLC ID changed');
@@ -299,7 +403,21 @@ function prepare(s, xlastId) {
   for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`);
   // Without a .bml, because the game reads that first and would ignore parts added to the .vhf.
   const model = donor.ref('Vehicle Render Model').replace(/\.vhf$/i, '');
-  if (s.ownModel) put(`${dir}${model}.vhf`, `${dir}${id}.vhf`, b => renameCar(b, model, id));
+  let livery = null;
+  if (s.kit) {
+    const open = new Set(donor.archives.flatMap(a => a.names)), has = p => open.has(lc(p)) || alwaysOpen.has(lc(p));
+    const kit = readKit(s.kit), { vhf, meshes, wheels } = fitKit(kit, renameCar(read(`${dir}${model}.vhf`), model, id), has, log);
+    checkStance(doc.data, wheels);
+    if (s.wheels && !Object.keys(wheels).length) log.warn('the physics moves the wheels, but the kit has no wheels to show there');
+    const parts = [[`${dir}${id}.vhf`, vhf], ...meshes];
+    if (!packed && !s.kit.packed) for (const [p, data] of parts) add(p, data);
+    else { // our own livery archive in place of the copy. The donor's livery files come from the donor's archive, which is open from the start
+      if (prop(donor.crd, 'DLC ID')) fail('kit: a donor with a DLC ID cannot have a packed kit, its livery archive is not opened at start');
+      for (const [p] of parts) if (stock.has(lc(p))) fail('would replace a stock file: ' + p);
+      livery = pack(parts.map(([name, data]) => ({ name, data, time: packTime(new Date(2026, 0, 1)) })), { name: lc(id) + '_livery', stream: true });
+    }
+    lines.push(`  kit: ${kit.nodes.length} parts, ${meshes.size} meshes, ${(parts.reduce((n, [, d]) => n + d.length, 0) / 2 ** 20).toFixed(1)} MB, ${livery ? 'packed into ' + lc(id) + '_livery.bff' : 'loose'}`);
+  } else if (s.ownModel) put(`${dir}${model}.vhf`, `${dir}${id}.vhf`, b => renameCar(b, model, id));
   const images = `gui\\vehicleimages\\vehicleimages_${N}\\${N}_livery_`, found = [...stock.keys()].filter(p => p.startsWith(images));
   if (!found.length) log.warn('no menu images found');
   for (const p of found) put(p, p.replaceAll(N, lc(id)));
@@ -311,7 +429,7 @@ function prepare(s, xlastId) {
   if (rgNames.has(record) || rgCars.has(lc(id))) fail('the driveline record name exists already');
   const driveline = [`RECORD ${record} l_driveline`, `\tname "${id.toUpperCase()}"`, `\tcontents ${s.driveline.contents}`, ...Object.entries(s.driveline).filter(([k]) => k !== 'contents').map(([k, v]) => `\t${k}\t${v}`)].join('\r\n');
   log('driveline contents', rgCars.get(lc(physics)) || 'none', s.driveline.contents);
-  return { id, donor, lines, warnings, files, copies, driveline, listLine: `${donor.listDir}${id}.crd` };
+  return { id, donor, lines, warnings, files, livery, copies, driveline, listLine: `${donor.listDir}${id}.crd` };
 }
 
 // A free number picked by name, so that adding a car rarely moves another one's number.
@@ -329,12 +447,13 @@ function assignIds(specs) {
 }
 
 function main(argv) {
-  const opt = { specs: path.join(MOD, 'cars'), out: path.join(MOD, 'build'), check: false, loose: false };
+  const opt = { specs: path.join(MOD, 'cars'), out: path.join(MOD, 'build'), check: false, packed: false, loose: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--check' || argv[i] === '--loose') opt[argv[i].slice(2)] = true;
+    if (['--check', '--packed', '--loose'].includes(argv[i])) opt[argv[i].slice(2)] = true;
     else if ((argv[i] === '--specs' || argv[i] === '--out') && argv[i + 1]) opt[argv[i].slice(2)] = path.resolve(argv[++i]);
-    else fail('usage: build-cars.js [--specs <dir>] [--out <dir>] [--check] [--loose]');
+    else fail('usage: build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose]');
   }
+  if (opt.packed && opt.loose) fail('--packed and --loose do not go together');
   const inside = (p, dir) => { const r = path.relative(dir, p); return r === '' || !r.startsWith('..') && !path.isAbsolute(r); };
   if (inside(opt.out, bff.GAME) && !inside(opt.out, MOD) || opt.out === MOD) fail('--out must not be the game folder');
   const names = fs.existsSync(opt.specs) ? fs.readdirSync(opt.specs).filter(f => f.endsWith('.json')).sort() : [];
@@ -348,7 +467,7 @@ function main(argv) {
     specs.push({ id: spec.id, file: f, spec });
   });
   attempt('ids', () => assignIds(specs));
-  if (!problems.length) for (const s of specs) attempt(s.file, () => cars.push(prepare(s.spec, s.xlast)));
+  if (!problems.length) for (const s of specs) attempt(s.file, () => cars.push(prepare(s.spec, s.xlast, opt.packed)));
   if (problems.length) { console.error('Nothing was written.\n' + problems.map(p => '  ' + p).join('\n')); process.exitCode = 1; return; }
 
   const all = new Map();
@@ -364,7 +483,7 @@ function main(argv) {
     let size = 0, shared = 0;
     for (const [p, data] of c.files) { if (!opt.check) write(p, data); size += data.length; }
     if (!opt.loose) for (const { pak, suffix } of c.donor.archives) { // the game opens Pakfiles/Vehicles/<car name><suffix>.bff
-      const data = fs.readFileSync(path.join(bff.GAME, pak.file)); size += data.length;
+      const data = suffix === '_Livery' && c.livery || fs.readFileSync(path.join(bff.GAME, pak.file)); size += data.length;
       if (!opt.check) write(`pakfiles\\vehicles\\${lc(c.id + suffix)}.bff`, data);
     } else for (const { path: p, get } of c.copies) {
       const data = get(), old = written.get(p);
@@ -373,7 +492,7 @@ function main(argv) {
     }
     total += size;
     console.log(`\n${c.id} (from ${c.donor.name})\n${c.lines.join('\n')}`);
-    const copied = !opt.loose ? '3 archives copied' : `${c.copies.length - shared} copied, ${shared} duplicates skipped`;
+    const copied = !opt.loose ? (c.livery ? '2 archives copied, 1 made' : '3 archives copied') : `${c.copies.length - shared} copied, ${shared} duplicates skipped`;
     console.log(`  files: ${c.files.size} new, ${copied}, ${(size / 2 ** 20).toFixed(1)} MB`);
     c.warnings.forEach(w => console.log('  WARNING: ' + w));
   }

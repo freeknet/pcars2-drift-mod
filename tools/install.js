@@ -11,7 +11,7 @@ const MOD = path.resolve(__dirname, '..');
 const BOOT = 'Pakfiles/BOOTFLOW.bff', PHYS = 'Pakfiles/PHYSICSPERSISTENT.bff', SPLASH = 'Pakfiles/BOOTSPLASH.bff';
 const LISTS = { vehiclelist: 'vehicles/vehiclelist.lst', driveline: 'vehicles/physics/driveline/driveline.rg', tracklist: 'tracks/_data/tracklist.lst' };
 const BACKFIRE = /^vehicles\/_data\/effects\/backfire\/[^/]*\.bmt$/i; // the bootfiles recipe leaves these out
-const ROOTS = new Set(['audio', 'cameras', 'characters', 'effects', 'gui', 'pakfiles', 'render', 'text', 'tracks', 'vehicles']);
+const ROOTS = new Set(['animation', 'audio', 'cameras', 'championships', 'characters', 'effects', 'gui', 'pakfiles', 'properties', 'render', 'text', 'textureoverrides', 'tracks', 'vehicles']);
 const FORBIDDEN = /\.(exe|dll|cdx|ini|cmd|bat|ps1)$/i;
 const TMP = '.driftmod-tmp', SPARE = 512 * 2 ** 20, SAVES = 'Project CARS 2';
 
@@ -20,7 +20,7 @@ const mb = n => (n / 2 ** 20).toFixed(1) + ' MB';
 const stampNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19).replace(/:/g, '').replace('T', '_');
 const sha = data => crypto.createHash('sha256').update(data).digest('hex');
 function shaFile(file) {
-  const h = crypto.createHash('sha256'), fd = fs.openSync(file, 'r'), buf = Buffer.alloc(2 ** 20);
+  const h = crypto.createHash('sha256'), fd = retry(() => fs.openSync(file, 'r')), buf = Buffer.alloc(2 ** 20);
   try { for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null));) h.update(buf.subarray(0, n)); } finally { fs.closeSync(fd); }
   return h.digest('hex');
 }
@@ -30,12 +30,15 @@ const shaIf = file => fs.existsSync(file) ? (fs.statSync(file).isFile() ? shaFil
 function retry(fn) {
   for (let i = 0; ; i++) {
     try { return fn(); } catch (e) {
-      if (i >= 8 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      if (i >= 8) { e.message += '\nAnother program may have this file open. Close it and run this again.'; throw e; }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50 * (i + 1));
     }
   }
 }
 const unlink = file => retry(() => fs.rmSync(file, { force: true }));
+// Windows refuses to rename over a read-only file, so that flag is cleared first.
+const move = (from, to) => retry(() => { if (fs.existsSync(to)) fs.chmodSync(to, 0o666); fs.renameSync(from, to); });
 
 // Write to a temporary name, flush, check the hash, then rename. The real name never holds half a file.
 function place(ctx, dest, item) {
@@ -43,17 +46,44 @@ function place(ctx, dest, item) {
   ctx.step('write ' + dest);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   try {
+    unlink(tmp); // left by a crash, and perhaps read-only
     retry(() => item.data ? fs.writeFileSync(tmp, item.data) : fs.copyFileSync(item.src, tmp));
     fs.chmodSync(tmp, 0o666); // a copy of a read-only file could not be flushed
     const fd = retry(() => fs.openSync(tmp, 'r+'));
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    try { ctx.flush(fd); } finally { fs.closeSync(fd); }
     if (shaFile(tmp) !== item.sha) throw new Error('the copy does not match its source: ' + dest);
     ctx.step('rename ' + dest);
-    retry(() => fs.renameSync(tmp, dest));
+    move(tmp, dest);
   } catch (e) { unlink(tmp); throw e; }
 }
 const placeJson = (ctx, dest, obj) => { const data = Buffer.from(JSON.stringify(obj, null, 1)); place(ctx, dest, { data, sha: sha(data) }); };
-const readJson = file => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+function readJson(file) { // null: missing or damaged. A file that is only held open must not count as damaged.
+  try { return JSON.parse(retry(() => fs.readFileSync(file, 'utf8'))); } catch (e) { if (e.code && e.code !== 'ENOENT') throw e; return null; }
+}
+
+// The manifest is what makes an undo possible, so there are two of it.
+const saveManifest = (ctx, man) => { for (const file of ctx.manifests) placeJson(ctx, file, man); };
+function readManifest(ctx) {
+  const found = ctx.manifests.filter(f => fs.existsSync(f));
+  for (const file of found) {
+    const m = readJson(file);
+    if (!m || !m.state || !m.files || !Array.isArray(m.dirs) || ![BOOT, PHYS].every(a => m.archives && m.archives[a] && m.archives[a].stock)) continue;
+    if (file !== ctx.manifests[0]) ctx.log('NOTE: backup/manifest.json is missing or damaged. Using its copy.');
+    return m;
+  }
+  if (found.length) throw new Error(`the list of installed files is damaged: ${found.join(', ')}\n${archiveHelp(ctx) || 'Both archives are in place. Delete the damaged files to go on.'}`);
+  return null;
+}
+const readLeftovers = ctx => ({ files: [], dirs: [], ...readJson(ctx.leftovers) });
+
+// For when there is no manifest: are the two archives in place, and if not, where are good copies?
+function archiveHelp(ctx) {
+  const splash = shaIf(ctx.at(SPLASH)), off = [BOOT, PHYS].filter(a => [null, splash].includes(shaIf(ctx.at(a))));
+  if (!off.length) return '';
+  const dir = path.join(ctx.store, 'archives'), sets = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+  const copies = off.flatMap(a => sets.map(h => path.join(dir, h, path.basename(a))).filter(f => (shaIf(f) || '').startsWith(path.basename(path.dirname(f)))));
+  return `${off.join(' and ')} ${off.length > 1 ? 'are' : 'is'} missing or replaced. ${copies.length ? `Good copies, to put back into Pakfiles by hand:\n  ${copies.join('\n  ')}` : 'There is no copy in the backup folder. Is another mod\'s bootfiles pack installed?'}\nSee "Restore by hand" in docs/install.md.`;
+}
 
 function walk(root, rel = '') {
   const out = [];
@@ -76,8 +106,8 @@ function context(o = {}) {
   return {
     game, store, build: path.join(MOD, 'build'), docs: o.docs, stage: o.stage || 'all',
     dryRun: !!o.dryRun, replaceEdited: !!o.replaceEdited, restoreSaves: !!o.restoreSaves,
-    log: o.log || console.log, step: o.step || (() => {}), processes: o.processes || listProcesses, free: o.free || freeBytes,
-    at: rel => path.join(game, rel), manifest: path.join(store, 'manifest.json'), leftovers: path.join(store, 'leftovers.json'),
+    log: o.log || console.log, step: o.step || (() => {}), processes: o.processes || listProcesses, free: o.free || freeBytes, flush: o.flush || fs.fsyncSync,
+    at: rel => path.join(game, rel), manifests: ['manifest.json', 'manifest.copy.json'].map(f => path.join(store, f)), leftovers: path.join(store, 'leftovers.json'),
   };
 }
 const listProcesses = () => execFileSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'latin1', maxBuffer: 2 ** 26 });
@@ -91,8 +121,8 @@ function documentsFolder(ctx) {
   return dir;
 }
 
-function checkGameFolder(ctx) {
-  for (const f of ['pCARS2.exe', SPLASH]) if (!fs.existsSync(ctx.at(f))) throw new Error(`"${ctx.game}" is not a Project CARS 2 folder (no ${f}).`);
+function checkGameFolder(ctx, needed = ['pCARS2.exe']) {
+  for (const f of needed) if (!fs.existsSync(ctx.at(f))) throw new Error(`"${ctx.game}" is not a Project CARS 2 folder (no ${f}).`);
 }
 
 // Hold a lock while changing things. A lock left by a dead process is ignored.
@@ -127,6 +157,7 @@ function readArchives(sources, files) {
 }
 
 // build/cars and build/tracks are laid out like the game folder, optionally with one folder per mod in between.
+// build/menu/cars and build/menu/tracks hold made-up menu pictures that replace the donor's pictures in those two.
 function readBuild(ctx, part, files) {
   const root = path.join(ctx.build, part), replaced = [];
   for (const r of walk(root)) {
@@ -135,8 +166,8 @@ function readBuild(ctx, part, files) {
     const rel = parts.slice(i).join('/'), key = rel.toLowerCase(), old = files.get(key);
     if (FORBIDDEN.test(rel)) throw new Error(`build/${part}/${r}: this file type is never installed.`);
     if (Object.values(LISTS).includes(key)) throw new Error(`build/${part}/${r}: lists are changed through build/lists/*.add.txt only.`);
-    if (old && old.from !== 'bootfiles') throw new Error(`two build files want the same place: ${rel}`);
-    if (old) replaced.push(rel);
+    if (old && old.from !== 'bootfiles' && !part.startsWith('menu/')) throw new Error(`two build files want the same place: ${rel}`);
+    if (old && old.from === 'bootfiles') replaced.push(rel);
     const src = path.join(root, r);
     files.set(key, { path: rel, from: part, src, size: fs.statSync(src).size, sha: shaFile(src) });
   }
@@ -204,8 +235,9 @@ function prepare(ctx, old) {
       if (shaIf(sources[a]) !== old.archives[a].stock) throw new Error(`the backup of ${a} is missing or damaged: ${sources[a]}`);
       if (live && ![old.archives[a].stock, old.archives[a].installed].includes(live)) throw new Error(`${a} was changed by something else since the last install. Run uninstall first.`);
     } else {
-      if (!live) throw new Error(`${a} is missing. Is another mod's bootfiles pack installed? See "Restore by hand" in docs/install.md.`);
-      archives[a] = { action: a === BOOT ? 'replaced' : 'removed', stock: live, size: fs.statSync(ctx.at(a)).size };
+      if (!live) throw new Error(archiveHelp(ctx));
+      const s = fs.statSync(ctx.at(a));
+      archives[a] = { action: a === BOOT ? 'replaced' : 'removed', stock: live, size: s.size, readOnly: !(s.mode & 0o200) };
       sources[a] = ctx.at(a);
     }
   }
@@ -214,13 +246,16 @@ function prepare(ctx, old) {
   archives[PHYS].installed = null;
 
   readArchives(sources, files);
-  const parts = { A1: [], cars: ['cars'], all: ['cars', 'tracks'] }[ctx.stage].filter(p => fs.existsSync(path.join(ctx.build, p)));
+  const has = p => fs.existsSync(path.join(ctx.build, p));
+  const parts = { A1: [], cars: ['cars'], all: ['cars', 'tracks'] }[ctx.stage].filter(has).flatMap(p => [p, 'menu/' + p]).filter(has);
   if (ctx.stage !== 'A1' && !parts.length) throw new Error('build/ holds nothing to install. Run the build first.');
   const replacedStock = parts.flatMap(p => readBuild(ctx, p, files));
   const lists = parts.length ? mergeLists(ctx, files) : [];
+  const bare = [...files.values()].filter(f => f.from !== 'bootfiles' && /\.crd$/i.test(f.path)).map(f => path.basename(f.path).slice(0, -4))
+    .filter(n => ['', '_cockpit'].map(s => `Pakfiles/Vehicles/${n}${s}.bff`).some(p => !files.has(p.toLowerCase()) && !fs.existsSync(ctx.at(p))));
 
   // Compare with what is on disk now.
-  const left = readJson(ctx.leftovers) || { files: [], dirs: [] };
+  const left = readLeftovers(ctx);
   const mine = new Set([...Object.keys(old ? old.files : {}), ...left.files].map(s => s.toLowerCase()));
   const oldSha = new Map(Object.entries(old ? old.files : {}).map(([p, f]) => [p.toLowerCase(), f.sha]));
   const kept = [], blocked = [], edited = [], dirs = new Map();
@@ -245,7 +280,7 @@ function prepare(ctx, old) {
   const saves = old ? null : findSaves(ctx);
   const need = [...files.values()].reduce((n, f) => n + (f.write ? f.size : 0), 0) + fs.statSync(ctx.at(SPLASH)).size
     + (old ? 0 : archives[BOOT].size + archives[PHYS].size) + (saves ? saves.size : 0);
-  return { archives, files, kept, edited, obsolete, dirs: [...dirs.values()], replacedStock, lists, saves, need, left };
+  return { archives, files, kept, edited, obsolete, dirs: [...dirs.values()], replacedStock, lists, bare, saves, need, left };
 }
 
 function report(ctx, job, old) {
@@ -258,6 +293,7 @@ function report(ctx, job, old) {
   ctx.log(`Archives:     BOOTFLOW.bff becomes a copy of BOOTSPLASH.bff, PHYSICSPERSISTENT.bff is removed`);
   if (job.lists.length) ctx.log(`Merged lists: ${job.lists.join(', ')}`);
   if (job.replacedStock.length) ctx.log(`NOTE: the build changes stock data in ${job.replacedStock.length} file(s): ${job.replacedStock.slice(0, 10).join(', ')}`);
+  if (job.bare.length) ctx.log(`NOTE: no main or cockpit archive in Pakfiles/Vehicles for ${job.bare.join(', ')}. By docs/loader-notes.md such a car never finishes loading.`);
   if (ctx.stage === 'all' && !fs.existsSync(path.join(ctx.build, 'tracks'))) ctx.log('NOTE: build/tracks does not exist, so no tracks are included.');
   if (!old) ctx.log(job.saves ? `Saved games:  ${job.saves.dir} (${mb(job.saves.size)})` : `NOTE: no saved-game folder "${SAVES}" was found in Documents, so there is nothing to back up there.`);
   ctx.log(`Disk space:   ${mb(job.need)} needed plus ${mb(SPARE)} spare, ${mb(ctx.free(ctx.game))} free`);
@@ -278,7 +314,7 @@ const saveBackups = ctx => { const d = path.join(ctx.store, 'saves'); return fs.
 function backupSaves(ctx, saves, suffix = '') {
   const root = path.join(ctx.store, 'saves'), hashes = hashAll(saves.dir, saves.files);
   for (const n of saveBackups(ctx)) {
-    const b = readJson(path.join(root, n + '.json'));
+    const b = readJson(path.join(root, n + '.json')) || {};
     const same = JSON.stringify(b.files) === JSON.stringify(hashes) && Object.entries(hashes).every(([f, h]) => shaIf(path.join(root, n, f)) === h);
     if (same) return n;
   }
@@ -292,7 +328,8 @@ function backupSaves(ctx, saves, suffix = '') {
 function restoreSaves(ctx, name) {
   name = name || saveBackups(ctx).filter(n => !n.endsWith('-before-restore')).pop();
   if (!name) throw new Error('there is no saved-game backup to restore.');
-  const root = path.join(ctx.store, 'saves', name), want = readJson(root + '.json').files;
+  const root = path.join(ctx.store, 'saves', name), { files: want } = readJson(root + '.json') || {};
+  if (!want) throw new Error(`the saved-game backup has no readable ${root}.json. Nothing was restored.`);
   for (const [f, h] of Object.entries(want)) if (shaIf(path.join(root, f)) !== h) throw new Error(`the saved-game backup is damaged (${f}). Nothing was restored.`);
   const now = findSaves(ctx), dir = path.join(documentsFolder(ctx), SAVES);
   if (now) ctx.log(`Your current saved games were copied first: ${path.join(ctx.store, 'saves', backupSaves(ctx, now, '-before-restore'))}`);
@@ -312,8 +349,8 @@ function moveAside(ctx, rels, stamp) {
 }
 
 function install(ctx) {
-  checkGameFolder(ctx);
-  let old = readJson(ctx.manifest);
+  checkGameFolder(ctx, ['pCARS2.exe', SPLASH]);
+  let old = readManifest(ctx);
   if (ctx.dryRun) {
     if (old && old.state !== 'installed') throw new Error('an earlier run was interrupted. Run uninstall first; it puts the game back to stock.');
     const job = prepare(ctx, old);
@@ -332,6 +369,7 @@ function install(ctx) {
     if (job.edited.length && !ctx.replaceEdited) throw new Error(`these installed files were changed by hand:\n  ${job.edited.slice(0, 20).join('\n  ')}\nUse --replace-edited to move them to the backup folder and carry on.`);
     for (const d of [ctx.game, ctx.store]) if (ctx.free(d) < job.need + SPARE) throw new Error(`not enough free disk space: ${mb(job.need + SPARE)} wanted, ${mb(ctx.free(d))} free.`);
 
+    ctx.log('Working. A first install can take a minute or two...');
     if (!old) {
       for (const a of [BOOT, PHYS]) {
         const dest = backupOf(ctx, a, job.archives[a].stock), item = { src: ctx.at(a), sha: job.archives[a].stock };
@@ -344,8 +382,9 @@ function install(ctx) {
     for (const [p, f] of Object.entries(old ? old.files : {})) if (!job.files.has(p.toLowerCase())) man.files[p] = f;
     const before = new Map(Object.entries(old ? old.files : {}).map(([p, f]) => [p.toLowerCase(), f.sha]));
     for (const [key, f] of job.files) man.files[f.path] = { from: f.from, size: f.size, sha: [...new Set([f.sha, ...(before.get(key) || [])])] };
-    placeJson(ctx, ctx.manifest, man); // from here on the manifest is enough to undo everything
+    placeJson(ctx, ctx.manifests[0], man); // from here on the manifest is enough to undo everything
     try {
+      placeJson(ctx, ctx.manifests[1], man);
       moveAside(ctx, job.edited, stamp);
       for (const p of job.obsolete) { ctx.step('delete ' + p); unlink(ctx.at(p)); }
       for (const f of job.files.values()) if (f.write) place(ctx, ctx.at(f.path), f);
@@ -360,7 +399,7 @@ function install(ctx) {
       man.state = 'installed';
       const c = check(ctx, man);
       if (c.bad) throw new Error('the final check found differences: ' + [...c.changed, ...c.missing, ...c.archives].slice(0, 10).join(', '));
-      placeJson(ctx, ctx.manifest, man);
+      saveManifest(ctx, man);
     } catch (err) {
       ctx.log(`FAILED: ${err.message}\nPutting the game back to stock.`);
       man.state = 'installing';
@@ -395,13 +434,15 @@ function undo(ctx, man) {
   for (const [a, info] of stock) {
     if (shaIf(ctx.at(a)) !== info.stock && shaIf(backupOf(ctx, a, info.stock)) !== info.stock) throw new Error(`the backup of ${a} is missing or damaged: ${backupOf(ctx, a, info.stock)}\nNothing was removed.`);
   }
-  if (man.state === 'installed') placeJson(ctx, ctx.manifest, { ...man, state: 'uninstalling' });
+  if (man.state === 'installed') saveManifest(ctx, { ...man, state: 'uninstalling' });
   for (const [a, info] of stock) {
     const live = shaIf(ctx.at(a));
     unlink(ctx.at(a) + TMP);
-    if (live === info.stock) continue;
-    if (live && live !== info.installed) moveAside(ctx, [a], stampNow());
-    place(ctx, ctx.at(a), { src: backupOf(ctx, a, info.stock), sha: info.stock });
+    if (live !== info.stock) {
+      if (live && live !== info.installed) moveAside(ctx, [a], stampNow());
+      place(ctx, ctx.at(a), { src: backupOf(ctx, a, info.stock), sha: info.stock });
+    }
+    if (info.readOnly) fs.chmodSync(ctx.at(a), 0o444);
   }
   for (const [p, f] of Object.entries(man.files)) {
     unlink(ctx.at(p) + TMP);
@@ -411,10 +452,11 @@ function undo(ctx, man) {
     ctx.step('delete ' + p);
     unlink(ctx.at(p));
   }
-  const dirs = removeEmpty(ctx, man.dirs), left = readJson(ctx.leftovers) || { files: [] };
+  const dirs = removeEmpty(ctx, man.dirs), left = readLeftovers(ctx);
   for (const [a, info] of stock) if (shaIf(ctx.at(a)) !== info.stock) throw new Error(`${a} does not match its original hash after the restore.`);
   saveLeftovers(ctx, [...new Set([...left.files, ...changed])], dirs);
-  retry(() => fs.renameSync(ctx.manifest, path.join(ctx.store, 'manifest.removed.json')));
+  unlink(ctx.manifests[1]);
+  if (fs.existsSync(ctx.manifests[0])) move(ctx.manifests[0], path.join(ctx.store, 'manifest.removed.json'));
   if (changed.length) ctx.log(`Left in place because they were changed after the install:\n  ${changed.join('\n  ')}`);
   const other = dirs.filter(d => !changed.some(p => p.toLowerCase().startsWith(d.toLowerCase() + '/')));
   if (other.length) ctx.log(`Folders left because they hold other files:\n  ${other.join('\n  ')}`);
@@ -422,7 +464,8 @@ function undo(ctx, man) {
 
 function uninstall(ctx) {
   checkGameFolder(ctx);
-  const man = readJson(ctx.manifest);
+  const man = readManifest(ctx), help = man ? '' : archiveHelp(ctx);
+  if (help) throw new Error(`there is no list of installed files, so nothing can be removed.\n${help}`);
   if (ctx.dryRun) {
     if (!man) return ctx.log('Nothing is installed.');
     const c = check(ctx, man);
@@ -433,8 +476,8 @@ function uninstall(ctx) {
       undo(ctx, man);
       ctx.log('Uninstalled. BOOTFLOW.bff and PHYSICSPERSISTENT.bff match their original hashes.');
     } else {
-      const left = readJson(ctx.leftovers);
-      if (left) saveLeftovers(ctx, left.files, removeEmpty(ctx, left.dirs));
+      const left = readLeftovers(ctx);
+      saveLeftovers(ctx, left.files, removeEmpty(ctx, left.dirs));
       ctx.log('Nothing is installed.');
     }
     if (ctx.restoreSaves) restoreSaves(ctx, man && man.saves);
@@ -456,22 +499,20 @@ function check(ctx, man) {
 
 function status(ctx) {
   checkGameFolder(ctx);
-  const man = readJson(ctx.manifest), left = readJson(ctx.leftovers);
+  const man = readManifest(ctx), left = readLeftovers(ctx);
   ctx.log(`Game folder:  ${ctx.game}${gameRunning(ctx) ? '  (the game is running)' : ''}`);
-  if (!man) {
-    const missing = [BOOT, PHYS].filter(a => !fs.existsSync(ctx.at(a)));
-    ctx.log(missing.length ? `Not installed by this tool, but missing: ${missing.join(', ')}` : 'Not installed.');
-  } else if (man.state !== 'installed') ctx.log(`INTERRUPTED while ${man.state}. Run uninstall.cmd to put the game back to stock.`);
+  if (!man) ctx.log(`Not installed. ${archiveHelp(ctx)}`.trim());
+  else if (man.state !== 'installed') ctx.log(`INTERRUPTED while ${man.state}. Run uninstall.cmd to put the game back to stock.`);
   else {
     const c = check(ctx, man);
-    ctx.log(`Installed:    stage ${man.stage}, ${man.date}`);
+    ctx.log(`Installed:    stage ${man.stage}, ${new Date(man.date).toLocaleString()}`);
     ctx.log(`Loose files:  ${c.ok} good, ${c.changed.length} changed, ${c.missing.length} missing`);
     for (const p of [...c.changed, ...c.missing].slice(0, 20)) ctx.log('  ' + p);
     ctx.log(`Archives:     ${c.archives.length ? 'NOT as installed: ' + c.archives.join(', ') : 'as installed'}`);
   }
   if (man) for (const [a, info] of Object.entries(man.archives)) ctx.log(`Backup:       ${path.basename(a)} ${shaIf(backupOf(ctx, a, info.stock)) === info.stock ? 'good' : 'MISSING OR DAMAGED'}`);
   ctx.log(`Saved games:  ${saveBackups(ctx).length} backup(s)`);
-  if (left && left.files.length) ctx.log(`Changed files left from an earlier install:\n  ${left.files.join('\n  ')}`);
+  if (left.files.length) ctx.log(`Changed files left from an earlier install:\n  ${left.files.join('\n  ')}`);
 }
 
 const run = (command, options) => ({ install, uninstall, status })[command](context(options));

@@ -1,7 +1,9 @@
-// Codec for .vdfm (which physics files a car uses) and helpers for the container it shares with
-// .mrdf .csdbin .cdp .cdv .cgp .vdp and most .bin files ("HRDF").
+// Codecs for two car files: .vdfm (which physics files a car uses) with the container it shares with
+// .mrdf .csdbin .cdp .cdv .cgp .vdp and most .bin files ("HRDF"), and .vhf (which meshes a car shows and where).
 //   node tools/vdfm.js <file.vdfm>          print it
 //   node tools/vdfm.js --test <folder>      rebuild every .vdfm below a folder and compare the bytes
+//   node tools/vdfm.js --test-vhf           the same for every .vhf in the car archives, plus the rules of checkVhf
+//                                           (needs node --no-warnings --experimental-ffi)
 //
 // Container: 51 02 01, section count, header padding, 2 version bytes, log2 of the alignment (4 = 16 bytes),
 //   u64 hash of the file's own path, then per section { u32 size, u8 type, u8 padding, u16 0 }, then the sections.
@@ -103,7 +105,79 @@ function build(doc) {
   return buildHrdf({ ...doc, sections: [{ type: 1, data }, { type: 0x30, data: Buffer.concat(texts) }, { type: 0x31, data: from64(used) }, { type: 0x50, data: doc.tail }] });
 }
 
-module.exports = { PARTS, pathHash, isHrdf, parseHrdf, buildHrdf, restamp, parse, build };
+// ---- .vhf: readable XML in one fixed style (four spaces per level, CRLF). Elements are { tag, at: attributes, kids }. ----
+function parseVhf(buf) {
+  const text = buf.toString('latin1'), root = { tag: '', at: {}, kids: [] }, open = [root], re = /<(\/?)([?\w]+)((?:\s+\w+="[^"]*")*)\s*([/?]?)>/g;
+  let m, last = 0;
+  while ((m = re.exec(text))) {
+    if (text.slice(last, m.index).trim()) throw new Error('.vhf: unexpected text at ' + last);
+    last = re.lastIndex;
+    if (m[1]) { if (open.pop().tag !== m[2]) throw new Error('.vhf: wrong closing ' + m[2]); continue; }
+    const e = { tag: m[2], at: Object.fromEntries([...m[3].matchAll(/(\w+)="([^"]*)"/g)].map(a => [a[1], a[2]])), kids: [] };
+    open.at(-1).kids.push(e); if (!m[4]) open.push(e);
+  }
+  if (open.length !== 1 || text.slice(last).trim()) throw new Error('.vhf: ends in the middle');
+  return root;
+}
+function buildVhf(root) {
+  const out = [];
+  const put = (e, pad) => {
+    const head = `${pad}<${e.tag}${Object.entries(e.at).map(([k, v]) => ` ${k}="${v}"`).join('')}`;
+    if (e.tag[0] === '?') out.push(head + '?>');
+    else if (!e.kids.length) out.push(head + ' />');
+    else { out.push(head + '>'); e.kids.forEach(k => put(k, pad + '    ')); out.push(`${pad}</${e.tag}>`); }
+  };
+  root.kids.forEach(k => put(k, ''));
+  return Buffer.from(out.join('\r\n') + '\r\n', 'latin1');
+}
+
+const CORNERS = ['LF', 'RF', 'LR', 'RR'];
+const nodesOf = e => e.kids.filter(k => k.tag === 'NODE');
+const sceneOf = root => root.kids.find(k => k.tag === 'CAR').kids[0]; // the one HIERARCHY node: sphere, then matrix and node in turn
+
+// What holds for all 234 stock exterior .vhf files. Returns the broken rules as sentences.
+function checkVhf(root) {
+  const bad = [], need = (ok, text) => { if (!ok) bad.push(text); };
+  const scene = sceneOf(root), mats = scene.kids.filter(k => k.tag === 'MATRIX'), lods = nodesOf(scene), names = new Set();
+  need(scene.at.type === 'HIERARCHY' && scene.kids[0].tag === 'SPHERE', 'the car does not start with a HIERARCHY node and its sphere');
+  need(+scene.at.matrices === mats.length, `matrices says ${scene.at.matrices}, there are ${mats.length}`);
+  need(+scene.at.subobjects === lods.length, `subobjects says ${scene.at.subobjects}, there are ${lods.length}`);
+  need(mats.length === lods.length + 1 && scene.kids.length === 1 + mats.length + lods.length, 'there must be one matrix for each node, plus matrix 0');
+  mats.forEach((m, i) => {
+    need(+m.at.id === i, `matrix ${m.at.id} is number ${i} in the file`);
+    need(m.at.parent === (i ? '0' : undefined), `matrix ${m.at.id} has parent ${m.at.parent}`);
+    need(m.at.Scale === '1.000000' && Math.abs(Math.hypot(...m.at.Orientation.trim().split(/\s+/)) - 1) < 1e-3, `matrix ${m.at.id} is scaled or not a rotation`);
+    need(m.at.Offset.trim().split(/\s+/).filter(v => Number.isFinite(+v)).length === 3, `matrix ${m.at.id} has a bad offset`);
+  });
+  for (const n of lods) {
+    const name = n.at.Name, before = scene.kids[scene.kids.indexOf(n) - 1], kids = nodesOf(n), [sphere, control] = [n.kids[0], n.kids.at(-1)], say = (ok, t) => need(ok, `${name}: ${t}`);
+    say(n.at.type === 'LOD' && /^[^a-z]+_LOD0$/.test(name), 'not a LOD node with an upper-case name ending in _LOD0');
+    say(!names.has(name), 'name used twice'); names.add(name);
+    say(before.tag === 'MATRIX' && before.at.id === n.at.MatrixNumber, 'does not follow its own matrix');
+    say(sphere.tag === 'SPHERE' && control.tag === 'CONTROL' && n.kids.length === kids.length + 2, 'must hold a sphere, the levels and one CONTROL');
+    say(+n.at.subobjects === kids.length, `subobjects says ${n.at.subobjects}, there are ${kids.length}`);
+    say((control.at.Distances || '').trim().split(/\s+/).length === kids.length, 'needs one distance for each level');
+    const same = kids[0]?.kids.find(k => k.tag === 'SPHERE');
+    say(same && sphere.at.Centre === same.at.Centre && sphere.at.Radius === same.at.Radius, 'sphere differs from its first level');
+    const exact = /_WHEEL_(LF|RF|LR|RR)_BLUR_/.test(name) ? 1 : /_(WHEEL|TIRE)_(LF|RF|LR|RR)_/.test(name) ? 3 : 0;
+    say(exact ? kids.length === exact : kids.length >= 1 && kids.length <= 4, `has ${kids.length} levels, stock has ${exact || '1 to 4'}`);
+    kids.forEach((k, i) => {
+      const want = name.slice(0, -1) + 'ABCD'[i], is = (o, n) => o?.at.Name.toLowerCase() === n.toLowerCase(), meshes = k.at.type === 'DAMAGE' ? nodesOf(k) : [k];
+      say(is(k, want), `level ${i + 1} is called ${k.at.Name}`);
+      if (k.at.type === 'DAMAGE') say(k.at.subobjects === '2' && meshes.length === 2 && is(meshes[0], want) && is(meshes[1], want + '_dmg'), `${want} needs the mesh and its _dmg twin`);
+      for (const o of meshes) {
+        const [res, ball] = o.kids;
+        say(o.at.type === 'OBJECT' && o.at.instances === '1' && /^\d+$/.test(o.at.userflags) && res?.tag === 'RESOURCE' && ball?.tag === 'SPHERE', `${o.at.Name} is not a complete mesh node`);
+        say(o.at.MatrixNumber === n.at.MatrixNumber, `${o.at.Name} uses another matrix`);
+        say((res?.at.Filename || '').split('\\').pop().toLowerCase() === o.at.Name.toLowerCase() + '.meb', `${o.at.Name} names another file`);
+      }
+    });
+  }
+  for (const c of CORNERS) for (const part of [`_WHEEL_${c}_LOD0`, `_WHEEL_${c}_BLUR_LOD0`, `_TIRE_${c}_LOD0`]) need(lods.filter(n => n.at.Name.endsWith(part)).length === 1, `there must be exactly one node ending in ${part}`);
+  return bad;
+}
+
+module.exports = { PARTS, pathHash, isHrdf, parseHrdf, buildHrdf, restamp, parse, build, CORNERS, parseVhf, buildVhf, checkVhf, sceneOf, nodesOf };
 
 if (require.main === module) {
   const [a, b] = process.argv.slice(2);
@@ -114,8 +188,21 @@ if (require.main === module) {
     }
     console.log(`${ok} of ${ok + bad.length} .vdfm files rebuild byte-identical`); bad.forEach(x => console.log('  ' + x));
     process.exitCode = bad.length || !ok ? 1 : 0;
+  } else if (a === '--test-vhf') {
+    const bff = require('./bff.js'), dir = path.join(bff.GAME, 'Pakfiles', 'Vehicles'), bad = []; let files = 0, outside = 0;
+    for (const f of fs.readdirSync(dir).filter(f => /\.bff$/i.test(f) && !/_livery\./i.test(f))) {
+      const pak = bff.open(path.join(dir, f));
+      for (const e of pak.entries.filter(e => /\.vhf$/i.test(e.name))) {
+        const d = pak.read(e), doc = parseVhf(d); files++;
+        if (!buildVhf(doc).equals(d)) bad.push(e.name + ': bytes differ');
+        if (!/cockpit/i.test(f)) { outside++; bad.push(...checkVhf(doc).map(x => `${e.name}: ${x}`)); } // cockpits are built in another way
+      }
+      pak.close();
+    }
+    console.log(`${files} .vhf files rebuilt, ${outside} of them exteriors checked against the rules, ${bad.length} problems`); bad.slice(0, 40).forEach(x => console.log('  ' + x));
+    process.exitCode = bad.length || !files ? 1 : 0;
   } else if (a) {
     const d = parse(fs.readFileSync(a)); console.log('path hash ' + d.id.toString(16).padStart(16, '0'));
     for (const k in PARTS) console.log(k.padEnd(11) + (d.parts[k] ?? '(not used)'));
-  } else console.log('usage: vdfm.js <file.vdfm> | --test <folder>');
+  } else console.log('usage: vdfm.js <file.vdfm> | --test <folder> | --test-vhf');
 }
