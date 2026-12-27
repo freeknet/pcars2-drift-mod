@@ -141,12 +141,14 @@ async function stockAgain(what) { await run('stock'); assert.match(out, /normal 
 
 let passed = 0, failed = 0;
 async function test(name, fn, real) {
+  if (only && !only.test(name)) return;
   const t = Date.now(); reset(real);
-  try { await fn(); passed++; console.log(`ok    ${name} (${Date.now() - t} ms)`); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 7).map(l => l.slice(0, 500)).join('\n      ')}`); }
+  try { await fn(); passed++; console.log(`ok    ${name} (${Date.now() - t} ms)`); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 40).map(l => l.slice(0, 500)).join('\n      ')}`); }
   for (const k of Object.keys(require.cache)) if (k.startsWith(MOD)) delete require.cache[k];
 }
 
 // ---- groups ----
+const only = process.argv[4] && new RegExp(process.argv[4], 'i'); // a third word runs only the tests with that in their name
 const tests = {
   async paths() {
     const F = 'no', H = 'hang', scenario = (name, answers, steps, end, re) => test(name, async () => {
@@ -170,7 +172,7 @@ const tests = {
     await scenario('normal car fails, the stand-in helps', { mx5: H, 'stock-car': F, boot: F }, ['everything', 'boot-files', 'boot-small', 'everything'], 'done');
     await scenario('F40 hangs: step by step up to the wheels', { f40: H }, ['everything', 'f40-1', 'f40-2', 'f40-3'], 'done', /without the rear part/);
     await scenario('F40 hangs: handling at fault', { f40: H, 'f40-1': H }, ['everything', 'f40-1', 'f40-1-stock', 'mod'], 'done', /handling values/);
-    await scenario('F40 kit invisible: packed works', { 'f40-kit': F, 'f40-2': F }, ['everything', 'f40-2', 'f40-2-packed', 'mod', 'f40-4-packed'], 'done', /"packed": true/);
+    await scenario('F40 kit invisible: packed works', { 'f40-kit': F, 'f40-2': F }, ['everything', 'f40-2', 'f40-2-packed', 'f40-3-packed', 'f40-4-packed'], 'done', /"packed": true/);
     await scenario('F40 kit invisible: packed fails too', { 'f40-kit': F, 'f40-2': F, 'f40-2-packed': F }, ['everything', 'f40-2', 'f40-2-packed', 'mod'], 'done', /loose or packed/);
     await scenario('F40 kit crumpled', { 'f40-kit': F, 'f40-2': ['partly', 'spikes', 'everywhere'] }, ['everything', 'f40-2', 'mod'], 'done', /wrongly/);
     await scenario('F40 wheels fail', { f40: H, 'f40-3': F }, ['everything', 'f40-1', 'f40-2', 'f40-3', 'mod'], 'done', /wheels do not/);
@@ -182,7 +184,7 @@ const tests = {
     await scenario('one of the other cars fails', { 'other-cars': F, r34: H }, ['everything'], 'done');
     await scenario('maps on screen', { 'maps-wanted': 'yes' }, ['everything', 'maps'], 'done');
     await scenario('maps do not work and go out again', { 'maps-wanted': 'yes', maps: F }, ['everything', 'maps', 'mod'], 'done', /plan B/);
-    await scenario('tuning: keep, at the limit, take back', { 'feel-f40-1': 'spins on entry', 'feel-f40-2': 'understeers', 'feel-f40-3': 'spins on throttle', 'better-f40-3': F, 'feel-mx5-1': 'hard to catch' }, ['everything', 'tune', 'mod', 'tune', 'mod', 'tune'], 'done');
+    await scenario('tuning: keep, at the limit, take back', { 'feel-f40-1': 'spins on entry', 'feel-f40-2': 'understeers', 'feel-f40-3': 'spins on throttle', 'better-f40-3': F, 'feel-mx5-1': 'hard to catch' }, ['everything', 'tune', 'tune', 'tune', 'tune-back', 'tune'], 'done');
     await test('every symptom is known to the real tune.js, every question has its words', () => {
       const real = require('./tune.js'); for (const [t, v] of S.SYMPTOMS) assert.ok(real.findSymptom(v), t);
       for (const id of [...Object.keys(S.QUESTIONS), 'feel-f40-1', 'better-f40-1']) { const q = S.question(id, { tune: {} }), text = JSON.stringify(q); assert.ok(q.do && q.ask && q.part, id); assert.ok(!/undefined|\[object/.test(text), id); assert.ok(!q.picture || fs.existsSync(path.join(HERE, q.picture)), 'picture of ' + id); }
@@ -248,7 +250,7 @@ const tests = {
     await test('the game must be closed for file work, and OneDrive paused', async () => {
       await play({}, { until: 'everything' }); let looks = 0; const busy = () => ++looks < 6 ? '"pCARS2AVX.exe","1"' : '';
       let t = await guide('\n\n\n\n\nQ', { processes: busy }); assert.match(t, /Please close the game completely/); assert.match(t, /still running. Close it completely/); verify({ ...S.STOCK, stage: 'all' }, 'after closing'); await run('stock');
-      const cloud = { cloud: [ROOT], processes: () => '"OneDrive.Sync.Service.exe","1"' }; t = await guide('NYQ', cloud); assert.match(t, /Pause syncing/); assert.match(t, /Quit OneDrive/); assert.equal(pending(cloud).kind, 'step');
+      const cloud = { cloud: [ROOT], processes: () => '"OneDrive.Sync.Service.exe","1"' }; t = await guide('NYQ', cloud); assert.match(t, /Pause syncing/); assert.match(t, /Quit\s+OneDrive/); assert.equal(pending(cloud).kind, 'step');
       const s = state(); s.cloud -= 21 * 36e5; write(path.join(s.dir, 'session.json'), JSON.stringify({ ...s, dir: undefined })); assert.equal(pending(cloud).kind, 'cloud', 'asked again the next day'); await assert.rejects(run('do everything', cloud), /Pause it first/);
     });
     await test('an empty recording is offered again, a problem in the check too', async () => {
@@ -277,7 +279,7 @@ const tests = {
       await play({ 'maps-wanted': 'yes' }, { until: 'feel-f40-1' }); write(at('Pakfiles/0000/note.txt'), 'mine'); await run('stock'); assert.deepEqual(fs.readdirSync(at('Pakfiles/0000')), ['note.txt'], 'only our file went');
     });
     await test('an incomplete or missing build is refused', async () => {
-      const bad = async (re, change) => { reset(); change(); await run('do check'); assert.match(out, re); process.exitCode = 0; assert.equal(pending().kind, 'check'); same(START, snapshot(GAME), 'untouched'); assert.ok(!fs.existsSync(path.join(SAFE, 'BOOTFLOW.bff')) || true); };
+      const bad = async (re, change) => { reset(); change(); await run('do check'); assert.match(out, re); process.exitCode = 0; assert.equal(pending().kind, 'check'); same(START, snapshot(GAME), 'untouched'); assert.ok(!fs.existsSync(path.join(SAFE, 'BOOTFLOW.bff')), 'no safe copy of something unchecked'); };
       await bad(/PROBLEM +The mod is not complete[\s\S]*archives are missing for Drift_R34/, () => fs.rmSync(path.join(MOD, 'build/cars/Pakfiles/Vehicles/Drift_R34.bff')));
       await bad(/PROBLEM +The mod cannot be installed[\s\S]*not in the build/, () => wipe(path.join(MOD, 'build/cars'))); await bad(/PROBLEM +The mod cannot/, () => wipe(path.join(MOD, 'build')));
       reset(); await run('do check', { free: () => 1.5 * 2 ** 30 }); assert.match(out, /PROBLEM +Only 1\.5 GB free/);
@@ -316,7 +318,10 @@ const tests = {
   },
 
   // The game's own archives, the real telemetry tool, real flushing and the real process list
-  async real() {
+  async real() { // the light test first: later the archive DLL is loaded and the folder cannot be cleared
+    await test('real telemetry.js without the game: an empty recording ends by itself', async () => {
+      copy(path.join(HERE, 'tools/telemetry.js'), path.join(MOD, 'tools/telemetry.js')); await play({}, { until: 'stock-record' }); await assert.rejects(run('do record', { record: { patience: 3 } }), /Nothing was recorded/);
+    });
     await test('real archives and telemetry.js: whole session, crash files, recording', async () => {
       copy(path.join(HERE, 'tools/telemetry.js'), path.join(MOD, 'tools/telemetry.js')); copy(path.join(HERE, 'tools/telemetry.js'), path.join(MOD, 'player/telemetry.js')); copy(path.join(HERE, 'tools/test-telemetry.js'), path.join(MOD, 'player/test-telemetry.js'));
       const o = { processes: undefined, free: undefined, flush: undefined }, busy = /^"pcars2/im.test(spawnSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'latin1' }).stdout);
@@ -328,9 +333,6 @@ const tests = {
       write(at('BugSplat dump.txt'), 'it crashed here'); await go('answer menu hang'); await go('report'); assert.match(out, /after "menu"[\s\S]*BugSplat dump\.txt[^\n]*it crashed here/); fs.rmSync(at('BugSplat dump.txt'));
       await go('stock'); same(START, snapshot(GAME), 'real archives');
     }, true);
-    await test('real telemetry.js without the game: an empty recording ends by itself', async () => {
-      copy(path.join(HERE, 'tools/telemetry.js'), path.join(MOD, 'tools/telemetry.js')); await play({}, { until: 'stock-record' }); await assert.rejects(run('do record', { record: { patience: 3 } }), /Nothing was recorded/);
-    });
   },
 
   // By hand: the real car and track builders and tune.js in a full copy of what they need
