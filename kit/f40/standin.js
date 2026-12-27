@@ -169,7 +169,7 @@ function build() {
   }
   const duct = outline([[.150, -1.668], [.180, -1.668], [.425, -1.405], [.055, -1.405]]);
   upper = sink(upper, top2(duct, .3), p => .045 * clamp((-1.400 - p[2]) / .20), 'paint_body', 'paint_body');
-  const lid = outline([[-.405, -1.708], [.405, -1.708], [.415, -1.385], [-.415, -1.385]]), clam = p => p[1] < .3 ? 1 : p[2] - (-.975 + .30 * (p[0] / .72) ** 2);
+  const lid = outline([[-.405, -1.708], [.405, -1.708], [.415, -1.385], [-.415, -1.385]]);
   upper = sink(upper, top2(outline([[-.006, -2.100], [.006, -2.100], [.032, -1.962], [-.032, -1.962]]), .3), p => .022 * ease((p[2] + 2.1) / .13), 'paint_body', 'inside');
   upper = groove(upper, top2(lid, .3)); upper = groove(upper, p => p[0] > .80 ? 1 : p[1] < .3 ? 1 : p[2] - (-1.750 - .07 * (1 - p[0] / .7)));
 
