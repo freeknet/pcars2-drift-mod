@@ -4,8 +4,9 @@
 //   kind 1 field    one named value of type (low bits)
 //   kind 2 group    n named values: 4-bit types packed 2 per byte, then name+value each
 //   kind 3 section  a section heading, name only
-// Field types: 0 byte, 1 int32, 2 float, 4 list, 6 / 7 text (1- or 2-byte offset into the string block), 8 empty.
-// Lists: count in the low nibble, then 2-bit types (0 byte, 1 int32, 2 float), then values.
+// Field types: 0 signed byte (-128 to 127), 1 int32, 2 float, 4 list, 6 / 7 text (1- or 2-byte offset into the string block), 8 empty.
+// Lists: count in the low nibble, then 2-bit types (0 signed byte, 1 int32, 2 float), then values.
+// 128 to 255 must be stored as int32. As a byte the game reads them as negative: a tyre pressure of 130 kPa became -126.
 // A name is the 32-bit Jenkins lookup2 hash of the upper-case parameter name.
 // The string block at the end of the file is opaque and is copied through unchanged.
 'use strict';
@@ -25,7 +26,7 @@ function parse(buf) {
   if (buf.toString('latin1', 0, 4) !== 'ShCB') throw new Error('not a ShCB file');
   const blocks = buf.readUInt32LE(0xC), start = 0x10 + 12 * blocks, end = start + buf.readUInt32LE(0x14);
   const items = []; let p = start;
-  const prim = t => { let v; if (t === 0) v = buf.readUInt8(p++); else if (t === 1) { v = buf.readInt32LE(p); p += 4; } else if (t === 2) { v = buf.readFloatLE(p); p += 4; } else throw new Error('bad value type ' + t + ' at 0x' + p.toString(16)); return v; };
+  const prim = t => { let v; if (t === 0) v = buf.readInt8(p++); else if (t === 1) { v = buf.readInt32LE(p); p += 4; } else if (t === 2) { v = buf.readFloatLE(p); p += 4; } else throw new Error('bad value type ' + t + ' at 0x' + p.toString(16)); return v; };
   const value = f => {
     f.at = p;
     if (f.type === 4) { const n = buf[p] & 15, nb = Math.ceil((4 + 2 * n) / 8), t = []; if (n === 15) throw new Error('long list at 0x' + p.toString(16)); for (let i = 0; i < n; i++) { const bit = 4 + 2 * i; t.push(buf[p + (bit >> 3)] >> (bit & 7) & 3); } p += nb; f.t = t; f.v = t.map(prim); }
@@ -49,7 +50,7 @@ function parse(buf) {
 
 function build(doc) {
   const out = []; const b1 = v => out.push(Buffer.from([v]));
-  const prim = (t, v) => { if (t === 0) { if (!Number.isInteger(v) || v < 0 || v > 255) throw new Error('byte out of range: ' + v); b1(v); } else { const b = Buffer.alloc(4); if (t === 1) b.writeInt32LE(v); else b.writeFloatLE(v); out.push(b); } };
+  const prim = (t, v) => { if (t === 0) { if (!Number.isInteger(v) || v < -128 || v > 127) throw new Error('byte out of range: ' + v); b1(v & 255); } else { const b = Buffer.alloc(4); if (t === 1) b.writeInt32LE(v); else b.writeFloatLE(v); out.push(b); } };
   const pack = (n, types, bits, lead) => { const b = Buffer.alloc(Math.ceil((lead + bits * types.length) / 8)); if (lead) b[0] = n; types.forEach((t, i) => { const o = lead + bits * i; b[o >> 3] |= t << (o & 7); }); out.push(b); };
   const key = h => { const b = Buffer.alloc(4); b.writeUInt32LE(h); out.push(b); };
   for (const it of doc.items) {
@@ -66,9 +67,9 @@ function build(doc) {
   return Buffer.concat([head, data, doc.tail]);
 }
 
-// Set values. Keeps the stored type where the new value fits it, otherwise uses a float.
+// Set values. Keeps the stored type where the new value fits it. A byte grows to int32, anything with decimals to float.
 function setValue(f, v) {
-  const type = (old, x) => { if (typeof x !== 'number' || !Number.isFinite(x)) throw new Error('not a number: ' + x); return old === 2 || !Number.isInteger(x) ? 2 : old === 0 && x >= 0 && x <= 255 ? 0 : old === 1 ? 1 : 2; };
+  const type = (old, x) => { if (typeof x !== 'number' || !Number.isFinite(x)) throw new Error('not a number: ' + x); return old === 2 || !Number.isInteger(x) ? 2 : old === 0 && x >= -128 && x <= 127 ? 0 : 1; };
   if (f.type === 4) { if (!Array.isArray(v) || v.length !== f.v.length) throw new Error('list length differs'); f.t = f.t.map((t, i) => type(t, v[i])); f.v = [...v]; }
   else if (f.type <= 2) { f.type = type(f.type, v); f.v = v; } else throw new Error('cannot set type ' + f.type);
 }

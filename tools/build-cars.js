@@ -78,7 +78,7 @@ function setField(f, v) {
   if ([].concat(v).some(x => typeof x !== 'number' || !Number.isFinite(Math.fround(x)))) fail('needs numbers that fit a 32-bit float');
   if (f.type === 4) shcb.setValue(f, v);
   else if (v === 0) { f.type = 8; f.v = null; } // stock files store every single zero as "empty"
-  else if (f.type === 8) { f.type = !Number.isInteger(v) || Math.abs(v) >= 2 ** 31 ? 2 : v > 0 && v < 256 ? 0 : 1; f.v = v; }
+  else if (f.type === 8) { f.type = !Number.isInteger(v) || Math.abs(v) >= 2 ** 31 ? 2 : v >= -128 && v < 128 ? 0 : 1; f.v = v; }
   else shcb.setValue(f, v);
 }
 function sectionsOf(doc) {

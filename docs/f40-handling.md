@@ -59,7 +59,7 @@ Correct figures: **801 Nm at 4500 rpm, 695 hp at 7500 rpm**. The menu says 826 a
 
 - The game finds its real tyre model by the name of the tyre file. A renamed tyre file would match nothing, so `tyre` stays empty and the file is shared with the Radbul.
 - The slip curve in the tyre file is identical in the F40, F40 LM and both drift cars, and other modders report that the game ignores it. A softer breakaway can therefore only come from **choosing a compound in the setup menu**.
-- The default should be the donor's soft compound (worked out from text lengths in the file, not read directly). The factory cars use medium. Try medium if the car grips and snaps.
+- The default is the donor's **hard** compound: the game shows "(Hard) Nitto NT555" (27 December 2026). The factory cars use medium. Try medium if the car grips and snaps.
 - The Mustang's tyre was rejected: its file narrows the front tyre to 175 mm on a 308 mm wheel, the largest mismatch of all stock cars. A mid-engined car needs its front grip.
 
 ## Steering lock and the body kit

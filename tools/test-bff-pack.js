@@ -6,6 +6,9 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
 const bff = require('./bff.js'), { pack, fromFolder, writeArchive, nameHash, packTime, byName } = require('./bff-pack.js');
 
 const PAK = path.join(bff.GAME, 'Pakfiles'), HEAD = 0x130, ROW = 42;
+// While the mod is installed, two archives are missing or replaced in the game folder. The installer's backup has the originals.
+const SAVED = path.join(__dirname, '..', 'backup', 'archives'), saved = fs.existsSync(SAVED) ? fs.readdirSync(SAVED) : [];
+const original = name => [...saved.map(d => path.join(SAVED, d, name + '.bff')), path.join(PAK, name + '.bff')].find(p => fs.existsSync(p));
 const SAMPLES = ['PHYSICSBOOTFLOW', 'PHYSICSPERSISTENT', 'PHYSICSMENU', 'BOOTFLOW', 'BOOTSPLASH', 'GUIVEHICLESHAPELOGOS',
   'Vehicles/Ford_Mustang_RTR_FD', 'Vehicles/Ford_Mustang_RTR_FD_Cockpit', 'Vehicles/Ford_Mustang_RTR_FD_Livery', 'Pitstops/CommonPitstops_l'];
 
@@ -21,7 +24,7 @@ function stock(file) {
 // Rebuild a stock archive from its unpacked files. Only two things may differ: the encryption byte,
 // and the CRC column, because stock CRCs cover the encrypted bytes. The name rows use another cipher and are compared by size only.
 function rebuild(name) {
-  const { pak, size, raw, plain, head, table, close } = stock(path.join(PAK, name + '.bff'));
+  const { pak, size, raw, plain, head, table, close } = stock(original(name));
   const runPos = head.readUInt32LE(0x124), runTable = raw(runPos, head.readUInt32LE(0x128)), runs = [];
   for (let p = 16; p < runTable.length; p += 16) runs.push([runTable.readUInt32LE(p), runTable.readUInt32LE(p + 4)]);
   const files = pak.entries.map((e, i) => ({ name: e.name, data: pak.read(e), time: table.readBigUInt64LE(i * ROW + 24) }));
@@ -103,13 +106,13 @@ try {
   assert.equal(packTime(new Date(2018, 2, 12, 9, 8, 7, 6)), 0x7E2n << 48n | 3n << 44n | 12n << 39n | 9n << 34n | 8n << 28n | 7n << 22n | 6n << 12n);
   roundTrip(tmp); console.log('write then read back, 6 variants: ok');
   for (const name of ['PHYSICSMENU', 'PHYSICSPERSISTENT']) {
-    const pak = bff.open(path.join(PAK, name + '.bff')); // these two are one sorted list in stock
+    const pak = bff.open(original(name)); // these two are one sorted list in stock
     pak.entries.forEach((e, i) => assert(!i || byName(pak.entries[i - 1], e) <= 0, 'order: ' + e.name)); pak.close();
   }
   console.log('table order equals PHYSICSMENU and PHYSICSPERSISTENT: ok');
   let total = 0; for (const name of SAMPLES) total += rebuild(name);
   console.log(`rebuilt ${SAMPLES.length} stock archives (${total} files): identical except the encryption byte and the CRC column`);
   const all = process.argv.includes('--all-names');
-  const files = all ? fs.readdirSync(PAK, { recursive: true }).filter(f => /\.bff$/i.test(f)).map(f => path.join(PAK, f)) : SAMPLES.map(n => path.join(PAK, n + '.bff'));
+  const files = all ? fs.readdirSync(PAK, { recursive: true }).filter(f => /\.bff$/i.test(f)).map(f => path.join(PAK, f)) : SAMPLES.map(original);
   console.log(`path keys: ${hashNames(files)} stock names in ${files.length} archives, all equal`);
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }

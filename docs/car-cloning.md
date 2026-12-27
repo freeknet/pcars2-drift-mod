@@ -101,6 +101,8 @@ Renaming a file is not always enough:
 - **Not changed:** car names inside `.csdbin` and `.bas`. The name in the `.bas` differs from the file name in the R34 too.
 - **No car number or name hash** was found in any `.cgp`, `.csdbin`, `.mrdf`, `.vdfm`, `.cdp`, `.cdv` or `.bas` of the 234 stock cars.
 
+**One-byte numbers in the `.?dfbin` files are signed** (-128 to 127). 128 to 255 must be stored as int32, as all 948 stock files do. Our codec once wrote them as a byte: the F40's rear pressure range began at 130 kPa, the game read -126, and the car stood on flat rear tyres with its engine revving. `tools/test-shcb.js` checks this.
+
 `tools/vdfm.js` holds the container code. The `.vdfm` data block is 0x1A0 bytes. Part names are at 0x08 chassis, 0x18 engine, 0x20 turbo, 0x30 gearbox, 0x38 suspension, 0x40 collision, 0x48 tyre, 0xB8 hybrid. Wheel centres start at 0x58 (12 bytes each), width and diameter at 0x88 (8 bytes each), in the order front left, front right, rear left, rear right. Add 0x30 for file offsets.
 
 `WheelDrive` sits in an encrypted text block. All files use the same byte stream, so one word can be exchanged for another of equal length without the key. In stock, 199 of 207 cars have the word that fits their driveline record. The other 8 do not, so a mismatch seems to be tolerated.
