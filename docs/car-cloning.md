@@ -1,6 +1,6 @@
 # Add-on cars: how a clone is built
 
-`tools/build-cars.js` turns each `cars/<id>.json` into a complete extra car: whole copies of the donor's three archives under the new name, plus 17 to 51 small new files. No stock file is replaced. This is the layout of the stock car `ferrari_488_challenge_apac`.
+`tools/build-cars.js` turns each `cars/<id>.json` into a complete extra car: whole copies of the donor's three archives under the new name, plus 17 to 51 small new files (84 for the F40 with its kit and liveries). No stock file is replaced. This is the layout of the stock car `ferrari_488_challenge_apac`.
 
 **The game has not been run.** "Checked" below means checked on files. "Static" means read from `pCARS2AVX.exe`.
 
@@ -25,8 +25,10 @@ node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out
 | `physicsFrom` | `{ "gearbox": "<car>" }`: take that part from another listed car. Parts: chassis, engine, gearbox, suspension, turbo, hybrid, tyre |
 | `chassis`, `engine`, `gearbox`, `suspension`, `turbo` | Section, then parameter, then value, named as `tools/shcb.js` prints them without the outer brackets |
 | `torqueScale` | Multiplies full-throttle torque (last column, where positive) and `TorqueAverage`. Engine braking stays |
+| `menuPower` | Horsepower shown in the menu, for a car whose torque curve changed shape. Without it: the donor's figure times `torqueScale` |
 | `wheels` | `{ "front": { "centreX", "width", "radius", "y" }, "rear": {...} }` in metres. Sets the `.vdfm` wheels and moves the four wheel bodies in the suspension file |
 | `kit` | `{ "parts": "kit/f40/parts.json" }`: our own body parts and wheels, see "Body kits". Optional: `exhausts` = a kit part file with an `EXHAUSTS` list, `only` = a list of part names (for tests), `packed` = `true` for the archive version |
+| `liveries` | `false` leaves out our own liveries. Only `Drift_F40` has some, and they are in by default. They come from `build/livery`, so run `tools/livery.js` first |
 | `ownModel` | `true` gives the car its own unchanged copy of the render model `.vhf`, without a `.bml`. `kit` includes this |
 | `xlastId` | Optional fixed car number, 1 to 254 |
 | `menu` | For `tools/menu-assets.js`. Ignored here |
@@ -69,6 +71,7 @@ Livery archives are registered at start, for every car in the list without a `DL
 | Audio links, liveries | `<N>.csdbin`, `<N>.rcf`, `<N>_hr.rcf` | car, vehiclespersistent |
 | Animation | `anims/<N>_chassis.bas`, `anims/<N>_cockpit.bas` | car, cockpit |
 | Menu images | `gui/vehicleimages/vehicleimages_<N>/<N>_livery_##.dds` | GUIVEHICLEIMAGES |
+| Our liveries (F40) | `vehicles/textures/liveries/<N>_livery0#*.dds`, three more menu images, and three more entries in `<N>.rcf`, `<N>_hr.rcf` | `build/livery` |
 | Body kit, if any | `vehicles/<F>/<N>.vhf` and the kit's `.meb` files | the donor's `.vhf`, and `kit/` |
 
 The clone's `.crd` differs from the donor's in ten lines at most: the four names, car number, physics model, vehicle properties, class, group, grid grouping. A kit adds the render model and the exhaust positions.
@@ -106,11 +109,11 @@ Renaming a file is not always enough:
 | Check | Result |
 |---|---|
 | Rebuild stock `.vdfm` from parsed parts (`node tools/vdfm.js --test extracted/PHYSICSPERSISTENT`) | 249 of 249 byte-identical |
-| All 7 specs | build without a warning, 276 MB. Two runs give the same bytes |
-| The 7 cars without a kit, before and after the kit was added to the builder | 268 of 268 files byte-identical |
+| All 7 specs | build without a warning, 291 MB. Two runs give the same bytes |
+| The other six cars, made by the builder from before the kit and by today's from the same specs | 227 files, byte-identical except the one menu figure that the newer key `menuPower` sets |
 | Rebuild every stock `.vhf` from its parsed parts (`tools/vdfm.js --test-vhf`) | 468 of 468 byte-identical. All 234 exteriors pass `checkVhf` |
-| F40 with kit, loose and packed, read back by a second small reader | 450 checks each, 0 failed: every path in the `.vhf` found, counts, spheres, wheel and brake positions, mesh bytes |
-| Broken kits refused | 18 of 18, nothing written |
+| F40 with kit, by a third checker with its own readers for `.crd`, `.vhf`, `.vdfm`, `.rcf` and mesh headers | 3,436 checks, 0 wrong. Every mesh, material, texture, livery and physics file is found where the game looks: archives in memory, archives registered at start, disk. The `.vhf` uses only structures that stock files have. All test steps pass too, loose and packed. 8 planted faults were all found |
+| Broken kits refused | 18 of 18, nothing written. Later also: a rim, tyre or blur wheel that does not sit with the others |
 | Second checker (before the kit) with its own path hash, container and `.vdfm` reader | 3,347 checks on the 7 cars, 0 failed |
 | The same checker on 17 planted faults | all 17 found |
 | Every file the `.crd`, `.vdfm`, `.rcf` and `.vhf` name | found. One texture of the R34 is missing in stock too |
@@ -148,7 +151,7 @@ With a `kit` key the car gets its own `<N>.vhf`, an edited copy of the donor's, 
 5. moves the exhaust positions in the `.crd`. The aiming point keeps its distance.
 6. ships no `.vhf.bml`. The game reads a `.bml` first and would ignore the edited `.vhf`.
 
-The build stops if a mesh or material is not in the car's archives or in the kit, if a wheel in the kit and the `wheels` of the spec are more than 1 cm apart, if `parts.json` and the meshes come from different kit builds, if a mesh is not one of ours, or if a rule below is broken.
+The build stops if a mesh or material is not in the car's archives or in the kit, if the rim, tyre or blur wheel of a new wheel is more than 1 cm from the `wheels` of the spec (so they can only be swapped together), if `parts.json` and the meshes come from different kit builds, if a mesh is not one of ours, or if a rule below is broken.
 
 **Loose or packed.** The normal build puts the `.vhf` and the meshes loose into `vehicles/<F>/` (B1 in `docs/loader-notes.md`). With `--packed`, or `"packed": true` in the spec, they go into our own `<N>_livery.bff` (B2), and the paint files come from the donor's livery archive. Our kit uses only materials of the donor, so no loose `.bmt` is needed either way. Use packed if the loose version does not show up in the game.
 
@@ -159,8 +162,10 @@ All 234 stock exterior files follow these. `checkVhf` in `tools/vdfm.js` tests t
 - One `HIERARCHY` node: a sphere, then pairs of one `MATRIX` and one `LOD` node. `matrices` counts the matrices, `subobjects` the nodes, so there is one matrix more.
 - Matrix numbers run from 0 without gaps. All except 0 have `parent="0"`. No scaling.
 - Names end in `_LOD0`. The levels inside end in `_LODA`, `_LODB`, `_LODC`, `_LODD`, and each one is called like its file.
+- The first part of a name may differ within one car, as in `Bentley_Continental_GT3Abt`. So our `DRIFT_F40_` beside `FERRARI_F40LM_` is nothing new.
 - The sphere of a node equals the sphere of its first level. `Distances` has one number for each level, and stock almost always writes 0.
 - Wheels and tyres have exactly three levels, blur wheels one, everything else one to four.
+- Not a rule: wheels at the physics position. In 43 of the 234 cars they are drawn 1 to 5 cm away from it. In the F40 LM, and in ours, both agree to a hundredth of a millimetre.
 
 ### Two things that are easy to get wrong
 
@@ -178,7 +183,7 @@ By this a wheel with two levels would disappear at 12.5 m. The kit makes only LO
 
 ### Testing a kit
 
-`build/tests/f40-steps/` builds the F40 in four steps: stock looks, front part, wheels, everything. Start there, not with the full car.
+`build/tests/f40-steps/` builds the F40 in four steps: stock looks, front part, wheels, everything. Start there, not with the full car. The folder is not in the repo, because all of `build/` is ignored.
 
 ## Known limits
 
@@ -191,5 +196,3 @@ By this a wheel with two levels would disappear at 12.5 m. The kit makes only LO
 - The collision shape is the donor's, so the wider arches do not touch anything.
 - `AABBMin` and `AABBMax` in the `.crd` keep the donor's values. Three places in the exe read them, what for was not found out.
 - The loader treats a car with a `DLC ID` differently. Every donor used here has none, and clones never get one.
-
-Extra spec key `menuPower`: horsepower shown in the menu, for a car whose torque curve changed shape (the easy MX-5). Without it the donor figure times `torqueScale` is used. Liveries for Drift_F40 come from `build/livery` through `tools/livery.js`, so run that first.

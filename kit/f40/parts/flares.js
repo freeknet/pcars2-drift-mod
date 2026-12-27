@@ -10,6 +10,7 @@ const dot = (a, b) => a.reduce((t, v, k) => t + v * b[k], 0), len = a => Math.hy
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), bez = (a, b, c, t) => mix(mix(a, b, t), mix(b, c, t), t);
 const mean = l => mul(l.reduce((a, b) => add(a, b)), 1 / l.length), towards = (a, b, d) => add(a, unit(sub(b, a)), d);
+const around = l => l.reduce((t, p, i) => add(t, cross(p, l[(i + 1) % l.length])), [0, 0, 0]); // axis a closed outline runs round
 const uniq = list => [...list].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 1e-6);
 const table = rows => x => { let i = 0; while (i < rows.length - 2 && x > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0]))); };
 const smooth = rows => { const f = table(rows); return x => { const i = rows.findIndex(r => r[0] >= x); if (i <= 0) return f(x); const [a, b] = [rows[i - 1], rows[i]]; return a[1] + (b[1] - a[1]) * step((x - a[0]) / (b[0] - a[0])); }; }; // the same without kinks
@@ -37,7 +38,7 @@ const SHAPES = {
       [0.931, 0.444, -0.784, 0.997, 0.074, 0.004], [0.933, 0.379, -0.763, 1, 0.011, 0.001], [0.93, 0.316, -0.749, 1, -0.031, 0], [0.922, 0.256, -0.739, 0.998, -0.056, 0], [0.913, 0.2, -0.732, 0.998, -0.071, 0], [0.904, 0.149, -0.726, 0.997, -0.078, 0],
       [0.896, 0.101, -0.72, 0.997, -0.083, 0],
     ],
-    foot: table([[0, 0.04], [1.2, 0.03], [1.7, 0.016], [2.7, 0.012], [3, 0.03], [3.6, 0.05], [4.3, 0.05], [5, 0.04]]), // depth below the skin
+    foot: table([[0, 0.04], [1.2, 0.03], [1.7, 0.016], [2.7, 0.012], [3, 0.022], [3.35, 0.024], [3.6, 0.045], [4.3, 0.05], [5, 0.04]]), // depth below the skin
     slant: table([[1.3, 0], [1.8, 1.2], [2.7, 1.2], [3.1, 0]]), // the foot runs inboard as it goes down, away from the tyre at full lock
     rivets: [0.95, 3.35], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
     flange: smooth([[1.4, 0.034], [1.9, 0.046], [2.1, 0.046], [2.6, 0.034]]), rise: smooth([[1.0, 0.005], [1.85, 0.034], [2.05, 0.034], [2.8, 0.005], [3.0, 0.005], [3.65, 0.015], [4.4, 0.005]]), // width, and height of its inner end
@@ -81,8 +82,8 @@ class Mesh {
     const from = pts.findIndex((_, s) => fan(s).every(f => turn * side(f) > -1e-9)); // a fan from this corner stays inside the outline
     for (const f of fan(Math.max(0, from))) this.tri(...f.map(i => ids[i]));
   }
-  loft(loops) { // closed loops joined with flat sides and capped ends
-    for (let i = 0; i + 1 < loops.length; i++) { const A = loops[i], B = loops[i + 1], m = mean([...A, ...B]); A.forEach((p, k) => { const q = (k + 1) % A.length, f = [p, A[q], B[q], B[k]]; this.flat(f, sub(mean(f), m)); }); }
+  loft(loops) { // closed loops joined with flat sides and capped ends; a bent outline is fine, because each side faces away from its own edge
+    for (let i = 0; i + 1 < loops.length; i++) { const A = loops[i], B = loops[i + 1], axis = add(around(A), around(B)); A.forEach((p, k) => { const q = (k + 1) % A.length; this.flat([p, A[q], B[q], B[k]], cross(add(sub(A[q], p), sub(B[q], B[k])), axis)); }); }
     const a = loops[0], b = loops.at(-1); this.flat(a, sub(mean(a), mean(b))); this.flat(b, sub(mean(b), mean(a)));
   }
 }
