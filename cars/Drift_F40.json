@@ -18,7 +18,8 @@
       "inertia": [1250, 1750, 400],
       "CGRearRange": [0.54, 0.01, 4],
       "CGRearSetting": 2,
-      "FuelSetting": 40,
+      "FuelRange": [1, 0.42, 99],
+      "FuelSetting": 94,
       "YawDampening": 0.03
     },
     "[CONTROLS]": {
@@ -31,7 +32,7 @@
       "RearBrakeRange": [0, 0.008, 100],
       "RearBrakeSetting": 42,
       "HandbrakePressRange": [0.7, 0.05, 6],
-      "HandbrakePressSetting": 0
+      "HandbrakePressSetting": 3
     },
     "[Suspension]": {
       "RearAntiSwayRange": [0, 4000, 10],

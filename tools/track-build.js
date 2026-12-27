@@ -1,8 +1,12 @@
 // Builds a new drift track entry from a stock venue. Reads the game's archives, writes only under build/.
-//   node --no-warnings --experimental-ffi tools/track-build.js [name ...] [--plain] [--out <dir>]
+//   node --no-warnings --experimental-ffi tools/track-build.js [name ...] [--plain] [--repack] [--out <dir>]
 //   node --no-warnings --experimental-ffi tools/track-build.js --limits-off <Stock_Track> [--out <dir>]
+//   node tools/track-build.js --list <name ...> [--out <dir>]
 // Default: every track in tracks/. Each build replaces the one before, so naming one track builds only that one.
 // --plain keeps the stock props, to test the new entry on its own.
+// --repack packs new archives for every track. Without it that happens only where the donor shares archives with other
+// tracks (Leipzig); the others (Long Beach) get plain copies of the stock archives.
+// --list builds nothing: it only sets which of the tracks already built are in the game's track list. Quick way to test one alone.
 // --limits-off builds no new track, only the stock .trd with cut-track and wrong-way checks switched off.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -57,7 +61,7 @@ function stockTrds() {
 }
 const stockTrd = stock => { const l = stock.toLowerCase(), d = stockTrds().get(`tracks/${l}/${l}.trd`); if (!d) throw new Error('no stock track ' + stock); return d.toString('latin1'); };
 
-function trackFiles(spec, plain) {
+function trackFiles(spec, { plain, repack } = {}) {
   const { name, stock } = spec, l = stock.toLowerCase(), out = new Map(), latin = s => Buffer.from(s, 'latin1');
   const onDisk = fs.readdirSync(path.join(GAME, TRACKS)), archive = n => onDisk.find(f => f.toLowerCase() === (n + '.bff').toLowerCase());
   if ([...stockTrds().keys()].some(f => f.split('/')[1] === name.toLowerCase())) throw new Error(`${name} is the name of a stock track`);
@@ -86,28 +90,29 @@ function trackFiles(spec, plain) {
     }
   }
 
-  // Archives. The physics archive is always opened by track name. For the scene the game looks in the share group file;
-  // a name that file does not know gets its season archive and its own <name>.bff and nothing else, as stock Long_Beach
-  // does. So a donor with shared parents needs those merged in. That way the group file stays stock.
-  out.set(`${TRACKS}/${name}_Physics.bff`, { copy: `${TRACKS}/${archive(stock + '_Physics')}` });
+  // Archives, all opened by track name. For the scene the game looks in the share group file; a name that file does not
+  // know gets its season archive and its own <name>.bff and nothing else, as stock Long_Beach does. So a donor with
+  // shared parents needs those merged in. That way the group file stays stock.
   const groups = T.parseGroups(fs.readFileSync(path.join(GAME, TRACKS, 'TRACKSHAREGROUP.GRP')));
   if (groups.names.some(n => n.toLowerCase() === name.toLowerCase() + '.bff')) throw new Error(name + ' is in the share group file');
-  for (const s of ['', ...SEASONS]) if (archive(s + stock)) {
-    const from = T.withParents(groups, archive(s + stock)).map(n => `${TRACKS}/${n}`);
-    out.set(`${TRACKS}/${s}${name}.bff`, from.length > 1 ? { merge: from, label: s + name } : { copy: from[0] });
-  }
+  const sources = [...['', ...SEASONS].map(s => [s + name, archive(s + stock)]), [name + '_Physics', archive(stock + '_Physics')]].filter(([, f]) => f).map(([n, f]) => [n, T.withParents(groups, f).map(p => `${TRACKS}/${p}`)]);
+  if (sources.length !== 7) throw new Error(`${stock} has ${sources.length} archives, expected 7: plain, five seasons, physics`);
+  const packNew = repack || sources.some(([, from]) => from.length > 1);
+  // In a new archive the donor's own-name files take the new name and content, as a stock track's archive has them.
+  const swap = n => { const to = rename(n.replace(/\\/g, '/').toLowerCase(), stock, name); return to && Buffer.isBuffer(out.get(to)) ? { name: to, data: out.get(to) } : null; };
+  for (const [n, from] of sources) out.set(`${TRACKS}/${n}.bff`, packNew ? { merge: from, label: n, swap } : { copy: from[0] });
   return { out, course };
 }
 
-// One archive out of several stock ones, parents first, because the donor's materials use their textures. Each half keeps
-// its stock order and its runs (files read in one go); files outside the runs go to the end, as in stock. A path that
-// two halves share stops the build.
-function merge(archives, label) {
+// One archive out of one or more stock ones, parents first: the game reads its queue of archives from the back, and the
+// parent is put in last (0xA9AF30, 0x991290). Each part keeps its stock order and its runs (files read in one go); files
+// outside the runs go to the end, as in stock. A path that two parts share stops the build.
+function merge({ merge: archives, label, swap }) {
   const front = [], back = [], runs = [];
   for (const rel of archives) {
     const file = path.join(GAME, rel), own = T.runTable(file), end = own.reduce((n, r) => n + r[1], 0), time = fs.statSync(file).mtime, pak = bff.open(rel);
     try {
-      const files = pak.entries.map(e => ({ name: e.name, data: pak.read(e), time }));
+      const files = pak.entries.map(e => ({ time, ...(swap(e.name) ?? { name: e.name, data: pak.read(e) }) }));
       runs.push(...own.map(([first, count]) => [first + front.length, count]));
       front.push(...files.slice(0, end)); back.push(...files.slice(end));
     } finally { pak.close(); }
@@ -116,39 +121,49 @@ function merge(archives, label) {
 }
 
 // Bring a folder in line with the plan. Copies that are already there are kept, the big archive is half a gigabyte.
+// Files that are not in the plan are deleted, so the folder must be one of our own.
 function writeAll(root, plan) {
   const have = fs.existsSync(root) ? fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter(e => !e.isDirectory()).map(e => path.relative(root, path.join(e.parentPath, e.name)).replace(/\\/g, '/')) : [];
+  const foreign = have.find(f => !/^(animation|Cameras|GUI|Pakfiles|Tracks)\//i.test(f));
+  if (foreign) throw new Error(`${root} holds files that no build made, such as ${foreign}. Choose another --out folder.`);
   for (const f of have) if (!plan.has(f)) fs.rmSync(path.join(root, f));
+  if (have.length) for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter(e => e.isDirectory()).map(e => path.join(e.parentPath, e.name)).sort((a, b) => b.length - a.length)) if (!fs.readdirSync(e).length) fs.rmdirSync(e);
   let bytes = 0;
   for (const [f, item] of plan) {
     const to = path.join(root, f); fs.mkdirSync(path.dirname(to), { recursive: true });
     if (Buffer.isBuffer(item)) { fs.writeFileSync(to, item); bytes += item.length; continue; }
-    if (item.merge) { const data = merge(item.merge, item.label); writeArchive(to, data); bytes += data.length; continue; }
+    if (item.merge) { const data = merge(item); writeArchive(to, data); bytes += data.length; continue; }
     const from = path.join(GAME, item.copy), a = fs.statSync(from), b = fs.existsSync(to) && fs.statSync(to);
     if (!b || a.size !== b.size || Math.abs(a.mtimeMs - b.mtimeMs) > 2000) fs.copyFileSync(from, to);
     bytes += a.size;
   }
-  for (const e of fs.readdirSync(root, { recursive: true, withFileTypes: true }).filter(e => e.isDirectory()).map(e => path.join(e.parentPath, e.name)).sort((a, b) => b.length - a.length)) if (!fs.readdirSync(e).length) fs.rmdirSync(e);
   return bytes;
 }
 
 module.exports = { rename, renamed, setProp, setMass, limitsOff, stockTrd, stockTrds, trackFiles, merge };
 
-if (require.main === module) {
+function main() {
   const args = process.argv.slice(2), take = f => { const i = args.indexOf(f); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = f => { const i = args.indexOf(f); return i >= 0 && !!args.splice(i, 1); };
-  const outDir = take('--out'), base = outDir ? path.resolve(outDir) : path.join(MOD, 'build'), loose = take('--limits-off'), plain = flag('--plain');
-  const plan = new Map(), lines = [];
-  if (loose) {
+  const outDir = take('--out'), base = outDir ? path.resolve(outDir) : path.join(MOD, 'build'), loose = take('--limits-off'), plain = flag('--plain'), repack = flag('--repack');
+  const inside = (a, b) => (path.resolve(a) + path.sep).toLowerCase().startsWith((path.resolve(b) + path.sep).toLowerCase());
+  if (inside(base, GAME) && !inside(base, path.join(MOD, 'build'))) throw new Error('--out must be under _DriftMod/build or outside the game folder: a build deletes what it does not know');
+  const plan = new Map(), lines = [], listOnly = flag('--list'), line = name => `Tracks\\${name}\\@${name}.trd`;
+  if (listOnly) for (const name of args) {
+    if (!fs.existsSync(path.join(base, 'tracks/Tracks', name, name + '.trd'))) throw new Error(name + ' is not built');
+    lines.push(line(readSpec(name).name));
+  } else if (loose) {
     const l = loose.toLowerCase(); plan.set(`tracks/${l}/${l}.trd`, Buffer.from(limitsOff(stockTrd(loose)), 'latin1'));
   } else for (const name of args.length ? args : fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))) {
-    const { out, course } = trackFiles(readSpec(name), plain);
+    const spec = readSpec(name), { out, course } = trackFiles(spec, { plain, repack });
     for (const [k, v] of out) { if (plan.has(k)) throw new Error('two tracks both change ' + k); plan.set(k, v); }
-    lines.push(`Tracks\\${name}\\@${name}.trd`);
-    console.log(`${name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}, ${[...out.values()].filter(v => v.copy).length} archives copied, ${[...out.values()].filter(v => v.merge).length} merged`);
+    lines.push(line(spec.name));
+    console.log(`${spec.name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}, ${[...out.values()].some(v => v.merge) ? 'new' : 'copied'} archives`);
   }
-  const bytes = writeAll(path.join(base, 'tracks'), plan);
+  if (!listOnly) console.log(`${plan.size} files, ${(writeAll(path.join(base, 'tracks'), plan) / 2 ** 20).toFixed(1)} MB in ${path.join(base, 'tracks')}`);
   fs.mkdirSync(path.join(base, 'lists'), { recursive: true });
   const list = path.join(base, 'lists', 'tracklist.add.txt');
   if (lines.length) fs.writeFileSync(list, lines.join('\r\n') + '\r\n'); else fs.rmSync(list, { force: true });
-  console.log(`${plan.size} files, ${(bytes / 2 ** 20).toFixed(1)} MB in ${path.join(base, 'tracks')}`);
+  console.log('in the track list: ' + (lines.join(', ') || 'no new track'));
 }
+
+if (require.main === module) try { main(); } catch (e) { console.error('track-build: ' + e.message); process.exitCode = 1; }

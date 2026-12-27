@@ -12,12 +12,12 @@ Read this first when picking the work up again. Then read `docs/HANDOFF.md` (rul
 - On-screen track maps (optional patch in `build/patch`), road noise record, menu picture import
 
 ## Built, being checked
-- Drift Leipzig as an add-only build; names with spaces; track numbers 170 and 171
-- Power formula, new easy MX-5 (581 Nm, 380 hp), `tools/tune.js`
+- (checked 22:25) Drift Leipzig as an add-only build; names with spaces; track numbers 170 and 171
+- (checked 22:25) Power formula, new easy MX-5 (581 Nm, 380 hp), `tools/tune.js`
 - F40 kit v2: all parts done, being assembled; then geometry, design and built-car checks
 
 ## Final build, in this order
-1. `tools/build-cars.js`: put in the three livery lines from `kit/f40/livery/README.md`, section "Merging into the build".
+1. (done 22:30) the car builder takes the liveries, a `menuPower` key and 32-bit torque values
 2. `node kit/f40/build-kit.js`
 3. `node --no-warnings --experimental-ffi tools/livery.js`, then copy `kit/f40/livery/preview/menu_1..3.png` to `cars/Drift_F40/`. A plain `menu.png` there puts the kit on the stock liveries too.
 4. `tools/build-cars.js` (all cars), `tools/track-build.js` if the courses changed

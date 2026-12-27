@@ -191,3 +191,5 @@ By this a wheel with two levels would disappear at 12.5 m. The kit makes only LO
 - The collision shape is the donor's, so the wider arches do not touch anything.
 - `AABBMin` and `AABBMax` in the `.crd` keep the donor's values. Three places in the exe read them, what for was not found out.
 - The loader treats a car with a `DLC ID` differently. Every donor used here has none, and clones never get one.
+
+Extra spec key `menuPower`: horsepower shown in the menu, for a car whose torque curve changed shape (the easy MX-5). Without it the donor figure times `torqueScale` is used. Liveries for Drift_F40 come from `build/livery` through `tools/livery.js`, so run that first.

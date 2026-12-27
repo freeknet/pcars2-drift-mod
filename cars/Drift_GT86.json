@@ -22,7 +22,7 @@
       "SteerRatioRange": [6, 0.5, 8],
       "SteerRatioSetting": 4,
       "HandbrakePressRange": [0, 0.05, 40],
-      "HandbrakePressSetting": 15,
+      "HandbrakePressSetting": 20,
       "TCstandard": 0,
       "SCstandard": 0
     },
@@ -64,5 +64,5 @@
     }
   },
   "torqueScale": 1.35,
-  "notes": "Stock car already has 60 deg lock. Yaw inertia 1810 is the value of the plain GT86, so it rotates less suddenly. Torque x1.35 reaches the third-gear push of the Mustang RTR FD. Rear brake torque 3700 and handbrake 0.75 are the Radbul values. Less rear camber and toe for an even contact patch under wheelspin."
+  "notes": "Stock car already has 60 deg lock. Yaw inertia 1810 is the value of the plain GT86, so it rotates less suddenly. Torque x1.35 reaches the third-gear push of the Mustang RTR FD. Rear brake torque 3700 is the Radbul value. Handbrake pressure is 1.0 in the file and in all garage setups, 1.75 times what locks the rear wheels. Less rear camber and toe for an even contact patch under wheelspin."
 }

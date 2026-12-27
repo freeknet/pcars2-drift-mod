@@ -147,10 +147,10 @@ function scaleTorque(doc, k, log) {
   if (!rows.length) fail('the engine has no RPMTorque table');
   const old = peak();
   // Third column = full throttle. The second is engine braking and stays, as does the negative row past the limiter.
-  for (const f of rows) if (f.v[2] > 0) setField(f, [f.v[0], f.v[1], f.v[2] * k]);
+  for (const f of rows) if (f.v[2] > 0) setField(f, [f.v[0], f.v[1], Math.fround(f.v[2] * k)]); // the file holds 32-bit numbers
   log('engine RPMTorque full-throttle peak', num(old), num(peak()));
   const avg = oneField(doc, 'TorqueAverage');
-  if (avg && avg.v) { const o = show(avg); setField(avg, avg.v * k); log('engine TorqueAverage', o, show(avg)); }
+  if (avg && avg.v) { const o = show(avg); setField(avg, Math.fround(avg.v * k)); log('engine TorqueAverage', o, show(avg)); }
 }
 
 // Wheels: the .vdfm holds x y z for each wheel at 0x58, then width and diameter for each at 0x88, in the order front left,
@@ -276,7 +276,7 @@ function exhaustProps(file, crd) {
 
 // ---- one car ----
 const REQUIRED = ['id', 'vehicleName', 'shortName', 'model', 'donor', 'vehicleClass', 'vehicleGroup', 'driveline'];
-const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'wheels', 'ownModel', 'kit', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
+const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'wheels', 'ownModel', 'kit', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
 
 function checkSpec(s, file) {
   if (!isObject(s)) fail('the spec must be one JSON object');
@@ -296,6 +296,7 @@ function checkSpec(s, file) {
     if (s.kit.packed !== undefined && typeof s.kit.packed !== 'boolean') fail('kit: "packed" must be true or false');
   }
   if (s.torqueScale !== undefined && !(s.torqueScale > 0 && s.torqueScale <= 10)) fail('"torqueScale" must be above 0 and at most 10');
+  if (s.menuPower !== undefined && !(s.menuPower > 0 && s.menuPower <= 3000)) fail('"menuPower" is horsepower: above 0 and at most 3000');
   if (s.tyre && Object.keys(s.tyre).length) fail('"tyre" values need a new tyre file, and the game only loads tyres listed in tyreshd.xml, which stays in a stock archive. Use physicsFrom.tyre to take another stock tyre');
   if (s.wheels) checkWheels(s.wheels);
   const d = s.driveline;
@@ -391,7 +392,7 @@ function prepare(s, xlastId, packed) {
     const setF = (o, v, what) => { log('menu ' + what, num(d.readFloatLE(o)), num(Math.fround(v))); d.writeFloatLE(v, o); };
     const mass = part => oneField(part, 'Mass')?.v || 0, oldMass = mass(shcb.parse(read(partFile('chassis', from.chassis ? vdfmOf(carInfo(from.chassis).ref('Vehicle Physics Model')).parts.chassis : vdfmOf(physics).parts.chassis))));
     setF(0x1C, d.readFloatLE(0x1C) + mass(docs.chassis) - oldMass, 'weight kg');
-    setF(0x24, d.readFloatLE(0x24) * k, 'torque lb-ft'); setF(0x28, d.readFloatLE(0x28) * k, 'power hp');
+    setF(0x24, d.readFloatLE(0x24) * k, 'torque lb-ft'); setF(0x28, s.menuPower || d.readFloatLE(0x28) * k, 'power hp'); // menuPower: for a car whose torque curve changed shape
     const drive = Object.keys(WORD).indexOf(s.driveline.contents.split('_')[0]);
     log('menu driven wheels', d.readUInt32LE(0x2C), drive); d.writeUInt32LE(drive, 0x2C);
     return vdfm.buildHrdf(h);
@@ -399,7 +400,9 @@ function prepare(s, xlastId, packed) {
 
   // Setup, sounds, liveries and animation go by the car's name. Cockpit, driver and render model stay the donor's.
   put(`${dir}${donor.ref('Vehicle Properties')}.cgp`, `${dir}${id}.cgp`);
-  for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`);
+  const own = require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
+  for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, own && x.endsWith('.rcf') ? b => own.list(b, x === '_hr.rcf') : undefined);
+  if (own) for (const [p, data] of own.files) add(p, data);
   for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`);
   // Without a .bml, because the game reads that first and would ignore parts added to the .vhf.
   const model = donor.ref('Vehicle Render Model').replace(/\.vhf$/i, '');

@@ -7,7 +7,7 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. Nothing here has been drive
 - The stock F40 LM cannot drift: 20 degrees of steering lock, and a 40 degree slide at 90 km/h needs about 34.
 - **Steering lock and steering speed do most of the work.** In the model they take the largest catchable kick at a 25 degree slide from 2 to 54 deg/s. The factory cars reach 36 (Mustang RTR FD) and 64 (Radbul).
 - Weight and yaw inertia matter less than expected. They mainly help if the tyres turn out grippier than assumed.
-- The F40 should land between the two factory drift cars. It will still rotate faster than them: 45 deg/s2 per 1 kN of front force, against 37 and 36 (stock F40 LM: 60).
+- The F40 should land between the two factory drift cars. It will still rotate faster than them: 45 deg/s2 per 1 kN of front force, against 38 and 36 (stock F40 LM: 60).
 
 ## What was changed and why
 
@@ -21,9 +21,9 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. Nothing here has been drive
 | Yaw inertia | 1400 | 1750 | The same push gives 20 percent less rotation |
 | Yaw damping | 0.01 | 0.03 | Highest value in any stock car. The other two that use it are the Porsche 917/10 and the Audi S1 |
 | Rear axle | clutch diff | locked | Same method as the stock Falcon V8. The default setups of both factory drift cars also lock it |
-| Handbrake | none | 0.70 to 1.00 | At 0.70: 2380 Nm per rear wheel, about 1480 needed to lock it |
+| Handbrake | none | 0.70 to 1.00 | Both garage setups use 0.85: 2890 Nm per rear wheel. Locking it needs about 1480 in the model, 2200 with the grip in the tyre file |
 | Final drive | 3.87 | 4.61 | Third gear ends at 184 km/h (was 218) |
-| Power | 715 hp | 715 hp | Third-gear push per rear weight is then 2.12, the Mustang RTR FD has 2.10 |
+| Power | 695 hp (menu 715) | the same | Third-gear push per rear weight is then 2.06, the Mustang RTR FD has 2.15 |
 | Turbo inertia | 12000 | 6000 | Half the lag, same full boost. Lowest stock value is 5000 |
 | Rear springs, bar | 100 / 50 kN/m | 60 / 20 kN/m | 2.2 Hz rear, 2.8 Hz front. 67 percent of the roll stiffness is at the front (was 53) |
 | Rear dampers | 6000 / 10000 | 4500 / 7000 | Keeps the damping ratio at 0.5 / 0.8 with the softer springs |
@@ -31,10 +31,29 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. Nothing here has been drive
 | Rear camber, toe | -1.9, 0 | -1.0, +0.2 | Flat contact for the 420 mm tyre, calmer in a straight line |
 | Caster | 5.2 | 7.0 | More self-steering into the slide (Mustang RTR FD: 12.2) |
 | Tyre | racing slick of the 300ZX | drift tyre of the Radbul | See below |
-| Fuel | 95 l | 41 l | Less weight |
-| Gearbox group | `RWD_FORMULA_HEWLAND` | `RWD_MODERN_SEQUENTIAL_HIGHPOWER` | Used by both factory drift cars. Clutch 1500 Nm, engine about 826 Nm |
+| Fuel | 95 l | 41 l in the file | Less weight. **The range now ends lower, so file and both garage setups give about 40 l** (changed 22:30) |
+| Gearbox group | `RWD_FORMULA_HEWLAND` | `RWD_MODERN_SEQUENTIAL_HIGHPOWER` | Used by both factory drift cars. Clutch 1500 Nm, engine about 801 Nm |
 
-**Default setups.** The builder copies the donor's setup file, and that stores settings as percentages. So I moved the ranges and kept the donor's positions. For every changed value I could check (14), the file and both default setups then agree, except rear brake balance (34 or 36 percent). Fuel and caster are not in the known part of the setup file. This relies on the reading of that file in `docs/handling.md`.
+**Default setups.** The builder copies the donor's setup file, and that stores settings as percentages. So I moved the ranges and kept the donor's positions. File and both default setups then agree, caster included. The exceptions are rear brake balance (34 or 36 percent), handbrake (0.70 in the file, 0.85 in the setups), fuel (41 and 95 l) and front tyre pressure (161 and 162 kPa). This relies on the reading of that file in `docs/handling.md`.
+
+## Power, checked again
+
+An earlier note gave 826 Nm, and the engine formula seemed to give 931. The formula was missing two things (`docs/handling.md`, section 3):
+
+- Both garage setups of the F40 LM run 75 percent boost. 931 Nm is full boost.
+- The air intake costs a little, less than 1 percent here.
+
+Correct figures: **801 Nm at 4500 rpm, 695 hp at 7500 rpm**. The menu says 826 and 715, 3 percent more. The model results below used 826, which changes nothing that matters.
+
+| | 2nd | 3rd | 4th |
+|---|---|---|---|
+| Drift F40, push / tyre grip | 1.44 | 1.03 | 0.81 |
+| Mustang RTR FD | 1.40 | 1.08 | 0.84 |
+
+**No change to the spec is needed.** The power is where it was meant to be. Two things to know:
+
+- Setting boost to 100 percent in the garage gives about 930 Nm and 810 hp. Leave it at 75 until the car feels right.
+- Below about 60 km/h in second the slide needs a steady foot, because the turbo pushes harder as the revs rise. In the model of `docs/handling.md` the usable throttle range there is about as narrow as on the factory cars. If that annoys you, use first gear, or try slightly shorter gears: `node tools/tune.js f40 set gearing 173`.
 
 ## Tyres: what cannot be tuned
 
@@ -85,19 +104,14 @@ Not in the model: yaw damping (unit unknown), turbo lag, tyre heat, lifting off 
 
 ## Tuning by symptom
 
-One change per run, record it with the telemetry tool. Steering ratio, bars, toe and camber can be tried in the garage menu first. In the spec, change the `...Range`, because a default setup can override a `...Setting`.
+Use `node tools/tune.js f40 "<symptom>"`, for example `"spins on lift-off"`. It knows the 57 degree limit of the body kit. The one-page guide is `docs/tuning.md`. One change per run, recorded with the telemetry tool.
 
-| Symptom | First | Then |
-|---|---|---|
-| Spins when power comes on | Medium or hard compound | `torqueScale` 0.85 |
-| Spins when lifting off | `EngineBrakingMapSetting` 4 (direction not verified) | Rear toe +0.4 |
-| Will not break loose in third | `torqueScale` 1.15 and `ClutchTorque` 1200 | Final drive `bevel` [16, 27] |
-| Hits the limiter in third | Use fourth | `bevel` [18, 27] |
-| Runs out of steering | Nothing left, the kit is the limit | Smaller angles, more speed |
-| Snaps back the other way | Ratio 7 | `RearAntiSwayRange` step 3000 |
-| Nose washes wide | Front bar 60000 | Front camber -3 |
-| Shakes or explodes at full lock | Remove `[BAR]#5` and `[BAR]#10`, lock 54 | Caster back to 5.2 |
-| Handbrake too weak or too strong | `HandbrakePressRange` first value | |
+Only by hand, because they belong to this car alone:
+
+| Symptom | Change in `cars/Drift_F40.json` |
+|---|---|
+| Shakes or explodes at full lock | Remove `[BAR]#5` and `[BAR]#10`, lock 54. If it stays, caster back to 5.2 |
+| Grips and then snaps | No change here. Choose the medium compound in the garage |
 
 ## Script
 

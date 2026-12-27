@@ -3,11 +3,12 @@
   "title": "Drift Leipzig: paddock, skid pad and hill",
   "stock": "Dynamik_Strecke",
   "cone": "dyn_cone_e1_clean_loda",
-  "trd": { "TrackName": "Drift Leipzig", "ShortTrackName": "Drift Leipzig", "Track_Location": "Drift Leipzig", "Track_Variation": "Sprint", "Track Description": "Drift course, paddock, skid pad and hill", "XLASTID": "171" },
-  "timeAttackStart": 170,
+  "trd": { "TrackName": "Drift Leipzig", "ShortTrackName": "Drift Leipzig", "Track_Location": "Drift Leipzig", "Track_Variation": "Skid Pad", "Track Description": "Drift course, paddock, skid pad and hill", "XLASTID": "171" },
+  "timeAttackStart": 190,
   "remove": [
     { "model": "pillow" },
-    { "model": "cone", "box": [180, -152, 260, -50] }
+    { "model": "cone", "box": [180, -152, 260, -50] },
+    { "model": "cone", "box": [182, 322, 210, 329] }
   ],
   "line": [
     [153, 318], [152.3, 296], [151.2, 270], [151, 240], [154.5, 212], [165, 192], [180, 178], [194, 164], [201.5, 147], [202.2, 128], [197.5, 110], [194.8, 94], [198.5, 78],
@@ -30,6 +31,7 @@
     { "id": "IC6", "kind": "clip", "side": "left", "near": { "wp": 215 }, "inset": 0.7, "note": "Left loop, 29 m radius." },
     { "id": "OZ3", "kind": "zone", "side": "left", "from": { "wp": 240 }, "to": { "wp": 246 }, "verge": 0.5, "step": 5, "note": "Entry of the tight right. Cones on the grass, the whole road is yours." },
     { "id": "IC7", "kind": "clip", "side": "right", "near": { "wp": 249 }, "inset": 0.7, "note": "Tight right, 19 m radius." },
+    { "id": "OZ3B", "kind": "zone", "side": "left", "from": { "wp": 247 }, "to": { "wp": 250 }, "gap": 6.5, "step": 4, "note": "Its outside, across the junction. The stock row stood 4 m closer." },
     { "id": "IC8", "kind": "clip", "side": "left", "near": { "wp": 291 }, "inset": 0.7, "note": "Top of the hill, 10 m above the pad." },
     { "id": "IC9", "kind": "clip", "side": "right", "near": { "wp": 300 }, "inset": 0.7, "note": "Down the other side." },
     { "id": "OZ4", "kind": "zone", "side": "right", "from": { "wp": 318 }, "to": { "wp": 336 }, "verge": 0.5, "step": 7, "note": "Last long left, hold it to the end. Cones on the grass." },
