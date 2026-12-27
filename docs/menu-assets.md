@@ -61,7 +61,7 @@ node --no-warnings --experimental-ffi tools/menu-assets.js check    is everythin
 - The car is scaled to the box of the car in the donor's picture, on the same ground line, so it stands like the stock ones. Use the same view: from the front left, nose pointing left.
 - A picture without a car, a car cut off at any side, a missing or damaged file, or a wrong PNG kind stops the run with a message. [ran] On a transparent picture a cut-off car is not noticed.
 - A small picture is enlarged without a warning and looks blurred. [ran: 200 pixels wide]
-- `MENU_VIEW` in `kit/f40/standin.js` is the matching camera. With the kit as it was on 26 December it needed `fov: 21.5` to stay inside the frame. [ran]
+- `MENU_VIEW` in `kit/f40/standin.js` is the matching camera. `node kit/f40/build-kit.js --menu` uses it, opened up to `fov: 23` for version 3 of the kit, and writes `cars/Drift_F40/menu.png`. [ran]
 - **The three F40 liveries** from `kit/f40/livery/` have their own renders, `preview/menu_1.png` to `menu_3.png`. How to merge them is in the README there. Tried in a scratch folder with its livery list and renders: 11 F40 pictures, 1 to 3 with the kit, the eight stock liveries still with the donor's body. [ran]
 
 Other optional keys in a spec: `"menu": { "accent": [r, g, b], "tint": [r, g, b], "strength": 0.5 }`. `accent` colours the badge, logo and map. `tint` recolours the donor's picture and does nothing to a render. `tools/build-cars.js` accepts the `menu` key and ignores it. [code of the tool]

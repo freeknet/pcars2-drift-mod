@@ -37,10 +37,11 @@ function samples(parts, step, keep) { // points no more than `step` apart on eve
   } });
   return out;
 }
-// One exception. The black arch liners (FLARE_.._LINER) are a cover right on the stock skin, and that skin is in the way of the new wheels: with
-// the stand-in body the front tyre reaches it within 25 mm of bump, or at rest with 40 degrees of lock, and the rear tyre stands 20 mm into it at rest. We cannot move the stock skin, so a cover
-// on it cannot clear the tyre either, and it adds no contact of its own. Nothing shows, because the spot is then inside the black tyre. So a
-// liner point is let off only while it lies within 8 mm of the stand-in's skin; anywhere else the liner has to keep the same distance as every other part.
+// One exception. The black arch liners (FLARE_.._LINER) are a cover right on the stock skin, and that skin is in the way of the new wheels:
+// solved with the real suspension (sweep/sweep.js), the tyre runs up to 78 mm through the stand-in's skin in front and 76 mm at the rear, at full
+// bump. We cannot move the stock skin, so a cover on it cannot clear the tyre either. It goes at most about 5 mm deeper than the skin itself.
+// Without the cover the same spots show body colour inside the arch. So a liner point does not count while it lies within 8 mm of the stand-in's
+// skin; anywhere else the liner has to keep the same distance as every other part.
 const LINER = /_LINER$/, COVER = 0.008;
 let cells; const skinX = (z, y) => { // outermost x of the stand-in's painted skin at (z, y), left side; -9 where there is none
   const S = 0.04; if (!cells) { cells = new Map(); for (const p of require('./standin.js').build()) if (/^(paint_body|gap|trim)$/.test(p.material)) for (let t = 0; t < p.indices.length; t += 3) {

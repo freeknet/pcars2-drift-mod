@@ -8,18 +8,19 @@ Read this first when picking the work up again. Then read `docs/HANDOFF.md` (rul
 - Archive reader and writer, physics codec, mesh writer, preview renderer, car builder, seven car specs, Drift Long Beach
 - Installer and telemetry: 25 of 25 and all self-tests pass; stock files came back identical after simulated errors and kills
 - Gold mesh wheels for the F40 (stock colours on; own brushed gold ready behind `wheels.finish`)
-- Three F40 liveries, not yet merged into the car build
+- Three F40 liveries, in the car build; the eight stock ones show the plain red car with the kit in the menu
+- F40 kit v3 (26 December, 23:55), wilder than v2: wing fins growing out of the rear fenders, higher fenders, wedge nose with fangs, black covers inside the arches. In `kit/f40`, `build/kit/f40`, `build/cars` and `build/menu`. Kit check, real-suspension sweep (9.6 mm at the closest, limit 5), test-mesh, livery check, test-tune and menu check pass. One known exception, the arch covers: `kit/f40/README.md`, Clearance
 - On-screen track maps (optional patch in `build/patch`), road noise record, menu picture import
 
 ## Built, being checked
 - (checked 22:25) Drift Leipzig as an add-only build; names with spaces; track numbers 170 and 171
 - (checked 22:25) Power formula, new easy MX-5 (581 Nm, 380 hp), `tools/tune.js`
-- F40 kit v2: all parts done, being assembled; then geometry, design and built-car checks
+- F40 kit v3: a second pair of eyes on geometry, design and the built car
 
 ## Final build, in this order
 1. (done 22:30) the car builder takes the liveries, a `menuPower` key and 32-bit torque values
-2. `node kit/f40/build-kit.js`
-3. `node --no-warnings --experimental-ffi tools/livery.js`, then copy `kit/f40/livery/preview/menu_1..3.png` to `cars/Drift_F40/`. A plain `menu.png` there puts the kit on the stock liveries too.
+2. `node kit/f40/build-kit.js`, then `node kit/f40/sweep/sweep.js` (must say "room OK")
+3. `node --no-warnings --experimental-ffi tools/livery.js`, then copy `kit/f40/livery/preview/menu_1..3.png` to `cars/Drift_F40/`. `node kit/f40/build-kit.js --menu` draws the plain `menu.png` there, which puts the kit on the stock liveries too.
 4. `tools/build-cars.js` (all cars), `tools/track-build.js` if the courses changed
 5. `tools/menu-assets.js cars`, then `tracks`, then `check`
 6. All tests: test-mesh, test-track, test-install (in parts), test-telemetry, test-tune, livery check, kit check
