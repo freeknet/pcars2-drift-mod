@@ -3,7 +3,8 @@
   "title": "Drift Long Beach: turns 9, 10 and 11",
   "stock": "Long_Beach",
   "cone": "cone_large_lb01_loda",
-  "trd": { "TrackName": "Drift_Long_Beach", "ShortTrackName": "Drift_Long_Beach", "Track_Variation": "Sprint", "Track Description": "Drift course, turns 9 to 11", "XLASTID": "214" },
+  "coneMass": 10,
+  "trd": { "TrackName": "Drift Long Beach", "ShortTrackName": "Drift Long Beach", "Track_Location": "Drift Long Beach", "Track_Variation": "Sprint", "Track Description": "Drift course, turns 9 to 11", "XLASTID": "170" },
   "timeAttackStart": 880,
   "line": [
     { "wps": [398, 434], "step": 6, "mid": 0 },

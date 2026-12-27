@@ -1,5 +1,6 @@
 // Readers for Project CARS 2 track data: .csm (collision mesh), .aiw (AI line), .gcl (track area), .env.xml (props).
 'use strict';
+const fs = require('fs');
 
 // .csm: u32 version (330), then per mesh: u32 size, PhysX 3 cooked triangle mesh, u32 surface index.
 function parseCsm(b) {
@@ -107,11 +108,21 @@ function parseGroups(b) {
   if (o !== b.length) throw new Error('share group file has ' + (b.length - o) + ' bytes left over');
   return { version: b.readUInt32LE(4), names, pairs };
 }
-function buildGroups({ version, names, pairs }) {
-  const h = Buffer.alloc(16), p = Buffer.alloc(pairs.length * 8);
-  h.write('BGRP', 'latin1'); h.writeUInt32LE(version, 4); h.writeUInt32LE(names.length, 8); h.writeUInt32LE(pairs.length, 12);
-  pairs.forEach(([k, v], i) => { p.writeUInt32LE(k, i * 8); p.writeUInt32LE(v, i * 8 + 4); });
-  return Buffer.concat([h, Buffer.from(names.map(n => n.length)), Buffer.from(names.map(n => n + '\0').join(''), 'latin1'), p]);
+// An archive's own name and the names of its parents, parents first. Names the file does not know stand alone.
+function withParents({ names, pairs }, archive) {
+  const out = [];
+  for (let k = names.findIndex(n => n.toLowerCase() === archive.toLowerCase()), p; k >= 0; k = p ? p[1] : -1) { out.unshift(names[k]); p = pairs.find(q => q[0] === k); }
+  return out.length ? out : [archive];
+}
+
+// Run table of an archive: [first file, count] of files the game reads in one go.
+function runTable(file) {
+  const fd = fs.openSync(file, 'r'), part = (pos, n) => { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, pos); return b; };
+  try {
+    const h = part(0, 0x130), size = h.readUInt32LE(0x128); if (!size) return [];
+    const t = part(h.readUInt32LE(0x124), size);
+    return Array.from({ length: t.readUInt32LE(8) }, (_, i) => [t.readUInt32LE(16 + 16 * i), t.readUInt32LE(20 + 16 * i)]);
+  } finally { fs.closeSync(fd); }
 }
 
 // Point on the AI line at a (fractional) waypoint. The game's x/z axes seen from above, z up the page, are not
@@ -166,4 +177,4 @@ function barriers(meshes, cell = 10) {
   return { blocked, distance, segments: S };
 }
 
-module.exports = { parseCsm, parseAiw, parseEnv, writeEnv, parseGroups, buildGroups, ground, barriers, onLine, curve, spaced, SURFACES, PAVED, WALLS };
+module.exports = { parseCsm, parseAiw, parseEnv, writeEnv, parseGroups, withParents, runTable, ground, barriers, onLine, curve, spaced, SURFACES, PAVED, WALLS };

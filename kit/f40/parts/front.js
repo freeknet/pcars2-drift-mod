@@ -181,9 +181,10 @@ function dam(far) {
 // One broad body-colour pillar per side: it splits the mouth into a middle grille and two brake ducts, like the F40's own three openings.
 // `end` is a dark plate just behind it, 8 mm wider, where the louvres stop in a straight line.
 function pillar(d, far) {
-  const i = d.high.findIndex(c => c[0][0] > 0.43), hi = far ? 2 : 4, lo = far ? 1 : 2, back = d.grille[i], run = mul(norm(sub(d.high[i + 1][hi], d.high[i][hi])), 0.07);
-  const plate = (top, low, wide) => [-wide, 1 + wide].map(t => [add(top, run, t), add(low, run, t * 1.25 - 0.1)]);
-  const post = slab(plate(add(d.high[i][hi], [0, 0.006, 0.004]), add(d.low[i][lo], [0, -0.004, 0.004]), 0), { lo: 0.055, bevel: far ? 0 : 0.006 });
+  const hi = far ? 2 : 4, lo = far ? 1 : 2, X = 0.50, i = d.high.findIndex(c => c[hi][0] > X), [a, b] = [d.high[i - 1][hi], d.high[i][hi]], run = mul(norm(sub(b, a)), 0.07);
+  const [high, low, back] = [d.high, d.low, d.grille].map(g => g[i - 1].map((p, j) => lerp(p, g[i][j], (X - a[0]) / (b[0] - a[0])))); // the cross-section at x = X
+  const plate = (top, foot, wide) => [-wide, 1 + wide].map(t => [add(top, run, t), add(foot, run, t * 1.25 - 0.1)]);
+  const post = slab(plate(add(high[hi], [0, 0.006, 0.004]), add(low[lo], [0, -0.004, 0.004]), 0), { lo: 0.055, bevel: far ? 0 : 0.006 });
   return { post, end: slab(plate(back[0], back.at(-1), 0.12), { hi: 0.002, lo: 0.014, bevel: 0 }) };
 }
 

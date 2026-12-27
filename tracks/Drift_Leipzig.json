@@ -3,7 +3,7 @@
   "title": "Drift Leipzig: paddock, skid pad and hill",
   "stock": "Dynamik_Strecke",
   "cone": "dyn_cone_e1_clean_loda",
-  "trd": { "TrackName": "Drift_Leipzig", "ShortTrackName": "Drift_Leipzig", "Track_Variation": "Sprint", "Track Description": "Drift course, paddock, skid pad and hill", "XLASTID": "215" },
+  "trd": { "TrackName": "Drift Leipzig", "ShortTrackName": "Drift Leipzig", "Track_Location": "Drift Leipzig", "Track_Variation": "Sprint", "Track Description": "Drift course, paddock, skid pad and hill", "XLASTID": "171" },
   "timeAttackStart": 170,
   "remove": [
     { "model": "pillow" },
@@ -20,7 +20,7 @@
     { "id": "IC1", "kind": "clip", "side": "left", "near": [157, 206], "gap": 2.6, "note": "Turn in left across the open paddock." },
     { "id": "OZ1", "kind": "zone", "side": "left", "from": [194, 164], "to": [201, 118], "inset": 1.2, "step": 6, "note": "Long right-hander, tail out to the edge." },
     { "id": "IC2", "kind": "clip", "side": "right", "near": [195.2, 98], "gap": 3, "note": "Tighten on to the link road." },
-    { "id": "LINK", "kind": "gate", "gate": { "wp": 38 }, "inset": 0.7, "note": "Change of direction for the skid pad." },
+    { "id": "LINK", "kind": "gate", "gate": [213.8, -1.5], "gap": 4, "note": "Junction before the skid pad, change direction here. 8 m wide." },
     { "id": "OZ2", "kind": "zone", "side": "right", "from": [173.5, -114], "to": [250, -151], "gap": 5, "step": 7, "note": "Half a lap of the pad on a 47 m radius, held wide." },
     { "id": "IC3", "kind": "clip", "side": "left", "near": [174.5, -100], "gap": 3, "note": "First inner point of the pad." },
     { "id": "IC4", "kind": "clip", "side": "left", "near": [218, -160.5], "gap": 3, "note": "Second, at the far end." },
@@ -28,11 +28,11 @@
     { "id": "POST1", "kind": "marker", "points": [[207, -108], [206.2, -109.4], [207.8, -109.4]], "note": "Donut post." },
     { "id": "POST2", "kind": "marker", "points": [[235, -108], [234.2, -109.4], [235.8, -109.4]], "note": "Second post, 28 m away, for figures of eight." },
     { "id": "IC6", "kind": "clip", "side": "left", "near": { "wp": 215 }, "inset": 0.7, "note": "Left loop, 29 m radius." },
-    { "id": "OZ3", "kind": "zone", "side": "left", "from": { "wp": 240 }, "to": { "wp": 246 }, "inset": 0.8, "step": 5, "note": "Entry of the tight right." },
+    { "id": "OZ3", "kind": "zone", "side": "left", "from": { "wp": 240 }, "to": { "wp": 246 }, "verge": 0.5, "step": 5, "note": "Entry of the tight right. Cones on the grass, the whole road is yours." },
     { "id": "IC7", "kind": "clip", "side": "right", "near": { "wp": 249 }, "inset": 0.7, "note": "Tight right, 19 m radius." },
     { "id": "IC8", "kind": "clip", "side": "left", "near": { "wp": 291 }, "inset": 0.7, "note": "Top of the hill, 10 m above the pad." },
     { "id": "IC9", "kind": "clip", "side": "right", "near": { "wp": 300 }, "inset": 0.7, "note": "Down the other side." },
-    { "id": "OZ4", "kind": "zone", "side": "right", "from": { "wp": 318 }, "to": { "wp": 336 }, "inset": 0.8, "step": 7, "note": "Last long left, hold it to the end." },
-    { "id": "FINISH", "kind": "gate", "gate": { "wp": 352 }, "inset": 0.7, "note": "End of the run, about 270 m back to the start." }
+    { "id": "OZ4", "kind": "zone", "side": "right", "from": { "wp": 318 }, "to": { "wp": 336 }, "verge": 0.5, "step": 7, "note": "Last long left, hold it to the end. Cones on the grass." },
+    { "id": "FINISH", "kind": "gate", "gate": { "wp": 352 }, "verge": 0.5, "note": "End of the run, about 270 m back to the start." }
   ]
 }
