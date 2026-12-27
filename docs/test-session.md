@@ -43,6 +43,6 @@ Run these in `_DriftMod`. `--dry-run` works with `do` and `stock`, and changes n
 
 - Everything is kept in `runs/session-<date>/`: `session.json`, `log.txt` with all the tools said, `report.txt`.
 - The next step is worked out from the answers and from what is really in the game. So it is fine to install or uninstall by hand in between.
-- A newer build in `build/` is noticed, and the tool offers to install it.
+- A newer full build in `build/` is noticed, and the tool offers to install it. After using `tools/tune.js` by hand: `do mod`.
 - Test versions (F40 in steps, one track only) replace what is in `build/`. The report says so, and how to get the normal build back.
 - The longer plan, with what each failure means: `docs/testing.md`.

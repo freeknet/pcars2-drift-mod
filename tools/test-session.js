@@ -187,7 +187,7 @@ const tests = {
     await scenario('tuning: keep, at the limit, take back', { 'feel-f40-1': 'spins on entry', 'feel-f40-2': 'understeers', 'feel-f40-3': 'spins on throttle', 'better-f40-3': F, 'feel-mx5-1': 'hard to catch' }, ['everything', 'tune', 'tune', 'tune', 'tune-back', 'tune'], 'done');
     await test('every symptom is known to the real tune.js, every question has its words', () => {
       const real = require('./tune.js'); for (const [t, v] of S.SYMPTOMS) assert.ok(real.findSymptom(v), t);
-      for (const id of [...Object.keys(S.QUESTIONS), 'feel-f40-1', 'better-f40-1']) { const q = S.question(id, { tune: {} }), text = JSON.stringify(q); assert.ok(q.do && q.ask && q.part, id); assert.ok(!/undefined|\[object/.test(text), id); assert.ok(!q.picture || fs.existsSync(path.join(HERE, q.picture)), 'picture of ' + id); }
+      for (const id of [...Object.keys(S.QUESTIONS), 'feel-f40-1', 'better-f40-1']) { const q = S.question(id, { tune: {}, answers: {} }), text = JSON.stringify(q); assert.ok(q.do && q.ask && q.part, id); assert.ok(!/undefined|\[object/.test(text), id); assert.ok(!q.picture || fs.existsSync(path.join(HERE, q.picture)), 'picture of ' + id); }
     });
   },
 
@@ -316,6 +316,10 @@ const tests = {
       const s = state(); write(path.join(s.dir, 'session.json'), '{"game'); assert.ok(state().answers.menu, 'the copy of the session file takes over');
       await assert.rejects(S.main(['status'], { ...calm, game: ROOT }), /not a Project CARS 2 folder/);
     });
+    await test('a new session after one that ended with test versions in build/', async () => {
+      const end = await play({ 'long-beach': 'no', leipzig: 'no', 'tracks-plain': 'no', 'f40-kit': 'no', 'f40-2': 'no', 'f40-2-packed': 'no' }); assert.equal(end.end, 'done'); await run('stock'); calls();
+      await run('new'); await run('do check'); assert.match(out, /The mod is complete: 7 cars, 2 tracks/); assert.match(calls(), /track-build\.js/); assert.equal(pending().question, 'stock-menu'); const r = await play({}); assert.deepEqual(r.steps, ['everything']); await stockAgain('second session');
+    });
     await test('--game: another copy of the game keeps its own session', async () => {
       const other = path.join(ROOT, 'second'); fs.mkdirSync(path.join(other, 'Pakfiles'), { recursive: true }); for (const f of ['pCARS2.exe', BOOT, PHYS, SPLASH]) fs.copyFileSync(at(f), path.join(other, f)); const before = snapshot(other), o = { game: other };
       await run('do check', o); await run('answer stock-menu yes', o); assert.ok(!state(), 'the first game has no session'); await run('answer stock-drive yes', o).catch(e => assert.match(e.message, /not a question/)); for (const q of ['shared-memory no', 'stock-drive yes']) await run('answer ' + q, o); await run('do everything', o); same(START, snapshot(GAME, /^_DriftMod(\/|$)/), 'first game'); await run('stock', o); same(before, snapshot(other), 'second game');
@@ -333,7 +337,7 @@ const tests = {
       if (busy) return console.log('      the real game is running, this part is left out');
       const go = async (line, x) => run(line, { ...o, ...x }); await go('do check'); assert.match(out, /The mod is complete/); for (const q of ['stock-menu', 'shared-memory', 'stock-drive']) await go(`answer ${q} yes`);
       const player = spawn(process.execPath, [...FLAGS, path.join(MOD, 'player/test-telemetry.js'), '--play', '$pcars2$'], { stdio: 'ignore' }); // a simulated drive under the game's own memory name
-      await go('do record', { record: { seconds: 8 } }); player.kill(); assert.match(out, /I measured 8 seconds: Ford Mustang RTR Spec - 5D, Testville Pad, top speed 90 km\/h/); await go('answer stock-record yes');
+      await go('do record', { record: { seconds: 8 } }); player.kill(); assert.match(out, /I measured 8 seconds: Ford Mustang RTR Spec - 5D, Testville Pad, top speed 90\s+km\/h/); await go('answer stock-record yes');
       const t = Date.now(); await go('do everything'); console.log(`      install with real archives: ${((Date.now() - t) / 1000).toFixed(1)} s`); assert.equal(hash(at(BOOT)), hash(at(SPLASH))); assert.ok(!fs.existsSync(at(PHYS)));
       write(at('BugSplat dump.txt'), 'it crashed here'); await go('answer menu hang'); await go('report'); assert.match(out, /after "menu"[\s\S]*BugSplat dump\.txt[^\n]*it crashed here/); fs.rmSync(at('BugSplat dump.txt'));
       await go('stock'); same(START, snapshot(GAME), 'real archives');
@@ -347,7 +351,7 @@ const tests = {
     for (const d of ['tools', 'kit', 'extracted', 'build', 'cars', 'tracks']) { wipe(path.join(MOD, d)); fs.cpSync(path.join(HERE, d), path.join(MOD, d), { recursive: true, preserveTimestamps: true, filter: f => !skip.test(f.slice(HERE.length)) || /livery/.test(f) }); }
     for (const f of ['HRDFPERSISTENT.bff', 'GUIVEHICLEIMAGES.bff', 'Vehicles/vehiclespersistent.bff', 'GUITRACKLOGOS.bff', 'GUITRACKMAPS.bff', 'GUITRACKPHOTOS.bff', 'TRACKS/TRACKSHAREGROUP.GRP', ...fs.readdirSync(path.join(REAL, 'Pakfiles/TRACKS')).filter(f => /long_beach|dynamik|porsche_leipzig/i.test(f)).map(f => 'TRACKS/' + f), ...fs.readdirSync(path.join(REAL, 'Pakfiles/Vehicles')).filter(f => donors.some(d => f.toLowerCase().startsWith(d.toLowerCase()))).map(f => 'Vehicles/' + f)]) copy(path.join(REAL, 'Pakfiles', f), at('Pakfiles/' + f));
     START = snapshot(GAME); for (const k of Object.keys(require.cache)) if (k.startsWith(MOD)) delete require.cache[k]; S = require(path.join(MOD, 'tools/session.js')); say('copied');
-    const walk = async (answers, until) => { for (let i = 0; i < 60; i++) { const p = pending(); if (p.kind === 'end' || p.question === until) return p; if (p.kind !== 'question') { await run('do ' + p.name); say('did ' + p.name); } else await run(['answer', p.question, answers[p.question] || (p.q.pick ? 'good' : p.question === 'maps-wanted' ? 'no' : 'yes')]); } };
+    const walk = async (answers, until) => { for (let i = 0; i < 60; i++) { const p = pending(); if (p.kind === 'end' || p.question === until) return p; if (p.kind !== 'question') { await run('do ' + p.name); say('did ' + p.name); if (p.name === 'check') { console.log(out); assert.ok(!process.exitCode, 'the safety check'); } } else await run(['answer', p.question, answers[p.question] || (p.q.pick ? 'good' : p.question === 'maps-wanted' ? 'no' : 'yes')]); } };
     await walk({ 'shared-memory': 'no', 'f40-kit': 'no', 'f40-2': 'no', 'long-beach': 'no', leipzig: 'no', 'tracks-plain': 'no', 'feel-f40-1': 'spins on entry', 'better-f40-1': 'no', 'maps-wanted': 'yes' });
     assert.equal(pending().end, 'done'); await run('report'); say('end reached\n' + out); await run('stock'); same(START, snapshot(GAME), 'real builders'); say('stock again');
     await run('new'); await walk({ 'shared-memory': 'no', menu: 'no', 'menu-cars': 'no', 'plain-car': 'yes' }); assert.equal(pending().end, 'cars-break-menu'); await run('do check'); same(START, snapshot(GAME), 'plain car'); say('plain car built, installed and removed');

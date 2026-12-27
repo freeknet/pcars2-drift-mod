@@ -124,7 +124,8 @@ function logScan(c, s, mark) {
 
 // ---- first step: is everything ready? ----
 const count = name => { try { return fs.readFileSync(path.join(MOD, 'build/lists', name), 'utf8').split('\n').filter(l => l.trim()).length; } catch { return 0; } };
-function check(c, s, dry) {
+const check = (c, s, dry) => dry ? checkAll(c, s, true) : locked(c, () => checkAll(c, s));
+function checkAll(c, s, dry) {
   const problems = [], good = t => c.log('  ok       ' + t), bad = (t, more) => { problems.push(t); c.log('  PROBLEM  ' + t + (more ? '\n           ' + more : '')); };
   let now = look(c, s);
   if (gameRunning(c)) bad('The game is running.', 'Close it completely and try again.'); else good('The game is closed');
@@ -136,8 +137,10 @@ function check(c, s, dry) {
   const free = c.free(c.game);
   if (free < 2.2 * 2 ** 30) bad(`Only ${(free / 2 ** 30).toFixed(1)} GB free on the disk.`, 'The mod needs about 2 GB. Make some room, then try again.'); else good(`${Math.floor(free / 2 ** 30)} GB free on the disk`);
 
-  let whole = false;
-  try {
+  let whole = false; const tests = ['cars', 'tracks'].filter(k => built(s, k) !== 'normal'); // an earlier session may have left test versions in build/
+  if (tests.length && dry) c.log('  note     The last test left a test version behind. The real check builds the normal one again first.');
+  else try {
+    if (tests.length) { c.log('  ...      The last test left a test version behind. I build the normal one again. This can take three minutes.'); for (const k of tests) build(c, s, k, 'normal'); }
     const text = install(c, s, 'install', { dryRun: true, stage: 'all' }), notes = text.split('\n').filter(l => l.startsWith('NOTE') && !/game is running|saved-game folder/.test(l));
     if (notes.length) bad('The mod is not complete.', 'Tell the assistant: ' + notes.join('\n           '));
     else { whole = true; good(`The mod is complete: ${count('vehiclelist.add.txt')} cars, ${count('tracklist.add.txt')} tracks`); }
