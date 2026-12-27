@@ -215,13 +215,13 @@ function bumper(K, stance, near) {
   K.add('REAR_BUMPER', 'paint', fold(plate([[end - 0.012, SEAM.low + 0.012], [end + 0.010, SEAM.low + 0.012], [end + 0.010, TOP + 0.05], [end - 0.012, TOP + 0.05]], { t: 0.002, bevel: 0 }), sw, (u, v, w) => sw.M(u, v, w - 0.0065)), { mirror: true }); // painted strip behind the joint with the fender, in case a hair of light gets through
   const behind = (poly, d) => K.add('REAR_GRILLE', 'plastic', fold(plate(poly, { t: 0.003, bevel: 0, open: seam }), sw, (u, v, w) => sw.M(u, v, w - d)), { mirror: true });
   behind([[0, 0.412], [0.83, 0.412], [0.83, 0.492], [0, 0.492]], 0.024);                    // dark backing behind the slots
-  behind([[end - 0.02, 0.16], [end + 0.02, 0.16], [end + 0.02, 0.47], [end - 0.02, 0.47]], 0.019);   // and behind the joint of the dark corner with the cover beside the wheel
+  behind([[end - 0.02, 0.147], [end + 0.02, 0.147], [end + 0.02, 0.47], [end - 0.02, 0.47]], 0.019);   // and behind the joint of the dark corner with the cover beside the wheel
   // Painted shelf and cheeks that close the pocket between the frame and the stock tail, round the lights.
   K.add('REAR_BUMPER', 'paint', mapped(plate([[0, 2.02], [0.845, 2.02], [0.845, 2.062], [0.79, 2.088], [0.56, 2.114], [0, 2.126]], { t: 0.004, bevel: 0, open: seam }), (u, v, w) => [u, 0.490 + w, v]), { mirror: true });
   K.add('REAR_BUMPER', 'paint', mapped(plate([[2.00, 0.494], [2.070, 0.494], [2.050, 0.748], [2.00, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [0.832 + 0.010 * (v - 0.494) / 0.24 + w, v, u]), { mirror: true });
   K.add('REAR_BUMPER', 'paint', mapped(plate([[0.833, 0.494], [0.880, 0.494], [0.885, 0.748], [0.843, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [u, v, 2.066 - 0.020 * (v - 0.494) / 0.254 - w]), { mirror: true }); // from the cheek to the frame: no dark slot beside the outer light
   // Lower valance between bumper and diffuser: one dark panel, clear of the stock body, whose box ends at z 2.090.
-  behind([[0.23, 0.125], [0.796, 0.125], [0.800, 0.158], [end, 0.158], [end, 0.49], [0.80, 0.42], [0.72, 0.36], [0.23, 0.36]], 0.014); // it runs on round the corner, under the cut edge, to the cover beside the wheel
+  behind([[0.23, 0.125], [0.796, 0.125], [0.800, 0.147], [end, 0.147], [end, 0.49], [0.80, 0.42], [0.72, 0.36], [0.23, 0.36]], 0.014); // it runs on round the corner, under the cut edge, to the cover beside the wheel
 }
 
 // Exhaust: three straight-cut pipes with rolled lips side by side, in a deep carbon frame. The frame cuts 8 mm into the bumper all round

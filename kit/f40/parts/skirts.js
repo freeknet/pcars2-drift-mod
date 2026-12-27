@@ -26,8 +26,9 @@ const RUN = [
 ];
 // The first 30 cm. At its front edge the sill is the fender's own flank, from the leg's lower end to just under its vent; from there every row
 // runs back in one easy curve, and shoulder, crease and undercut come out of the flat flank little by little.
-// y: height of each of the eight rows at the front edge; to: where each row reaches the plain sill.
-const ROOT = { z: -0.815, y: [0.349, 0.345, 0.337, 0.315, 0.295, 0.240, 0.200, 0.096], to: [-0.72, -0.56, -0.56, -0.55, -0.55, -0.58, -0.58, -0.52] };
+// y: height of each of the eight rows at the front edge; in: how far inside the flank it starts there, so that the top edge is rounded from the start;
+// to: where each row reaches the plain sill.
+const ROOT = { z: -0.815, y: [0.353, 0.342, 0.333, 0.315, 0.295, 0.240, 0.200, 0.096], in: [0.06, 0.009, 0.0012, 0.0012, 0.0012, 0.0012, 0.0012, 0.0012], to: [-0.72, -0.56, -0.56, -0.55, -0.55, -0.58, -0.58, -0.52] };
 const BLADE = [
   { z: -0.815, foot: 0.968, edge: 0.984, lip: [0.026, 14], lift: 0.024 },
   { z: -0.70, foot: 0.963, edge: 1.016, lip: [0.032, 14], lift: 0.014 },
@@ -47,14 +48,14 @@ const heel = stance => { const F = fender(SHAPES.front, stance.front); return (z
 }; };
 function root(S, stance, zs) {
   const reach = heel(stance), e = 0.004, z0 = ROOT.z, rows = ROOT.y.map((y, j) => {
-    const z1 = ROOT.to[j], L = z1 - z0, B = at(S, j, z1), C = at(S, j, z1 + 0.02), A = [reach(z0, y) - (j ? 0.0012 : 0.06), y], end = [0, 1].map(k => (C[k] - B[k]) / 0.02 * L), dx = B[0] - A[0];
+    const z1 = ROOT.to[j], L = z1 - z0, B = at(S, j, z1), C = at(S, j, z1 + 0.02), A = [reach(z0, y) - ROOT.in[j], y], end = [0, 1].map(k => (C[k] - B[k]) / 0.02 * L), dx = B[0] - A[0];
     return { z1, L, A, B, from: [j ? Math.max(1.6 * dx, (reach(z0 + e, y) - reach(z0 - e, y)) / (2 * e) * L) : 0, 0], end };
   });
   return zs.map(z => rows.map(({ z1, L, A, B, from, end }, j) => {
     if (z >= z1) return at(S, j, z); const t = (z - z0) / L, u = 1 - t;
     return [...[0, 1].map(k => (1 + 2 * t) * u * u * A[k] + t * u * u * from[k] + t * t * (3 - 2 * t) * B[k] - t * t * u * end[k]), z];
   })).map(c => { // the narrow band that carries the rivets only takes shape towards the end, so that the front stays one calm surface
-    const t = Math.min(1, (c[1][2] - z0) / (ROOT.to[1] - z0)), k = 1 - t * t * (3 - 2 * t); return c.map((p, j) => j === 2 || j === 3 ? [p[0] + (c[1][0] + (c[4][0] - c[1][0]) * (c[1][1] - p[1]) / (c[1][1] - c[4][1]) - p[0]) * k, p[1], p[2]] : p);
+    const t = Math.min(1, (c[1][2] - z0) / (ROOT.to[1] - z0)), k = 1 - t * t * (3 - 2 * t); return c.map((p, j) => j === 3 ? [p[0] + (c[2][0] + (c[4][0] - c[2][0]) * (c[2][1] - p[1]) / (c[2][1] - c[4][1]) - p[0]) * k, p[1], p[2]] : p);
   });
 }
 
