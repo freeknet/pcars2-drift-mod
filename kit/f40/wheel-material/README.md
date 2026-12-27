@@ -1,6 +1,6 @@
 # Our own brushed gold for the wheels
 
-**Not in the normal build, and never loaded by the game yet.** The normal build uses plain spots of the stock parts sheet, and its gold is a bright mustard yellow. This is the brushed gold with a polished lip that was asked for: a warmer gold, fine turning lines, and a blur disc you can see through at speed.
+**Way 1 works in the game (27 December) and is in the normal build**, through `"gold": 1` in `cars/Drift_F40.json`. Way 2 was never tried. Without either, the rims use plain spots of the stock parts sheet, and that gold is a bright mustard yellow. This is the brushed gold with a polished lip that was asked for: a warmer gold, fine turning lines, and a blur disc you can see through at speed.
 
 `preview-both.png` shows both, drawn by our own renderer from the real textures. It is not a picture from the game.
 

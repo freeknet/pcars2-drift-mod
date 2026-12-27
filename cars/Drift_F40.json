@@ -131,6 +131,7 @@
     }
   },
   "kit": {
+    "gold": 1,
     "parts": "kit/f40/parts.json",
     "exhausts": "kit/f40/parts/rear.js"
   },

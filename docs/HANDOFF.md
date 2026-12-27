@@ -11,7 +11,7 @@ What works (proven here)
 - `tools/shcb.js`: reads and rebuilds .cdfbin .edfbin .gdfbin .sdfbin .tbfbin .hdtbin. `node tools/shcb.js <file>` prints text. API: parse, build, setValue, toText, hash, label. `tools/test-shcb.js`: 938 of 938 stock files rebuild byte-identical.
 - Unpacked already: `extracted/BOOTFLOW`, `extracted/PHYSICSPERSISTENT`, `extracted/PHYSICSMENU`, `extracted/PHYSICSBOOTFLOW`.
 
-How the game loads files (read from the exe, not yet run)
+How the game loads files (read from the exe; the mod built on it runs, see docs/game-results.md)
 - Registered archives first, disk second. A loose file under a path that no archive holds is used automatically.
 - Lists needed for a new car or track sit in BOOTFLOW.bff (vehiclelist.lst, tracks/_data/tracklist.lst, .crd, .trd) and PHYSICSPERSISTENT.bff (driveline.rg, .vdfm, .hdtbin). Community "bootfiles" recipe: unpack both to the game root, remove PHYSICSPERSISTENT.bff, replace BOOTFLOW.bff with a copy of BOOTSPLASH.bff, delete vehicles/_data/effects/backfire/*.bmt.
 - PHYSICSMENU.bff holds chassis, engine, gearbox, suspension and turbo files. Car archives hold second copies. New names avoid both.
@@ -28,7 +28,7 @@ Added while the build was running
 - docs/loader-notes.md, docs/menu-assets.md and tools/bff-pack.js are being written by a separate team; check whether they exist and use them before deciding how a car or track is packaged.
 - This folder is a git repo. Do not run git commands that change it (add, commit, checkout, stash, reset); the lead commits finished work. extracted/, build/, backup/ and runs/ are ignored.
 
-PACKAGING DECISION (19:25, from docs/loader-notes.md, checked twice in the code, not yet run in game)
+PACKAGING DECISION (19:25, from docs/loader-notes.md, checked twice in the code; cars built this way run in the game)
 - A car whose main or cockpit archive is missing probably never finishes loading. So every car must ship <clone>.bff and <clone>_cockpit.bff, plus <clone>_Livery.bff. In tools/build-cars.js the --archives recipe must be the DEFAULT; the all-loose recipe must need an explicit experimental flag.
 - Archive names come from the .crd file name.
 - A car with added kit parts must NOT ship <clone>.vhf.bml: the game reads it first and would ignore the edited .vhf.

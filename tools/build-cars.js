@@ -3,7 +3,7 @@
 //   node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose] [--gold <1|2>]
 // --packed puts body kit files into the car's own livery archive. Without it they are loose files.
 // --loose is an experiment: the donor's files loose instead of archives. By the game's code such a car never finishes loading.
-// --gold gives the F40 our own brushed gold wheels instead of the plain stock gold, in one of two ways (kit/f40/wheel-material/README.md).
+// --gold (or "gold" in the spec, as the F40 has) gives our own brushed gold wheels instead of the plain stock gold, in one of two ways (kit/f40/wheel-material/README.md).
 // Not tried in the game yet, so the normal build does without. All other files, and all other cars, stay the same.
 // Every spec is checked and prepared in memory first; the output folder is only touched when all of them are good.
 // Reads the stock archives, writes <out>/cars and the two lists <out>/lists/{vehiclelist,driveline}.add.txt.

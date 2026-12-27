@@ -73,7 +73,7 @@ Livery archives are registered at start, for every car in the list without a `DL
 | Menu images | `gui/vehicleimages/vehicleimages_<N>/<N>_livery_##.dds` | GUIVEHICLEIMAGES |
 | Our liveries (F40) | `vehicles/textures/liveries/<N>_livery0#*.dds`, three more menu images, and three more entries in `<N>.rcf`, `<N>_hr.rcf` | `build/livery` |
 | Body kit, if any | `vehicles/<F>/<N>.vhf` and the kit's `.meb` files | the donor's `.vhf`, and `kit/` |
-| Own gold wheels, only with `--gold` | `vehicles/textures/drift_f40_wheel_*.dds`, and with way 2 `vehicles/<F>/drift_f40_wheel*.bmt` | `kit/f40/wheel-material/` |
+| Own gold wheels, with `"gold"` or `--gold` | `vehicles/textures/drift_f40_wheel_*.dds`, and with way 2 `vehicles/<F>/drift_f40_wheel*.bmt` | `kit/f40/wheel-material/` |
 
 The clone's `.crd` differs from the donor's in ten lines at most: the four names, car number, physics model, vehicle properties, class, group, grid grouping. A kit adds the render model and the exhaust positions.
 
@@ -160,7 +160,7 @@ The build stops if a mesh or material is not in the car's archives or in the kit
 
 **Loose or packed.** The normal build puts the `.vhf` and the meshes loose into `vehicles/<F>/` (B1 in `docs/loader-notes.md`). With `--packed`, or `"packed": true` in the spec, they go into our own `<N>_livery.bff` (B2), and the paint files come from the donor's livery archive. Our kit uses only materials of the donor, so no loose `.bmt` is needed either way. Use packed if the loose version does not show up in the game.
 
-**Our own gold wheels.** The normal build paints the rims with a plain gold spot of the donor's parts sheet, because that has the fewest unknowns. `--gold 1`, `--gold 2` or `"gold"` in the spec put our own brushed gold on them, in one of two ways: through the livery lists, or with two materials of our own. Only the 16 rim and blur wheel meshes, five textures and either the two lists or the two materials are different. It works for a kit that has a folder `wheel-material` next to its `parts.json`, so only for the F40. What the ways are, and what is still unknown: `kit/f40/wheel-material/README.md`.
+**Our own gold wheels.** The F40's spec has `"gold": 1`, which works in the game. Without it the rims get a plain gold spot of the donor's parts sheet, which looks yellow in sunlight. `--gold 1`, `--gold 2` or `"gold"` in the spec put our own brushed gold on them, in one of two ways: through the livery lists, or with two materials of our own. Only the 16 rim and blur wheel meshes, five textures and either the two lists or the two materials are different. It works for a kit that has a folder `wheel-material` next to its `parts.json`, so only for the F40. What the ways are, and what is still unknown: `kit/f40/wheel-material/README.md`.
 
 ### Rules of a car `.vhf`
 

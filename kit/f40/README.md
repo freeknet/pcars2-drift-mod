@@ -87,6 +87,8 @@ Checked against the real tyre and rim shape, steering 60 degrees each way, 50 mm
 - At 50 mm front bump with the rear unmoved, the splitter's edge would dip about 12 mm into the road. It only looks wrong: the car's collision shape is unchanged. If it shows, raise `FLOOR` in `parts/front.js`.
 
 ## Only the game can settle
+Seen in the game on 27 December (`docs/game-results.md`): 1 works, the kit is complete and sits on the body (2), the gold wheels and all three liveries look right (4). The other points were not checked one by one.
+
 1. Whether it loads car meshes whose positions are stored plainly, as ours are, and loads them from loose files.
 2. How the kit meets the real body: gaps, stock panels poking through, the stock splitter and wing, visible lights. First places to look: fender edge beside the headlight and door, sill edge along the door, ducktail flange on the deck, wing feet, scoop mouth, tail light frame. Also how the wing fins pass the stock wing's ends, and whether the black covers lie on the real skin or show red beside them. New in version 4: the open rear corner, where the stock flank and bumper must stay behind the black cover.
 3. Whether the tyres show, turn and flatten properly with our bones.

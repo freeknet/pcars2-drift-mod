@@ -1,6 +1,6 @@
 # Drift tracks
 
-Long Beach is listed, loads and can be driven in the game (27 December). Silverstone and the new start places have not been in the game yet. File formats and checks are proven against stock files. How the game loads and shows them is read from `pCARS2AVX.exe`. Hex numbers are RVAs.
+Both are listed, load, start on the road and can be driven in the game (27 December, `docs/game-results.md`). Not seen there yet: the hairpin and FINISH of Long Beach. File formats and checks are proven against stock files. How the game loads and shows them is read from `pCARS2AVX.exe`. Hex numbers are RVAs.
 
 ## What you get
 

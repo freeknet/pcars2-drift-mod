@@ -1,14 +1,14 @@
 # Project CARS 2 drift mod
 
-Drift cars, drift handling and a drift course for a local copy of Project CARS 2, single player only.
-Work in progress: nothing here has been tested in the game yet.
+Drift cars, drift handling and two drift courses for a local copy of Project CARS 2, single player only.
+All seven cars and both courses run in the game: `docs/game-results.md`.
 
 | Folder | What it holds |
 |---|---|
 | `tools/` | Archive reader, physics file codec, installer, telemetry logger, preview renderer |
 | `cars/` | One JSON spec per drift car |
 | `kit/` | Original body kit and wheel parts, made by script |
-| `tracks/` | Drift course design |
+| `tracks/` | The two drift courses |
 | `docs/` | Research and format notes. Start with `docs/HANDOFF.md` |
 
 Not in the repo: files unpacked from the game (`extracted/`), builds (`build/`), backups and telemetry runs.
