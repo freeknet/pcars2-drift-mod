@@ -35,3 +35,14 @@ PACKAGING DECISION (19:25, from docs/loader-notes.md, checked twice in the code,
 - Tracks: the same applies to the plain, season and physics archives of a new track key.
 - Our own archives come from tools/bff-pack.js (--stream for cars and tracks; { sector: 16 } from code for livery archives).
 - docs/car-cloning.md still says a missing archive is harmless; that is wrong and needs correcting.
+
+## Restarted agents: read this (26 December 2026, 21:45)
+The work was paused at 20:15 and restarted at 21:45. If your brief matches a row below, an earlier agent already began it and was cut off without reporting. Read its files first, judge them on their merits (they are unchecked and may stop half-way through an idea), keep what is good and carry on from there. Do not start from zero, and do not assume a draft is correct.
+- Fenders and rear: `kit/f40/parts/flares.js`, `rear.js`; pictures `kit/f40/preview/v2-fend-*.png`
+- Front, sides, roof: `kit/f40/parts/front.js`, `skirts.js`, `roof.js`
+- Tracks: `tools/track-*.js`, `tracks/Drift_Leipzig.*`, `tracks/Drift_Long_Beach.json`
+- On-screen maps: `tools/menu-assets.js`
+- Power and tuning: `tools/tune.js`
+- Liveries: `kit/f40/livery/`
+- Installer and telemetry check: `tools/install.js`, `tools/telemetry.js`, their tests, `docs/install.md`, `docs/testing.md`
+Run slow test suites in independent parts at the same time where that is safe, and keep your own check scripts to about a minute.

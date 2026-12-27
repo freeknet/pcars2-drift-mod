@@ -17,11 +17,11 @@ const TOP = table([[NOSE, 0.166], [TAIL, 0.092]]), BASE = table([[NOSE, 0.198], 
 const HIGH = table([[NOSE, 0.062], [0.10, 0.061], [0.30, 0.052], [0.52, 0.032], [TAIL, 0.004]]), CROWN = table([[NOSE, 0.013], [0.30, 0.011], [TAIL, 0.003]]);
 const FOOT = table([[-0.09, 0], [0.14, 0.022]]); // width of the flat foot, none at the mouth
 
-// Cross-section [x, y] from the ridge outwards. `flat` is the last point of the crowned top.
+// Cross-section [x, y] from the ridge outwards.
 function section(z, far) {
   const b = ROOF(z), a = TOP(z), c = BASE(z), h = HIGH(z), n = far ? 1 : 4, C = [a, b + h], D = [c, b + EDGE], F = [c + FOOT(z), b + EDGE], rc = Math.min(0.026, 0.45 * h), x1 = a - rc, crown = x => [x, b + h + CROWN(z) * (1 - (x / a) ** 2)];
   const top = (far ? [0, 1] : [0, 0.35, 0.7, 1]).map(t => crown(x1 * t)), first = top.at(-1);
-  return Object.assign([...top, ...bend(first, C, toward(C, D, rc), n).slice(1), ...bend(toward(D, C, 0.45 * h), D, toward(D, F, 0.014), n), F, [c + FOOT(z) + 0.001, b - SINK]], { flat: top.length - 1 });
+  return [...top, ...bend(first, C, toward(C, D, rc), n).slice(1), ...bend(toward(D, C, 0.45 * h), D, toward(D, F, 0.014), n), F, [c + FOOT(z) + 0.001, b - SINK]];
 }
 const rake = f => -0.028 - 0.092 * (1 - f); // the mouth leans back: z at height fraction f
 function skin(zs, far) { // grid [across][along]

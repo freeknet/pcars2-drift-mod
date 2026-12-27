@@ -1,0 +1,2 @@
+const fs=require('fs'),K=process.argv[2],dds=require(K+'/dds.js'),{png}=require(K+'/../../../tools/render.js');const [,,,out,n,x0,y0,w,h,z]=process.argv.map((v,i)=>i>4?+v:v);
+const t=dds.read(fs.readFileSync(K+'/vehicles/textures/drift_f40_wheel_'+n+'.dds')),W=w*z,H=h*z,o=Buffer.alloc(W*H*3);for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(let k=0;k<3;k++)o[3*(y*W+x)+k]=t.px[4*((y0+(y/z|0))*t.w+x0+(x/z|0))+k];fs.writeFileSync(out,png(W,H,o));
