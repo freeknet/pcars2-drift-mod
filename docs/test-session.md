@@ -6,7 +6,7 @@ Double-click `test.cmd`. It puts the mod into the game, tells you what to look a
 
 1. **Safety check.** Is everything ready? Two original game files are copied to `C:\Users\<you>\PCARS2-original-files`.
 2. **The normal game**, once: menu, one car, two minutes of driving. Then you close the game.
-3. **The drift mod goes in**, all of it. You start the game again and answer about ten questions: cars, tracks, the red F40, the drift courses.
+3. **The drift mod goes in**, all of it. You start the game again and answer eleven questions: cars, tracks, the red F40, the drift courses.
 4. **Extras, if you like:** your own brushed gold wheels for the F40, small maps on the screen, and making the F40 and the easy Mazda suit you, one change at a time.
 
 Steps 1 to 3 take about 20 minutes and two game starts. If something does not work, the tool tries smaller pieces to find out why. Each piece needs one more game start.
@@ -20,12 +20,13 @@ Steps 1 to 3 take about 20 minutes and two game starts. If something does not wo
 
 ## Good to know
 
-- You can close the window at any time, even while it works. Open `test.cmd` again and it goes on from there.
+- You can close the window at any time, even while it works. Open `test.cmd` again and it goes on from there. If you closed it while it worked, open it again before you start the game.
 - `B` takes back your last answer. `S` skips a question.
+- "The assistant" on the screens is Claude, in the chat where this mod was made.
 - **Back to the normal game:** press `R`. Your game is then as before, and the two exchanged start files are compared with the safe copy. If you or another program changed one of the new files, the tool leaves it there and names it.
 - Your saved games are copied before the first install, and `R` does not touch them. If you ever want the old ones back: `docs/install.md`, "--restore-saves".
 - **The gold wheels:** in the main test the F40 has wheels in a plain gold of the game, because they are the safest. Your own brushed gold is an extra, one more game start. If it comes out white or black, the tool can try a second way. If the game hangs, or the second way fails too, you get the wheels back that worked.
-- If the game hangs: wait two minutes, press Ctrl+Shift+Esc, click Project CARS 2, "End task". Then answer `H`.
+- If a track still loads after three minutes, or the game does not react for two: press Ctrl+Shift+Esc, click Project CARS 2, "End task". Then answer `H`.
 
 ## For the assistant
 

@@ -529,7 +529,7 @@ const QUESTIONS = {
   'stock-menu': () => ({ part: 1, do: 'Start the game the way you always do.', see: 'The main menu, as always.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
   'shared-memory': () => ({ part: 1, do: 'In the game, open Options, then System. Set "Use Shared Memory" to "Project CARS 2". With this I can read your speed and steering while you drive.', ask: 'Is it set?', say: { yes: 'it is set', no: 'I cannot find it' } }),
   'stock-drive': () => ({ part: 1, do: `In "Quick Play", choose "Private Testing". There you are alone on the track.\nTake the car ${RTR} and a short track, for example Oschersleben, "C Course". Set the weather to clear. Then drive off.\nIf you do not have that car, any other will do. Remember the track, we use the same one again later.`, see: 'The track loads and the car drives as always.', ask: 'Does it load and drive?', say: LOADS }),
-  'stock-record': () => ({ part: 1, record: 'stock-rtr', do: 'Now drive for two minutes and slide around a bit. I measure how the car moves, to compare the drift cars with it later. Please also turn one slow circle with the steering all the way to the left, and one to the right.', ask: 'Does that fit what you just drove?', say: { yes: 'yes, about right', no: 'no, that is wrong' } }),
+  'stock-record': () => ({ part: 1, record: 'stock-rtr', do: 'Now I measure how the car moves, to compare the drift cars with it later. When measuring has started, drive for two minutes and slide around a bit. Please also turn one slow circle with the steering all the way to the left, and one to the right.', ask: 'Does that fit what you just drove?', say: { yes: 'yes, about right', no: 'no, that is wrong' } }),
 
   menu: () => ({ part: 2, step: ['everything', 'Now I put the whole mod into the game: seven cars and two tracks. This takes a minute or two.'], do: 'Start the game.', see: 'The main menu, the same as before.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
   'cars-listed': () => ({ part: 2, do: 'Open the car selection and choose the class "Drift".', see: 'Nine cars. These seven are new:\n' + Object.values(CARS).map(id => '  ' + nameOf(id)).join('\n'), ask: 'Are the seven new cars there?', say: { yes: 'all seven', no: 'none of them', partly: 'some are missing', hang: 'the game hangs or crashes' } }),
@@ -674,9 +674,10 @@ const wrap = text => text.replace(/"[^"\n]{1,60}"/g, q => q.replace(/ /g, '\x01'
 }).join('\n').replace(/\x01/g, ' ');
 function screen(c, s, p, keys) { // what the owner reads for one step or question
   const answered = p.asked.filter(id => s && s.answers[id]).length, head = `${RULE}\n${p.kind === 'question' ? `${PARTS[p.q.part]}${p.q.part < 3 ? `, question ${answered + 1} of ${Math.max(answered + 1, plan(s, true).asked.filter(id => !extra(id)).length)}` : ''}` : p.kind === 'end' ? 'The end' : p.kind === 'check' ? 'Safety check' : p.kind === 'cloud' ? 'OneDrive' : 'My turn: I prepare the game'}\n`;
-  if (p.kind === 'cloud') return head + '\n' + wrap(CLOUD);
-  if (p.kind === 'check') return head + '\n' + wrap(CHECK(c));
-  if (p.kind === 'step') return head + '\n' + (gameRunning(c) ? 'Please close the game completely.\n' : '') + wrap(p.text);
+  const half = look(c, s).stage === 'broken' ? wrap(HALF + (keys ? ' Enter finishes the work, R brings your normal game back.' : '')) + '\n\n' : '';
+  if (p.kind === 'cloud') return head + '\n' + half + wrap(CLOUD);
+  if (p.kind === 'check') return head + '\n' + half + wrap(CHECK(c));
+  if (p.kind === 'step') return head + '\n' + half + (gameRunning(c) ? 'Please close the game completely.\n' : '') + wrap(p.text);
   const skipped = p.asked.filter(id => !extra(id) && s.answers[id] && s.answers[id].value === 'skip').length;
   if (p.kind === 'end') return head + '\n' + wrap((p.end === 'done' && (p.wrong.length || p.notes.some(x => !x.solved)) ? ENDS['done-but'] : p.q).text) + (p.wrong.length && /^done/.test(p.end) ? '\n\nNot right yet:\n' + p.wrong.map(w => wrap('- ' + wrongLine(w))).join('\n') : '') + (skipped && /^done/.test(p.end) ? '\n\n' + wrap(`You skipped ${skipped} question${skipped > 1 ? 's' : ''}, so I do not know whether those parts work.`) : '') + (p.notes.length ? '\n\nWhat we found out:\n' + p.notes.map(n => wrap('- ' + n.text)).join('\n') : '') + (/^done/.test(p.end) && p.gold.open ? '\n\n' + wrap(`Still to come: your own brushed gold wheels for the F40. ${p.gold.ready ? 'They are ready, but no game has loaded them yet. Tell the assistant when you want to try them.' : 'The assistant has to make their files first.'}`) : '');
   const { q } = p, seen = recorded(s, q), lines = [q.do];
@@ -684,6 +685,7 @@ function screen(c, s, p, keys) { // what the owner reads for one step or questio
   if (seen) return `${head}\n${seen}\n\n${q.ask}`;
   return head + '\n' + wrap(lines.join('\n')) + (q.see ? '\n\nYou should see:\n' + wrap(q.see.replace(/^/gm, '  ')) : '') + (keys && q.record ? '' : '\n\n' + q.ask);
 }
+const HALF = 'The files in the game are only half done. Do not start the game now.';
 const VERSION = { none: 'the normal game', A1: 'only the exchanged start files', cars: 'the drift cars', all: 'the drift cars and tracks', broken: 'a half-finished install' };
 function status(c, s) {
   const now = look(c, s), p = pending(c, s), safe = [BOOT, PHYS].every(a => fs.existsSync(safeOf(c, a)));
@@ -741,7 +743,7 @@ async function guided(c, ui) {
   if (!s) { say(wrap(HELLO) + '\n'); say('Enter  begin        Q  close'); if (await ui.key(['ENTER', 'Q']) === 'Q') return; s = create(c); }
   else say(`DRIFT MOD TEST. Welcome back, we go on where we stopped. Answers so far: ${Object.keys(s.answers).length}`);
   const modIn = () => { const n = look(c, s); return n.stage !== 'none' || n.patch || n.boot !== 'stock' || n.phys !== 'stock'; };
-  const goodbye = () => { say('\nYour answers are saved. Open test.cmd again to go on.' + (modIn() ? '\nThe drift mod is still in the game. To take it out, open test.cmd and press R.' : '')); };
+  const goodbye = () => { say('\nYour answers are saved. Open test.cmd again to go on.' + (look(c, s).stage === 'broken' ? '\n' + wrap(HALF + ' Open test.cmd first: Enter finishes the work, R brings your normal game back.') : modIn() ? '\nThe drift mod is still in the game. To take it out, open test.cmd and press R.' : '')); };
   const normal = async () => {
     say('\n' + wrap(TAKE_OUT)); say('\nEnter  take it out        B  back');
     if (await ui.key(['ENTER', 'B', 'Q']) !== 'ENTER') return;
@@ -752,7 +754,8 @@ async function guided(c, ui) {
     say('\nI am working. Please do not start the game yet ...'); s = find(c) || s;
     try { fn(); return true; } catch (e) {
       s = find(c) || s; failed(c, s, name, e); diary(c, s, `FAILED ${name}: ${e.stack}`);
-      say('\nThat did not work:\n  ' + e.message.replace(/\n/g, '\n  ') + (look(c, s).stage === 'broken' ? '\n\nDo not start the game now. The files are only half done.' : '') + (e.settled ? '' : '\n\nYou can simply try again. If it fails twice, show this to the assistant.')); return false;
+      const held = /^(EPERM|EBUSY|EACCES)\b/.test(e.message) && !/Another program/.test(e.message) ? '\nAnother program may have this file open. Close it, then try again.' : '';
+      say('\nThat did not work:\n  ' + (e.message + held).replace(/\n/g, '\n  ') + (e.settled ? '' : '\n\nYou can simply try again. If it fails twice, show this to the assistant.')); return false;
     }
   };
   let pause = false; // after going back to the normal game, wait before offering to install again
@@ -762,7 +765,8 @@ async function guided(c, ui) {
     const more = [...(back ? ['B'] : []), 'Q', ...(modIn() ? ['R'] : [])], foot = `${back ? 'B  back        ' : ''}Q  close        ${more.includes('R') ? 'R  back to the normal game' : ''}`.trimEnd();
     const common = async k => { if (k === 'Q') { goodbye(); return 'close'; } if (k === 'B') { const answers = { ...s.answers }; delete answers[back];
       if (p.kind === 'question' && !fits(c, s, plan({ ...s, answers }).want)) { say('\n' + wrap('To ask that again, I have to change the files in the game first. That takes a minute or two.') + '\n\nEnter  do that        S  stay here'); if (await ui.key(['ENTER', 'S', 'Q']) !== 'ENTER') return; }
-      try { again(c, s, back); } catch (e) { say('\n' + wrap(e.message)); } } if (k === 'R') { const was = modIn(); await normal(); if (was && !modIn()) pause = true; } };
+      const a = s.answers[back], was = question(back, s), words = a.value === 'skip' ? 'skipped' : was.pick ? (was.pick.find(x => x[1] === a.value) || [a.value])[0] : was.say[a.value];
+      try { again(c, s, back); say('\n' + wrap(`Taken back: "${was.ask}" Your answer was: ${words}`)); } catch (e) { say('\n' + wrap(e.message)); } } if (k === 'R') { const was = modIn(); await normal(); if (was && !modIn()) pause = true; } };
     if (p.kind === 'question' && p.question === 'shared-memory' && gameRunning(c) && c.shares()) { say('\n"Use Shared Memory" is set already. Good.'); answer(c, s, p.question, 'yes', SEEN); continue; }
     say('\n' + screen(c, s, p, true) + '\n');
 
