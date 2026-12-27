@@ -112,6 +112,14 @@ const metricsOf = phases => T.analyse({ rows: rowsOf(phases) }).metrics;
 const straight = [1, () => ({ angle: 0 })];
 
 (async () => {
+  console.log('-- layout');
+  // Worked out from the text of the public SharedMemory.h, not from the tool's table: the synthetic writer uses that table too, so it cannot notice a wrong one.
+  const HEADER = { mVersion: 0, mGameState: 8, mViewedParticipantIndex: 20, mParticipantInfo: 28, mUnfilteredSteering: 6436, mCarName: 6444, mCarClassName: 6508, mTrackLocation: 6576, mTrackVariation: 6640, mTrackLength: 6704,
+    mFuelLevel: 6840, mFuelCapacity: 6844, mSpeed: 6848, mRpm: 6852, mMaxRPM: 6856, mBrake: 6860, mThrottle: 6864, mClutch: 6868, mSteering: 6872, mGear: 6876, mNumGears: 6880, mOrientation: 6908, mLocalVelocity: 6920, mAngularVelocity: 6944, mLocalAcceleration: 6956,
+    mTerrain: 7008, mTyreRPS: 7040, mTyreSlipSpeed: 7056, mTyreGrip: 7088, mTyreTreadTemp: 7200, mCrashState: 7280, mAmbientTemperature: 7292, mTrackTemperature: 7296, mRainDensity: 7300, mSequenceNumber: 7320, mEngineTorque: 7392, mHandBrake: 7404, mBrakeBias: 19380, mTyreCompound: 19388 };
+  const off = Object.keys(HEADER).filter(n => T.FIELD[n].at !== HEADER[n]);
+  check('offsets equal the public header', !off.length, off.join(', ') || Object.keys(HEADER).length + ' fields');
+
   console.log('-- reading rules');
   const fake = (seqs, inCopy) => ({ seq: () => seqs.shift(), copy: b => b.writeUInt32LE(inCopy, T.FIELD.mSequenceNumber.at) }), buf = Buffer.alloc(T.SIZE);
   check('odd number is torn', T.readFrame(fake([7, 7], 7), buf, 4) === 'torn');

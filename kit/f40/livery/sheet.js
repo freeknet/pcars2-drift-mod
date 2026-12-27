@@ -58,6 +58,9 @@ function girth(points) {
   const NZ = 110, NA = 48, r = Array.from({ length: NZ }, () => new Float32Array(NA)), zOf = z => (z + 2.3) / 4.4 * NZ, aOf = (x, y) => Math.atan2(x, y - .25) / (Math.PI * .62) * NA;
   for (const [x, y, z] of points) { const i = Math.floor(zOf(z)), a = Math.round(aOf(x, y)); if (i >= 0 && i < NZ && a >= 0 && a < NA) r[i][a] = Math.max(r[i][a], Math.hypot(x, y - .25)); }
   const arc = r.map(row => { let last = 0; for (let a = NA - 1; a >= 0; a--) if (row[a]) last = row[a]; else row[a] = last; for (let a = 1; a < NA; a++) if (!row[a]) row[a] = row[a - 1]; let s = 0; const da = Math.PI * .62 / NA; return Float32Array.from(row, (v, a) => a ? (s += Math.hypot((v + row[a - 1]) / 2 * da, v - row[a - 1])) : 0); });
+  for (const [from, to] of [[0, 36], [36, NZ]]) { // even out the bumps along the car, the bonnet apart from the cabin
+    const old = arc.slice(from, to).map(r => r.slice()); for (let i = from; i < to; i++) for (let a = 0; a < NA; a++) { let s = 0, n = 0; for (let j = -5; j <= 5; j++) { const q = old[i + j - from]; if (q) { const w = 6 - Math.abs(j); s += w * q[a]; n += w; } } arc[i][a] = s / n; }
+  }
   return (x, y, z) => { const i = Math.max(0, Math.min(NZ - 1.001, zOf(z) - .5)), a = Math.max(0, Math.min(NA - 1.001, aOf(x, y))), I = i | 0, A = a | 0, f = i - I, g = a - A; return (arc[I][A] * (1 - g) + arc[I][A + 1] * g) * (1 - f) + (arc[I + 1][A] * (1 - g) + arc[I + 1][A + 1] * g) * f; };
 }
 function finder(points) {

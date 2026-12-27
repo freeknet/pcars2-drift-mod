@@ -9,10 +9,16 @@ const bff = require('./bff.js');
 
 const MOD = path.resolve(__dirname, '..');
 const BOOT = 'Pakfiles/BOOTFLOW.bff', PHYS = 'Pakfiles/PHYSICSPERSISTENT.bff', SPLASH = 'Pakfiles/BOOTSPLASH.bff';
-const LISTS = { vehiclelist: 'vehicles/vehiclelist.lst', driveline: 'vehicles/physics/driveline/driveline.rg', tracklist: 'tracks/_data/tracklist.lst' };
+const LISTS = { vehiclelist: 'vehicles/vehiclelist.lst', driveline: 'vehicles/physics/driveline/driveline.rg', tracklist: 'tracks/_data/tracklist.lst', ffb_specialize: 'vehicles/physics/ffb/ffb_specialize.rg' };
+const RECORDS = { driveline: 'l_driveline', ffb_specialize: 'scanned_track' }; // the two lists made of RECORD blocks, and the kind we may add
 const BACKFIRE = /^vehicles\/_data\/effects\/backfire\/[^/]*\.bmt$/i; // the bootfiles recipe leaves these out
 const ROOTS = new Set(['animation', 'audio', 'cameras', 'championships', 'characters', 'effects', 'gui', 'pakfiles', 'properties', 'render', 'text', 'textureoverrides', 'tracks', 'vehicles']);
 const FORBIDDEN = /\.(exe|dll|cdx|ini|cmd|bat|ps1)$/i;
+// The archives without which a new car or track never finishes loading (docs/loader-notes.md). Track files are named after their key.
+const NEEDS = {
+  crd: n => ['', '_Cockpit'].map(s => `Pakfiles/Vehicles/${n}${s}.bff`),
+  trd: n => ['', 'SPR_', 'SUM_', 'AUT_', 'WIN_', 'SNO_'].map(s => `Pakfiles/TRACKS/${s}${n}.bff`).concat(`Pakfiles/TRACKS/${n}_Physics.bff`),
+};
 const TMP = '.driftmod-tmp', SPARE = 512 * 2 ** 20, SAVES = 'Project CARS 2';
 
 // ---- small helpers ----
@@ -82,7 +88,7 @@ function archiveHelp(ctx) {
   if (!off.length) return '';
   const dir = path.join(ctx.store, 'archives'), sets = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
   const copies = off.flatMap(a => sets.map(h => path.join(dir, h, path.basename(a))).filter(f => (shaIf(f) || '').startsWith(path.basename(path.dirname(f)))));
-  return `${off.join(' and ')} ${off.length > 1 ? 'are' : 'is'} missing or replaced. ${copies.length ? `Good copies, to put back into Pakfiles by hand:\n  ${copies.join('\n  ')}` : 'There is no copy in the backup folder. Is another mod\'s bootfiles pack installed?'}\nSee "Restore by hand" in docs/install.md.`;
+  return `${off.join(' and ')} ${off.length > 1 ? 'are' : 'is'} missing or replaced. ${copies.length ? `Good copies, to put back into Pakfiles by hand:\n  ${copies.join('\n  ')}` : 'There is no copy in the backup folder. If that folder was deleted, look for it in the Recycle Bin and in the one on the OneDrive website. If not, is another mod\'s bootfiles pack installed?'}\nSee "Restore by hand" in docs/install.md.`;
 }
 
 function walk(root, rel = '') {
@@ -174,21 +180,22 @@ function readBuild(ctx, part, files) {
   return replaced;
 }
 
-const records = text => [...text.matchAll(/^RECORD\s+(\S+)\s+l_driveline\s+name\s+"([^"]+)"/gim)];
+const records = (text, type) => [...text.matchAll(new RegExp(`^RECORD\\s+(\\S+)\\s+${type}\\s+name\\s+"([^"]+)"`, 'gim'))];
 
 function mergeList(kind, stock, add, files) {
   add = add.replace(/^\uFEFF/, '').replace(/\r?\n/g, '\r\n').trim();
   if (/[^\x20-\x7e\t\r\n]/.test(add)) throw new Error(`${kind}: only plain ASCII text is allowed.`);
-  if (kind === 'driveline') {
-    const old = records(stock), end = stock.search(/^END\s*$/m);
-    if (end < 0) throw new Error('driveline.rg has no END line.');
+  const type = RECORDS[kind];
+  if (type) {
+    const old = records(stock, type), end = stock.search(/^END\s*$/m);
+    if (end < 0) throw new Error(`${path.basename(LISTS[kind])} has no END line.`);
     if (!add) return stock;
-    const fresh = records(add);
-    if (/^END\s*$/m.test(add) || !fresh.length || fresh.length !== (add.match(/^RECORD\b/gm) || []).length) throw new Error('driveline: expected only l_driveline RECORD blocks, without END.');
-    for (const part of [1, 2]) { // record id, then car name
+    const fresh = records(add, type);
+    if (/^END\s*$/m.test(add) || !fresh.length || fresh.length !== (add.match(/^RECORD\b/gm) || []).length) throw new Error(`${kind}: expected only ${type} RECORD blocks, without END.`);
+    for (const part of [1, 2]) { // record id, then car or track name
       const known = new Set(old.map(m => m[part].toUpperCase()));
       for (const m of fresh) {
-        if (known.has(m[part].toUpperCase())) throw new Error(`driveline: "${m[part]}" exists already. A repeated name is reported to crash the game.`);
+        if (known.has(m[part].toUpperCase())) throw new Error(`${kind}: "${m[part]}" exists already. A repeated name is reported to crash the game.`);
         known.add(m[part].toUpperCase());
       }
     }
@@ -213,7 +220,7 @@ function mergeLists(ctx, files) {
   for (const name of fs.readdirSync(dir).filter(n => /\.add\.txt$/i.test(n)).sort()) {
     const kind = Object.keys(LISTS).find(k => name.toLowerCase().startsWith(k));
     if (!kind) throw new Error(`build/lists/${name}: the name must start with ${Object.keys(LISTS).join(', ')}.`);
-    if (kind === 'tracklist' && ctx.stage !== 'all') continue;
+    if (['tracklist', 'ffb_specialize'].includes(kind) && ctx.stage !== 'all') continue;
     const f = files.get(LISTS[kind]);
     const data = Buffer.from(mergeList(kind, f.data.toString('latin1'), fs.readFileSync(path.join(dir, name), 'utf8'), files), 'latin1');
     files.set(LISTS[kind], { ...f, from: 'merged list', data, size: data.length, sha: sha(data) });
@@ -251,8 +258,15 @@ function prepare(ctx, old) {
   if (ctx.stage !== 'A1' && !parts.length) throw new Error('build/ holds nothing to install. Run the build first.');
   const replacedStock = parts.flatMap(p => readBuild(ctx, p, files));
   const lists = parts.length ? mergeLists(ctx, files) : [];
-  const bare = [...files.values()].filter(f => f.from !== 'bootfiles' && /\.crd$/i.test(f.path)).map(f => path.basename(f.path).slice(0, -4))
-    .filter(n => ['', '_cockpit'].map(s => `Pakfiles/Vehicles/${n}${s}.bff`).some(p => !files.has(p.toLowerCase()) && !fs.existsSync(ctx.at(p))));
+  const listed = [LISTS.vehiclelist, LISTS.tracklist].map(l => files.get(l).data.toString('latin1').toLowerCase()).join('\r\n').replace(/\\@?/g, '/').split('\r\n');
+  const bare = [], unlisted = [];
+  for (const [key, f] of files) {
+    const [, name, ext] = /([^/]+)\.(crd|trd)$/i.exec(f.path) || [];
+    if (!name || f.from === 'bootfiles' || replacedStock.includes(f.path)) continue;
+    if (!listed.includes(key)) { unlisted.push(f.path); continue; }
+    const missing = NEEDS[ext.toLowerCase()](name).filter(p => !files.has(p.toLowerCase()) && !fs.existsSync(ctx.at(p)));
+    if (missing.length) bare.push(`${name} (${missing.map(p => path.basename(p)).join(', ')})`);
+  }
 
   // Compare with what is on disk now.
   const left = readLeftovers(ctx);
@@ -280,7 +294,7 @@ function prepare(ctx, old) {
   const saves = old ? null : findSaves(ctx);
   const need = [...files.values()].reduce((n, f) => n + (f.write ? f.size : 0), 0) + fs.statSync(ctx.at(SPLASH)).size
     + (old ? 0 : archives[BOOT].size + archives[PHYS].size) + (saves ? saves.size : 0);
-  return { archives, files, kept, edited, obsolete, dirs: [...dirs.values()], replacedStock, lists, bare, saves, need, left };
+  return { archives, files, kept, edited, obsolete, dirs: [...dirs.values()], replacedStock, lists, bare, unlisted, saves, need, left };
 }
 
 function report(ctx, job, old) {
@@ -293,7 +307,8 @@ function report(ctx, job, old) {
   ctx.log(`Archives:     BOOTFLOW.bff becomes a copy of BOOTSPLASH.bff, PHYSICSPERSISTENT.bff is removed`);
   if (job.lists.length) ctx.log(`Merged lists: ${job.lists.join(', ')}`);
   if (job.replacedStock.length) ctx.log(`NOTE: the build changes stock data in ${job.replacedStock.length} file(s): ${job.replacedStock.slice(0, 10).join(', ')}`);
-  if (job.bare.length) ctx.log(`NOTE: no main or cockpit archive in Pakfiles/Vehicles for ${job.bare.join(', ')}. By docs/loader-notes.md such a car never finishes loading.`);
+  if (job.bare.length) ctx.log(`NOTE: archives are missing for ${job.bare.join(', ')}. By docs/loader-notes.md such a car or track never finishes loading.`);
+  if (job.unlisted.length) ctx.log(`NOTE: in the build but in no list, so the game will not show it: ${job.unlisted.join(', ')}. Is that build unfinished?`);
   if (ctx.stage === 'all' && !fs.existsSync(path.join(ctx.build, 'tracks'))) ctx.log('NOTE: build/tracks does not exist, so no tracks are included.');
   if (!old) ctx.log(job.saves ? `Saved games:  ${job.saves.dir} (${mb(job.saves.size)})` : `NOTE: no saved-game folder "${SAVES}" was found in Documents, so there is nothing to back up there.`);
   ctx.log(`Disk space:   ${mb(job.need)} needed plus ${mb(SPARE)} spare, ${mb(ctx.free(ctx.game))} free`);
