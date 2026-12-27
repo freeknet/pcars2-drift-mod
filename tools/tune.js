@@ -42,7 +42,7 @@ function clutchRating(group) { // the clutch part of a driveline group has its l
 }
 
 // The garage setups of a car (.cgp). Section 0x31 lists where each setup keeps its name. The 0xB0 bytes before it are the
-// settings, each as a percentage of its range. BYTE says which byte belongs to which setting (docs/handling.md).
+// settings, each as a percentage of its range. Which byte belongs to which setting was found by matching the stock cars.
 const BYTE = { RearBrake: 4, LeftCaster: 8, RightCaster: 8, FrontToeIn: 9, RearToeIn: 10, FrontAntiSway: 19, RearAntiSway: 20, FinalDrive: 49, Gear: 50, SteerRatio: 62, CGRear: 65, WastegatePercentage: 164,
   Front: { Pressure: 0, Camber: 11, Spring: 21 }, Rear: { Pressure: 2, Camber: 13, Spring: 23 } };
 let setupArchive;
@@ -194,7 +194,7 @@ function change(spec, name, how) {
 // ---- symptoms: how people say it, then the changes to try, best first. The next one is used when the first is at its limit. ----
 const SYMPTOMS = [
   { say: ['spins on entry', 'rotates too much on the handbrake', 'oversteers on turn-in'], fix: [['more', 'front-bar', 'A stiffer front bar takes a little bite from the nose, so the car swings round less when you throw it in.'], ['less', 'handbrake', 'A softer handbrake slows the rear wheels less suddenly.']] },
-  { say: ['spins on throttle', 'spins when the power comes on', 'too much power', 'too much wheelspin'], fix: [['less', 'power', 'With less torque the rear tyres are not pushed so far past their grip.'], ['more', 'gearing', 'Longer gears turn the same engine into less push.']] },
+  { say: ['spins on throttle', 'spins when the power comes on', 'too much power', 'too much wheelspin'], fix: [['less', 'power', 'With less torque the rear tyres are not pushed so far past their grip.'], ['less', 'rear-camber', 'A rear tyre that stands straighter grips better under power.']] },
   { say: ['too snappy on lift-off', 'spins on lift-off', 'snaps when I lift the throttle'], fix: [['less', 'engine-braking', 'With less engine braking the rear wheels are not slowed so hard when you lift, so they keep more sideways grip.'], ['more', 'inertia', 'More yaw inertia makes the snap slower.']] },
   { say: ["won't hold angle", 'slide dies', 'drift ends too early', 'not enough power'], fix: [['more', 'power', 'A slide lives on wheelspin. A little more torque keeps the rear wheels spinning.'], ['less', 'gearing', 'Shorter gears turn the same engine into more push.']] },
   { say: ['straightens too fast', 'pulls straight', 'rear grips too soon'], fix: [['less', 'rear-toe', 'Toe-in at the rear steers the car straight. With less of it the slide runs longer.'], ['more', 'power', 'More wheelspin keeps the rear loose.']] },

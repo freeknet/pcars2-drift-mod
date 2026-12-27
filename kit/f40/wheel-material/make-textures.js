@@ -1,16 +1,16 @@
 // Draws the wheel textures: brushed gold, polished lip and a few plain colours on one sheet of 2048 x 1024. The same run always gives the same files.
 //   node kit/f40/wheel-material/make-textures.js [folder for preview pictures]
 // Run it again when the spoke count in parts/wheels.js changes, because the see-through blur fans come from there.
-//   left half        gold disc, 0.48 m across, wheel centre in the middle, up is up
+//   left half        gold disc, wheel centre in the middle, up is up, the edge of the barrel just inside the edge of the picture
 //   right, top half  polished strip: once round the wheel from left to right, tyre edge at the top, back of the barrel at the bottom
 //   right, bottom    4 x 2 plain squares, see SQUARES
 'use strict';
 const fs = require('fs'), path = require('path'), dds = require('./dds.js'), { blurTexture } = require('../parts/wheels.js');
 const W = 2048, H = 1024, OUT = path.join(__dirname, 'vehicles', 'textures'), TAU = Math.PI * 2;
 
-// Colour (diff), mirror colour (spec) and gloss, 0 to 255. All inside what stock wheels use: gold 74-104,58-86,24-54 with 172-222,133-182,49-112
-// and gloss 25-66; polished 30-60 with 202-230 and gloss 129-255.
-const GOLD = { diff: [106, 77, 33], spec: [226, 175, 88], gloss: 68 };
+// Colour (diff), mirror colour (spec) and gloss, 0 to 255. Stock wheels use: gold 74-104,58-86,24-54 with 172-222,133-182,49-112
+// and gloss 25-66; polished 30-60 with 202-230 and gloss 129-255. Ours is a touch richer than stock gold, like the photo it follows.
+const GOLD = { diff: [116, 80, 30], spec: [232, 176, 80], gloss: 72 };
 const POLISH = { diff: [35, 36, 38], spec: [217, 217, 218], gloss: 208 };
 const SQUARES = [
   { name: 'bolt steel', diff: [40, 41, 43], spec: [196, 197, 200], gloss: 128 }, { name: 'titanium nut', diff: [46, 45, 43], spec: [165, 163, 158], gloss: 100 },

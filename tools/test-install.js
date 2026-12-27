@@ -1,5 +1,6 @@
 // Tests install.js on a throw-away game tree. The real game folder is only read (a few archives are copied from it).
 //   node tools/test-install.js [scratch folder] [only tests matching this pattern]     (all of them take 6 to 9 minutes)
+// Parts can run side by side, each with its own scratch folder. Only "stage A1" and "uninstall through" belong together.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), assert = require('assert');
 const { spawn, spawnSync } = require('child_process');
@@ -95,6 +96,7 @@ let passed = 0, failed = 0;
 function test(name, fn) {
   if (!new RegExp(process.argv[3] || '', 'i').test(name)) return;
   const t = Date.now();
+  makeBuild(); // so that a test does not depend on the one before it
   try { fn(); passed++; console.log(`ok    ${name} (${Date.now() - t} ms)`); }
   catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 6).map(l => l.slice(0, 400)).join('\n      ')}`); reset(); }
 }
@@ -171,7 +173,7 @@ test('reinstall writes only what changed, keeps the backup, removes dropped file
   same(b, snapshot(path.join(STORE, 'archives')), 'archive backup'); same(s, snapshot(path.join(STORE, 'saves')), 'saves backup');
   run('install', { stage: 'A1' }); // going back a stage drops cars and tracks
   assert.ok(!fs.existsSync(at('vehicles/Drift_Test')) && !text(VLIST).includes('Drift_Test'));
-  run('uninstall'); isStock('after reinstalls'); makeBuild();
+  run('uninstall'); isStock('after reinstalls');
 });
 
 test('an error at any point of an install rolls back by itself', () => {
@@ -284,7 +286,7 @@ test('read-only files do not stop an install or uninstall, and the flag comes ba
   write(path.join(BUILD, 'lists/vehiclelist.add.txt'), ''); run('install'); assert.ok(!text(VLIST).includes('Drift_Test'));
   fs.chmodSync(path.join(STORE, 'manifest.json'), 0o444); run('uninstall'); isStock('after uninstall');
   for (const a of [BOOT, PHYS]) { assert.ok(readOnly(at(a)), a + ' was read-only before'); fs.chmodSync(at(a), 0o666); }
-  makeBuild();
+ 
 });
 
 test('a file held open by another program: install rolls back, uninstall can be repeated', () => {
@@ -324,7 +326,7 @@ test('bad builds are refused with nothing changed', () => {
   bad(/not inside a game folder/, () => write(path.join(BUILD, 'cars/readme.txt'), 'x'));
   bad(/add\.txt only/, () => write(path.join(BUILD, 'cars', VLIST), 'x'));
   bad(/build\/ holds nothing/, () => fs.rmSync(BUILD, { recursive: true }));
-  makeBuild();
+ 
 });
 
 test('a build may use one folder per car, and stock data it changes is reported', () => {
@@ -334,7 +336,7 @@ test('a build may use one folder per car, and stock data it changes is reported'
   assert.match(run('install'), /changes stock data in 1 file\(s\): tracks\/fuji\/fuji\.trd/);
   assert.equal(text('vehicles/Drift_Test/Drift_Test.crd'), '<crd one/>'); assert.equal(text('tracks/fuji/fuji.trd'), 'tweaked');
   fs.rmSync(path.join(BUILD, 'lists/tracklist.add.txt')); assert.match(run('install'), /in no list, so the game will not show it: tracks\/Drift_Pad\/Drift_Pad\.trd\./);
-  run('uninstall'); isStock('after uninstall'); makeBuild();
+  run('uninstall'); isStock('after uninstall');
 });
 
 test('menu pictures replace the ones in build/cars, and follow the stage', () => {
@@ -345,7 +347,7 @@ test('menu pictures replace the ones in build/cars, and follow the stage', () =>
   assert.equal(text(pic), 'drift picture'); assert.ok(!fs.existsSync(at('GUI/TrackLogos')) && !text(TLIST).includes('Drift_Pad') && !fs.existsSync(at('tracks/Drift_Pad')));
   run('install'); assert.equal(text('GUI/TrackLogos/Drift_Pad.dds'), 'logo');
   assert.ok(!Object.keys(snapshot(GAME)).some(k => k.endsWith('x.png')));
-  run('uninstall'); isStock('after uninstall'); makeBuild();
+  run('uninstall'); isStock('after uninstall');
 });
 
 test('saved games: untouched by default, restored on request with the current ones copied first', () => {

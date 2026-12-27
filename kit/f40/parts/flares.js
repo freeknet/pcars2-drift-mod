@@ -16,7 +16,7 @@ const smooth = rows => { const f = table(rows); return x => { const i = rows.fin
 const step = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, ramp = (d, e) => (d + Math.hypot(d, e)) / 2; // ramp: max(0, d) with a soft corner of size e
 
 // ---------- shape tables (metres, left side) ----------
-const SEAM = { z: 1.975, half: 0.950, crest: 0.835, low: 0.140 }; // where the rear fender meets the bumper and the ducktail
+const SEAM = { z: 1.975, half: 0.950, corner: 0.858, low: 0.140 }; // where the rear fender meets the bumper and the ducktail; `corner` is the shoulder before it is rounded, the crest you see is at y 0.835
 const lean = y => 0.0235 * (ramp(y - 0.45, 0.03) / 0.35) ** 2 + 0.20 * ramp(0.42 - y, 0.012); // rear side view: leans in above y 0.45, folds under below 0.42
 const BELL = 0.012; // the flank swells by this much towards the arch
 const slots = (n, u0, u1, w0, w1) => Array.from({ length: n }, (_, i) => ({ kind: 'louvre', on: 'top', u0: u0 + (u1 - u0) * i / n, u1: u0 + (u1 - u0) * (i + 0.66) / n, w0, w1 })); // a row of louvres
@@ -44,9 +44,9 @@ const SHAPES = {
     holes: [...slots(5, 2.24, 2.90, 0.09, 0.68)],
   },
   rear: {
-    lip: 0.362, width: 1.143, round: 0.050, ends: [0.10, SEAM.low], flankColumns: 10, seam: 4,
+    lip: 0.362, width: 1.143, round: 0.050, ends: [0.075, SEAM.low], flankColumns: 10, seam: 4,
     plan: d => d < 0 ? 0.030 * (d / 0.5) ** 2 : (1.143 - BELL - SEAM.half) * step((d - 0.300) / 0.445), lean,
-    outline: [[0.735, 0.10], [0.688, 0.40, 0.08], [0.640, 0.735, 0.10], [1.060, SEAM.crest, 0.16], [SEAM.z, SEAM.crest], [SEAM.z, SEAM.low]],
+    outline: [[0.735, 0.075], [0.688, 0.40, 0.08], [0.640, 0.735, 0.10], [1.060, 0.843, 0.16], [SEAM.z, SEAM.corner], [SEAM.z, SEAM.low]],
     inward: [[0, 0.150], [5, 0.150], [12, 0.050], [18, 0.014], [90, 0.014]],
     edge: [
       [0.906, 0.099, 0.665, 0.95, -0.311, -0.001], [0.916, 0.15, 0.655, 0.994, -0.108, -0.002], [0.921, 0.199, 0.645, 0.996, -0.093, -0.002], [0.928, 0.25, 0.635, 0.997, -0.076, -0.002], [0.934, 0.302, 0.625, 0.997, -0.074, -0.002], [0.941, 0.356, 0.616, 0.997, -0.076, -0.002],
@@ -234,7 +234,7 @@ function duct(m, F, h, near) { // dark box behind the intake mouth
 function buildLeft(end, stance, near) {
   const shape = SHAPES[end], holes = shape.holes.filter(h => near || h.kind !== 'louvre'), // the far version lays its louvres on a closed skin
      F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh() };
-  shell(M.paint, M.plastic, F, stations(F, near ? 0.045 : 0.15, near ? 8 : 3, holes.flatMap(h => [h.u0, h.u1])), holes, near, shape.flankColumns);
+  shell(M.paint, M.plastic, F, stations(F, near ? 0.045 : 0.12, near ? 8 : 4, holes.flatMap(h => [h.u0, h.u1])), holes, near, shape.flankColumns);
   archLip(M.carbon, F, shape, near);
   for (const h of shape.holes) {
     if (h.kind === 'mouth') { duct(M.plastic, F, h, near); grille(M.carbon, F, h, { vanes: 2, chord: [0, 0.018, 0.07], near }); }

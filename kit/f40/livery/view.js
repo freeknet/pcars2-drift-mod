@@ -36,7 +36,8 @@ function scene(view, { ss = 2, ground = true, kit = true } = {}) {
   const pts = []; for (const p of c.body) if (/paint|cover|glass|trim/.test(p.material)) for (let i = 0; i < p.positions.length; i += 3) pts.push([p.positions[i], p.positions[i + 1], p.positions[i + 2]]);
   const g = scan(parts, view, ss), find = sheet.finder(pts), uv = new Float32Array(g.W * g.H * 2).fill(-1), mat = parts.map(p => p.material), [a, b, x1, y1] = sheet.KIT_SQUARE, plain = [(a + x1) / 2, (b + y1) / 2];
   // On the sheet the headlight bucket lies where the stand-in still has bonnet. In the game that spot shows only in the bucket.
-  const bucket = ([x, y]) => { x = x > sheet.MID ? sheet.SIZE - x : x; return x > 540 && x < 780 && y > 180 && y < 375 && sheet.HEADLIGHT.reduce((s, p, i, r) => { const q = r[(i + 1) % r.length]; return (p[1] > y) !== (q[1] > y) && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0] ? !s : s; }, false); };
+  const mid = [0, 1].map(k => sheet.HEADLIGHT.reduce((s, p) => s + p[k], 0) / sheet.HEADLIGHT.length), lamp = sheet.HEADLIGHT.map(p => p.map((v, k) => mid[k] + (v - mid[k]) * 1.06)); // a little larger, or its edge shows
+  const bucket = ([x, y]) => { x = x > sheet.MID ? sheet.SIZE - x : x; let s = false; lamp.forEach((p, i) => { const q = lamp[(i + 1) % lamp.length]; if ((p[1] > y) !== (q[1] > y) && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0]) s = !s; }); return s; };
   for (let i = 0; i < g.W * g.H; i++) {
     if (g.id[i] < 0) continue; const m = mat[g.id[i]], own = g.id[i] < c.body.length;
     const at = [g.pos[3 * i], g.pos[3 * i + 1], g.pos[3 * i + 2]], way = norm([g.nrm[3 * i], g.nrm[3 * i + 1], g.nrm[3 * i + 2]]);

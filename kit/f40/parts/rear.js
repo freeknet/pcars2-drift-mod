@@ -172,7 +172,7 @@ const facePath = near => bends(FACE, 0.045, 14, near ? 5 : 2);
 // fender's shoulder: every measure below runs from its value in the middle to the fender's at the end.
 function ducktail(K, stance, near) {
   const T = flares.tail(stance), path = facePath(near), s = lengths(path), P = track(path, s, 1), end = s.at(-1), run = (...rows) => table(rows);
-  const lip = run([0, 0.036], [0.60, 0.034], [0.78, 0.022], [0.88, -0.004], [end - 0.06, -T.lean(T.crest)], [end, -T.lean(T.crest)]), high = run([0, 0.868], [0.35, 0.865], [0.60, 0.857], [0.80, 0.843], [end - 0.06, T.crest], [end, T.crest]);
+  const lip = run([0, 0.036], [0.60, 0.034], [0.78, 0.022], [0.88, -0.004], [end - 0.06, -T.lean(T.corner)], [end, -T.lean(T.corner)]), high = run([0, 0.870], [0.35, 0.867], [0.60, 0.8615], [0.72, 0.859], [0.80, 0.8575], [end - 0.06, T.corner], [end, T.corner]);
   const ease = (a, b) => u => { const t = Math.min(1, Math.max(0, (u - a) / (b - a))); return t * t * (3 - 2 * t); }, soft = ease(0.62, end - 0.05); // 0 = lip, 1 = fender shoulder
   const inner = [[0, 0, 0.7905, 1.907], [0.30, 0.300, 0.7905, 1.907], [0.66, 0.655, 0.786, 1.907], [0.80, 0.755, 0.7805, 1.918], [0.90, 0.822, 0.776, 1.945], [end, T.foot[0], T.E[1] - 0.0035, T.z + GAP]], at = k => run(...inner.map(r => [r[0], r[k]])), [ix, iy, iz] = [1, 2, 3].map(at); // flange edge on the deck
   const cols = flares.COLUMNS(near), ring = u => {
@@ -201,7 +201,7 @@ function bumper(K, near) {
   K.add('REAR_GRILLE', 'plastic', mapped(plate([[0, 2.02], [0.845, 2.02], [0.845, 2.062], [0.79, 2.088], [0.56, 2.114], [0, 2.126]], { t: 0.004, bevel: 0, open: seam }), (u, v, w) => [u, 0.490 + w, v]), { mirror: true });
   K.add('REAR_GRILLE', 'plastic', mapped(plate([[2.00, 0.494], [2.070, 0.494], [2.050, 0.748], [2.00, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [0.832 + 0.010 * (v - 0.494) / 0.24 + w, v, u]), { mirror: true });
   // Lower valance between bumper and diffuser: one dark panel, clear of the stock body, whose box ends at z 2.090.
-  behind([[0.20, 0.125], [0.845, 0.125], [0.845, 0.36], [0.20, 0.36]], 0.014);
+  behind([[0.20, 0.125], [0.796, 0.125], [0.800, 0.158], [0.845, 0.158], [0.845, 0.36], [0.20, 0.36]], 0.014);
 }
 
 function exhaust(K, near) {

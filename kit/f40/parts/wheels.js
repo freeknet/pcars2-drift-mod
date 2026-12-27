@@ -103,7 +103,7 @@ const flat0 = (g, far) => g.top(HUB_R) + (far ? 0 : CROWN); // height of the hub
 function centre(g, far) {
   const { ringR, barrelR, ringX, top, back } = g, s = new Solid(), k = ringR / 0.211, H = Math.PI / SPOKES, mm = 0.001;
   const nGap = far ? { nose: 3, side: [1, 1, 2], corner: 1, ring: 1 } : { nose: 7, side: [3, 4, 5], corner: 4, ring: 2 }, nFork = far ? { nose: 1, side: [2], corner: 1, ring: 1 } : { nose: 4, side: [5], corner: 4, ring: 2 };
-  const fork = 0.137 * k, gapO = outline({ nose: [0.079 * k, 0.018 * k, 0.0172 * k], end: 8.1 * RAD, lean: 7 * RAD, corner: 6 * mm, cuts: [fork - 0.003, fork + 0.006] }, ringR, nGap), forkO = outline({ nose: [fork, 0.0030, 0.0034], open: 33 * RAD, end: 8.05 * RAD, lean: 11 * RAD, corner: 5 * mm }, ringR, nFork);
+  const fork = 0.127 * k, gapO = outline({ nose: [0.077 * k, 0.018 * k, 0.0172 * k], end: 8.2 * RAD, lean: 6 * RAD, corner: 6 * mm, cuts: [fork - 0.003, fork + 0.006] }, ringR, nGap), forkO = outline({ nose: [fork, 0.0030, 0.0034], open: 31 * RAD, end: 8.1 * RAD, lean: 9 * RAD, corner: 5 * mm }, ringR, nFork);
   const edge = far ? [[0, 2], [2.4, 0]] : [[0, 2.2], [0.4, 1.0], [1.1, 0.3], [2.2, 0]], w = edge.at(-1)[0] * mm; // the soft edge: [mm into the metal, mm below the face]
   const gapP = o => o.map(([p, q]) => [Math.hypot(p, q), H - Math.atan2(q, p)]), forkP = o => o.map(([p, q]) => [Math.hypot(p, q), Math.atan2(q, p)]);
   const rims = [...gapP(gapO).map(v => [v, 1]), ...forkP(forkO).map(v => [v, 0])].map(([[r, a], id]) => [r * Math.cos(a), r * Math.sin(a), id]);

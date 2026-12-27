@@ -63,7 +63,7 @@ const LIVERIES = [
         const s = (z0, z1, c, lean = .62) => p.shape('door', [slash(z0, z1, .1, .82, lean)], c, { k });
         s(-.20, -.165, GOLD); s(-.13, .13, RACE); s(.165, .20, GOLD); s(.235, .27, RACE); s(.36, .40, RACE);
         p.shape('door', [[[-.95, .10], [-.24, .10], [-.10, .262], [-.95, .40]]], RACE, { k }); p.shape('door', [[[-.95, .425], [-.095, .28], [-.08, .297], [-.95, .447]]], GOLD, { k });
-        p.text('door', '73', [-.44 , .555], .2, RACE, { k });
+        p.text('door', '73', [-.44, .555], .2, RACE, { k });
         p.shape('flank', [slash(1.72, 1.80, .7, 1.2, .12)], RACE, { k }); p.shape('flank', [slash(1.83, 1.85, .7, 1.2, .12)], GOLD, { k });
       });
       p.sheet(S.HEADLIGHT, BLACK); p.trim();
