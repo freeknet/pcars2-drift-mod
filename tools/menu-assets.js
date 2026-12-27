@@ -402,6 +402,8 @@ const PATCH_README = names => `# Optional: map in the race display for our track
 
 Without this, ${names} have no map on screen while driving. Everything else works. Not part of the main install, and **not tried in the game yet**. Made by \`tools/menu-assets.js\`, explained in \`docs/menu-assets.md\`.
 
+Install the mod with its tracks first, and check that they load. Pause OneDrive and stay offline, as in the other tests. The installer neither adds nor removes these files, so undo them by hand.
+
 ## Plan A: add one file
 
 1. Close the game. Check that the game folder has no \`Pakfiles/0000\`. If it has, a patch test from \`build/tests/patch-test\` is still there: delete it first.
@@ -445,7 +447,7 @@ function buildPatch(root, tracks) {
 }
 function checkPatch(root, tracks) { // reads both archives back and drives the course over the stock picture
   const out = path.join(root, 'build/patch'), base = hudStock(tracks), bad = [], squash = t => t.replace(/\s+/g, ' '), without = (xml, names) => hudEntries(xml).filter(e => names.includes(e.name)).reduce((t, e) => t.replace(e.body, ''), xml);
-  const names = tracks.map(t => t.name.toLowerCase()), open = rel => { const f = path.join(out, rel); if (!fs.existsSync(f)) { bad.push(`build/patch/${rel}: missing`); return null; } const p = bff.open(f), m = new Map(p.entries.map(e => [e.name, p.read(e)])); p.close(); return m; };
+  const names = tracks.map(t => t.name.toLowerCase()), fresh = tracks.map((t, i) => ddsWrite(hudPicture(t, base.donors[i]), { dxt5: true })), open = rel => { const f = path.join(out, rel); if (!fs.existsSync(f)) { bad.push(`build/patch/${rel}: missing`); return null; } const p = bff.open(f), m = new Map(p.entries.map(e => [e.name, p.read(e)])); p.close(); return m; };
   for (const rel of ['Pakfiles/0000/patch.bff', 'plan-b/Pakfiles/' + HUD]) {
     const files = open(rel), list = files && files.get(HUD_XML); if (!files) continue;
     if (!list) { bad.push(`${rel}: no ${HUD_XML}`); continue; }
@@ -455,8 +457,8 @@ function checkPatch(root, tracks) { // reads both archives back and drives the c
     tracks.forEach((t, i) => {
       const e = hudEntries(xml).find(q => q.name === names[i]), file = path.join(out, 'plan-b/GUI/Maps', hudFile(t).split('\\').pop());
       if (!e || e.file !== hudFile(t) || e.coords.length !== 4 || String(e.coords) !== String(base.donors[i].coords)) return bad.push(`${rel}: entry for ${t.name} missing or wrong`);
-      const pic = rel.startsWith('plan-b') ? fs.existsSync(file) && fs.readFileSync(file) : files.get(e.file), like = ddsInfo(stock('Dir/GUI.bff', base.donors[i].file));
-      if (!pic || pic.length !== ddsSize({ ...like, mips: 1 }) || !pic.subarray(0, 128).equals(ddsHeader(like.w, like.h, 1, true))) bad.push(`${rel}: picture for ${t.name} missing or damaged`);
+      const pic = rel.startsWith('plan-b') ? fs.existsSync(file) && fs.readFileSync(file) : files.get(e.file);
+      if (!pic || !pic.equals(fresh[i])) bad.push(`${rel}: picture for ${t.name} missing or out of date, run the build again`);
     });
   }
   tracks.forEach((t, i) => {
@@ -501,8 +503,8 @@ function build(root, what) {
   if (tracks.length) buildPatch(root, tracks);
 }
 
-// Every needed image must exist, have the right size and format, and not share a path with a stock file. No other files may
-// be there, because the installer takes all it finds.
+// Every needed image must exist, have the right size and format, and not share a path with a stock file. Track pictures must
+// show the course as it is now. No other files may be there, because the installer takes all it finds.
 function check(root) {
   const { tracks, needs } = plan(root), bad = tracks.length ? checkPatch(root, tracks) : [], wanted = new Set(needs.map(n => `${n.part}/${n.file}`.toLowerCase())), names = new Set(['GUIVEHICLEIMAGES.bff', 'GUITRACKLOGOS.bff', 'GUITRACKMAPS.bff', 'GUITRACKPHOTOS.bff', 'GUIMANUFACTURERLOGOS.bff', 'guiloadingtextures.bff'].flatMap(p => [...pack(p).files.keys()]));
   for (const n of needs) {
@@ -511,6 +513,7 @@ function check(root) {
     if (!fs.existsSync(f)) { bad.push(`${n.file}: missing`); continue; }
     const b = fs.readFileSync(f), { w, h, mips, dxt5 } = n.like;
     if (ddsSize(n.like) !== b.length || !b.subarray(0, 128).equals(ddsHeader(w, h, mips, dxt5))) bad.push(`${n.file}: damaged, or not ${w}x${h} ${dxt5 ? 'DXT5' : 'BGRA'} with ${mips} mip level(s)`);
+    else if (n.part === 'tracks' && !b.equals(ddsWrite(n.draw(), n.like))) bad.push(`${n.file}: out of date, run the build again`);
   }
   const top = path.join(root, 'build/menu');
   for (const f of ['cars', 'tracks'].flatMap(p => walk(path.join(top, p))).map(f => path.relative(top, f).replace(/\\/g, '/'))) if (!wanted.has(f.toLowerCase())) bad.push(`${f}: belongs to no car or track, run the build again`);

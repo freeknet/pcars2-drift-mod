@@ -80,6 +80,8 @@ function fails(re, cmd, o) { assert.throws(() => run(cmd, o), e => { assert.matc
 const cmdFile = (file, ...args) => { const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${path.join(MOD, file)}" ${args.map(a => `"${a}"`).join(' ')}"`], { encoding: 'utf8', windowsVerbatimArguments: true, cwd: os.tmpdir() }); return { code: r.status, out: r.stdout + r.stderr }; };
 const isStock = what => same(START, snapshot(GAME), what);
 
+// Back to a stock game without any backup. The first install has more steps than later ones, so step numbers only fit from here.
+function firstTime() { run('uninstall'); fs.rmSync(STORE, { recursive: true, force: true }); }
 // Counts the changes one run makes, so interruptions can be spread over all of it.
 function steps(cmd, o) { const list = []; run(cmd, { ...o, step: s => list.push(s) }); return list; }
 // Runs in a child that dies on the spot at step n, like a power cut: no catch, no finally.
@@ -146,7 +148,8 @@ test('stage all: lists merged, files copied, saves and archives backed up', () =
   assert.match(d, /\r\nRECORD RWD_DRIFT_90 l_driveline\r\n\tname "DRIFT_TEST"\r\n\tcontents \S+\r\n\tdl:minhz\t3000\r\n\r\nEND\r\n$/);
   assert.ok(!/[^\r]\n/.test(v + d + t), 'only CRLF line ends');
   assert.equal(text('Pakfiles/TRACKS/Drift_Pad.bff'), 'track archive');
-  assert.match(out, /no main or cockpit archive in Pakfiles\/Vehicles for Drift_Test\./);
+  assert.match(out, /archives are missing for Drift_Test \(Drift_Test\.bff, Drift_Test_Cockpit\.bff\), Drift_Pad \(SPR_Drift_Pad\.bff, .*Drift_Pad_Physics\.bff\)\./);
+  assert.doesNotMatch(out, /in no list/);
   const man = JSON.parse(fs.readFileSync(path.join(STORE, 'manifest.json')));
   same(SAVES0, snapshot(path.join(STORE, 'saves', man.saves)), 'saves backup');
   for (const a of [BOOT, PHYS]) assert.equal(hash(path.join(STORE, 'archives', man.archives[a].stock.slice(0, 12), path.basename(a))), hash(path.join(REAL, a)));
@@ -172,11 +175,11 @@ test('reinstall writes only what changed, keeps the backup, removes dropped file
 });
 
 test('an error at any point of an install rolls back by itself', () => {
-  run('uninstall');
-  const total = steps('install').length; run('uninstall');
-  const points = [1, 2, 3, 4, 5, 6, 7, 40, 41, total >> 1, total - 6, total - 5, total - 4, total - 3, total - 2, total - 1, total];
+  firstTime();
+  const total = steps('install').length;
+  const points = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 40, 41, total >> 1, total - 6, total - 5, total - 4, total - 3, total - 2, total - 1, total];
   for (const n of points) {
-    let i = 0;
+    let i = 0; firstTime();
     fails(/simulated/, 'install', { step: s => { if (++i === n) throw new Error('simulated failure at ' + s); } });
     isStock(`error at step ${n} of ${total}`);
     assert.ok(!fs.existsSync(path.join(STORE, 'manifest.json')));
@@ -185,10 +188,10 @@ test('an error at any point of an install rolls back by itself', () => {
 });
 
 test('a killed install is undone by uninstall, and by the next install', () => {
-  run('uninstall');
-  const total = steps('install').length; run('uninstall');
-  for (const n of [9, 10, 11, 12, total >> 2, total - 6, total - 5, total - 4, total - 3, total - 2, total - 1, total]) {
-    killAt(n, 'install');
+  firstTime();
+  const total = steps('install').length;
+  for (const n of [1, 2, 3, 4, 9, 10, 11, 12, 13, 14, 15, total >> 2, total - 6, total - 5, total - 4, total - 3, total - 2, total - 1, total]) {
+    firstTime(); killAt(n, 'install');
     if (n > total - 2) assert.match(run('status'), /Installed:.* 0 changed, 0 missing/s); // only the copy of the finished manifest was not written yet
     else if (fs.existsSync(path.join(STORE, 'manifest.json'))) { assert.match(run('status'), /INTERRUPTED/); fails(/interrupted/, 'install', { dryRun: true }); }
     run('uninstall'); isStock(`killed at step ${n} of ${total}`);
@@ -330,6 +333,7 @@ test('a build may use one folder per car, and stock data it changes is reported'
   write(path.join(BUILD, 'tracks/tracks/fuji/fuji.trd'), 'tweaked');
   assert.match(run('install'), /changes stock data in 1 file\(s\): tracks\/fuji\/fuji\.trd/);
   assert.equal(text('vehicles/Drift_Test/Drift_Test.crd'), '<crd one/>'); assert.equal(text('tracks/fuji/fuji.trd'), 'tweaked');
+  fs.rmSync(path.join(BUILD, 'lists/tracklist.add.txt')); assert.match(run('install'), /in no list, so the game will not show it: tracks\/Drift_Pad\/Drift_Pad\.trd\./);
   run('uninstall'); isStock('after uninstall'); makeBuild();
 });
 

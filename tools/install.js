@@ -13,6 +13,11 @@ const LISTS = { vehiclelist: 'vehicles/vehiclelist.lst', driveline: 'vehicles/ph
 const BACKFIRE = /^vehicles\/_data\/effects\/backfire\/[^/]*\.bmt$/i; // the bootfiles recipe leaves these out
 const ROOTS = new Set(['animation', 'audio', 'cameras', 'championships', 'characters', 'effects', 'gui', 'pakfiles', 'properties', 'render', 'text', 'textureoverrides', 'tracks', 'vehicles']);
 const FORBIDDEN = /\.(exe|dll|cdx|ini|cmd|bat|ps1)$/i;
+// The archives without which a new car or track never finishes loading (docs/loader-notes.md). Track files are named after their key.
+const NEEDS = {
+  crd: n => ['', '_Cockpit'].map(s => `Pakfiles/Vehicles/${n}${s}.bff`),
+  trd: n => ['', 'SPR_', 'SUM_', 'AUT_', 'WIN_', 'SNO_'].map(s => `Pakfiles/TRACKS/${s}${n}.bff`).concat(`Pakfiles/TRACKS/${n}_Physics.bff`),
+};
 const TMP = '.driftmod-tmp', SPARE = 512 * 2 ** 20, SAVES = 'Project CARS 2';
 
 // ---- small helpers ----
@@ -251,8 +256,15 @@ function prepare(ctx, old) {
   if (ctx.stage !== 'A1' && !parts.length) throw new Error('build/ holds nothing to install. Run the build first.');
   const replacedStock = parts.flatMap(p => readBuild(ctx, p, files));
   const lists = parts.length ? mergeLists(ctx, files) : [];
-  const bare = [...files.values()].filter(f => f.from !== 'bootfiles' && /\.crd$/i.test(f.path)).map(f => path.basename(f.path).slice(0, -4))
-    .filter(n => ['', '_cockpit'].map(s => `Pakfiles/Vehicles/${n}${s}.bff`).some(p => !files.has(p.toLowerCase()) && !fs.existsSync(ctx.at(p))));
+  const listed = [LISTS.vehiclelist, LISTS.tracklist].map(l => files.get(l).data.toString('latin1').toLowerCase()).join('\r\n').replace(/\\@?/g, '/').split('\r\n');
+  const bare = [], unlisted = [];
+  for (const [key, f] of files) {
+    const [, name, ext] = /([^/]+)\.(crd|trd)$/i.exec(f.path) || [];
+    if (!name || f.from === 'bootfiles' || replacedStock.includes(f.path)) continue;
+    if (!listed.includes(key)) { unlisted.push(f.path); continue; }
+    const missing = NEEDS[ext.toLowerCase()](name).filter(p => !files.has(p.toLowerCase()) && !fs.existsSync(ctx.at(p)));
+    if (missing.length) bare.push(`${name} (${missing.map(p => path.basename(p)).join(', ')})`);
+  }
 
   // Compare with what is on disk now.
   const left = readLeftovers(ctx);
@@ -280,7 +292,7 @@ function prepare(ctx, old) {
   const saves = old ? null : findSaves(ctx);
   const need = [...files.values()].reduce((n, f) => n + (f.write ? f.size : 0), 0) + fs.statSync(ctx.at(SPLASH)).size
     + (old ? 0 : archives[BOOT].size + archives[PHYS].size) + (saves ? saves.size : 0);
-  return { archives, files, kept, edited, obsolete, dirs: [...dirs.values()], replacedStock, lists, bare, saves, need, left };
+  return { archives, files, kept, edited, obsolete, dirs: [...dirs.values()], replacedStock, lists, bare, unlisted, saves, need, left };
 }
 
 function report(ctx, job, old) {
@@ -293,7 +305,8 @@ function report(ctx, job, old) {
   ctx.log(`Archives:     BOOTFLOW.bff becomes a copy of BOOTSPLASH.bff, PHYSICSPERSISTENT.bff is removed`);
   if (job.lists.length) ctx.log(`Merged lists: ${job.lists.join(', ')}`);
   if (job.replacedStock.length) ctx.log(`NOTE: the build changes stock data in ${job.replacedStock.length} file(s): ${job.replacedStock.slice(0, 10).join(', ')}`);
-  if (job.bare.length) ctx.log(`NOTE: no main or cockpit archive in Pakfiles/Vehicles for ${job.bare.join(', ')}. By docs/loader-notes.md such a car never finishes loading.`);
+  if (job.bare.length) ctx.log(`NOTE: archives are missing for ${job.bare.join(', ')}. By docs/loader-notes.md such a car or track never finishes loading.`);
+  if (job.unlisted.length) ctx.log(`NOTE: in the build but in no list, so the game will not show it: ${job.unlisted.join(', ')}. Is that build unfinished?`);
   if (ctx.stage === 'all' && !fs.existsSync(path.join(ctx.build, 'tracks'))) ctx.log('NOTE: build/tracks does not exist, so no tracks are included.');
   if (!old) ctx.log(job.saves ? `Saved games:  ${job.saves.dir} (${mb(job.saves.size)})` : `NOTE: no saved-game folder "${SAVES}" was found in Documents, so there is nothing to back up there.`);
   ctx.log(`Disk space:   ${mb(job.need)} needed plus ${mb(SPARE)} spare, ${mb(ctx.free(ctx.game))} free`);

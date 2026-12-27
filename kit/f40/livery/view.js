@@ -1,0 +1,68 @@
+// 3D pictures of a livery: the stand-in body plus our kit, wrapped in a sheet. For looking only, nothing here is shipped as a model.
+// The stand-in is our own rough shape and the panel map was read by eye, so graphics may sit a few centimetres off here and in the game.
+'use strict';
+const path = require('path'), sheet = require('./sheet.js'), { COLOURS } = require('../../../tools/render.js');
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+function car() { // body parts in car space
+  const kit = require('../build-kit.js'), stand = require('../standin.js'), wheels = p => ({ ...p, offset: kit.centre(p.parent.replace('wheel_', '')), material: /_CENTRE$/.test(p.name) ? '_gold' : p.material });
+  const body = kit.body('near'), wing = body.some(p => /WING/.test(p.name)) ? [] : require('../parts/wing.js').build({ stance: kit.stance, detail: 'near' }); // build-kit.js may not know the wing yet
+  return { body: stand.build(), kit: [...body, ...wing, ...kit.rolling('near').map(wheels)], colours: { ...COLOURS, ...kit.COLOURS, ...stand.COLOURS, _gold: [186, 146, 62], _ground: [132, 134, 138] } };
+}
+// Which part, place and direction each pixel shows. shift = [x, y] moves the picture in pixels, zoom scales it.
+function scan(parts, { eye, target, fov, width, height, shift = [0, 0], zoom = 1 }, ss) {
+  const W = width * ss, H = height * ss, f = norm(sub(target, eye)), r = norm(cross([0, 1, 0], f)), u = cross(f, r), s = H / 2 / Math.tan(fov * Math.PI / 360) * zoom, X = W / 2 + shift[0] * ss, Y = H / 2 + shift[1] * ss;
+  const depth = new Float32Array(W * H).fill(Infinity), id = new Int16Array(W * H).fill(-1), pos = new Float32Array(W * H * 3), nrm = new Float32Array(W * H * 3);
+  parts.forEach((p, pi) => {
+    const o = p.offset || [0, 0, 0], n = p.positions.length / 3, P = new Float64Array(n * 3), Q = new Float64Array(n * 3);
+    for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) P[3 * i + k] = p.positions[3 * i + k] + o[k]; const d = [P[3 * i] - eye[0], P[3 * i + 1] - eye[1], P[3 * i + 2] - eye[2]], z = dot(d, f); Q[3 * i] = X + dot(d, r) / z * s; Q[3 * i + 1] = Y - dot(d, u) / z * s; Q[3 * i + 2] = z; }
+    for (let t = 0; t < p.indices.length; t += 3) {
+      const a = 3 * p.indices[t], b = 3 * p.indices[t + 1], c = 3 * p.indices[t + 2], ax = Q[a], ay = Q[a + 1], bx = Q[b], by = Q[b + 1], cx = Q[c], cy = Q[c + 1], za = Q[a + 2], zb = Q[b + 2], zc = Q[c + 2];
+      if (za < .05 || zb < .05 || zc < .05) continue; const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(area) < 1e-9) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx))), y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const px = x + .5, py = y + .5, w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area, w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area, w2 = 1 - w0 - w1; if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+        const z = 1 / (w0 / za + w1 / zb + w2 / zc), i = y * W + x; if (z >= depth[i]) continue; depth[i] = z; id[i] = pi; const k0 = w0 / za * z, k1 = w1 / zb * z, k2 = w2 / zc * z;
+        for (let k = 0; k < 3; k++) { pos[3 * i + k] = k0 * P[a + k] + k1 * P[b + k] + k2 * P[c + k]; nrm[3 * i + k] = k0 * p.normals[a + k] + k1 * p.normals[b + k] + k2 * p.normals[c + k]; }
+      }
+    }
+  });
+  return { W, H, id, pos, nrm, eye };
+}
+// A scene is scanned once and can then be painted with any sheet.
+function scene(view, { ss = 2, ground = true, kit = true } = {}) {
+  const c = car(), parts = [...c.body, ...(kit ? c.kit : [])]; if (ground) parts.push({ material: '_ground', positions: [-14, 0, -14, -14, 0, 14, 14, 0, 14, 14, 0, -14], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2, 0, 2, 3] });
+  const pts = []; for (const p of c.body) if (/paint|cover|glass|trim/.test(p.material)) for (let i = 0; i < p.positions.length; i += 3) pts.push([p.positions[i], p.positions[i + 1], p.positions[i + 2]]);
+  const g = scan(parts, view, ss), find = sheet.finder(pts), uv = new Float32Array(g.W * g.H * 2).fill(-1), mat = parts.map(p => p.material), [a, b, x1, y1] = sheet.KIT_SQUARE;
+  for (let i = 0; i < g.W * g.H; i++) {
+    if (g.id[i] < 0) continue; const m = mat[g.id[i]], own = g.id[i] < c.body.length;
+    if (own ? m === 'paint_body' : m === 'paint') uv.set(own ? find([g.pos[3 * i], g.pos[3 * i + 1], g.pos[3 * i + 2]], norm([g.nrm[3 * i], g.nrm[3 * i + 1], g.nrm[3 * i + 2]])) : [(a + x1) / 2, (b + y1) / 2], 2 * i);
+    else if (own && m === 'trim') { const p = find([g.pos[3 * i], g.pos[3 * i + 1], g.pos[3 * i + 2]], [0, 1, 0]); if (g.pos[3 * i + 1] > .95 && g.pos[3 * i + 2] < .3) uv.set(p, 2 * i); } // strip across the windscreen
+  }
+  return { ...g, uv, mat, view, ss, colours: c.colours };
+}
+const L1 = norm([.5, .9, -.45]), L2 = norm([-.7, .3, .6]);
+// Returns { w, h, d } with RGBA bytes. Without `ground` the background is see-through.
+function paint(s, im) {
+  const { W, H, ss } = s, w = W / ss, h = H / ss, col = new Float32Array(W * H * 4);
+  for (let i = 0; i < W * H; i++) {
+    const m = s.id[i] < 0 ? null : s.mat[s.id[i]], y = Math.floor(i / W) / H; if (!m) { if (s.mat.includes('_ground')) col.set([205 - 60 * y, 212 - 60 * y, 222 - 60 * y, 255], 4 * i); continue; }
+    let c = s.colours[m] || [255, 0, 255], gloss = /tyre|tread|_ground|well|inside/.test(m) ? 0 : 200;
+    if (s.uv[2 * i] >= 0) { const j = Math.min(im.h - 1, Math.max(0, s.uv[2 * i + 1] | 0)) * im.w + Math.min(im.w - 1, Math.max(0, s.uv[2 * i] | 0)); c = [im.rgb[3 * j], im.rgb[3 * j + 1], im.rgb[3 * j + 2]]; gloss = im.gloss[j]; }
+    const V = norm([s.eye[0] - s.pos[3 * i], s.eye[1] - s.pos[3 * i + 1], s.eye[2] - s.pos[3 * i + 2]]); let N = norm([s.nrm[3 * i], s.nrm[3 * i + 1], s.nrm[3 * i + 2]]); const front = dot(N, V) >= 0; if (!front) N = [-N[0], -N[1], -N[2]];
+    const half = norm([L1[0] + V[0], L1[1] + V[1], L1[2] + V[2]]), k = gloss / 255, dif = .36 + .66 * Math.max(0, dot(N, L1)) + .22 * Math.max(0, dot(N, L2));
+    const sky = m === '_ground' ? 0 : k * 46 * Math.max(0, N[1]) * (1 - Math.max(0, dot(N, V))) ** 2, sp = gloss ? (12 + 90 * k) * Math.max(0, dot(N, half)) ** (4 + 40 * k) : 0;
+    for (let q = 0; q < 3; q++) col[4 * i + q] = Math.min(255, c[q] * dif * (front ? 1 : .55) + sp + sky); col[4 * i + 3] = 255;
+  }
+  const d = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = [0, 0, 0, 0]; for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) { const q = 4 * ((y * ss + j) * W + x * ss + i); if (col[q + 3]) for (let k = 0; k < 4; k++) v[k] += col[q + k]; } const n = v[3] / 255; for (let k = 0; k < 3; k++) d[4 * (y * w + x) + k] = n ? v[k] / n : 0; d[4 * (y * w + x) + 3] = v[3] / ss / ss; }
+  return { w, h, d };
+}
+const VIEWS = {
+  front34: { eye: [4.35, 1.75, -5.4], target: [.05, .5, -.2], fov: 27, width: 1400, height: 800 },
+  rear34: { eye: [4.2, 1.9, 5.7], target: [.05, .62, .3], fov: 27, width: 1400, height: 800 },
+  side: { eye: [10, .95, 0], target: [0, .7, 0], fov: 17.5, width: 1400, height: 640 },
+  top: { eye: [.01, 9.5, -3.2], target: [0, .3, -.1], fov: 26, width: 1000, height: 1000 },
+};
+module.exports = { scene, paint, VIEWS };

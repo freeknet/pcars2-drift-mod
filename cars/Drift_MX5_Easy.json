@@ -15,7 +15,15 @@
       "YawDampening": 0.03,
       "inertia": [1716, 2100, 425]
     },
+    "[CONTROLS]": {
+      "SteerRatioRange": [6, 0.25, 8],
+      "SteerRatioSetting": 2
+    },
     "[Suspension]": {
+      "FrontAntiSwayRange": [81000, 3000, 10],
+      "FrontAntiSwaySetting": 9,
+      "RearAntiSwayRange": [8000, 1000, 10],
+      "RearAntiSwaySetting": 2,
       "RearToeInRange": [-0.3, 0.1, 10],
       "RearToeInSetting": 5
     },
@@ -32,6 +40,52 @@
       "DiffRearRatchetingSetting": 0
     }
   },
-  "torqueScale": 0.55,
-  "notes": "Beginner version of the factory Radbul. Yaw damping 0.03 is the highest value in any stock car (Radbul 0.01), and yaw inertia 2100 (Radbul 1955) is level with the Mustang RTR FD for its mass, so spins should build more slowly. Torque x0.55 gives the third-gear push of the Mustang RTR FD instead of almost twice that. Rear toe-in +0.2 calms the straight line. Axle locked in both setups. Steering, springs, bars, brakes and tyres stay as the factory tuned them."
+  "engine": {
+    "EngineInertia": 0.25,
+    "RevLimitRange": [9500, 0, 0],
+    "BoostTorque": 0.000001,
+    "WastegatePercentage": [1, 0, 0],
+    "WasteGatePercentageSetting": 0,
+    "RPMTorque": [
+      [0, -210, -200],
+      [445, -210, 80],
+      [450, -100, 445],
+      [1000, -54.5, 640],
+      [1500, -81.5, 815],
+      [2000, -120.7, 915],
+      [2500, -135.5, 1005],
+      [3000, -136.4, 1090],
+      [3500, -137.6, 1110],
+      [4000, -139.1, 1135],
+      [4500, -140.7, 1105],
+      [5000, -142.5, 1080],
+      [5500, -144.4, 1050],
+      [6000, -146.4, 1020],
+      [6400, -148.1, 975],
+      [6800, -149.8, 930],
+      [7100, -151.1, 895],
+      [7400, -152.4, 845],
+      [7700, -153.8, 800],
+      [8000, -155.1, 750],
+      [8300, -156.5, 705],
+      [8600, -157.9, 650],
+      [8900, -159.3, 595],
+      [9200, -160.7, 545],
+      [9500, -162.1, 490],
+      [9800, -163.5, 470],
+      [10100, -164.9, 445],
+      [10400, -166.4, 425],
+      [10700, -167.8, 405],
+      [11000, -169.3, 385],
+      [11300, -170.7, 360],
+      [11600, -172.2, 340],
+      [11900, -173.7, 320],
+      [12300, -175.7, 295],
+      [13000, -179.1, 250],
+      [13995, -184.1, 180],
+      [14000, -184.1, -180]
+    ]
+  },
+  "torqueScale": 0.434,
+  "notes": "Beginner version of the factory Radbul. Easy because of the engine: 550 Nm and about 455 hp instead of 1268 Nm and 1420 hp, strongest between 4000 and 5000 rpm and falling after that, so spinning wheels run out of push by themselves. Boost adds almost nothing (BoostTorque 0.000001), so the throttle answers at once and always the same. Rev limit 9500 and a heavier flywheel (0.25, as on the Mustang RTR FD) slow the revs down. Second gear is the drift gear, up to 147 km/h. The Radbul's quick steering and 65 deg lock stay, and both garage setups now have them, with the same power and nearly the same bars. Yaw inertia 2100 and rear toe-in 0.2 help a little. Yaw damping 0.03 is the highest stock value, but nobody has shown that the game uses it, so nothing here depends on it."
 }

@@ -34,7 +34,7 @@ function skin(zs, far) { // grid [across][along]
 // Loop round the mouth in one cross-section, from the ridge down to the middle of the floor: `grow` metres outside the scoop's own outline, floor at
 // height `floor` over the roof, lower corners rounded over `round`. Loops of any size match point for point.
 function mouth(z, far, grow, floor, round) {
-  const b = ROOF(z), a = TOP(z) + grow, c = BASE(z) + grow, y = b + HIGH(z) + grow, n = far ? 1 : 5, C = [a, y], D = [c - floor * (BASE(z) - TOP(z)) / HIGH(z), b + floor], O = [0, b + floor], crown = x => [x, y + CROWN(z) * (1 - (x / a) ** 2)];
+  const b = ROOF(z), a = TOP(z) + grow, c = BASE(z) + grow, y = b + HIGH(z) + grow, n = far ? 1 : 7, C = [a, y], D = [c - floor * (BASE(z) - TOP(z)) / HIGH(z), b + floor], O = [0, b + floor], crown = x => [x, y + CROWN(z) * (1 - (x / a) ** 2)];
   const top = (far ? [0, 1] : [0, 0.35, 0.7, 1]).map(t => crown((a - 0.026) * t));
   return [...top, ...bend(top.at(-1), C, toward(C, D, 0.026), n).slice(1), ...bend(toward(D, C, round), D, toward(D, O, round), n), O].map(([x, h]) => ({ x, y: h, f: Math.min(1, Math.max(0, (h - b) / (HIGH(z) + CROWN(z)))) }));
 }
@@ -46,11 +46,11 @@ function build({ detail = 'near' } = {}) {
   const far = detail === 'far', both = t => [...t, ...mirror(t)];
   const scoop = slab(skin([...(far ? [NOSE, 0.10, 0.30, 0.52] : [NOSE, -0.06, 0, 0.05, 0.10, 0.20, 0.30, 0.41, 0.52, 0.64]), TAIL, TAIL + 0.004], far), { lo: 0.005, bevel: 0, open0: true });
   // Carbon frame with a rounded front edge, all the way round the mouth. Rows go from its inner loop (0) to its outer loop (1), which sinks into the roof.
-  const inner = raked(far, -0.008, FLOOR, 0.045), outer = raked(far, 0.004, -0.020, 0.006), rows = far ? [[0, 0.05], [0, -0.012], [1, -0.012], [1, 0.003]] : [[0, 0.05], [0, 0], [0.2, -0.010], [0.6, -0.014], [0.9, -0.010], [1, -0.004], [1, 0.003]];
+  const inner = raked(far, -0.008, FLOOR, 0.045), outer = raked(far, 0.004, -0.020, 0.035), rows = far ? [[0, 0.05], [0, -0.012], [1, -0.012], [1, 0.003]] : [[0, 0.05], [0, 0], [0.2, -0.010], [0.6, -0.014], [0.9, -0.010], [1, -0.004], [1, 0.003]];
   const carbon = slab(inner.map((p, i) => rows.map(([t, dz]) => lerp(p(dz), outer[i](dz), t))), { lo: 0.001, bevel: 0, open0: true });
-  // Dark duct behind the mouth, closed at the end.
-  const duct = [raked(far, -0.006, FLOOR - 0.002, 0.045).map(p => p(0.046)), ...[0.08, 0.2, 0.32].map(z => mouth(z, far, -0.010, FLOOR, 0.045).map(p => [p.x, p.y, z]))];
-  const dark = slab(inner.map((_, i) => [...duct.map(d => d[i]), [0, ROOF(0.33) + 0.03, 0.335]]), { lo: 0.0015, bevel: 0, open0: true });
-  return [part('ROOF_SCOOP', 'paint', both(scoop)), part('ROOF_CARBON', 'carbon', both(carbon)), part('ROOF_DUCT', 'plastic', both(dark))];
+  // Dark duct behind the mouth, closed at the end. Its floor climbs, so a real roof that is up to 15 mm higher than ROOF does not show through.
+  const duct = [raked(far, -0.006, FLOOR - 0.002, 0.045).map(p => p(0.046)), ...[[0.02, 0.020], [0.12, 0.026], [0.24, 0.030]].map(([z, floor]) => mouth(z, far, -0.010, floor, 0.02).map(p => [p.x, p.y, z]))];
+  const dark = slab(inner.map((_, i) => [...duct.map(d => d[i]), [0, ROOF(0.25) + 0.04, 0.255]]), { lo: 0.0015, bevel: 0, open0: true });
+  return [part('ROOF_SCOOP', 'paint', both(scoop)), part('ROOF_CARBON', 'carbon', both(carbon), 80), part('ROOF_DUCT', 'plastic', both(dark))];
 }
 module.exports = { build };

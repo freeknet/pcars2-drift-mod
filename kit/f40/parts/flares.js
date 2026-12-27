@@ -30,22 +30,22 @@ const SHAPES = {
     inward: [[0, 0.075], [20, 0.060], [40, 0.036], [60, 0.022], [90, 0.020]],
     // flange edge: points on the body skin with the skin's direction, six per outline corner, read off the plain-text collision shape
     edge: [
-      [0.906, 0.1, -1.845, 0.993, 0.083, -0.086], [0.901, 0.139, -1.842, 0.988, 0.111, -0.11], [0.895, 0.178, -1.839, 0.916, 0.245, -0.318], [0.883, 0.219, -1.834, 0.901, 0.273, -0.339], [0.867, 0.272, -1.827, 0.883, 0.302, -0.358], [0.844, 0.345, -1.82, 0.865, 0.332, -0.377],
-      [0.825, 0.418, -1.803, 0.844, 0.368, -0.389], [0.82, 0.481, -1.761, 0.823, 0.419, -0.383], [0.822, 0.541, -1.719, 0.791, 0.483, -0.375], [0.795, 0.578, -1.684, 0.221, 0.896, -0.386], [0.757, 0.594, -1.647, 0.152, 0.915, -0.374], [0.715, 0.609, -1.604, 0.052, 0.95, -0.307],
-      [0.674, 0.629, -1.546, 0.024, 0.959, -0.281], [0.655, 0.654, -1.472, 0.018, 0.967, -0.254], [0.647, 0.666, -1.384, 0.103, 0.991, -0.088], [0.646, 0.672, -1.289, 0.103, 0.992, -0.079], [0.65, 0.679, -1.19, 0.104, 0.992, -0.078], [0.659, 0.685, -1.094, 0.109, 0.991, -0.079],
-      [0.683, 0.688, -1.013, 0.113, 0.991, -0.074], [0.725, 0.688, -0.949, 0.121, 0.991, -0.065], [0.79, 0.683, -0.898, 0.141, 0.989, -0.051], [0.847, 0.679, -0.854, 0.182, 0.982, -0.045], [0.891, 0.683, -0.817, 0.253, 0.966, -0.047], [0.919, 0.642, -0.796, 0.959, 0.283, -0.034],
-      [0.919, 0.574, -0.782, 0.99, 0.136, -0.033], [0.927, 0.493, -0.771, 0.995, 0.093, -0.033], [0.941, 0.427, -0.75, 0.959, 0.28, -0.045], [0.941, 0.363, -0.73, 0.996, -0.085, -0.002], [0.928, 0.286, -0.72, 0.997, -0.083, -0.002], [0.915, 0.194, -0.719, 0.997, -0.083, -0.002],
-      [0.902, 0.1, -0.72, 0.997, -0.083, -0.002],
+      [0.906, 0.1, -1.845, 0.993, 0.083, -0.086], [0.901, 0.139, -1.842, 0.974, 0.147, -0.17], [0.895, 0.178, -1.839, 0.947, 0.206, -0.246], [0.883, 0.219, -1.834, 0.917, 0.257, -0.305], [0.867, 0.272, -1.827, 0.889, 0.301, -0.345], [0.844, 0.345, -1.82, 0.863, 0.346, -0.368],
+      [0.825, 0.418, -1.803, 0.826, 0.412, -0.385], [0.82, 0.481, -1.761, 0.754, 0.52, -0.401], [0.822, 0.541, -1.719, 0.624, 0.666, -0.41], [0.795, 0.578, -1.684, 0.437, 0.806, -0.399], [0.757, 0.594, -1.647, 0.257, 0.895, -0.364], [0.715, 0.609, -1.604, 0.135, 0.939, -0.318],
+      [0.674, 0.629, -1.546, 0.078, 0.961, -0.265], [0.655, 0.654, -1.472, 0.065, 0.976, -0.21], [0.647, 0.666, -1.384, 0.075, 0.985, -0.155], [0.646, 0.672, -1.289, 0.091, 0.99, -0.111], [0.65, 0.679, -1.19, 0.114, 0.99, -0.077], [0.676, 0.682, -1.106, 0.162, 0.986, -0.047],
+      [0.722, 0.682, -1.028, 0.265, 0.964, -0.018], [0.789, 0.673, -0.963, 0.441, 0.897, 0.01], [0.851, 0.654, -0.914, 0.663, 0.748, 0.028], [0.893, 0.618, -0.876, 0.846, 0.532, 0.03], [0.913, 0.568, -0.842, 0.946, 0.324, 0.021], [0.923, 0.508, -0.811, 0.985, 0.173, 0.011],
+      [0.931, 0.444, -0.784, 0.997, 0.074, 0.004], [0.933, 0.379, -0.763, 1, 0.011, 0.001], [0.93, 0.316, -0.749, 1, -0.031, 0], [0.922, 0.256, -0.739, 0.998, -0.056, 0], [0.913, 0.2, -0.732, 0.998, -0.071, 0], [0.904, 0.149, -0.726, 0.997, -0.078, 0],
+      [0.896, 0.101, -0.72, 0.997, -0.083, 0],
     ],
     foot: table([[0, 0.04], [1.2, 0.03], [1.7, 0.016], [2.7, 0.012], [3, 0.03], [3.6, 0.05], [4.3, 0.05], [5, 0.04]]), // depth below the skin
     slant: table([[1.3, 0], [1.8, 1.2], [2.7, 1.2], [3.1, 0]]), // the foot runs inboard as it goes down, away from the tyre at full lock
     rivets: [0.95, 4.2], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
     flange: smooth([[1.4, 0.034], [1.9, 0.046], [2.1, 0.046], [2.6, 0.034]]), rise: smooth([[1.1, 0.005], [2.0, 0.027], [2.8, 0.005], [3.0, 0.005], [3.65, 0.015], [4.4, 0.005]]), // width, and height of its inner end
-    holes: [...slots(5, 2.26, 2.90, 0.14, 0.86)],
+    holes: [...slots(5, 2.24, 2.90, 0.09, 0.68)],
   },
   rear: {
     lip: 0.362, width: 1.143, round: 0.050, ends: [0.10, SEAM.low], flankColumns: 10, seam: 4,
-    plan: d => d < 0 ? 0.030 * (d / 0.5) ** 2 : (1.143 - BELL - SEAM.half) * step((d - 0.275) / 0.455), lean,
+    plan: d => d < 0 ? 0.030 * (d / 0.5) ** 2 : (1.143 - BELL - SEAM.half) * step((d - 0.300) / 0.445), lean,
     outline: [[0.735, 0.10], [0.688, 0.40, 0.08], [0.640, 0.735, 0.10], [1.060, SEAM.crest, 0.16], [SEAM.z, SEAM.crest], [SEAM.z, SEAM.low]],
     inward: [[0, 0.150], [5, 0.150], [12, 0.050], [18, 0.014], [90, 0.014]],
     edge: [
@@ -57,7 +57,7 @@ const SHAPES = {
     ],
     foot: table([[0, 0.04], [2, 0.04], [2.6, 0.03], [4, 0.03]]), slant: () => 0, rivets: [1.05, 3.55],
     flange: table([[3.2, 0.036], [4, 0.014]]), rise: () => 0.005,
-    holes: [{ kind: 'mouth', on: 'top', u0: 1.02, u1: 1.72, w0: 0.10, w1: 0.86 }, ...slots(6, 3.06, 3.52, 0.14, 0.86), { kind: 'vent', on: 'flank', u0: 4.28, u1: 4.86, w0: 0.24, w1: 0.74, depth: 0.036, vanes: 5, chord: [-0.032, 0.012, -0.010] }],
+    holes: [{ kind: 'mouth', on: 'top', u0: 1.02, u1: 1.72, w0: 0.10, w1: 0.86 }, ...slots(6, 3.06, 3.52, 0.14, 0.86), { kind: 'vent', on: 'flank', u0: 4.20, u1: 4.86, w0: 0.21, w1: 0.56, depth: [0.046, 0.026], vanes: 6, chord: [-0.034, 0.014, -0.012] }],
   },
 };
 const T = 0.008, THIN = 0.0035, TRIM = 0.036, RIVET_IN = 0.016; // skin thickness, flange edge, carbon strip width, rivet distance from an edge
@@ -202,10 +202,10 @@ function rivetRow(m, gap, from, to, at) { // evenly spaced along the curve at(x)
   const total = acc[N] - 2 * RIVET_IN, n = Math.round(total / gap); for (let k = 0, j = 0; k <= n; k++) { while (j < N && acc[j] < RIVET_IN + total * k / n) j++; rivet(m, pts[j].p, pts[j].n); }
 }
 const lift = (F, h) => (u, w, up = 0) => { const q = F.at(u, h.on, w); return add(q.p, q.n, up); };
-function louvre(m, F, h, near) { // one wide blade per slot: its front edge dips into the slot, its rear edge stands 7 mm proud over the next panel
-  const P = lift(F, h), w0 = h.w0 - 0.01, w1 = h.w1 + 0.01, prof = near ? [[-0.04, -0.003], [0.3, 0.0025], [0.65, 0.0055], [1.02, 0.007]] : [[0, 0.001], [1.02, 0.007]], spans = near ? 3 : 1, at = (f, w, up) => P(h.u0 + (h.u1 - h.u0) * f, w, up);
+function louvre(m, F, h, near) { // one wide blade per slot: its front edge dips into the slot, its rear edge stands 7 mm proud and leaves a dark gap behind it
+  const P = lift(F, h), w0 = h.w0 - 0.01, w1 = h.w1 + 0.01, prof = near ? [[-0.04, -0.003], [0.2, 0.0025], [0.45, 0.0055], [0.70, 0.007]] : [[0, 0.001], [1.02, 0.007]], spans = near ? 3 : 1, at = (f, w, up) => P(h.u0 + (h.u1 - h.u0) * f, w, up);
   m.loft(Array.from({ length: spans + 1 }, (_, i) => { const w = w0 + (w1 - w0) * i / spans; return [...prof.map(([f, up]) => at(f, w, up)), ...prof.toReversed().map(([f, up]) => at(f, w, up - 0.003))]; }));
-  if (near) for (const [a, b] of [[w0, w0 + 0.014], [w1 - 0.014, w1]]) m.loft([a, b].map(w => [at(0.2, w, -0.004), at(1.02, w, 0.006), at(1.02, w, -0.004)])); // side cheeks
+  if (near) for (const [a, b] of [[w0, w0 + 0.014], [w1 - 0.014, w1]]) m.loft([a, b].map(w => [at(0.14, w, -0.004), at(0.68, w, 0.006), at(0.98, w, -0.004)])); // side cheeks
 }
 const corners = (F, h) => [h.u0, ...Array.from({ length: F.last }, (_, i) => i).filter(i => i > h.u0 && i < h.u1), h.u1];
 function grille(m, F, h, { vanes, chord, near }) { // slim carbon frame with vanes that run from the surface inwards along `chord`
@@ -215,12 +215,13 @@ function grille(m, F, h, { vanes, chord, near }) { // slim carbon frame with van
   bar([h.u0, h.w0], [h.u0, h.w1], v, 0); bar([h.u1, h.w0], [h.u1, h.w1], -v, 0);
   const N = 240, path = Array.from({ length: N + 1 }, (_, i) => { const u = h.u0 + (h.u1 - h.u0) * i / N; return { u, p: P(u, 0.5) }; }); path.forEach((a, i) => { a.s = i ? path[i - 1].s + len(sub(a.p, path[i - 1].p)) : 0; });
   const uAt = f => path.find(a => a.s >= f * path[N].s).u, t = 0.004;
-  for (let k = 1; k <= vanes; k++) m.loft([h.w0 + e / 2, h.w1 - e / 2].map(w => { const u = uAt(k / (vanes + 1)), p = P(u, w, 0.002), q = add(p, chord); return near ? [add(p, [0, t * 0.6, 0]), add(mix(p, q, 0.5), [0, t, 0]), add(q, [0, 0.001, 0]), add(q, [0, -0.001, 0]), add(mix(p, q, 0.5), [0, -t, 0]), add(p, [0, -t * 0.6, 0])] : [add(p, [0, t, 0]), q, add(p, [0, -t, 0])]; }));
+  for (let k = 1; k <= vanes; k++) m.loft([h.w0 + e / 2, h.w1 - e / 2].map(w => { const u = uAt(k / (vanes + 1)), p = P(u, w, 0.002), q = add(p, chord, h.depth ? (deep(h, w) - 0.006) / 0.040 : 1); return near ? [add(p, [0, t * 0.6, 0]), add(mix(p, q, 0.5), [0, t, 0]), add(q, [0, 0.001, 0]), add(q, [0, -0.001, 0]), add(mix(p, q, 0.5), [0, -t, 0]), add(p, [0, -t * 0.6, 0])] : [add(p, [0, t, 0]), q, add(p, [0, -t, 0])]; }));
 }
+const deep = (h, w) => { const [a, b] = h.depth; return a + (b - a) * (w - h.w0) / (h.w1 - h.w0); }; // a vent is shallower at its rear edge, where the fender closes in on the body
 function tray(m, F, h) { // dark box behind a vent, so that it reads as an opening and hides the stock body
-  const us = uniq([...corners(F, h), ...[1, 2, 3].map(k => h.u0 + (h.u1 - h.u0) * k / 4)]), L = lift(F, h), P = (u, w, d) => L(u, w, -d), mid = P((h.u0 + h.u1) / 2, (h.w0 + h.w1) / 2, (T + h.depth) / 2);
-  const wall = (a, b) => { const f = [P(...a, T), P(...b, T), P(...b, h.depth), P(...a, h.depth)]; m.flat(f, sub(mid, mean(f))); };
-  for (let i = 0; i + 1 < us.length; i++) { const [a, b] = [us[i], us[i + 1]], floor = [P(a, h.w0, h.depth), P(b, h.w0, h.depth), P(b, h.w1, h.depth), P(a, h.w1, h.depth)], up = F.at((a + b) / 2, h.on, 0.5).n; m.flat(floor, up); m.flat(floor.map(p => add(p, up, -0.003)), mul(up, -1)); for (const w of [h.w0, h.w1]) wall([a, w], [b, w]); }
+  const us = uniq([...corners(F, h), ...[1, 2, 3].map(k => h.u0 + (h.u1 - h.u0) * k / 4)]), L = lift(F, h), P = (u, w, d) => L(u, w, -d), mid = P((h.u0 + h.u1) / 2, (h.w0 + h.w1) / 2, (T + deep(h, (h.w0 + h.w1) / 2)) / 2);
+  const wall = (a, b) => { const f = [P(...a, T), P(...b, T), P(...b, deep(h, b[1])), P(...a, deep(h, a[1]))]; m.flat(f, sub(mid, mean(f))); };
+  for (let i = 0; i + 1 < us.length; i++) { const [a, b] = [us[i], us[i + 1]], floor = [[a, h.w0], [b, h.w0], [b, h.w1], [a, h.w1]].map(([u, w]) => P(u, w, deep(h, w))), up = F.at((a + b) / 2, h.on, 0.5).n; m.flat(floor, up); m.flat(floor.map(p => add(p, up, -0.003)), mul(up, -1)); for (const w of [h.w0, h.w1]) wall([a, w], [b, w]); }
   for (const u of [h.u0, h.u1]) wall([u, h.w0], [u, h.w1]);
 }
 function duct(m, F, h, near) { // dark box behind the intake mouth

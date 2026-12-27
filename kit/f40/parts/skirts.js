@@ -35,9 +35,9 @@ function sill(far) {
   const near = z => rows.reduce((b, c, i) => Math.abs(c[4][2] - z) < Math.abs(rows[b][4][2] - z) ? i : b, 0);
   return { S: rows, i0: near(DUCT.from), i1: near(DUCT.to) };
 }
-// Dark ramp behind the opening: level with the skin at the point, 34 mm deep at the lip, and on for 50 mm under the skin.
+// Dark ramp behind the opening: level with the skin at the point, 34 mm deep at the lip (half that along its upper edge, which lies closest to the body), and on for 50 mm under the skin.
 function duct(S, i0, i1) {
-  const N = gridNormals(S), ring = (c, n, d) => [[5, 0.006], [5, d], [6, d], [6, 0.006]].map(([j, k]) => add(c[j], n[j], -k)), out = [];
+  const N = gridNormals(S), ring = (c, n, d) => [[5, 0.006], [5, d * 0.55], [6, d], [6, 0.006]].map(([j, k]) => add(c[j], n[j], -k)), out = [];
   for (let i = i0; i <= i1; i++) out.push(ring(S[i], N[i], 0.008 + (DUCT.depth - 0.008) * (S[i][4][2] - DUCT.from) / (DUCT.to - DUCT.from)));
   const back = out.at(-1).map(p => add(p, [0.004, 0.006, 0.05])); return [...out, back, back.map((_, j) => back[j < 2 ? 0 : 3])];
 }

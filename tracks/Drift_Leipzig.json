@@ -3,7 +3,7 @@
   "title": "Drift Leipzig: paddock, skid pad and hill",
   "stock": "Dynamik_Strecke",
   "cone": "dyn_cone_e1_clean_loda",
-  "trd": { "TrackName": "Drift Leipzig", "ShortTrackName": "Drift Leipzig", "Track_Location": "Drift Leipzig", "Track_Variation": "Sprint", "Track Description": "Drift course, paddock, skid pad and hill", "XLASTID": "171" },
+  "trd": { "TrackName": "Drift Leipzig", "ShortTrackName": "Drift Leipzig", "Track_Location": "Drift Leipzig", "Track_Variation": "Skid Pad", "Track Description": "Drift course, paddock, skid pad and hill", "XLASTID": "171" },
   "timeAttackStart": 170,
   "remove": [
     { "model": "pillow" },

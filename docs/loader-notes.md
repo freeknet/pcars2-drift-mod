@@ -150,11 +150,12 @@ All need the two lists and the physics files to load loose, or from a patch arch
 - Loose, in the car folder: `<clone>.csdbin`, `.rcf`, `_hr.rcf`, `anims\<clone>_chassis.bas`, `anims\<clone>_cockpit.bas`, plus the menu, setup and physics files from `docs/car-cloning.md`.
 - Why first: it is the 488 APAC layout. Stock meshes and materials stay in archives, and it needs neither a missing archive nor loose `.bmt` to work.
 - Never leave out `<clone>.bff` or `<clone>_cockpit.bff`.
+- **This is what `tools/build-cars.js` makes by default** for a car without a kit. Details: `docs/car-cloning.md`.
 - Open: the label inside the copies is still the donor's. The community bootfiles rely on the same thing (BOOTSPLASH renamed to BOOTFLOW), so it should be accepted.
 
-**A2. The same, with renamed render model and cockpit. Fallback for A1. Confidence: medium.** This is `tools/build-cars.js --archives` as it stands. More new names, so a little more can go wrong, but no new kind of risk.
+**A2. The same, with renamed render model and cockpit. Fallback for A1. Confidence: medium.** No tool makes this variant any more (it was the old `--archives` option). More new names, so a little more can go wrong, but no new kind of risk.
 
-**A3. No archives, everything loose. Do not use. Confidence that it loads: low.** This is the default of `tools/build-cars.js`. By the code the missing main archive makes loading hang, before loose `.bmt` files are even tried.
+**A3. No archives, everything loose. Do not use. Confidence that it loads: low.** `tools/build-cars.js --loose` makes it, as an experiment only. By the code the missing main archive makes loading hang, before loose `.bmt` files are even tried.
 
 **A4. Everything loose plus two small archives. Confidence: low to medium [guess].** If the full copies are unwanted, pack a small `<clone>.bff` and `<clone>_cockpit.bff` with `tools/bff-pack.js --stream`, each with a few of the clone's own files. The read then ends normally and the rest is searched on disk. Size is no problem in itself: stock `SNO_long_beach.bff` is 20 KB with six files. Still needs loose `.bmt` to work.
 
@@ -163,12 +164,12 @@ All need the two lists and the physics files to load loose, or from a patch arch
 Start from A1 or A2, then:
 
 - Set `Vehicle Render Model` to a new name, `<clone>.vhf`, and add the parts to the readable `.vhf` with full paths.
-- **Ship no `<clone>.vhf.bml`, or build one that has the new parts too.** `tools/build-cars.js` writes a renamed `.bml` of the donor. With that file present the edited `.vhf` is ignored and the kit never shows.
+- **Ship no `<clone>.vhf.bml`, or build one that has the new parts too.** With an old `.bml` present the edited `.vhf` is ignored and the kit never shows. `tools/build-cars.js` ships none for a car with a kit.
 - Parts are our own `.meb` files with plain positions. Stock meshes stay untouched and are named by their old path.
 
-**B1. `.vhf`, meshes, `.bmt` and textures loose. Recommended for the first try, confidence medium**, because a change is one file copy. It is also the test for loose `.bmt`.
+**B1. `.vhf`, meshes, `.bmt` and textures loose. Recommended for the first try, confidence medium**, because a change is one file copy. It is also the test for loose `.bmt`. The normal build of a car with a kit.
 
-**B2. Kit inside our own `<clone>_Livery.bff`. Fallback, confidence medium.** Pack the new `.vhf`, meshes, materials and textures with `tools/bff-pack.js --stream`, without the donor's livery files (those are read from the donor's own livery archive). The game registers this archive at start, so it can serve any request. No loose material is needed and the big donor copies stay unchanged. Use this if B1 shows the parts white or not at all. Only for donors without `DLC ID`.
+**B2. Kit inside our own `<clone>_Livery.bff`. Fallback, confidence medium.** Pack the new `.vhf`, meshes, materials and textures with `tools/bff-pack.js --stream`, without the donor's livery files (those are read from the donor's own livery archive). The game registers this archive at start, so it can serve any request. No loose material is needed and the big donor copies stay unchanged. Use this if B1 shows the parts white or not at all: `tools/build-cars.js --packed`, or `"packed": true` in the `kit` part of the spec. Only for donors without `DLC ID`.
 
 **B3. Confidence medium. Rebuild `<clone>.bff`** from the donor's files plus the kit, with `--stream`. Most like stock, but it is a large archive of our own making.
 
