@@ -1,7 +1,7 @@
 // F40 drift kit, sides: painted sill that swells into the rear fender, one NACA duct per side, and a carbon blade that kicks up at the rear wheel.
 // Original shapes. The left side is built and the right side is its exact mirror.
 'use strict';
-const { add, sub, mul, lerp, part, mirrorPart, chamfer, loft, slab, rivet, along, gridNormals } = require('./front.js').kit;
+const { add, lerp, part, mirrorPart, chamfer, loft, slab, rivet, along, gridNormals } = require('./front.js').kit;
 const RAD = Math.PI / 180, FLOOR = 0.069; // middle of the blade; its underside is 65 mm off the ground
 
 // Stations along the car. The wheels at full lock reach z -0.874 (front) and 0.88 (rear); the ends sit inside the fender legs.

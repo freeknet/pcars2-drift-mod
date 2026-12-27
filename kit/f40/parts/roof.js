@@ -48,7 +48,7 @@ function build({ detail = 'near' } = {}) {
   // Carbon frame with a rounded front edge, all the way round the mouth. Rows go from its inner loop (0) to its outer loop (1), which sinks into the roof.
   const inner = raked(far, -0.008, FLOOR, 0.045), outer = raked(far, 0.004, -0.020, 0.035), rows = far ? [[0, 0.05], [0, -0.012], [1, -0.012], [1, 0.003]] : [[0, 0.05], [0, 0], [0.2, -0.010], [0.6, -0.014], [0.9, -0.010], [1, -0.004], [1, 0.003]];
   const carbon = slab(inner.map((p, i) => rows.map(([t, dz]) => lerp(p(dz), outer[i](dz), t))), { lo: 0.001, bevel: 0, open0: true });
-  // Dark duct behind the mouth, closed at the end. Its floor climbs, so a real roof that is up to 15 mm higher than ROOF does not show through.
+  // Dark duct behind the mouth, closed at the end. Its floor climbs, so a real roof up to about 10 mm higher than ROOF does not show through.
   const duct = [raked(far, -0.006, FLOOR - 0.002, 0.045).map(p => p(0.046)), ...[[0.02, 0.020], [0.12, 0.026], [0.24, 0.030]].map(([z, floor]) => mouth(z, far, -0.010, floor, 0.02).map(p => [p.x, p.y, z]))];
   const dark = slab(inner.map((_, i) => [...duct.map(d => d[i]), [0, ROOF(0.25) + 0.04, 0.255]]), { lo: 0.0015, bevel: 0, open0: true });
   return [part('ROOF_SCOOP', 'paint', both(scoop)), part('ROOF_CARBON', 'carbon', both(carbon), 80), part('ROOF_DUCT', 'plastic', both(dark))];

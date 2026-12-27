@@ -16,7 +16,9 @@ const HP = 7127; // Nm x rpm / 7127 = hp
 const fail = m => { throw new Error(m); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), num = (v, digits = 6) => +(+v).toPrecision(digits);
 
-// ---- stock files ----
+// ---- stock files, each read once ----
+const cache = new Map(), once = (file, make) => { if (!cache.has(file)) cache.set(file, make(fs.readFileSync(file))); return cache.get(file); };
+const textOf = file => once(file, b => b.toString('latin1'));
 // { section: { name: value } }. The first value of a repeated name counts; `rows` has all of them, by lower-case name.
 function flat(doc) {
   const out = { '': {} }, rows = { '': {} }; let sec = '';
@@ -27,15 +29,15 @@ function flat(doc) {
   return { ...out, rows };
 }
 const FILES = { chassis: 'chassis/*.cdfbin', engine: 'engines/*.edfbin', gearbox: 'gearbox/*.gdfbin', turbo: 'turbo/*.tbfbin' };
-const readFlat = file => flat(shcb.parse(fs.readFileSync(file)));
-const stockVdfm = name => vdfm.parse(fs.readFileSync(path.join(PERS, 'vehicles', name.toLowerCase() + '.vdfm')));
+const readFlat = file => flat(once(file, shcb.parse));
+const stockVdfm = name => once(path.join(PERS, 'vehicles', name.toLowerCase() + '.vdfm'), vdfm.parse);
 function stockCar(name) {
-  const line = fs.readFileSync(path.join(BOOT, 'vehicles/vehiclelist.lst'), 'latin1').split(/\r?\n/).find(l => l.toLowerCase().endsWith(`\\${name.toLowerCase()}.crd`)) || fail(`${name} is not in the stock car list`);
-  const crd = fs.readFileSync(path.join(BOOT, line.replace(/\\/g, '/')), 'latin1'), prop = k => crd.match(new RegExp(`<prop name="${k}" data="([^"]*)"`))[1];
+  const line = textOf(path.join(BOOT, 'vehicles/vehiclelist.lst')).split(/\r?\n/).find(l => l.toLowerCase().endsWith(`\\${name.toLowerCase()}.crd`)) || fail(`${name} is not in the stock car list`);
+  const crd = textOf(path.join(BOOT, line.replace(/\\/g, '/'))), prop = k => crd.match(new RegExp(`<prop name="${k}" data="([^"]*)"`))[1];
   return { folder: line.split('\\').at(-2).toLowerCase(), physics: prop('Vehicle Physics Model'), props: prop('Vehicle Properties') };
 }
 function clutchRating(group) { // the clutch part of a driveline group has its limit in its name, such as clutch_GT3_1500Nm
-  const rg = fs.readFileSync(path.join(PERS, 'driveline/driveline.rg'), 'latin1'), at = rg.search(new RegExp(`^RECORDGROUP ${group}\\s*$`, 'm'));
+  const rg = textOf(path.join(PERS, 'driveline/driveline.rg')), at = rg.search(new RegExp(`^RECORDGROUP ${group}\\s*$`, 'm'));
   return at < 0 ? Infinity : +(rg.slice(at).split(/\r?\n\s*\r?\n/)[0].match(/clutch_\w*?(\d+)Nm/) || [0, Infinity])[1];
 }
 
@@ -44,7 +46,9 @@ function clutchRating(group) { // the clutch part of a driveline group has its l
 const BYTE = { RearBrake: 4, LeftCaster: 8, RightCaster: 8, FrontToeIn: 9, RearToeIn: 10, FrontAntiSway: 19, RearAntiSway: 20, FinalDrive: 49, Gear: 50, SteerRatio: 62, CGRear: 65, WastegatePercentage: 164,
   Front: { Pressure: 0, Camber: 11, Spring: 21 }, Rear: { Pressure: 2, Camber: 13, Spring: 23 } };
 let setupArchive;
-function setupsOf(car) {
+const setups = new Map();
+const setupsOf = car => { if (!setups.has(car.props)) setups.set(car.props, readSetups(car)); return setups.get(car.props); };
+function readSetups(car) {
   setupArchive ??= bff.open('Pakfiles/HRDFPERSISTENT.bff');
   const file = `${car.props}.cgp`.toLowerCase(), e = setupArchive.entries.find(e => e.name.toLowerCase().split(/[\\/]/).pop() === file);
   if (!e) return [];
@@ -174,7 +178,7 @@ function change(spec, name, how) {
   const k = KNOBS[name], car = loadCar(spec), f = figures(car), next = structuredClone(spec);
   if (k.has && !k.has(car)) return { stuck: `${spec.id} has no ${name}` };
   const now = k.read(car, f), [min, max, why] = limitsOf(spec.id, name, car, f), because = why ? ', ' + why : '';
-  let want = how.set;
+  let want = /camber/.test(name) ? Math.abs(how.set) : how.set; // the garage shows camber with a minus
   if (how.dir) {
     const full = k.step.add ? now + how.dir * k.step.add : now ? now * k.step.times ** how.dir : how.dir * 2 * min;
     want = how.dir > 0 ? Math.min(full, max) : Math.max(full, min);
@@ -213,6 +217,7 @@ const SYMPTOMS = [
 ];
 const FILLER = new Set('it its the car when i on my is a an to too and of in at much very really'.split(' '));
 const words = t => new Set(t.toLowerCase().replace(/['’]/g, '').split(/[^a-z]+/).filter(w => w && !FILLER.has(w)));
+const alike = text => SYMPTOMS.flatMap(s => s.say).filter(t => [...words(t)].some(w => words(text).has(w)));
 function findSymptom(text) { // the best match by shared words, or null if nothing fits or two fit equally well
   const want = words(text), score = say => { const w = words(say); return [...w].filter(x => want.has(x)).length / Math.max(w.size, want.size, 1); };
   const [a, b] = SYMPTOMS.map(s => ({ s, p: Math.max(...s.say.map(score)) })).sort((x, y) => y.p - x.p);
@@ -315,7 +320,7 @@ function main(argv) {
     if (c.stuck) return console.log(`Nothing changed: ${c.stuck}`);
     commit(c, `${cmd} ${name}`); return finish();
   }
-  const said = args.slice(1).join(' '), s = findSymptom(said) || fail(`I do not know "${said}". Say it like one of these:\n${SYMPTOMS.map(s => '  ' + s.say[0]).join('\n')}`);
+  const said = args.slice(1).join(' '), s = findSymptom(said) || fail(`"${said}" ${alike(said).length ? 'can mean several things' : 'is not known'}. Say it like one of these:\n${(alike(said).length ? alike(said) : SYMPTOMS.map(s => s.say[0])).map(t => '  ' + t).join('\n')}`);
   const spec = readSpec(o, id);
   for (const [i, [dir, n, why]] of s.fix.entries()) {
     const c = change(spec, n, { dir: dir === 'more' ? 1 : -1 }); if (c.stuck) continue;

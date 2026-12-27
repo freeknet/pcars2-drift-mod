@@ -34,11 +34,16 @@ function scan(parts, { eye, target, fov, width, height, shift = [0, 0], zoom = 1
 function scene(view, { ss = 2, ground = true, kit = true } = {}) {
   const c = car(), parts = [...c.body, ...(kit ? c.kit : [])]; if (ground) parts.push({ material: '_ground', positions: [-14, 0, -14, -14, 0, 14, 14, 0, 14, 14, 0, -14], normals: [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], indices: [0, 1, 2, 0, 2, 3] });
   const pts = []; for (const p of c.body) if (/paint|cover|glass|trim/.test(p.material)) for (let i = 0; i < p.positions.length; i += 3) pts.push([p.positions[i], p.positions[i + 1], p.positions[i + 2]]);
-  const g = scan(parts, view, ss), find = sheet.finder(pts), uv = new Float32Array(g.W * g.H * 2).fill(-1), mat = parts.map(p => p.material), [a, b, x1, y1] = sheet.KIT_SQUARE;
+  const g = scan(parts, view, ss), find = sheet.finder(pts), uv = new Float32Array(g.W * g.H * 2).fill(-1), mat = parts.map(p => p.material), [a, b, x1, y1] = sheet.KIT_SQUARE, plain = [(a + x1) / 2, (b + y1) / 2];
+  // On the sheet the headlight bucket lies where the stand-in still has bonnet. In the game that spot shows only in the bucket.
+  const bucket = ([x, y]) => { x = x > sheet.MID ? sheet.SIZE - x : x; return x > 540 && x < 780 && y > 180 && y < 375 && sheet.HEADLIGHT.reduce((s, p, i, r) => { const q = r[(i + 1) % r.length]; return (p[1] > y) !== (q[1] > y) && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0] ? !s : s; }, false); };
   for (let i = 0; i < g.W * g.H; i++) {
     if (g.id[i] < 0) continue; const m = mat[g.id[i]], own = g.id[i] < c.body.length;
-    if (own ? m === 'paint_body' : m === 'paint') uv.set(own ? find([g.pos[3 * i], g.pos[3 * i + 1], g.pos[3 * i + 2]], norm([g.nrm[3 * i], g.nrm[3 * i + 1], g.nrm[3 * i + 2]])) : [(a + x1) / 2, (b + y1) / 2], 2 * i);
-    else if (own && m === 'trim') { const p = find([g.pos[3 * i], g.pos[3 * i + 1], g.pos[3 * i + 2]], [0, 1, 0]); if (g.pos[3 * i + 1] > .95 && g.pos[3 * i + 2] < .3) uv.set(p, 2 * i); } // strip across the windscreen
+    const at = [g.pos[3 * i], g.pos[3 * i + 1], g.pos[3 * i + 2]], way = norm([g.nrm[3 * i], g.nrm[3 * i + 1], g.nrm[3 * i + 2]]);
+    if (own && m === 'paint_body') { const p = find(at, way); uv.set(bucket(p) ? plain : p, 2 * i); }
+    else if (!own && m === 'paint') uv.set(plain, 2 * i);
+    else if (own && m === 'inside') uv.set([660, 280], 2 * i); // the bucket under the headlight cover
+    else if (own && m === 'trim' && at[1] > .95 && at[2] < .3) uv.set(find(at, [0, 1, 0]), 2 * i); // strip across the windscreen
   }
   return { ...g, uv, mat, view, ss, colours: c.colours };
 }
@@ -48,7 +53,7 @@ function paint(s, im) {
   const { W, H, ss } = s, w = W / ss, h = H / ss, col = new Float32Array(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     const m = s.id[i] < 0 ? null : s.mat[s.id[i]], y = Math.floor(i / W) / H; if (!m) { if (s.mat.includes('_ground')) col.set([205 - 60 * y, 212 - 60 * y, 222 - 60 * y, 255], 4 * i); continue; }
-    let c = s.colours[m] || [255, 0, 255], gloss = /tyre|tread|_ground|well|inside/.test(m) ? 0 : 200;
+    let c = m === 'gap' ? [0, 1, 2].map(k => im.rgb[3 * (1500 * im.w + 1024) + k] * .3) : s.colours[m] || [255, 0, 255], gloss = /tyre|tread|_ground|well|inside/.test(m) ? 0 : 200;
     if (s.uv[2 * i] >= 0) { const j = Math.min(im.h - 1, Math.max(0, s.uv[2 * i + 1] | 0)) * im.w + Math.min(im.w - 1, Math.max(0, s.uv[2 * i] | 0)); c = [im.rgb[3 * j], im.rgb[3 * j + 1], im.rgb[3 * j + 2]]; gloss = im.gloss[j]; }
     const V = norm([s.eye[0] - s.pos[3 * i], s.eye[1] - s.pos[3 * i + 1], s.eye[2] - s.pos[3 * i + 2]]); let N = norm([s.nrm[3 * i], s.nrm[3 * i + 1], s.nrm[3 * i + 2]]); const front = dot(N, V) >= 0; if (!front) N = [-N[0], -N[1], -N[2]];
     const half = norm([L1[0] + V[0], L1[1] + V[1], L1[2] + V[2]]), k = gloss / 255, dif = .36 + .66 * Math.max(0, dot(N, L1)) + .22 * Math.max(0, dot(N, L2));
@@ -65,4 +70,6 @@ const VIEWS = {
   side: { eye: [10, .95, 0], target: [0, .7, 0], fov: 17.5, width: 1400, height: 640 },
   top: { eye: [.01, 9.5, -3.2], target: [0, .3, -.1], fov: 26, width: 1000, height: 1000 },
 };
-module.exports = { scene, paint, VIEWS };
+// Same direction as the game's own menu pictures, a little smaller because our wing is taller.
+const MENU = { ...require('../standin.js').MENU_VIEW, width: 1024, height: 320, zoom: .72, shift: [0, 26] };
+module.exports = { scene, paint, VIEWS, MENU };

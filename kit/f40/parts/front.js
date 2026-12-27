@@ -173,8 +173,8 @@ function dam(far) {
     const s = MOUTH[k], c = CREASE[k], b = BACK[k], lean = LEAN[k], put = p => at(...p);
     parts[0].push(bev([[-b - 0.018, FLOOR + 0.043], [-0.004, FLOOR + 0.038], [0, FLOOR + 0.003]]).map(put));
     parts[1].push(bev([[-INNER[k], c + 0.022], [-lean, c], [-lean * 0.3, s], [-b - 0.03, s - 0.005]]).map(put));
-    // louvres; the first and last strips stand upright and run 10 mm behind the painted lips, so the lips cut them in a clean line
-    const base = FLOOR + 0.0435, slats = Array.from({ length: far ? 0 : 5 }, (_, j) => [-b - ((j + 1) % 2) * 0.011, s - 0.006 + (base - s + 0.006) * (j + 0.5) / 5]);
+    // louvres; the first and last strips stand upright and run 10 mm behind the painted lips, so the lips cut them in a clean line. The steps fade out towards the tip of the mouth
+    const base = FLOOR + 0.0435, slats = Array.from({ length: far ? 0 : 5 }, (_, j) => [-b - ((j + 1) % 2) * Math.min(0.011, (s - 0.122) * 0.24), s - 0.006 + (base - s + 0.006) * (j + 0.5) / 5]);
     parts[2].push([[-b, s + 0.01], ...(far ? [] : [[-b, s - 0.006]]), ...slats, ...(far ? [] : [[-b, base]]), [-b, FLOOR + 0.028]].map(put));
   });
   const [a, b] = parts.map(p => p[0].length), all = loft(parts[0].map((_, k) => parts.flatMap(p => p[k])), opt); // one loft: all three share their columns
@@ -204,7 +204,7 @@ function build({ detail = 'near' } = {}) {
   const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far), { post, end } = pillar(d, far);
   const panel = g => slab(g, { lo: (i, j) => j ? 0.008 : 0.0035, open0: true, bevel: far ? 0 : 0.0025 }); // row 0 is the edge on the body
   const metal = [], foot = [0.27, FLOOR + 0.005, -2.485], head = [0.27, 0.196, -2.362]; // short stays from the blade to the dam, both our own parts
-  metal.push(...clevis(foot, [0, 1, 0], [1, 0, 0], far), ...(far ? rod : stay)(add(foot, [0, 0.016, 0]), head, 0.0055, 4));
+  metal.push(...clevis(foot, [0, 1, 0], [1, 0, 0], far), ...(far ? rod : stay)(add(foot, [0, 0.016, 0]), head, 0.0055));
   if (!far) {
     metal.push(...lathe(head, [0, 0.76, -0.65], [[0, -0.004], [0.017, -0.004], [0.017, 0.003], [0.013, 0.006], [0.008, 0.006], [0.007, 0.013], [0, 0.013]], 12));
     for (const r of along(d.high, 0, 0.8, { open0: true })) if (r.p[2] < -2.14) metal.push(...rivet(r)); // none under the canard or the fender's edge
@@ -212,7 +212,7 @@ function build({ detail = 'near' } = {}) {
   const canards = part('CANARDS_L', 'carbon', [...slab(c.blade, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }), ...slab(c.fin, { hi: 0.003, lo: 0.003, bevel: far ? 0 : 0.0015 })]);
   return [
     part('SPLITTER', 'carbon', both(slab(splitter(far), { hi: 0.005, lo: 0.005, open0: true, bevel: far ? 0 : 0.003 }))),
-    part('AIR_DAM', 'paint', both([...panel(d.low), ...panel(d.high), ...post]), 58),
+    part('AIR_DAM', 'paint', both([...panel(d.low), ...panel(d.high), ...post]), 75),
     part('AIR_DAM_GRILLE', 'plastic', both([...slab(d.grille, { lo: 0.004, open0: true, bevel: 0 }), ...(far ? [] : end)]), 20),
     canards, mirrorPart(canards, 'CANARDS_R'),
     part('FRONT_HARDWARE', 'metal', both(metal), 56),

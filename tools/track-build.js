@@ -1,10 +1,12 @@
 // Builds a new drift track entry from a stock venue. Reads the game's archives, writes only under build/.
 //   node --no-warnings --experimental-ffi tools/track-build.js [name ...] [--plain] [--repack] [--out <dir>]
 //   node --no-warnings --experimental-ffi tools/track-build.js --limits-off <Stock_Track> [--out <dir>]
+//   node tools/track-build.js --list <name ...> [--out <dir>]
 // Default: every track in tracks/. Each build replaces the one before, so naming one track builds only that one.
 // --plain keeps the stock props, to test the new entry on its own.
 // --repack packs new archives for every track. Without it that happens only where the donor shares archives with other
 // tracks (Leipzig); the others (Long Beach) get plain copies of the stock archives.
+// --list builds nothing: it only sets which of the tracks already built are in the game's track list. Quick way to test one alone.
 // --limits-off builds no new track, only the stock .trd with cut-track and wrong-way checks switched off.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -140,18 +142,21 @@ module.exports = { rename, renamed, setProp, setMass, limitsOff, stockTrd, stock
 if (require.main === module) {
   const args = process.argv.slice(2), take = f => { const i = args.indexOf(f); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = f => { const i = args.indexOf(f); return i >= 0 && !!args.splice(i, 1); };
   const outDir = take('--out'), base = outDir ? path.resolve(outDir) : path.join(MOD, 'build'), loose = take('--limits-off'), plain = flag('--plain'), repack = flag('--repack');
-  const plan = new Map(), lines = [];
-  if (loose) {
+  const plan = new Map(), lines = [], listOnly = flag('--list'), line = name => `Tracks\\${name}\\@${name}.trd`;
+  if (listOnly) for (const name of args) {
+    if (!fs.existsSync(path.join(base, 'tracks/Tracks', name, name + '.trd'))) throw new Error(name + ' is not built');
+    lines.push(line(name));
+  } else if (loose) {
     const l = loose.toLowerCase(); plan.set(`tracks/${l}/${l}.trd`, Buffer.from(limitsOff(stockTrd(loose)), 'latin1'));
   } else for (const name of args.length ? args : fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))) {
     const { out, course } = trackFiles(readSpec(name), { plain, repack });
     for (const [k, v] of out) { if (plan.has(k)) throw new Error('two tracks both change ' + k); plan.set(k, v); }
-    lines.push(`Tracks\\${name}\\@${name}.trd`);
-    console.log(`${name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}, ${[...out.values()].filter(v => v.copy).length} archives copied, ${[...out.values()].filter(v => v.merge).length} packed`);
+    lines.push(line(name));
+    console.log(`${name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}, ${[...out.values()].some(v => v.merge) ? 'new' : 'copied'} archives`);
   }
-  const bytes = writeAll(path.join(base, 'tracks'), plan);
+  if (!listOnly) console.log(`${plan.size} files, ${(writeAll(path.join(base, 'tracks'), plan) / 2 ** 20).toFixed(1)} MB in ${path.join(base, 'tracks')}`);
   fs.mkdirSync(path.join(base, 'lists'), { recursive: true });
   const list = path.join(base, 'lists', 'tracklist.add.txt');
   if (lines.length) fs.writeFileSync(list, lines.join('\r\n') + '\r\n'); else fs.rmSync(list, { force: true });
-  console.log(`${plan.size} files, ${(bytes / 2 ** 20).toFixed(1)} MB in ${path.join(base, 'tracks')}`);
+  console.log('in the track list: ' + (lines.join(', ') || 'no new track'));
 }

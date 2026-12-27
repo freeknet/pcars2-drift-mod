@@ -39,8 +39,8 @@ const SHAPES = {
     ],
     foot: table([[0, 0.04], [1.2, 0.03], [1.7, 0.016], [2.7, 0.012], [3, 0.03], [3.6, 0.05], [4.3, 0.05], [5, 0.04]]), // depth below the skin
     slant: table([[1.3, 0], [1.8, 1.2], [2.7, 1.2], [3.1, 0]]), // the foot runs inboard as it goes down, away from the tyre at full lock
-    rivets: [0.95, 4.2], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
-    flange: smooth([[1.4, 0.034], [1.9, 0.046], [2.1, 0.046], [2.6, 0.034]]), rise: smooth([[1.1, 0.005], [2.0, 0.027], [2.8, 0.005], [3.0, 0.005], [3.65, 0.015], [4.4, 0.005]]), // width, and height of its inner end
+    rivets: [0.95, 3.9], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
+    flange: smooth([[1.4, 0.034], [1.9, 0.046], [2.1, 0.046], [2.6, 0.034]]), rise: smooth([[1.0, 0.005], [1.85, 0.034], [2.05, 0.034], [2.8, 0.005], [3.0, 0.005], [3.65, 0.015], [4.4, 0.005]]), // width, and height of its inner end
     holes: [...slots(5, 2.24, 2.90, 0.09, 0.68)],
   },
   rear: {
@@ -139,10 +139,10 @@ function stations(F, dist, round, extra = []) {
 
 // ---------- the painted shell, its dark underside and all visible edges ----------
 function shell(paint, under, F, us, holes, near, flankColumns) {
-  const inHoles = piece => holes.filter(h => h.on === piece).flatMap(h => [h.w0, h.w1]), nf = near ? flankColumns : 4;
+  const inHoles = piece => holes.filter(h => h.on === piece).flatMap(h => [h.w0, h.w1]), nf = near ? flankColumns : Math.ceil(flankColumns * 0.6);
   const cols = [['flank', [...Array(nf + 1).keys()].map(k => (k / nf) ** 1.3)], ...COLUMNS(near)].flatMap(([piece, ws]) => {
     const must = inHoles(piece), all = uniq([...ws.filter(w => !must.some(m => Math.abs(m - w) < 0.05)), ...must]);
-    return all.map((w, k) => ({ piece, w, inner: must.includes(w) || w === 0 || w === 1 || (piece === 'flank' && k % 3 === 0) || w === 0.5 })); // the underside uses fewer columns
+    return all.map((w, k) => ({ piece, w, inner: !near || must.includes(w) || w === 0 || w === 1 || (piece === 'flank' && k % 3 === 0) || w === 0.5 })); // the near underside uses fewer columns; the far skin is too coarse for that, it would show through
   });
   const J = cols.length - 1, jf = cols.findIndex(c => c.piece === 'flank' && c.w === 1), lo = cols.findIndex(c => c.piece === 'fillet' && c.w === 1), N = us.length - 1, iE = us.findIndex(u => Math.abs(u - F.seam) < 1e-9);
   let run = 0; const rows = us.map((u, i) => {

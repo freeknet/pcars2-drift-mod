@@ -54,23 +54,28 @@ function band(pts, width, closed = false) {
   return closed ? [left, right.reverse()] : [[...left, ...right.reverse()]];
 }
 
-// Our own letters: thick lines on a grid 4 wide and 6 high with cut corners. A space separates lines, "o" closes one.
+// Our own letters: thick lines on a grid 4 wide and 6 high with cut corners. A space separates lines, "o" closes one. Letters with slopes are lists of points instead.
 const FONT = {
   A: '00,05,16,36,45,40 02.5,42.5', B: '00,06,36,45,44,33,42,41,30o 03,33', C: '46,16,05,01,10,40', D: '00,06,36,45,41,30o', E: '46,06,00,40 03,3.43', F: '46,06,00 03,3.23',
-  G: '46,16,05,01,10,40,42.8,2.42.8', H: '00,06 40,46 03,43', I: '00,06', J: '46,41,30,10,01', K: '00,06 03,2.93 46,44.1,33,41.9,40', L: '06,00,40', M: '00,06,56,65,60 36,32', N: '00,06,36,45,40',
-  O: '10,01,05,16,36,45,41,30o', P: '00,06,36,45,43.6,32.6,02.6', R: '00,06,36,45,43.8,32.8,02.8 32.8,41.8,40', S: '46,16,05,04,13,33,42,41,30,00', T: '06,46 26,20', U: '06,01,10,30,41,46', V: '06,02,20,42,46',
-  W: '06,01,10,50,61,66 30,34', X: '06,04,13,33,44,46 00,02,13 33,42,40', Y: '06,03.6,12.6,32.6,43.6,46 22.6,20', Z: '06,46,44.5,01.5,00,40',
+  G: '46,16,05,01,10,40,42.8,2.42.8', H: '00,06 40,46 03,43', I: '00,06', J: '46,41,30,10,01', K: [[[0, 0], [0, 6]], [[5.5, 7.5], [1.3, 3], [5.5, -1.5]]], L: '06,00,40', M: '00,06,56,65,60 36,32', N: [[[0, 0], [0, 6]], [[4, 0], [4, 6]], [[-.9, 7.35], [4.9, -1.35]]],
+  O: '10,01,05,16,36,45,41,30o', P: '00,06,36,45,43.6,32.6,02.6', R: '00,06,36,45,43.8,32.8,02.8 32.8,41.8,40', S: '46,16,05,04,13,33,42,41,30,00', T: '06,46 26,20', U: '06,01,10,30,41,46', V: [[[-.5, 7.5], [2, 0], [4.5, 7.5]]],
+  W: '06,01,10,50,61,66 30,34', X: [[[-.75, 7.5], [4.75, -1.5]], [[4.75, 7.5], [-.75, -1.5]]], Y: '06,03.6,12.6,32.6,43.6,46 22.6,20', Z: [[[0, 6], [4, 6]], [[0, 0], [4, 0]], [[4.67, 7], [-.67, -1]]],
   0: '10,01,05,16,36,45,41,30o', 1: '06,16,10', 2: '06,36,45,44,33,13,02,00,40', 3: '06,36,45,44,33,42,41,30,00 13,33', 4: '06,02.2,42.2 46,40', 5: '46,06,03.4,33.4,42.4,41,30,00',
   6: '46,16,05,01,10,30,41,42.4,33.4,03.4', 7: '06,46,44.6,22.2,20', 8: '10,01,02,13,04,05,16,36,45,44,33,42,41,30o 13,33', 9: '00,30,41,45,36,16,05,03.6,12.6,42.6', '-': '0.63,2.43', '/': '00,36',
 };
 const wide = { I: 0, 1: 1, M: 6, W: 6, '-': 3, '/': 3, ' ': 1.6 }, SPACE = 2.1; // SPACE = from one letter to the next, stroke included
 const points = s => s.split(',').map(q => { const m = q.match(/^(\d(?:\.\d(?=\d))?)(\d(?:\.\d)?)$/); return [+m[1], +m[2]]; });
 const wordWidth = s => [...s].reduce((w, c, i) => w + (wide[c] ?? 4) + (i ? SPACE : 0) + (c === 'I' ? .3 : 0), 0);
+// Cuts a ring at height h and keeps the part above (side 1) or below (side -1).
+function level(ring, h, side) {
+  return ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length], p = (a[1] - h) * side >= 0, q = (b[1] - h) * side >= 0, cut = p !== q ? [[a[0] + (b[0] - a[0]) * (h - a[1]) / (b[1] - a[1]), h]] : []; return p ? [a, ...cut] : cut; });
+}
 // Rings of a word in units of its own height, centred on 0, 0: x to the reader's right, y up. weight = line width in grid units.
 function word(s, { weight = 1.35, slant = .22, wide: stretch = 1 } = {}) {
   const out = [], full = 6 + 1.35; let x = -wordWidth(s) / 2;
   for (const c of s) {
-    for (const line of (FONT[c] || '').split(' ').filter(Boolean)) out.push(...band(points(line.replace('o', '')).map(([a, b]) => [a + x, b]), weight, line.endsWith('o')));
+    const g = FONT[c] || '', lines = typeof g === 'string' ? g.split(' ').filter(Boolean).map(l => [points(l.replace('o', '')), l.endsWith('o')]) : g.map(l => [l, false]);
+    for (const [line, closed] of lines) out.push(...band(line.map(([a, b]) => [a + x, b]), weight, closed).map(r => level(level(r, -weight / 2, 1), 6 + weight / 2, -1)));
     x += (wide[c] ?? 4) + SPACE;
   }
   return out.map(r => r.map(([a, b]) => [(a * stretch + (b - 3) * slant) / full, (b - 3) / full]));

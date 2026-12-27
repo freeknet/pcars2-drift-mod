@@ -1,10 +1,10 @@
-// Checks the track tools against the stock files, then checks what is in build/tracks. Reads only.
+// Checks the track tools against the stock files, then checks what is in build/tracks: one track or both. Reads only.
 //   node --no-warnings --experimental-ffi tools/test-track.js [--out <dir>]
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const bff = require('./bff.js'), T = require('./track-lib.js');
 const { MOD, readSpec, readArchive, loadVenue } = require('./track-course.js');
-const { rename, renamed, stockTrd, stockTrds } = require('./track-build.js');
+const { rename, renamed, setMass, stockTrd, stockTrds } = require('./track-build.js');
 
 const i = process.argv.indexOf('--out'), base = i > 0 ? path.resolve(process.argv[i + 1]) : path.join(MOD, 'build'), root = path.join(base, 'tracks');
 let bad = 0; const ok = (what, pass, more = '') => { if (!pass) bad++; console.log(`${pass ? 'ok  ' : 'FAIL'} ${what}${more ? ': ' + more : ''}`); };
@@ -21,16 +21,18 @@ for (const t of tracks) for (const d of readArchive(`Pakfiles/TRACKS/${t}_Physic
   envs++; total += n; most = Math.max(most, n); if (p.length === n && T.writeEnv(s, p) === s) same++;
 }
 ok('stock prop files come back byte for byte', same === envs, `${same} of ${envs}, ${total} props, at most ${most} in one track`);
-const grpFile = path.join(bff.GAME, 'Pakfiles/TRACKS/TRACKSHAREGROUP.GRP'), grp = fs.readFileSync(grpFile), stockG = T.parseGroups(grp);
-ok('stock share group file comes back byte for byte', T.buildGroups(stockG).equals(grp), `${stockG.names.length} names, ${stockG.pairs.length} pairs`);
+const groups = T.parseGroups(fs.readFileSync(path.join(bff.GAME, 'Pakfiles/TRACKS/TRACKSHAREGROUP.GRP'))), inGroups = n => groups.names.some(x => x.toLowerCase() === (n + '.bff').toLowerCase());
+ok('stock share group file reads to its end', groups.names.length > 0, `${groups.names.length} names, ${groups.pairs.length} pairs`);
+const usedIds = new Map(); // track number -> stock tracks that have it, listed or not
+for (const [f, d] of stockTrds()) { const k = +props(d.toString('latin1')).XLASTID; usedIds.set(k, [...usedIds.get(k) || [], f.split('/')[1]]); }
 
 // 2. The build.
 const files = walk(root), lower = new Set(files.map(f => f.toLowerCase())), list = path.join(base, 'lists/tracklist.add.txt');
 const lines = fs.existsSync(list) ? fs.readFileSync(list, 'latin1').split('\r\n').filter(Boolean) : [];
 ok('the build holds files', files.length > 0, files.length + ' files');
 const names = lines.map(l => l.split('\\')[1]), specs = names.map(readSpec), own = specs.map(() => new Map()); // own: files the stock track has under its own name -> archive
-const held = new Map(); let archives = 0;
-for (const f of walk(path.join(bff.GAME, 'Pakfiles') + '/')) if (/\.bff$/i.test(f)) { const pak = bff.open('Pakfiles/' + f); archives++; for (const e of pak.entries) { const n = e.name.replace(/\\/g, '/').toLowerCase(); if (lower.has(n)) held.set(n, f); if (!/^(Vehicles|Crowds|TRACKS\/livegrass|TRACKS\/Drift_)|^BOOTFLOW/i.test(f)) specs.forEach((s, k) => { if (rename(n, s.stock, s.name)) own[k].set(n, f); }); } pak.close(); }
+const held = new Map(), ours = new Set(files.map(f => f.toLowerCase())); let archives = 0; // ours: already installed
+for (const f of walk(path.join(bff.GAME, 'Pakfiles') + '/')) if (/\.bff$/i.test(f) && !ours.has(('Pakfiles/' + f).toLowerCase())) { const pak = bff.open('Pakfiles/' + f); archives++; for (const e of pak.entries) { const n = e.name.replace(/\\/g, '/').toLowerCase(); if (lower.has(n)) held.set(n, f); if (!/^(Vehicles|Crowds|TRACKS\/livegrass)|^BOOTFLOW/i.test(f)) specs.forEach((s, k) => { if (rename(n, s.stock, s.name)) own[k].set(n, f); }); } pak.close(); }
 if (lines.length) ok(`no built path exists in any of ${archives} stock archives`, !held.size, [...held].slice(0, 5).join(' '));
 // Files under the new name can only be our own from an earlier install.
 const clash = files.filter(f => !names.some(n => f.includes(n)) && fs.existsSync(path.join(bff.GAME, f)) && sha(path.join(bff.GAME, f)) !== sha(path.join(root, f)));
@@ -44,13 +46,17 @@ for (const [nr, line] of lines.entries()) {
   const allowed = new Set(['Name', 'ScenegraphFile', 'Wrong way disabled', 'Cut track disabled', ...Object.keys(spec.trd)]);
   ok(`${name}: only the intended .trd fields differ`, changed.every(k => allowed.has(k)) && Object.keys(a).every(k => k in b), changed.join(', '));
   ok(`${name}: scene name is unique and matches the folder`, b.ScenegraphFile === name + '.sgx');
-  ok(`${name}: XLASTID ${b.XLASTID} is free`, ![...stockTrds().values()].some(d => props(d.toString('latin1')).XLASTID === b.XLASTID));
+  // The game turns numbers above 214 into 213 (0x633851).
+  const id = +b.XLASTID; ok(`${name}: track number ${id} is free and at most 214`, id > 0 && id <= 214 && !usedIds.has(id) && !specs.some((s, k) => k !== nr && +s.trd.XLASTID === id));
+  const shown = ['TrackName', 'ShortTrackName', 'Track_Location', 'Track_Variation', 'Track Description']; // text without a translation is shown as written (0x641BF0)
+  ok(`${name}: names on screen read well`, shown.every(k => /^[A-Z][A-Za-z0-9 ,]{2,62}$/.test(b[k])), shown.map(k => b[k]).join(' | '));
+  ok(`${name}: no space in the names that make paths`, [b.Name, b.ScenegraphFile, b['Track Group'], b['Track Properties File']].every(v => !/\s/.test(v)) && b.Name === name);
 
   // Every per-name file the stock track has must exist under the new name, unchanged unless we meant to change it.
-  const edited = [`Tracks/_Data/Dynamic/Physics/${name}.env.xml`, `Tracks/_Data/AIW/${name}.aiw`], want = new Map(), sceneBff = `Pakfiles/TRACKS/${spec.stock}.bff`;
+  const edited = [`Tracks/_Data/Dynamic/Physics/${name}.env.xml`, `Tracks/_Data/AIW/${name}.aiw`, `Tracks/${name}/Physics/dynamic_collisions.xml`], want = new Map();
   for (const src of new Set(own[nr].values())) for (const [n, d] of readArchive('Pakfiles/' + src, n => own[nr].get(n) === src)) { const to = rename(n, spec.stock, name); want.set(to, renamed(d, n, to)); }
   const wrong = [...want].filter(([f, d]) => !files.includes(f) || (!edited.includes(f) && !d.equals(read(f)))).map(([f]) => f);
-  ok(`${name}: ${want.size} files under the stock track's name in ${new Set(own[nr].values()).size} archives, all have a copy, contents as stock except path hash, props and AI file`, !wrong.length, wrong.join(' '));
+  ok(`${name}: ${want.size} files under the stock track's name in ${new Set(own[nr].values()).size} archives, all have a copy, contents as stock except path hash, props, AI file and cone weight`, !wrong.length, wrong.join(' '));
   const text = d => d.toString('latin1').split(/\r?\n/), A = text(want.get(edited[1])), B = text(read(edited[1])), diff = B.filter((l, k) => l !== A[k]);
   ok(`${name}: AI file differs from stock in ${diff.length} line(s)`, A.length === B.length && diff.length <= 1, diff.join(' '));
 
@@ -59,19 +65,38 @@ for (const [nr, line] of lines.entries()) {
   ok(`${name}: prop count matches the header`, n === P.length && (env.match(/<data class="EnvironmentObject"/g) || []).length === n, `${n} props, ${fresh.length} new`);
   ok(`${name}: ids and names are unique`, new Set(P.map(p => p.id)).size === n && new Set(P.map(p => p.name)).size === n);
   ok(`${name}: every model has a collision shape`, P.every(p => venue.models.has(p.model)), [...new Set(P.map(p => p.model))].join(' '));
-  const reach = [sceneBff], key = x => stockG.names.findIndex(q => q.toLowerCase() === x.toLowerCase());
-  for (let k = key(spec.stock + '.bff'), q; k >= 0 && (q = stockG.pairs.find(p => p[0] === k)); k = q[1]) reach.push('Pakfiles/TRACKS/' + stockG.names[q[1]]);
+  const donor = s => T.withParents(groups, s + '.bff').map(n => 'Pakfiles/TRACKS/' + n), reach = donor(spec.stock);
   const meshes = new Set(reach.flatMap(r => { const pak = bff.open(r), m = pak.entries.map(e => e.name.replace(/\\/g, '/').toLowerCase()); pak.close(); return m; }));
   ok(`${name}: every model has a mesh in the archives this track loads`, P.every(p => meshes.has(`tracks/_data/dynamic/${p.model.toLowerCase()}.meb`)), reach.map(r => path.basename(r)).join(' + '));
   let worst = 0, tilt = 0, det = 0;
   for (const p of fresh) { const h = venue.ground.near(p.m[12], p.m[14], p.m[13]), m = p.m; worst = Math.max(worst, h ? Math.abs(h.y - m[13]) : 99); tilt = Math.max(tilt, Math.acos(Math.min(1, m[4] * h.n[0] + m[5] * h.n[1] + m[6] * h.n[2])) * 180 / Math.PI); det = Math.max(det, Math.abs(1 - (m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8])))); }
   ok(`${name}: new props stand on the collision surface`, worst < 0.005 && tilt < 0.5 && det < 1e-4, `height error at most ${(worst * 1000).toFixed(2)} mm, tilt ${tilt.toFixed(2)} degrees`);
 
-  // Archives.
-  const G = files.includes('Pakfiles/TRACKS/TRACKSHAREGROUP.GRP') && T.parseGroups(read('Pakfiles/TRACKS/TRACKSHAREGROUP.GRP'));
-  const copies = files.filter(f => f.startsWith('Pakfiles/TRACKS/') && f.includes(name) && f.endsWith('.bff')), pairs = copies.map(f => [f, path.join(bff.GAME, 'Pakfiles/TRACKS', path.basename(f).replace(name, spec.stock))]);
-  ok(`${name}: ${copies.length} archive copies equal stock`, pairs.every(([f, s]) => sha(path.join(root, f)) === sha(s)), copies.map(f => path.basename(f)).join(' '));
-  if (G) ok(`${name}: share group file keeps every stock entry first`, stockG.names.every((x, k) => x === G.names[k]) && stockG.pairs.every((x, k) => x.join() === G.pairs[k].join()), G.pairs.slice(stockG.pairs.length).map(([k, v]) => `${G.names[k]} -> ${G.names[v]}`).join(', '));
-  else ok(`${name}: scene archive has its own copy`, files.includes(`Pakfiles/TRACKS/${name}.bff`) && !stockG.names.some(x => x.toLowerCase() === (spec.stock + '.bff').toLowerCase()));
+  const weight = d => d.toString('latin1').replace(/(<Mass>)[^<]*/g, '$1'), heavy = want.get(edited[2]).toString('latin1'), now = read(edited[2]).toString('latin1'), light = fresh.length && spec.coneMass;
+  ok(`${name}: ${light ? `only the new cones weigh ${spec.coneMass} kg` : 'weights are stock'}`, now === (light ? [...new Set(fresh.map(p => p.model))].reduce((x, m) => setMass(x, m, spec.coneMass), heavy) : heavy) && weight(want.get(edited[2])) === weight(read(edited[2])));
+
+  // Archives: byte copies, or new ones that hold every file of the donor's, in order, with the track's own files swapped in.
+  const G = f => 'Pakfiles/TRACKS/' + f + '.bff', seven = ['', 'SPR_', 'SUM_', 'AUT_', 'WIN_', 'SNO_'].map(x => [x + name, donor(x + spec.stock)]).concat([[name + '_Physics', donor(spec.stock + '_Physics')]]);
+  ok(`${name}: all seven archives are there, and the group file does not know them`, seven.every(([f]) => files.includes(G(f)) && !inGroups(f)), `${(seven.reduce((n, [f]) => n + fs.statSync(path.join(root, G(f))).size, 0) / 2 ** 20).toFixed(0)} MB`);
+  if (sha(path.join(root, G(name + '_Physics'))) === sha(path.join(bff.GAME, seven[6][1][0]))) {
+    ok(`${name}: the archives are exact copies and the donor has no parent archive`, seven.every(([f, from]) => from.length === 1 && sha(path.join(root, G(f))) === sha(path.join(bff.GAME, from[0]))));
+    continue;
+  }
+  const slash = n => n.replace(/\\/g, '/').toLowerCase(), digest = d => crypto.createHash('md5').update(d).digest('hex');
+  for (const [f, from] of seven) {
+    const pak = bff.open(path.join(root, G(f))), have = pak.entries.map(e => slash(e.name)), lost = [], other = [], order = [[], []], tables = []; let at = 0, swapped = 0;
+    const mine = new Map(pak.entries.map(e => [slash(e.name), e]));
+    for (const p of from) {
+      const src = bff.open(p), runs = T.runTable(path.join(bff.GAME, p)), end = runs.reduce((n, r) => n + r[1], 0);
+      src.entries.forEach((e, i) => {
+        const to = rename(slash(e.name), spec.stock, name), own = to && files.includes(to), n = own ? to.toLowerCase() : slash(e.name); order[i < end ? 0 : 1].push(n); if (own) swapped++;
+        if (!mine.has(n)) lost.push(n); else if (digest(pak.read(mine.get(n))) !== digest(own ? read(to) : src.read(e))) other.push(n);
+      });
+      tables.push(...runs.map(([first, count]) => [first + at, count])); at += end; src.close();
+    }
+    pak.close();
+    ok(`${name}: ${f}.bff = ${from.map(p => path.basename(p, '.bff')).join(' + ')}`, !lost.length && !other.length && new Set(have).size === have.length && have.join() === order.flat().join() && JSON.stringify(T.runTable(path.join(root, G(f)))) === JSON.stringify(tables),
+      [`${have.length} files, ${tables.length} runs, ${swapped} under the new name`, ...lost.slice(0, 3).map(n => 'missing ' + n), ...other.slice(0, 3).map(n => 'different ' + n)].join(', '));
+  }
 }
 console.log(bad ? bad + ' check(s) FAILED' : 'all checks passed'); process.exitCode = bad ? 1 : 0;
