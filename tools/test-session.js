@@ -1,5 +1,5 @@
 // Tests session.js on throw-away game trees with tiny archives. The real game folder is only read.
-//   node tools/test-session.js [scratch folder]                 all groups side by side, about a minute
+//   node tools/test-session.js [scratch folder]                 all groups side by side, about a minute and a half
 //   node tools/test-session.js [scratch folder] <group>         one group: paths, kills1, kills2, kills3, window, trouble, real
 //   node tools/test-session.js [scratch folder] builders        by hand only: the real build tools on a copy (needs 3 GB and some minutes)
 // The build tools, tune.js and telemetry.js are replaced by small stand-ins, except in "real" and "builders".
@@ -236,7 +236,7 @@ const tests = {
     await test('happy path with keys only', async () => {
       // An owner with OneDrive, who closes the game when told to and has it running for every question
       const shown = [], ui = S.terminal(new PassThrough().end('\nY\nYYY\nY\nYYYYYVYYYYYYNS0S0Q'), false), real = ui.key; let playing = false;
-      ui.key = async keys => { const k = await real(keys); if (state().checked) playing = 'YVN0'.includes(k) || k === 'S' || k === 'ENTER' && keys.includes('S'); return k; };
+      ui.key = async keys => { const k = await real(keys); if (state() && state().checked) playing = 'YVN0'.includes(k) || k === 'S' || k === 'ENTER' && keys.includes('S'); return k; };
       const text = await guide('', { ui, show: f => shown.push(path.basename(f)), cloud: [GAME], processes: () => '"OneDrive.Sync.Service.exe","1"\r\n' + (playing ? '"pCARS2AVX.exe","1"' : '') }); assert.match(text, /Pause syncing/); assert.ok(!/The game is closed\. Start it/.test(text));
       assert.match(text, /That was the last question/); assert.deepEqual(shown, ['front34-1.png']); assert.match(text, /I measured 120 seconds: Ford Mustang RTR Spec - 5D, Oschersleben C\s+Course,\s+top\s+speed 144 km\/h/); assert.match(text, /The drift mod is still in the game/);
       verify(pending().want, 'end'); await stockAgain('window'); fs.writeFileSync(path.join(BASE, 'happy-path.txt'), text);
@@ -351,7 +351,7 @@ const tests = {
     for (const d of ['tools', 'kit', 'extracted', 'build', 'cars', 'tracks']) { wipe(path.join(MOD, d)); fs.cpSync(path.join(HERE, d), path.join(MOD, d), { recursive: true, preserveTimestamps: true, filter: f => !skip.test(f.slice(HERE.length)) || /livery/.test(f) }); }
     for (const f of ['HRDFPERSISTENT.bff', 'GUIVEHICLEIMAGES.bff', 'Vehicles/vehiclespersistent.bff', 'GUITRACKLOGOS.bff', 'GUITRACKMAPS.bff', 'GUITRACKPHOTOS.bff', 'TRACKS/TRACKSHAREGROUP.GRP', ...fs.readdirSync(path.join(REAL, 'Pakfiles/TRACKS')).filter(f => /long_beach|dynamik|porsche_leipzig/i.test(f)).map(f => 'TRACKS/' + f), ...fs.readdirSync(path.join(REAL, 'Pakfiles/Vehicles')).filter(f => donors.some(d => f.toLowerCase().startsWith(d.toLowerCase()))).map(f => 'Vehicles/' + f)]) copy(path.join(REAL, 'Pakfiles', f), at('Pakfiles/' + f));
     START = snapshot(GAME); for (const k of Object.keys(require.cache)) if (k.startsWith(MOD)) delete require.cache[k]; S = require(path.join(MOD, 'tools/session.js')); say('copied');
-    const walk = async (answers, until) => { for (let i = 0; i < 60; i++) { const p = pending(); if (p.kind === 'end' || p.question === until) return p; if (p.kind !== 'question') { await run('do ' + p.name); say('did ' + p.name); if (p.name === 'check') { console.log(out); assert.ok(!process.exitCode, 'the safety check'); } } else await run(['answer', p.question, answers[p.question] || (p.q.pick ? 'good' : p.question === 'maps-wanted' ? 'no' : 'yes')]); } };
+    const walk = async answers => { for (let i = 0; i < 60; i++) { const p = pending(); if (p.kind === 'end') return p; if (p.kind !== 'question') { await run('do ' + p.name); say('did ' + p.name); if (p.name === 'check') { console.log(out); assert.ok(!process.exitCode, 'the safety check'); } } else await run(['answer', p.question, answers[p.question] || (p.q.pick ? 'good' : p.question === 'maps-wanted' ? 'no' : 'yes')]); } };
     await walk({ 'shared-memory': 'no', 'f40-kit': 'no', 'f40-2': 'no', 'long-beach': 'no', leipzig: 'no', 'tracks-plain': 'no', 'feel-f40-1': 'spins on entry', 'better-f40-1': 'no', 'maps-wanted': 'yes' });
     assert.equal(pending().end, 'done'); await run('report'); say('end reached\n' + out); await run('stock'); same(START, snapshot(GAME), 'real builders'); say('stock again');
     await run('new'); await walk({ 'shared-memory': 'no', menu: 'no', 'menu-cars': 'no', 'plain-car': 'yes' }); assert.equal(pending().end, 'cars-break-menu'); await run('do check'); same(START, snapshot(GAME), 'plain car'); say('plain car built, installed and removed');
