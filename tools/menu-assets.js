@@ -257,25 +257,29 @@ function fit(lines, x, y, w, h, squash = 1, lift = 0) {
 }
 const mark = (im, [x, y], size, ring, fill) => { disc(im, x, y, size, ring); disc(im, x, y, size * 0.62, fill); };
 
-// circuit = the stock lap, route = the drift course on it (may be missing)
-function trackLogo({ circuit, route }, accent) {
-  const im = blank(256, 256), [line] = fit([route || circuit], 54, 44, 148, 108);
+// circuit = the stock lap, route = the drift course on it (may be missing). A lot has neither: its circuit is the lap round the lot, and
+// `cones` are the places of its cones.
+const dots = (im, cones, size, colour) => { for (const [x, y] of cones) disc(im, x, y, size + 2, DARK); for (const [x, y] of cones) disc(im, x, y, size, colour); };
+function trackLogo({ circuit, route, cones }, accent) {
+  const im = blank(256, 256), [line, spots] = fit([route || circuit, ...(cones ? [cones] : [])], 54, 44, 148, 108);
   disc(im, 128, 128, 126, accent); disc(im, 128, 128, 120, DARK);
-  stroke(im, line, 5, WHITE);
+  if (spots) { stroke(im, line, 3, [120, 124, 134]); dots(im, spots, 2.6, WHITE); } else stroke(im, line, 5, WHITE);
   label(im, 'DRIFT', 128, 190, 34, 130, accent);
   return im;
 }
-function trackMap({ circuit, route }, accent) {
-  const im = blank(1024, 512), [lap, run] = fit(route ? [circuit, route] : [circuit], 60, 50, 904, 412);
+function trackMap({ circuit, route, cones }, accent) {
+  const im = blank(1024, 512), [lap, run] = fit(route ? [circuit, route] : [circuit, ...(cones ? [cones] : [])], 60, 50, 904, 412);
+  if (cones) { stroke(im, lap, 13, DARK, 0.8); stroke(im, lap, 5, [190, 192, 198]); dots(im, run, 5, accent); mark(im, lap[0], 13, WHITE, DARK); return im; }
   stroke(im, lap, 15, DARK, 0.8); stroke(im, lap, 7, run ? [190, 192, 198] : WHITE);
   if (run) { stroke(im, run, 19, DARK, 0.9); stroke(im, run, 12, accent); }
   mark(im, (run || lap)[0], 14, WHITE, DARK);
   return im;
 }
-function trackMap3d({ circuit, route }, accent) {
-  const im = blank(1024, 512), [lap, run] = fit(route ? [circuit, route] : [circuit], 70, 60, 884, 370, 0.5, 1);
+function trackMap3d({ circuit, route, cones }, accent) {
+  const im = blank(1024, 512), [lap, run] = fit(route ? [circuit, route] : [circuit, ...(cones ? [cones] : [])], 70, 60, 884, 370, 0.5, 1);
   for (let d = 36; d > 0; d -= 3) stroke(im, lap.map(q => [q[0], q[1] + d]), 9, [86 - d, 89 - d, 100 - d]); // the wall below the road
   stroke(im, lap, 9, run ? [190, 192, 198] : accent);
+  if (cones) { for (const [x, y] of run) for (let d = 0; d < 13; d++) disc(im, x, y - d, 6.5 - d * 0.42, d < 5 || d > 8 ? accent : WHITE); mark(im, lap[0], 13, WHITE, DARK); return im; } // small cones, standing up
   if (run) stroke(im, run, 13, accent);
   mark(im, (run || lap)[0], 14, WHITE, DARK);
   return im;
@@ -349,6 +353,11 @@ function course(spec) { // the drift line and cones as track-build.js uses them,
   return courses.get(spec);
 }
 function trackLines(spec) {
+  const lot = course(spec);
+  if (lot && lot.lap) { // along the lot, so that it fills the picture. The start gate comes first
+    const a = -((spec.frame || {}).turn || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), turned = ({ x, y, z }) => [x * c - z * s, y, x * s + z * c], P = lot.lap.loop.slice(1).map(p => ({ x: p.pos[0], y: p.pos[1], z: p.pos[2] }));
+    return { circuit: [...P, P[0]].map(turned), cones: lot.added.map(turned) };
+  }
   const { wps } = T.parseAiw(stock(`TRACKS/${spec.stock}_Physics.bff`, `tracks/_data/aiw/${spec.stock}.aiw`).toString('latin1')), circuit = [];
   for (let i = 0, seen = new Set(); wps[i] && !seen.has(i); i = wps[i].PTRS[1]) { seen.add(i); circuit.push(wps[i].pos); } // file order is not driving order
   if (Math.hypot(circuit[0][0] - circuit.at(-1)[0], circuit[0][2] - circuit.at(-1)[2]) < 40) circuit.push(circuit[0]);
@@ -417,6 +426,7 @@ function hudPicture(spec, donor) { // the stock map with the drift course on it.
   const line = run.line.filter((_, i) => i % 3 === 0 || i === run.line.length - 1).map(p => place(p.x, p.z));
   stroke(im, line, 6 * m, accentOf(spec), 0.95);
   for (const p of run.added) if (!/start|finish/i.test(p.group)) disc(im, ...place(p.x, p.z), 1.6 * m, WHITE);
+  if (run.lap) { const [x, , z] = run.lap.loop[1].pos; mark(im, place(x, z), 5 * m, WHITE, GREEN); return im; }
   mark(im, line[0], 7 * m, WHITE, GREEN); mark(im, line.at(-1), 7 * m, WHITE, RED);
   return im;
 }
@@ -490,6 +500,7 @@ function checkPatch(root, tracks) { // reads both archives back and drives the c
   tracks.forEach((t, i) => {
     const run = course(t); if (!run) return;
     const im = ddsRead(stock('Dir/GUI.bff', base.donors[i].file)), place = hudPlace(base.donors[i].coords);
+    if (run.lap) return console.log(`${t.name}: a lot beside the road of the stock map, ${(1 / place.scale).toFixed(2)} m per pixel`);
     const on = run.line.filter(p => { const [x, y] = place(p.x, p.z).map(Math.floor); return x >= 0 && y >= 0 && x < im.w && y < im.h && im.d[(y * im.w + x) * 4 + 3] > 110; }).length / run.line.length;
     console.log(`${t.name}: ${(on * 100).toFixed(1)}% of the drift line lies on the road of the stock map, ${(1 / place.scale).toFixed(2)} m per pixel`);
   });

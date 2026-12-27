@@ -43,7 +43,7 @@ function clutchRating(group) { // the clutch part of a driveline group has its l
 
 // The garage setups of a car (.cgp). Section 0x31 lists where each setup keeps its name. The 0xB0 bytes before it are the
 // settings, each as a percentage of its range. Which byte belongs to which setting was found by matching the stock cars.
-const BYTE = { RearBrake: 4, LeftCaster: 8, RightCaster: 8, FrontToeIn: 9, RearToeIn: 10, FrontAntiSway: 19, RearAntiSway: 20, FinalDrive: 49, Gear: 50, SteerRatio: 62, CGRear: 65, HandbrakePress: 96, WastegatePercentage: 164,
+const BYTE = { RearBrake: 4, LeftCaster: 8, RightCaster: 8, FrontToeIn: 9, RearToeIn: 10, FrontAntiSway: 19, RearAntiSway: 20, FinalDrive: 49, Gear: 50, SteerRatio: 62, CGRear: 65, TractionControlSlip: 66, HandbrakePress: 96, WastegatePercentage: 164,
   Front: { Pressure: 0, Camber: 11, Spring: 21 }, Rear: { Pressure: 2, Camber: 13, Spring: 23 } };
 let setupArchive;
 const setups = new Map();
@@ -103,9 +103,12 @@ function figures(car, setup = 0) {
     const total = pick(ratios, BYTE.Gear + i, d[`Gear${i + 1}Setting`]) * finalDrive;
     return { total, kmh: engine.limiter / 60 / total * 2 * Math.PI * car.rearRadius * 3.6, push: engine.Nm * total / car.rearRadius / rearLoad };
   });
+  // Handbrake against everything that keeps the rear axle turning: tyres at the grip measured in the game (1.25) and full throttle in third.
+  // 0.81: cold rear discs. Above about 1.2 it locks with the throttle held, below 1 only with the throttle shut. See docs/handling.md, section 3.
+  const handbrakeNm = val('[CONTROLS]', 'HandbrakePress') * c['[RearLeft]'].BrakeTorque, handbrakeHold = 2 * 0.81 * handbrakeNm / (1.25 * rearLoad * car.rearRadius + engine.Nm * gears[2].total);
   const front = wheelRate('Front') + val('[Suspension]', 'FrontAntiSway'), all = front + wheelRate('Rear') + val('[Suspension]', 'RearAntiSway');
   return { engine, gears, bevel, mass: g.Mass, rear, rearLoad, wheelbase: car.wheelbase, yawInertia: g.inertia[1], yawIndex: g.inertia[1] / (g.Mass * car.wheelbase ** 2 * rear * (1 - rear)), frontRoll: front / all, tyreGrip: car.tyreGrip,
-    lock: valueOf({ ...car, setups: [] }, 'chassis', '[CONTROLS]', 'SteerLock'), ratio: val('[CONTROLS]', 'SteerRatio'), handbrakeNm: val('[CONTROLS]', 'HandbrakePress') * c['[RearLeft]'].BrakeTorque, clutchNm: d.ClutchTorque };
+    lock: valueOf({ ...car, setups: [] }, 'chassis', '[CONTROLS]', 'SteerLock'), ratio: val('[CONTROLS]', 'SteerRatio'), handbrakeNm, handbrakeHold, clutchNm: d.ClutchTorque };
 }
 
 // ---- the values you can change ----
@@ -131,6 +134,9 @@ const plain = (part, sec, name, step, min, max, unit, more, extra) => ({ unit, m
 const adjustable = (sec, name) => ({ has: car => car.chassis[sec][name + 'Range'][2] > 0 }); // the Escort and the old Mustang have a solid rear axle
 const TURBOS = ['Turbo1 Inertia', 'Turbo2 Inertia'], yawPerIndex = f => f.yawInertia / f.yawIndex;
 
+// Range = allowed wheelspin (start, step, count): 0.1 is 10 percent. The garage setups stand at 9 or 29 percent of the count, so 1.7 or 4.9 when off. SlipBase and FallOffSpeed allow more at low speed.
+const TC_OFF = { SlipRange: [0.1, 0.4, 40], SlipSetting: 4, SlipBase: 6, FallOffSpeed: 45 }, TC_ON = { SlipRange: [0.01, 0.01, 99], SlipSetting: 9, SlipBase: 3, FallOffSpeed: 40 };
+
 const KNOBS = {
   power: { unit: 'hp', min: 200, max: (car, f) => Math.min(1200, f.engine.hp / f.engine.Nm * 0.9 * car.clutchRating), step: { times: 1.08 }, more: 'more push: holds wheelspin and angle, spins more easily', read: (car, f) => f.engine.hp,
     write(spec, car, now, want) {
@@ -150,8 +156,10 @@ const KNOBS = {
     write(spec, car, now, want) { for (const n of TURBOS) if (car.turbo[''][n]) put(spec, 'turbo', '', n, Math.round(car.turbo[''][n] * want / now)); } },
   flywheel: plain('engine', '', 'EngineInertia', { times: 1.15 }, 0.1, 0.4, 'engine inertia', 'revs rise and fall more slowly'),
   lock: ranged([['[CONTROLS]', 'SteerLock']], { add: 2 }, 40, 65, 'degrees at the front wheels', 'room to catch bigger angles'),
-  ratio: ranged([['[CONTROLS]', 'SteerRatio']], { add: 0.5 }, 5.5, 14, ': 1', 'slower steering: you turn the wheel further'),
-  handbrake: ranged([['[CONTROLS]', 'HandbrakePress']], { times: 1.12 }, 30, 250, '% of what locks the rear wheels', 'rear wheels lock faster', car => { const f = figures(car); return f.tyreGrip * f.rearLoad / 2 * car.rearRadius / 100 / car.chassis['[RearLeft]'].BrakeTorque; }),
+  ratio: ranged([['[CONTROLS]', 'SteerRatio']], { add: 0.5 }, 5.5, 14, ': 1', 'slower steering: you turn the wheel further (steering wheel only)'),
+  // On a pad and keyboard the game gives only part of the lock at speed. A later start gives more of it back, see docs/handling.md, section 3.
+  'fast-steering': plain('chassis', '[CONTROLS]', 'SpeedSensitiveSteeringStartSpeed', { times: 1.15 }, 2, 8, 'm/s', 'pad and keyboard: more steering angle at speed'),
+  handbrake: ranged([['[CONTROLS]', 'HandbrakePress']], { times: 1.12 }, 100, 500, '% of what locks coasting wheels', 'rear wheels lock faster, also with the throttle held', car => { const f = figures(car); return f.tyreGrip * f.rearLoad / 2 * car.rearRadius / 100 / car.chassis['[RearLeft]'].BrakeTorque; }),
   'front-bar': ranged([['[Suspension]', 'FrontAntiSway']], { times: 1.12 }, 5, 200, 'N/mm', 'calmer rear, nose pushes wide sooner', 1000),
   'rear-bar': ranged([['[Suspension]', 'RearAntiSway']], { times: 1.15 }, 2, 110, 'N/mm', 'rear breaks away sooner', 1000),
   'front-springs': ranged(sides('Front', 'Spring'), { times: 1.08 }, 30, 260, 'N/mm', 'less roll, quicker nose, less front grip on bumps', 1000),
@@ -165,7 +173,9 @@ const KNOBS = {
   'rear-weight': ranged([['[GENERAL]', 'CGRear']], { add: 1 }, 40, 60, '% of the car', 'more traction, and more weight that swings round', 0.01),
   inertia: { unit: 'kg m2 (yaw)', min: (car, f) => 0.6 * yawPerIndex(f), max: (car, f) => 1.25 * yawPerIndex(f), step: { times: 1.05 }, more: 'car starts and stops turning more slowly', read: (car, f) => f.yawInertia,
     write(spec, car, now, want) { const i = car.chassis['[GENERAL]'].inertia; put(spec, 'chassis', '[GENERAL]', 'inertia', [num(i[0]), Math.round(want), num(i[2])]); } },
-  'yaw-damping': plain('chassis', '[GENERAL]', 'YawDampening', { add: 0.01 }, 0, 0.03, '', 'meant to calm rotation', { unsure: true }),
+  // 1 = the game's own aid, 0 = so much wheelspin allowed that it never cuts in, even when the player's setting is High. The garage slider still works.
+  'traction-control': { unit: '(1 on, 0 off)', min: 0, max: 1, step: { add: 1 }, more: 'the aid of the game menu works in this car', read: car => valueOf(car, 'chassis', '[CONTROLS]', 'TractionControlSlip') < 1 ? 1 : 0,
+    write(spec, car, now, want) { for (const [n, v] of Object.entries(want < 0.5 ? TC_OFF : TC_ON)) put(spec, 'chassis', '[CONTROLS]', 'TractionControl' + n, v); } },
 };
 // Limits that hold for one car only. The F40's body kit leaves no room for more lock (docs/f40-handling.md).
 const OWN_LIMITS = { Drift_F40: { lock: [40, 57, 'the body kit leaves no room for more'] } };
@@ -206,21 +216,23 @@ const SYMPTOMS = [
   { say: ['too snappy on lift-off', 'spins on lift-off', 'snaps when I lift the throttle'], fix: [['less', 'engine-braking', 'With less engine braking the rear wheels are not slowed so hard when you lift, so they keep more sideways grip.'], ['more', 'inertia', 'More yaw inertia makes the snap slower.']] },
   { say: ["won't hold angle", 'slide dies', 'drift ends too early', 'not enough power'], fix: [['more', 'power', 'A slide lives on wheelspin. A little more torque keeps the rear wheels spinning.'], ['less', 'gearing', 'Shorter gears turn the same engine into more push.']] },
   { say: ['straightens too fast', 'pulls straight', 'rear grips too soon'], fix: [['less', 'rear-toe', 'Toe-in at the rear steers the car straight. With less of it the slide runs longer.'], ['more', 'power', 'More wheelspin keeps the rear loose.']] },
-  { say: ['snaps back the other way', 'fishtails', 'tank slapper', 'hard to catch'], fix: [['less', 'ratio', 'Quicker steering lets you straighten the front wheels in time.'], ['more', 'inertia', 'More yaw inertia makes the swing slower, so there is more time to react.']] },
+  { say: ['snaps back the other way', 'fishtails', 'tank slapper', 'hard to catch'], fix: [['more', 'fast-steering', 'With more steering angle at speed you can catch a bigger swing.'], ['more', 'inertia', 'More yaw inertia makes the swing slower, so there is more time to react.'], ['less', 'ratio', 'For a steering wheel: quicker steering lets you straighten the front wheels in time.']] },
   { say: ['swings too fast', 'rotates too fast', 'too nervous', 'too twitchy in a slide'], fix: [['more', 'inertia', 'With more yaw inertia every rotation builds more slowly.'], ['less', 'rear-bar', 'A softer rear bar lets the rear tyres let go more gently.']] },
-  { say: ['transitions too slow', 'lazy to change direction', 'feels heavy'], fix: [['less', 'inertia', 'With less yaw inertia the car swings from one side to the other sooner.'], ['less', 'ratio', 'Quicker steering starts the change of direction sooner.']] },
+  { say: ['transitions too slow', 'lazy to change direction', 'feels heavy'], fix: [['less', 'inertia', 'With less yaw inertia the car swings from one side to the other sooner.'], ['more', 'fast-steering', 'More steering angle at speed starts the change of direction sooner.']] },
   { say: ['runs out of steering', 'not enough steering lock', 'spins at big angle'], fix: [['more', 'lock', 'With more lock you can countersteer a bigger angle.'], ['less', 'power', 'The lock is at its limit. With less push the car asks for less angle.']] },
   { say: ['understeers', 'nose washes wide', 'pushes wide', "won't turn in"], fix: [['less', 'front-bar', 'A softer front bar gives the front tyres more bite.'], ['more', 'front-camber', 'More lean keeps the front tyre flatter on the road at full lock.']] },
-  { say: ["won't break loose", 'too much rear grip', 'hard to start a slide'], fix: [['more', 'rear-bar', 'A stiffer rear bar overloads the outer rear tyre sooner.'], ['more', 'power', 'More torque breaks the rear tyres loose.']] },
-  { say: ['handbrake too weak', 'handbrake does nothing'], fix: [['more', 'handbrake', 'More pressure at the rear wheels locks them sooner.']] },
+  { say: ["won't break loose", 'too much rear grip', 'hard to start a slide'], fix: [['less', 'traction-control', 'Traction control shuts the throttle as soon as the rear wheels spin.'], ['more', 'rear-bar', 'A stiffer rear bar overloads the outer rear tyre sooner.'], ['more', 'power', 'More torque breaks the rear tyres loose.'], ['less', 'gearing', 'Shorter gears turn the same engine into more push.']] },
+  { say: ['handbrake too weak', 'handbrake does nothing', 'handbrake locks too late'], fix: [['more', 'handbrake', 'More pressure at the rear wheels locks them sooner, also against the engine.']] },
+  { say: ['throttle cuts out in a slide', 'engine loses power when the wheels spin'], fix: [['less', 'traction-control', 'Traction control shuts the throttle as soon as the rear wheels spin.']] },
+  { say: ['steering dies at speed', 'feels dead on the pad'], fix: [['more', 'fast-steering', 'The game takes steering angle away at speed. A later start gives more of it back.']] },
   { say: ['handbrake too strong', 'handbrake too sudden'], fix: [['less', 'handbrake', 'Less pressure at the rear wheels makes the grab gentler.']] },
   { say: ['hits the limiter', 'revs out in third', 'gears too short'], fix: [['more', 'gearing', 'Longer gears leave more revs in hand.']] },
   { say: ['bogs down', 'revs drop', 'gears too long'], fix: [['less', 'gearing', 'Shorter gears keep the engine in its strong range.'], ['more', 'power', 'More torque pulls the engine back up.']] },
   { say: ['power comes late', 'turbo lag'], fix: [['less', 'lag', 'A lighter turbo spins up sooner. Full boost stays the same.'], ['less', 'gearing', 'Shorter gears keep the revs, and the boost, up.']] },
   { say: ['revs jump up and down', 'throttle too sharp'], fix: [['more', 'flywheel', 'A heavier flywheel smooths the revs.']] },
-  { say: ['nervous on the straight', 'wanders on the straight'], fix: [['more', 'rear-toe', 'More toe-in at the rear keeps the car straight.'], ['more', 'ratio', 'With slower steering, small movements of your hands matter less.']] },
-  { say: ['steering too slow', "can't countersteer fast enough"], fix: [['less', 'ratio', 'With a lower ratio the front wheels turn further for the same movement of your hands.']] },
-  { say: ['steering too quick', 'steering too twitchy'], fix: [['more', 'ratio', 'With a higher ratio the front wheels turn less for the same movement of your hands.']] },
+  { say: ['nervous on the straight', 'wanders on the straight'], fix: [['more', 'rear-toe', 'More toe-in at the rear keeps the car straight.'], ['less', 'fast-steering', 'With less steering angle at speed, small movements of the stick matter less.'], ['more', 'ratio', 'For a steering wheel: small movements of your hands matter less.']] },
+  { say: ['steering too slow', "can't countersteer fast enough"], fix: [['more', 'fast-steering', 'On a pad this gives more steering angle at speed.'], ['less', 'ratio', 'For a steering wheel: the front wheels turn further for the same movement of your hands.']] },
+  { say: ['steering too quick', 'steering too twitchy'], fix: [['less', 'fast-steering', 'On a pad this takes steering angle away at speed.'], ['more', 'ratio', 'For a steering wheel: the front wheels turn less for the same movement of your hands.']] },
   { say: ['rolls too much', 'wallows'], fix: [['more', 'front-springs', 'Stiffer front springs hold the body up and keep the rear calm.']] },
 ];
 const FILLER = new Set('it its the car when i on my is a an to too and of in at much very really'.split(' '));
@@ -297,7 +309,7 @@ function showCar(o, id) {
   console.log(`${id}: ${spec.vehicleName}${car.setups.length ? `. Values of the garage setup "${car.setups[0].name}"` : ''}\n\n${table(rows)}\n`);
   console.log(`  Engine: ${show(e.Nm)} Nm at ${e.rpmNm} rpm, ${show(e.hp)} hp at ${e.rpmHp} rpm, limiter ${show(e.limiter)} rpm. Clutch ${show(f.clutchNm)} Nm.\n`);
   console.log(table([['gear', ...f.gears.map((_, i) => String(i + 1))], ['top speed, km/h', ...f.gears.map(g => g.kmh.toFixed(0))], ['push', ...f.gears.map(g => (g.push / f.tyreGrip).toFixed(2))]]));
-  console.log('  Push above about 1: full throttle can keep the rear wheels spinning in that gear.');
+  console.log(`  Push above about 1: full throttle can keep the rear wheels spinning in that gear.\n  Handbrake ${show(f.handbrakeHold)}: above about 1.2 it locks the rear wheels with the throttle held in third, below 1 only with the throttle shut.`);
 }
 function help(o) {
   console.log(`Usage: node tools/tune.js <car> show | set <name> <number> | more <name> | less <name> | "<symptom>" | undo | history | build\nAdd --build to rebuild the car right after a change.\n\nCars: ${carIds(o).join(' ')} (a part of the name is enough)\n\nNames: ${Object.keys(KNOBS).join(' ')}\n\nSymptoms:\n${SYMPTOMS.map(s => '  ' + s.say.join(' | ')).join('\n')}`);
@@ -326,7 +338,7 @@ function main(argv) {
   if (cmd === 'undo') { console.log(`${id}, undone: ${undo(o, id)}`); return finish(); }
   if (cmd === 'history') { const h = readHistory(o, id); return console.log(h.length ? h.map(e => `${new Date(e.time).toLocaleString('sv')}  ${e.undo ? 'undone: ' + e.undo : e.what}`).join('\n') : `No changes to ${id} yet`); }
   if (['set', 'more', 'less'].includes(cmd)) {
-    const text = String(value ?? '').replace(',', '.').replace(/%$/, ''), to = cmd === 'set' && (text.trim() && Number.isFinite(+text) ? +text : fail(`write a number: set ${knob()} <number>`));
+    const text = String({ on: 1, off: 0 }[value] ?? value ?? '').replace(',', '.').replace(/%$/, ''), to = cmd === 'set' && (text.trim() && Number.isFinite(+text) ? +text : fail(`write a number: set ${knob()} <number>`));
     const c = change(readSpec(o, id), knob(), cmd === 'set' ? { set: to } : { dir: cmd === 'more' ? 1 : -1 });
     if (c.stuck) return console.log(`Nothing changed: ${c.stuck}`);
     commit(c, `${cmd} ${name}`); return finish();

@@ -1,9 +1,10 @@
 // Builds a new drift track entry from a stock venue. Reads the game's archives, writes only under build/.
-//   node --no-warnings --experimental-ffi tools/track-build.js [name ...] [--plain] [--out <dir>]
+//   node --no-warnings --experimental-ffi tools/track-build.js [name ...] [--plain] [--stock-lap] [--out <dir>]
 //   node --no-warnings --experimental-ffi tools/track-build.js --limits-off <Stock_Track> [--out <dir>]
 //   node tools/track-build.js --list <name ...> [--out <dir>]
 // Default: every track in tracks/. Each build replaces the one before, so naming one track builds only that one.
 // --plain keeps the stock props, to test the new entry on its own.
+// --stock-lap keeps the stock lap and timing lines on a lot ("lap" in its course) and moves only the start places, as on the other tracks.
 // The archives are plain copies of the stock ones. So the donor must not share archives with other tracks (docs/track.md).
 // --list builds nothing: it only sets which of the tracks already built are in the game's track list. Quick way to test one alone.
 // --limits-off builds no new track, only the stock .trd with cut-track and wrong-way checks switched off.
@@ -60,7 +61,7 @@ function stockTrds() {
 }
 const stockTrd = stock => { const l = stock.toLowerCase(), d = stockTrds().get(`tracks/${l}/${l}.trd`); if (!d) throw new Error('no stock track ' + stock); return d.toString('latin1'); };
 
-function trackFiles(spec, { plain } = {}) {
+function trackFiles(spec, { plain, stockLap } = {}) {
   const { name, stock } = spec, l = stock.toLowerCase(), out = new Map(), latin = s => Buffer.from(s, 'latin1');
   const onDisk = fs.readdirSync(path.join(GAME, TRACKS)), archive = n => onDisk.find(f => f.toLowerCase() === (n + '.bff').toLowerCase());
   if ([...stockTrds().keys()].some(f => f.split('/')[1] === name.toLowerCase())) throw new Error(`${name} is the name of a stock track`);
@@ -75,10 +76,12 @@ function trackFiles(spec, { plain } = {}) {
 
   let trd = setProp(setProp(stockTrd(stock), 'Name', name), 'ScenegraphFile', name + '.sgx');
   for (const [k, v] of Object.entries(spec.trd)) trd = setProp(trd, k, v);
+  const ownLap = !plain && !stockLap && course.lap; if (ownLap) trd = setProp(trd, 'Length', Math.round(ownLap.length));
   out.set(`Tracks/${name}/${name}.trd`, latin(limitsOff(trd)));
   if (!plain) {
     out.set(`Tracks/_Data/Dynamic/Physics/${name}.env.xml`, latin(T.writeEnv(venue.env, course.props)));
-    if (spec.start) out.set(`Tracks/_Data/AIW/${name}.aiw`, latin(T.moveStart(venue.aiw, course.places)));
+    if (spec.start) out.set(`Tracks/_Data/AIW/${name}.aiw`, latin(ownLap ? T.newLap(venue.aiw, ownLap.loop, course.places, ownLap.sectors) : T.moveStart(venue.aiw, course.places)));
+    if (ownLap) { const f = `Tracks/${name}/Physics/triggers.xml`; out.set(f, latin(T.moveTriggers(out.get(f).toString('latin1'), ownLap.lines))); }
     if (spec.coneMass) {
       const f = `Tracks/${name}/Physics/dynamic_collisions.xml`;
       out.set(f, latin([...new Set(course.added.map(p => p.model))].reduce((s, m) => setMass(s, m, spec.coneMass), out.get(f).toString('latin1'))));
@@ -120,7 +123,7 @@ module.exports = { rename, renamed, setProp, setMass, limitsOff, stockTrd, stock
 
 function main() {
   const args = process.argv.slice(2), take = f => { const i = args.indexOf(f); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = f => { const i = args.indexOf(f); return i >= 0 && !!args.splice(i, 1); };
-  const outDir = take('--out'), base = outDir ? path.resolve(outDir) : path.join(MOD, 'build'), loose = take('--limits-off'), plain = flag('--plain');
+  const outDir = take('--out'), base = outDir ? path.resolve(outDir) : path.join(MOD, 'build'), loose = take('--limits-off'), plain = flag('--plain'), stockLap = flag('--stock-lap');
   const inside = (a, b) => (path.resolve(a) + path.sep).toLowerCase().startsWith((path.resolve(b) + path.sep).toLowerCase());
   if (inside(base, GAME) && !inside(base, path.join(MOD, 'build'))) throw new Error('--out must be under _DriftMod/build or outside the game folder: a build deletes what it does not know');
   const plan = new Map(), lines = [], listOnly = flag('--list'), line = name => `Tracks\\${name}\\@${name}.trd`;
@@ -130,10 +133,10 @@ function main() {
   } else if (loose) {
     const l = loose.toLowerCase(); plan.set(`tracks/${l}/${l}.trd`, Buffer.from(limitsOff(stockTrd(loose)), 'latin1'));
   } else for (const name of args.length ? args : fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))) {
-    const spec = readSpec(name), { out, course } = trackFiles(spec, { plain });
+    const spec = readSpec(name), { out, course } = trackFiles(spec, { plain, stockLap });
     for (const [k, v] of out) { if (plan.has(k)) throw new Error('two tracks both change ' + k); plan.set(k, v); }
     lines.push(line(spec.name));
-    console.log(`${spec.name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}`);
+    console.log(`${spec.name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}${course.lap && !plain ? stockLap ? ', stock lap' : `, own lap of ${Math.round(course.lap.length)} m` : ''}`);
   }
   if (!listOnly) console.log(`${plan.size} files, ${(writeAll(path.join(base, 'tracks'), plan) / 2 ** 20).toFixed(1)} MB in ${path.join(base, 'tracks')}`);
   fs.mkdirSync(path.join(base, 'lists'), { recursive: true });

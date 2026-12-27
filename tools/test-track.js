@@ -1,4 +1,4 @@
-// Checks the track tools against the stock files, then checks what is in build/tracks: one track or both. Reads only.
+// Checks the track tools against the stock files, then checks what is in build/tracks: some or all tracks. Reads only.
 //   node --no-warnings --experimental-ffi tools/test-track.js [--out <dir>]
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -43,7 +43,8 @@ for (const [nr, line] of lines.entries()) {
   const spec = readSpec(name), read = f => fs.readFileSync(path.join(root, f)), venue = loadVenue(spec.stock), trd = read(`Tracks/${name}/${name}.trd`).toString('latin1');
   const a = props(stockTrd(spec.stock)), b = props(trd), changed = Object.keys(b).filter(k => a[k] !== b[k]);
   ok(`${name}: DLC ID is stock`, a['DLC ID'] === b['DLC ID'], JSON.stringify(b['DLC ID'] ?? '(none)'));
-  const allowed = new Set(['Name', 'ScenegraphFile', 'Wrong way disabled', 'Cut track disabled', ...Object.keys(spec.trd)]);
+  const lot = !!spec.lap && a.Length !== b.Length; // a lap of its own. Not with --stock-lap or --plain
+  const allowed = new Set(['Name', 'ScenegraphFile', 'Wrong way disabled', 'Cut track disabled', ...(lot ? ['Length'] : []), ...Object.keys(spec.trd)]);
   ok(`${name}: only the intended .trd fields differ`, changed.every(k => allowed.has(k)) && Object.keys(a).every(k => k in b), changed.join(', '));
   ok(`${name}: scene name is unique and matches the folder`, b.ScenegraphFile === name + '.sgx');
   // The game turns numbers above 214 into 213 (0x633851).
@@ -53,10 +54,10 @@ for (const [nr, line] of lines.entries()) {
   ok(`${name}: no space in the names that make paths`, [b.Name, b.ScenegraphFile, b['Track Group'], b['Track Properties File']].every(v => !/\s/.test(v)) && b.Name === name);
 
   // Every per-name file the stock track has must exist under the new name, unchanged unless we meant to change it.
-  const edited = [`Tracks/_Data/Dynamic/Physics/${name}.env.xml`, `Tracks/_Data/AIW/${name}.aiw`, `Tracks/${name}/Physics/dynamic_collisions.xml`], want = new Map();
+  const edited = [`Tracks/_Data/Dynamic/Physics/${name}.env.xml`, `Tracks/_Data/AIW/${name}.aiw`, `Tracks/${name}/Physics/dynamic_collisions.xml`, ...(lot ? [`Tracks/${name}/Physics/triggers.xml`] : [])], want = new Map();
   for (const src of new Set(own[nr].values())) for (const [n, d] of readArchive('Pakfiles/' + src, n => own[nr].get(n) === src)) { const to = rename(n, spec.stock, name); want.set(to, renamed(d, n, to)); }
   const wrong = [...want].filter(([f, d]) => !files.includes(f) || (!edited.includes(f) && !d.equals(read(f)))).map(([f]) => f);
-  ok(`${name}: ${want.size} files under the stock track's name in ${new Set(own[nr].values()).size} archives, all have a copy, contents as stock except path hash, props, start places and cone weight`, !wrong.length, wrong.join(' '));
+  ok(`${name}: ${want.size} files under the stock track's name in ${new Set(own[nr].values()).size} archives, all have a copy, contents as stock except path hash, props, start places${lot ? ', lap, timing lines' : ''} and cone weight`, !wrong.length, wrong.join(' '));
 
   // Props.
   const env = read(edited[0]).toString('latin1'), P = T.parseEnv(env), n = +env.match(/Object Array" elements="(\d+)/)[1], fresh = P.filter(p => !venue.env.includes(p.raw));
@@ -82,7 +83,8 @@ for (const [nr, line] of lines.entries()) {
       return { x, z, f, paved: wheels.every(q => q && T.PAVED.has(q.surface) && Math.abs(q.y - y) < 0.45) && Math.abs(y - wheels[0].y - 0.05) < 0.002, wall: venue.walls.distance(x, z, y), prop: Math.min(...P.map(p => { const [a, b] = rel(p.m[12], p.m[14]); return Math.hypot(Math.max(0, Math.abs(a) - 2.4), Math.max(0, Math.abs(b) - 1)); })) };
     }), at = p => c.line.reduce((b, q, k) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(c.line[b].x - p.x, c.line[b].z - p.z) ? k : b, 0), one = stand[0], k0 = at(one), gate = c.added.filter(p => p.group === 'START'), k1 = at({ x: (gate[0].x + gate[1].x) / 2, z: (gate[0].z + gate[1].z) / 2 });
     const run = T.length(c.line.slice(k0, k1 + 1).map(q => [q.x, q.z])), off = Math.hypot(c.line[k0].x - one.x, c.line[k0].z - one.z), dir = c.dir(k0), turn = Math.acos(Math.min(1, one.f[0] * dir[0] + one.f[1] * dir[1])) * 180 / Math.PI;
-    ok(`${name}: the first start place is on the drift line, 40 to 60 m before the START gate, and faces along it`, k1 > k0 && run >= 40 && run <= 60 && off < 1 && turn < 10, `${run.toFixed(0)} m before, ${off.toFixed(2)} m off the line, turned ${turn.toFixed(1)} degrees`);
+    const [low, high] = spec.lap ? [55, 80] : [40, 60];
+    ok(`${name}: the first start place is on the ${spec.lap ? 'lap' : 'drift line'}, ${low} to ${high} m before the START gate, and faces along it`, k1 > k0 && run >= low && run <= high && off < 1 && turn < 10, `${run.toFixed(0)} m before, ${off.toFixed(2)} m off the line, turned ${turn.toFixed(1)} degrees`);
     const least = key => Math.min(...stand.map(s => s[key])), apart = Math.min(...stand.flatMap((s, i) => stand.slice(0, i).map(q => Math.hypot(s.x - q.x, s.z - q.z))));
     ok(`${name}: all ${grid.length} start places are on paving, clear of barriers, props and each other`, stand.every(s => s.paved) && least('wall') >= 2 && least('prop') > 0.5 && apart > 5, `barrier ${least('wall').toFixed(1)} m or more, nearest prop ${least('prop').toFixed(1)} m from a car, cars ${apart.toFixed(1)} m apart`);
 
@@ -93,9 +95,20 @@ for (const [nr, line] of lines.entries()) {
     ok(`${name}: no pits, as in stock tracks without them`, none.every(s => part(s, '[PITS]', '[Waypoint]') === part(ai, '[PITS]', '[Waypoint]') && state(s) === state(ai)) && W.every(w => stays(w) || w.branch > 1 && w.branch < 106), `trackstate ${state(ai)}, stock ${state(stockAi)}, ${S.length - W.length} pit waypoints less`);
     const slots = W.filter(w => !stays(w)), lapWps = W.filter(w => !w.branch), bare = w => w.raw.replace(/WP_PTRS=.*/, '');
     ok(`${name}: the waypoints are numbered and linked without gaps`, +ai.match(/number_waypoints=(\d+)/)[1] === W.length && W.every((w, i) => w.n === i && w.ptr.slice(0, 3).every(p => p >= -1 && p < W.length)) && lapWps.every(w => W[w.ptr[1]].ptr[0] === w.n && W[w.ptr[0]].ptr[1] === w.n), `${lapWps.length} on the lap`);
-    ok(`${name}: each start place has its waypoint, linked to the lap behind it`, slots.length === grid.length && grid.every(g => { const w = slots.find(q => q.branch === 2 + g.index), back = w && W[w.ptr[0]], d = back && Math.hypot(back.pos[0] - g.pos[0], back.pos[2] - g.pos[2]); return w && Math.hypot(...w.pos.map((v, i) => v - g.pos[i])) < 0.1 && w.ptr[1] === w.n && !back.branch && back.ptr[2] === w.n && d > 25 && d < 75; }));
+    const far = grid.map(g => { const w = slots.find(q => q.branch === 2 + g.index), back = w && W[w.ptr[0]]; return back ? Math.hypot(back.pos[0] - g.pos[0], back.pos[2] - g.pos[2]) : Infinity; }), away = spec.lap && !lot; // --stock-lap: the lap runs on the far side of the grandstand. Stock tracks reach 154 m (Besos_Rx)
+    ok(`${name}: each start place has its waypoint, linked to the lap behind it`, (!away || far[0] < 154) && slots.length === grid.length && grid.every(g => { const w = slots.find(q => q.branch === 2 + g.index), back = w && W[w.ptr[0]], d = back && Math.hypot(back.pos[0] - g.pos[0], back.pos[2] - g.pos[2]); return w && Math.hypot(...w.pos.map((v, i) => v - g.pos[i])) < 0.1 && w.ptr[1] === w.n && !back.branch && back.ptr[2] === w.n && d > 25 && (away || d < 75); }), `${far[0].toFixed(0)} m for the first, at most ${Math.max(...far).toFixed(0)} m${away ? `. ${far.filter(d => d > 154).length} of them farther than on any stock track` : ''}`);
+    if (lot) { // the lap and the timing lines are our own
+      const n = lapWps.length, step = lapWps.map(w => Math.hypot(...w.pos.map((v, i) => v - W[w.ptr[1]].pos[i]))), lap = step.reduce((p, q) => p + q), head = k => +ai.match(new RegExp(`^${k}=([\\d.]+)`, 'm'))[1], score = lapWps.map(w => w.raw.match(/wp_score=\((\d),([\d.]+)/).slice(1).map(Number)), cuts = [head('sector_1_length'), head('sector_2_length')];
+      ok(`${name}: the lap closes on the lot`, step.every(s => s > 4.5 && s < 5.5) && Math.abs(lap - head('lap_length')) < 0.1 && Math.abs(lap - +b.Length) < 1 && lapWps.every(w => { const h = venue.ground.near(w.pos[0], w.pos[2], w.pos[1]); return h && T.PAVED.has(h.surface) && Math.abs(w.pos[1] - h.y - 0.1) < 0.002; }), `${lap.toFixed(1)} m, ${n} waypoints, 0.10 m above paving`);
+      ok(`${name}: distance and sector go up along the lap`, score.slice(1).every(([s, m], i) => (i ? m > score[i][1] : m === 0) && s === cuts.filter(c => m > c - 0.001).length) && score[0][0] === 2 && score[0][1] < lap && score[0][1] > score.at(-1)[1], `sectors at ${cuts.map(c => c.toFixed(0)).join(' and ')} m`);
+      const tr = read(edited[3]).toString('latin1'), was = want.get(edited[3]).toString('latin1'), blank = s => s.replace(/(name="(?:Length|Relative Position|Relative Orientation)" data=")[^"]*/g, '$1'), boxes = tr.match(/<data class="ShapeDesc"[^]*?<prop name="Trigger"/g) || [];
+      const seen = Object.entries(T.LINES).map(([k, crc]) => { const box = boxes.find(q => q.includes(`data="${crc}"`)), get = key => box.match(new RegExp(`name="${key}" data="([^"]*)`))[1].split(';').map(Number), at = get('Relative Position'), o = get('Relative Orientation'), m = { start: 0, sector1: cuts[0], sector2: cuts[1] }[k], i = score.findIndex(q => Math.abs(q[1] - m) < 0.01), w = lapWps[i], next = W[w.ptr[1]].pos, before = W[w.ptr[0]].pos, l = Math.hypot(next[0] - before[0], next[2] - before[2]); return Math.hypot(at[0] - w.pos[0], at[2] - w.pos[2]) < 0.01 && Math.abs(at[1] - w.pos[1]) < 3 && (o[0] * (next[0] - before[0]) + o[2] * (next[2] - before[2])) / l > 0.999 && get('Length')[0] === 12; });
+      ok(`${name}: start line and both sector lines lie across the lap, the rest of triggers.xml is stock`, seen.every(Boolean) && blank(tr) === blank(was));
+      const kept = s => part(s, '[Features]', '[GRID]') + part(s, '[ROLLING START]', '[TELEPORT]').replace(/BehindGrid=.*/g, '') + part(s, 'lap_length', '\\\\0').replace(/_length=.*/g, '');
+      ok(`${name}: everything else in the AI file is stock`, kept(ai) === kept(stockAi) && part(ai, '[TELEPORT]', '[CLIPPING POINTS]').slice(10) === part(ai, '[GRID]', '[ROLLING START]').slice(6));
+    }
     const rest = s => part(s, '[Features]', '[GRID]') + part(s, '[ROLLING START]', '[TELEPORT]') + part(s, 'times=', 'number_waypoints') + part(s, 'lap_length', '\\\\0');
-    ok(`${name}: everything else in the AI file is stock`, rest(ai) === rest(stockAi) && W.filter(stays).map(bare).join() === S.filter(stays).map(bare).join() && part(ai, '[TELEPORT]', '[CLIPPING POINTS]').slice(10) === part(ai, '[GRID]', '[ROLLING START]').slice(6));
+    if (!lot) ok(`${name}: everything else in the AI file is stock`, rest(ai) === rest(stockAi) && W.filter(stays).map(bare).join() === S.filter(stays).map(bare).join() && part(ai, '[TELEPORT]', '[CLIPPING POINTS]').slice(10) === part(ai, '[GRID]', '[ROLLING START]').slice(6));
   } else ok(`${name}: AI file is stock`, ai === stockAi);
 
   const weight = d => d.toString('latin1').replace(/(<Mass>)[^<]*/g, '$1'), heavy = want.get(edited[2]).toString('latin1'), now = read(edited[2]).toString('latin1'), light = fresh.length && spec.coneMass;

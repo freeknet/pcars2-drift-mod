@@ -151,12 +151,61 @@ function mesh(soup, { mirror = false, crease = 50, even = false } = {}) {
   if (mirror) { const c = out.positions.length / 3, m = out.indices.length; for (let i = 0; i < c; i++) { out.positions.push(-out.positions[3 * i], out.positions[3 * i + 1], out.positions[3 * i + 2]); out.normals.push(-out.normals[3 * i], out.normals[3 * i + 1], out.normals[3 * i + 2]); out.uvs.push(out.uvs[2 * i], out.uvs[2 * i + 1]); } for (let i = 0; i < m; i += 3) out.indices.push(out.indices[i] + c, out.indices[i + 2] + c, out.indices[i + 1] + c); }
   return out;
 }
-// Collects meshes by part name; one material per part.
+// Collects meshes by part name; one material per part. opt: mirror, crease and even as in mesh(); raw = nothing to tidy up;
+// tex = where the piece lies on the stock parts sheet, a name from SPOT or f(point) -> [u, v]. A part with one tex piece needs it on all.
 function kit() {
-  const parts = new Map();
-  return { add(name, material, soup, opt) { const m = mesh(opt && opt.even ? soup : tidy(soup), opt); if (!parts.has(name)) parts.set(name, { name, parent: 'body', material, positions: [], normals: [], uvs: [], indices: [] }); const p = parts.get(name), o = p.positions.length / 3; for (const k of ['positions', 'normals', 'uvs']) for (const x of m[k]) p[k].push(x); for (const i of m.indices) p.indices.push(i + o); }, parts: () => [...parts.values()] };
+  const parts = new Map(), at = { positions: 3, normals: 3, uvs: 2 };
+  const put = (name, material, m, tex) => { if (!parts.has(name)) parts.set(name, { name, parent: 'body', material, positions: [], normals: [], uvs: [], indices: [] }); const p = parts.get(name), o = p.positions.length / 3; for (const k in at) for (const x of m[k]) p[k].push(x); for (const i of m.indices) p.indices.push(i + o); if (tex) p.sheet = true; };
+  return { add(name, material, soup, opt = {}) { const m = mesh(opt.even || opt.raw ? soup : tidy(soup), opt); if (opt.tex) m.uvs = onSheet(m.positions, opt.tex); put(name, material, m, opt.tex); },
+    put(name, material, m, { mirror = false } = {}) { put(name, material, m, true); if (mirror) put(name, material, { positions: m.positions.map((v, i) => i % 3 ? v : -v), normals: m.normals.map((v, i) => i % 3 ? v : -v), uvs: m.uvs, indices: m.indices.map((_, i) => m.indices[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]) }, true); }, // finished pieces, from screws()
+    parts: () => [...parts.values()].map(({ sheet, ...p }) => sheet ? { ...p, streams: { uv0: p.uvs } } : p) };
 }
-const lib = { sub, dot, cross, norm, lerp, mix, rad, table, corners, inset, plate, slice, cutAt, mapped, outward, track, lengths, bends, sweep, fold, loft, lathe, rivets, rivet, rivetRow, rod, along, mesh, kit };
+
+// ---------- hardware ----------
+// Places on the stock parts sheet (ferrari_f40lm_misc, the material called metal): plain spots, and small pictures with their radius.
+const SPOT = { steel: [0.6523, 0.1895], grey: [0.5762, 0.3418], bright: [0.9746, 0.0156], dark: [0.4600, 0.5986], red: [0.939, 0.049], socket: [0.6619, 0.9550, 0.0105], blackSocket: [0.5852, 0.8966, 0.0105] };
+const onSheet = (pos, tex) => { const f = typeof tex === 'function' ? tex : () => SPOT[tex], out = []; for (let i = 0; i < pos.length; i += 3) { const [u, v] = f([pos[i], pos[i + 1], pos[i + 2]]); out.push(u, v); } return out; };
+// Screws at { p, n }. 'flush': countersunk in a cup washer, 17 mm across and 2 mm high. 'cap': socket head bolt on a flat washer, 10 mm high.
+// Rows are [radius, height, normal outwards, normal up, spot]; a repeated row makes a sharp edge. The head's hexagon is a picture on the sheet.
+const SCREWS = {
+  flush: [[0.0085, -0.0004, 0.80, 0.60], [0.0070, 0.0021, 0.10, 0.99], [0.0053, 0.0010, -0.60, 0.80], null, [0.0053, 0.0010, 0, 1, 1]],
+  cap: [[0.0105, -0.0006, 1, 0], [0.0105, 0.0016, 1, 0], null, [0.0105, 0.0016, 0, 1], [0.0066, 0.0016, 0, 1], null, [0.0066, 0.0016, 1, 0], [0.0066, 0.0080, 0.9, 0.44], [0.0056, 0.0092, 0.3, 0.95], null, [0.0056, 0.0092, 0, 1, 1]],
+};
+function screws(list, { kind = 'flush', size = 1, ring = 'steel', head = 'socket', seg = 10 } = {}) {
+  const out = { positions: [], normals: [], uvs: [], indices: [] }, [hu, hv, hr] = SPOT[head];
+  list.forEach(({ p, n }, id) => { const [a, b] = frame(n); let old = -1;
+    for (const row of SCREWS[kind]) { if (!row) { old = -1; continue; } const [r, h, no, nu, top] = row, from = out.positions.length / 3;
+      for (let k = 0; k < seg; k++) { const g = 2 * Math.PI * k / seg, c = Math.cos(g), s = Math.sin(g), d = [0, 1, 2].map(i => a[i] * c + b[i] * s), w = g + id * 1.9; for (let i = 0; i < 3; i++) out.positions.push(p[i] + size * (d[i] * r + n[i] * h)); out.normals.push(...norm([0, 1, 2].map(i => d[i] * no + n[i] * nu))); out.uvs.push(...(top ? [hu + hr * Math.cos(w), hv + hr * Math.sin(w)] : SPOT[ring])); }
+      const face = (i, j, k) => { const P = [i, j, k].map(q => out.positions.slice(3 * q, 3 * q + 3)), N = out.normals.slice(3 * i, 3 * i + 3); out.indices.push(...(dot(cross(sub(P[1], P[0]), sub(P[2], P[0])), N) > 0 ? [i, j, k] : [i, k, j])); };
+      if (old >= 0) for (let k = 0; k < seg; k++) { const j = (k + 1) % seg; face(old + k, old + j, from + j); face(old + k, from + j, from + k); }
+      if (top) for (let k = 1; k + 1 < seg; k++) face(from, from + k, from + k + 1); old = from; } });
+  return out;
+}
+const spots = (list, M, w0) => list.map(([u, v]) => { const p = M(u, v, w0), q = M(u, v, w0 + 0.004); return { p, n: norm(sub(q, p)) }; }); // screw places on a mapped sheet
+// Woven wire behind an opening: flat ribbons with a ridge, two ways, cut off at the outline [u, v]. M is the map of the sheet, w the depth.
+function wire(outline, M, w, { pitch = 0.012, width = 0.0024, lean = 38 } = {}) {
+  const out = [], P = ccw(outline), n = P.length;
+  for (const way of [lean, -lean]) { const d = [Math.cos(rad(way)), Math.sin(rad(way))], m = [-d[1], d[0]], of = P.map(q => q[0] * m[0] + q[1] * m[1]), end = Math.max(...of), up = way < 0 ? 0.0012 : 0;
+    for (let c = Math.ceil(Math.min(...of) / pitch) * pitch; c < end; c += pitch) {
+      const cuts = P.flatMap((a, i) => { const j = (i + 1) % n, s = of[i] - c, t = of[j] - c; return s * t < 0 ? [mix(a, P[j], s / (s - t))] : []; }).sort((a, b) => a[0] - b[0]);
+      for (let k = 0; k + 1 < cuts.length; k += 2) { const at = (q, side, h) => [...M(q[0] + m[0] * side * width / 2, q[1] + m[1] * side * width / 2, w + up + h), 0, 0], [a, b] = [cuts[k], cuts[k + 1]], L = [at(a, -1, 0), at(a, 0, 0.0011), at(a, 1, 0)], R = [at(b, -1, 0), at(b, 0, 0.0011), at(b, 1, 0)], q = [0, 1, 2].map(i => M(a[0], a[1], w + 0.01)[i] - M(a[0], a[1], w)[i]);
+        for (const i of [0, 1]) { const f = dot(cross(sub(R[i], L[i]), sub(R[i + 1], L[i])), q) > 0; if (f) quad(out, L[i], R[i], R[i + 1], L[i + 1]); else quad(out, L[i], L[i + 1], R[i + 1], R[i]); } } } }
+  return out;
+}
+// Baked shade, as the stock panels have it in their vertex colour: how much of the open air a point sees. Everything is drawn into a grid of
+// 1 cm boxes, then short rays run out from each point. Open places stay white, like the parts without a shade; only hollows get darker.
+const LOWEST = { paint: 0.45, carbon: 0.22, plastic: 0.15, metal: 0.50 }, RAYS = Array.from({ length: 48 }, (_, i) => { const y = 1 - (2 * i + 1) / 48, r = Math.sqrt(1 - y * y), g = i * 2.39996; return [r * Math.cos(g), y, r * Math.sin(g)]; }), WALK = [0.012, 0.021, 0.032, 0.046, 0.064, 0.088, 0.12, 0.16, 0.21];
+function bake(parts) {
+  const S = 0.010, pad = 0.03, lo = [9, 9, 9], hi = [-9, -9, -9]; for (const p of parts) for (let i = 0; i < p.positions.length; i++) { const v = p.positions[i], k = i % 3; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
+  const o = lo.map(v => v - pad), n = hi.map((v, k) => Math.ceil((v + pad - o[k]) / S) + 1), box = new Uint8Array(n[0] * n[1] * n[2]), at = (x, y, z) => { const a = Math.floor((x - o[0]) / S), b = Math.floor((y - o[1]) / S), c = Math.floor((z - o[2]) / S); return a < 0 || b < 0 || c < 0 || a >= n[0] || b >= n[1] || c >= n[2] ? -1 : (a * n[1] + b) * n[2] + c; };
+  for (const { positions: P, indices: I } of parts) for (let t = 0; t < I.length; t += 3) { const [a, b, c] = [3 * I[t], 3 * I[t + 1], 3 * I[t + 2]], e = [0, 1, 2].map(k => P[b + k] - P[a + k]), f = [0, 1, 2].map(k => P[c + k] - P[a + k]), m = Math.max(1, Math.ceil(Math.max(Math.hypot(...e), Math.hypot(...f), Math.hypot(e[0] - f[0], e[1] - f[1], e[2] - f[2])) / 0.009)); for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) box[at(P[a] + (e[0] * i + f[0] * j) / m, P[a + 1] + (e[1] * i + f[1] * j) / m, P[a + 2] + (e[2] * i + f[2] * j) / m)] = 1; }
+  return parts.map(p => { const least = LOWEST[p.material]; if (least === undefined) return p; const m = p.positions.length / 3, colour = new Uint8Array(4 * m);
+    for (let i = 0; i < m; i++) { const [x, y, z] = [0, 1, 2].map(k => p.positions[3 * i + k]), [a, b, c] = [0, 1, 2].map(k => p.normals[3 * i + k]); let all = 0, open = 0;
+      for (const r of RAYS) { const d = a * r[0] + b * r[1] + c * r[2]; if (d < 0.2) continue; all += d; let far = 1; for (const s of WALK) { const h = y + b * 0.012 + r[1] * s; if (h < 0) { far = 0.6; break; } const g = at(x + a * 0.012 + r[0] * s, h, z + c * 0.012 + r[2] * s); if (g >= 0 && box[g]) { far = s / 0.42; break; } } open += d * far; }
+      const v = Math.round(255 * (least + (1 - least) * Math.min(1, Math.max(0, open / all - 0.08) / 0.67))); colour.set([v, v, v, 255], 4 * i); }
+    return { ...p, streams: { ...p.streams, colour } }; });
+}
+const lib = { sub, dot, cross, norm, lerp, mix, rad, table, ccw, corners, inset, plate, slice, cutAt, mapped, outward, track, lengths, bends, sweep, fold, loft, lathe, rivets, rivet, rivetRow, rod, along, frame, mesh, kit, SPOT, screws, spots, wire, bake };
 
 // ---------- rear end ----------
 // The rear fender ends in the plane z = SEAM.z. The bumper and the ducktail start right there with the same cross-section, direction and
@@ -191,7 +240,14 @@ function ducktail(K, stance, near) {
   };
   const extra = near ? [0.20, 0.45, 0.66, 0.72, 0.76, 0.84, 0.87] : [0.70, 0.88], us = [...s, ...extra].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 0.006);
   K.add('REAR_DUCKTAIL', 'paint', loft(us.map(ring), { openStart: true }), { mirror: true, crease: 72, even: true });
-  if (near) { const pts = []; for (let x = 0.075; x < 0.72; x += 0.15) pts.push([x, 0]); K.add('REAR_FASTENERS', 'metal', rivets(pts, (u, v, w) => { const y = iy(u) + 0.0052 + w; return [ix(u), y, iz(u) + 0.018]; }, 0), { mirror: true, crease: 75 }); }
+  // Rubber welt along the flange on the deck; on the fender it is welt() in flares.js.
+  if (near) K.add('REAR_SEAL', 'plastic', loft(us.map(u => { const i = us.indexOf(u), [a, b] = [us[Math.max(0, i - 1)], us[Math.min(us.length - 1, i + 1)]], d = norm([iz(b) - iz(a), 0, ix(a) - ix(b)]), E = [ix(u), iy(u) + 0.0035, iz(u)]; return [[0.0032, 0.0002], [0.0012, 0.0026], [-0.0018, 0.0026], [-0.0040, 0.0004], [-0.0042, -0.0040]].map(([f, h]) => [E[0] + d[0] * f, E[1] + h, E[2] + d[2] * f]); })), { mirror: true, crease: 80, raw: true });
+  // Gurney strip: a carbon angle, 12 mm high, screwed on along the lip. Towards the corner it sinks into the skin.
+  const strip = Array.from({ length: near ? 15 : 7 }, (_, i) => 0.66 * i / (near ? 14 : 6)), down = ease(0.52, 0.66);
+  K.add('REAR_DIFFUSER', 'carbon', loft(strip.map(u => [[-0.036, -0.0140], [-0.036, -0.0082], [-0.0150, -0.0014], [-0.0128, 0.0100 - 0.0110 * down(u)], [-0.0098, 0.0100 - 0.0110 * down(u)], [-0.0085, -0.0070 + 0.0065 * down(u)]].map(([d, h]) => { const [x, z] = P(u, lip(u) + d); return [x, high(u) + h - down(u) * 0.004, z]; })), { openStart: true }), { mirror: true, crease: 30, raw: true });
+  if (near) { const row = (n, f) => Array.from({ length: n }, (_, i) => f(i)), up = norm([0, 1, 0.12]), lean = norm([0, 1, -0.32]);
+    K.put('REAR_FASTENERS', 'metal', screws(row(7, i => { const u = 0.05 + 0.10 * i; return { p: [ix(u), iy(u) + 0.0052, iz(u) + 0.018], n: up }; }), { ring: 'dark' }), { mirror: true });
+    K.put('REAR_FASTENERS', 'metal', screws(row(6, i => { const u = 0.05 + 0.10 * i, [x, z] = P(u, lip(u) - 0.0262); return { p: [x, high(u) - 0.0049 - down(u) * 0.004, z], n: lean }; }), { size: 0.75 }), { mirror: true }); }
 }
 
 // Bumper: a tail face with two long slots a side, folding round the corner into the fender. Its lower edge is level in the middle,
@@ -211,17 +267,49 @@ function bumper(K, stance, near) {
   const line = [...cut].reverse().concat([[0.246, 0.335]]), at = lengths(line), total = at.at(-1), steps = Math.ceil(total / (near ? 0.022 : 0.07)), run = [...at, ...Array.from({ length: steps }, (_, i) => total * i / steps)].sort((a, b) => a - b).filter((s, i, l) => !i || s - l[i - 1] > 0.004 || s === total), L = track(line, at, -1), E = (s, d) => { const [p, q] = [Math.max(0, s - 0.003), Math.min(total, s + 0.003)].map(x => L(x)), l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], w = Math.max(0, 1 - s / 0.12), turn = Math.tan(FALL) * w * w * (3 - 2 * w), b = L(s); return [b[0] + d * (t[1] - t[0] * turn), b[1] + d * (-t[0] - t[1] * turn)]; }, wide = s => lerp(0.030, 0.020, Math.min(1, s / 0.45));
   const ring = s => { const W = wide(s); return (near ? [[0, -0.011], [0, 0.004], [0.004, 0.008], [W - 0.005, 0.008], [W, 0.003], [W, -0.002], [0.006, -0.002], [0.006, -0.011]] : [[0, -0.011], [0, 0.008], [W, 0.008], [W, -0.002]]).map(([d, w]) => { const [u, v] = E(s, d); return sw.M(u, v, w); }); };
   K.add('REAR_DIFFUSER', 'carbon', loft(run.map(ring)), { mirror: true, crease: 28 });
-  if (near) { const n = Math.floor((total - 0.03) / 0.09); K.add('REAR_FASTENERS', 'metal', rivets(Array.from({ length: n }, (_, i) => { const s = 0.074 + 0.09 * i; return E(s, wide(s) / 2); }).filter(p => p[0] > 0.29), sw.M, 0.008), { mirror: true, crease: 75 }); }
+  if (near) { const n = Math.floor((total - 0.03) / 0.075); K.put('REAR_FASTENERS', 'metal', screws(spots(Array.from({ length: n }, (_, i) => { const s = 0.0595 + 0.075 * i; return E(s, wide(s) / 2 + 0.0015); }).filter(p => p[0] > 0.29), sw.M, 0.008)), { mirror: true }); }
+  if (near) K.add('REAR_SEAL', 'plastic', loft(run.map(s => [[wide(s) - 0.001, -0.001], [wide(s) + 0.0005, 0.0055], [wide(s) + 0.0035, 0.0042], [wide(s) + 0.0050, -0.001]].map(([d, w]) => { const [u, v] = E(s, d); return sw.M(u, v, w); }))), { mirror: true, crease: 80, raw: true }); // rubber line between lip and paint
   K.add('REAR_BUMPER', 'paint', fold(plate([[end - 0.012, SEAM.low + 0.012], [end + 0.010, SEAM.low + 0.012], [end + 0.010, TOP + 0.05], [end - 0.012, TOP + 0.05]], { t: 0.002, bevel: 0 }), sw, (u, v, w) => sw.M(u, v, w - 0.0065)), { mirror: true }); // painted strip behind the joint with the fender, in case a hair of light gets through
   const behind = (poly, d) => K.add('REAR_GRILLE', 'plastic', fold(plate(poly, { t: 0.003, bevel: 0, open: seam }), sw, (u, v, w) => sw.M(u, v, w - d)), { mirror: true });
   behind([[0, 0.412], [0.83, 0.412], [0.83, 0.492], [0, 0.492]], 0.024);                    // dark backing behind the slots
   behind([[end - 0.02, 0.147], [end + 0.02, 0.147], [end + 0.02, 0.47], [end - 0.02, 0.47]], 0.019);   // and behind the joint of the dark corner with the cover beside the wheel
+  if (near) for (const h of slots) { // black edge strip and woven wire in the slots
+    K.add('REAR_GRILLE', 'plastic', fold(plate(corners(h, 0.012, 3), { holes: [corners(inset(ccw(h), 0.0035), 0.009, 3)], t: 0.008, bevel: 0 }), sw, (u, v, w) => sw.M(u, v, w - 0.0105)), { mirror: true });
+    K.add('REAR_HARDWARE', 'metal', wire(inset(ccw(h), 0.001), sw.M, -0.0125), { mirror: true, raw: true, crease: 80, tex: 'grey' }); }
+  rainLight(K, sw, near); gills(K, sw, end, near); tow(K, sw, near);
   // Painted shelf and cheeks that close the pocket between the frame and the stock tail, round the lights.
   K.add('REAR_BUMPER', 'paint', mapped(plate([[0, 2.02], [0.845, 2.02], [0.845, 2.062], [0.79, 2.088], [0.56, 2.114], [0, 2.126]], { t: 0.004, bevel: 0, open: seam }), (u, v, w) => [u, 0.490 + w, v]), { mirror: true });
   K.add('REAR_BUMPER', 'paint', mapped(plate([[2.00, 0.494], [2.070, 0.494], [2.050, 0.748], [2.00, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [0.832 + 0.010 * (v - 0.494) / 0.24 + w, v, u]), { mirror: true });
   K.add('REAR_BUMPER', 'paint', mapped(plate([[0.833, 0.494], [0.880, 0.494], [0.885, 0.748], [0.843, 0.748]], { t: 0.004, bevel: 0 }), (u, v, w) => [u, v, 2.066 - 0.020 * (v - 0.494) / 0.254 - w]), { mirror: true }); // from the cheek to the frame: no dark slot beside the outer light
   // Lower valance between bumper and diffuser: one dark panel, clear of the stock body, whose box ends at z 2.090.
   behind([[0.23, 0.125], [0.796, 0.125], [0.800, 0.147], [end, 0.147], [end, 0.49], [0.80, 0.42], [0.72, 0.36], [0.23, 0.36]], 0.014); // it runs on round the corner, under the cut edge, to the cover beside the wheel
+}
+
+// Rain light between the inner slots: a carbon housing, a sunk red lens and two rows of diodes. It lights with the brakes.
+function rainLight(K, sw, near) {
+  const box = (w, h) => [[-w, 0.4535 - h], [w, 0.4535 - h], [w, 0.4535 + h], [-w, 0.4535 + h]], M = (u, v, w) => sw.M(u, v, w - 0.001), lamp = [0.626, 0.081];
+  K.add('REAR_DIFFUSER', 'carbon', mapped(plate(near ? corners(box(0.060, 0.0225), 0.009, 4) : box(0.060, 0.0225), { holes: [near ? corners(box(0.043, 0.0135), 0.005, 3) : box(0.043, 0.0135)], t: 0.0085, bevel: near ? 0.0018 : 0 }), M));
+  const glow = (soup, tex) => K.add('REAR_RAINLIGHT', 'glow', soup, { crease: 60, raw: true, tex }); glow(mapped(plate(box(0.0435, 0.014), { t: 0.002, bevel: 0 }), (u, v, w) => M(u, v, w + 0.0012)), ([x, y]) => [0.83 + x * 3, 0.209 - (y - 0.4535) * 0.6]);
+  if (!near) return;
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) { const [q] = spots([[-0.036 + 0.009 * i, 0.4470 + 0.013 * r]], M, 0.0030); glow(lathe([[0.0036, -0.0005], [0.0030, 0.0018], [0, 0.0030]], 8, along(q.p, q.n)), ([x, y]) => [lamp[0] + (x - q.p[0]) * 8, lamp[1] + (y - q.p[1]) * 8]); }
+  K.put('REAR_FASTENERS', 'metal', screws(spots([[-0.0515, 0.4535], [0.0515, 0.4535]], M, 0.0085), { size: 0.7 }));
+}
+// Three carbon gills on the dark corner behind the tyre. They start on the cover beside the wheel (flares.js) and run round the corner to the fence.
+function gills(K, sw, end, near) {
+  const from = 0.28, zs = near ? [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1] : [0, 0.5, 1], us = near ? 11 : 5;
+  for (const y of [0.205, 0.262, 0.319]) {
+    const side = h => zs.map(t => { const k = lerp(from, 1, t); return flares.coverAt(y + h, k); }), back = (h, w) => Array.from({ length: us }, (_, i) => { const u = lerp(end - 0.035, 0.800, i / (us - 1)); return sw.M(u, y + h, w); });
+    const ring = [[-0.003, 0.0075], [0.013, 0.0012], [0.013, -0.0012], [-0.003, -0.0040]].map(([w, h]) => { const a = side(h), b = back(h, w - 0.011), grow = zs.map(t => Math.min(1, 0.1 + t / 0.35)); return [...a.map((p, i) => { const q = a[Math.min(a.length - 1, i + 1)], r = a[Math.max(0, i - 1)], n = norm([q[2] - r[2], 0, r[0] - q[0]]), d = w > 0 ? w * grow[i] : w; return [p[0] + n[0] * d, p[1], p[2] + n[2] * d]; }), ...b]; });
+    K.add('REAR_GILLS', 'carbon', loft(ring[0].map((_, i) => ring.map(l => l[i]))), { mirror: true, crease: 28, raw: true });
+  }
+}
+// Tow eye on the right, cut from one plate and screwed to a foot on the dark panel.
+function tow(K, sw, near) {
+  const X = -0.505, Y = 0.3005, Z = 2.212, R = 0.0265, n = near ? 18 : 8, eye = [[2.108, Y - 0.013], ...Array.from({ length: n + 1 }, (_, i) => { const g = rad(-150 + 300 * i / n); return [Z + R * Math.cos(g), Y + R * Math.sin(g)]; }), [2.108, Y + 0.013]];
+  K.add('REAR_TOW', 'metal', mapped(plate(eye, { holes: [Array.from({ length: near ? 16 : 6 }, (_, i) => [Z + 0.0165 * Math.cos(i * 2 * Math.PI / (near ? 16 : 6)), Y + 0.0165 * Math.sin(i * 2 * Math.PI / (near ? 16 : 6))])], t: 0.012, bevel: near ? 0.0022 : 0, back: near ? 0.0022 : 0 }), (u, v, w) => [X + w - 0.006, v, u]), { crease: 40, tex: 'red' });
+  if (!near) return; const M = (u, v, w) => { const [x, y, z] = sw.M(-u, v, w - 0.0115); return [-x, y, z]; };
+  K.add('REAR_HARDWARE', 'metal', mapped(plate(corners([[X - 0.034, 0.278], [X + 0.034, 0.278], [X + 0.034, 0.323], [X - 0.034, 0.323]], 0.008, 3), { t: 0.005, bevel: 0.0012 }), M), { tex: 'steel' });
+  K.put('REAR_FASTENERS', 'metal', screws([-0.022, 0.022].map(d => ({ p: M(X + d, Y, 0.005), n: [0, 0, 1] })), { kind: 'cap', size: 0.8, ring: 'dark', head: 'blackSocket' }));
 }
 
 // Exhaust: three straight-cut pipes with rolled lips side by side, in a deep carbon frame. The frame cuts 8 mm into the bumper all round
@@ -231,21 +319,46 @@ function exhaust(K, near) {
   const lip = v => 2.170 + (0.395 - v) * 0.12, back = 2.100; // [distance into the opening, z] round the frame's section
   const ring = i => [[-0.008, 0], [-0.008, -0.005], [-0.003, 1], [0.010, 1], [0.015, -0.005], [0.032, 0.008], [0.032, 0]].map(([d, w]) => { const [a, b] = P(i, d), z = w === 1 ? lip(b) : w < 0 ? lip(b) + w : back + w; return [i ? a : 0, i === path.length - 1 ? TUNNEL(z) + 0.004 : b, z]; }); // the legs end inside the diffuser
   K.add('REAR_DIFFUSER', 'carbon', loft(path.map((_, i) => ring(i)), { openStart: true }), { mirror: true, crease: 44 });
-  K.add('REAR_GRILLE', 'plastic', mapped(plate([[0, TUNNEL(back) + 0.004], [0.225, TUNNEL(back) + 0.004], [0.235, 0.330], [0.180, 0.385], [0, 0.385]], { t: 0.004, bevel: 0, open: seam }), (u, v, w) => [u, v, back + 0.002 + w]), { mirror: true });
+  // Behind the pipes: a dimpled heat shield, scorched round the outer pipes. Dimples and scorch mark are a picture on the parts sheet.
+  K.add('REAR_HARDWARE', 'metal', mapped(plate([[0, TUNNEL(back) + 0.004], [0.225, TUNNEL(back) + 0.004], [0.235, 0.330], [0.180, 0.385], [0, 0.385]], { t: 0.004, bevel: 0, open: seam }), (u, v, w) => [u, v, back + 0.002 + w]), { mirror: true, tex: ([x, h]) => [0.6245 + 0.51 * Math.abs(x), Math.min(0.466, 0.425 + (y - h) * (h > y ? 0.42 : 0.25))] });
   const R = 0.060, B = 0.0075, seg = near ? 32 : 10;
   const pipe = ([x, , z1], half) => { const at = (a, b, h) => [x + a, y + b, h], arc = near ? 6 : 2;
     const bead = Array.from({ length: arc + 1 }, (_, k) => { const g = Math.PI * (k / arc - 0.18) / 0.82 * 0.82; return [R - 0.001 + B * Math.cos(g), z1 - B + B * Math.sin(g)]; });
-    const wall = [[R + 0.007, back], [R + 0.007, back + 0.020], [R, back + 0.024], [R, z1 - 2 * B - 0.004], ...bead, [R - 0.0085, z1 - 0.030]];
-    K.add('REAR_EXHAUST', 'metal', lathe(near ? wall : wall.slice(2), seg, at, half), { mirror: true, crease: 40 });
-    K.add('REAR_GRILLE', 'plastic', lathe([[R - 0.0085, z1 - 0.030], [R - 0.010, back + 0.034], [0.030, back + 0.030]], seg, at, half), { mirror: true, crease: 40 }); // soot
+    const tube = p => { const s = z1 - p[2], g = Math.abs(Math.atan2(p[1] - y, p[0] - x)) / Math.PI; return [HEAT(s), 0.478 + 0.054 * g]; }; // bare steel with a blue and bronze ring near the mouth, as on the stock pipes
+    K.add('REAR_EXHAUST', 'metal', lathe([[R, back], [R, z1 - 0.095], ...(near ? [0.056, 0.044, 0.030] : [0.044]).map(s => [R, z1 - s]), [R, z1 - 2 * B - 0.004]], seg, at, half), { mirror: true, crease: 40, tex: tube, raw: true });
+    K.add('REAR_EXHAUST', 'metal', lathe([[R, z1 - 2 * B - 0.004], ...bead, [R - 0.0085, z1 - 0.034]], seg, at, half), { mirror: true, crease: 40, tex: 'bright' }); // rolled mouth
+    if (near) { // a second pipe inside with a gap round it, a ring clamp with its bolt and a weld
+      K.add('REAR_EXHAUST', 'metal', lathe([[R - 0.0085, z1 - 0.034], [0.0480, z1 - 0.036], [0.0480, z1 - 0.0205], [0.0468, z1 - 0.0195], [0.0455, z1 - 0.0205], [0.0455, z1 - 0.055]], 24, at, half), { mirror: true, crease: 50, tex: 'steel' });
+      K.add('REAR_EXHAUST', 'metal', lathe([[R, back + 0.010], [R + 0.0085, back + 0.0135], [R + 0.0100, back + 0.0175], [R + 0.0100, back + 0.0235], [R + 0.0085, back + 0.0275], [R, back + 0.031]], seg, at, half), { mirror: true, crease: 50, tex: 'steel' });
+      K.add('REAR_EXHAUST', 'metal', weld(R, back + 0.048, at, half), { mirror: true, crease: 80, tex: 'steel', raw: true });
+      if (!half) bolt(x, true); else bolt(0, false); }
+    K.add('REAR_GRILLE', 'plastic', lathe([[near ? 0.0455 : R - 0.0085, z1 - (near ? 0.055 : 0.034)], [near ? 0.044 : R - 0.010, back + 0.034], [0.030, back + 0.030]], seg, at, half), { mirror: true, crease: 40 }); // soot
     K.add('REAR_EXHAUST_GLOW', 'glow', lathe([[0.031, back + 0.030], [0, back + 0.026]], near ? 16 : 8, at, half), { mirror: true, crease: 60 }); };
+  const bolt = (x, mirror) => { const m = [x, y + R + 0.0150, back + 0.0205], put = soup => K.add('REAR_EXHAUST', 'metal', soup, { mirror, crease: 40, tex: 'bright', raw: true }); // the clamp's bolt goes through two lugs
+    put(lathe([[0, -0.016], [0.0070, -0.016], [0.0070, -0.0105], [0.0036, -0.0105], [0.0036, 0.0105], [0.0066, 0.0105], [0.0066, 0.0155], [0.0036, 0.0155], [0.0036, 0.020], [0, 0.020]], 6, along(m, [1, 0, 0])));
+    for (const s of [-1, 1]) put(mapped(plate([[-0.0065, -0.012], [0.0065, -0.012], [0.0065, 0.003], [0.0035, 0.0065], [-0.0035, 0.0065], [-0.0065, 0.003]], { t: 0.0035, bevel: 0, back: 0 }), (u, v, w) => [m[0] + s * 0.0088 + w - 0.00175, m[1] + v, m[2] + u])); };
   pipe(EXHAUSTS[2], true); pipe(EXHAUSTS[0]);
+  if (!near) return;
+  // Hangers: a steel saddle welded into the valley between two pipes, a rubber block and a stud up to the frame.
+  const mid = EXHAUSTS[0][0] / 2, r = R + 0.0005, on = (c, g) => [c + r * Math.cos(rad(g)), y + r * Math.sin(rad(g))], arc = [66, 56, 46, 36, 26], poly = [...arc.map(g => on(0, g)), ...[...arc].reverse().map(g => on(2 * mid, 180 - g)), [mid + 0.016, y + 0.080], [mid - 0.016, y + 0.080]], hz = 2.163;
+  K.add('REAR_HARDWARE', 'metal', mapped(plate(poly, { holes: [Array.from({ length: 10 }, (_, i) => [mid + 0.0075 * Math.cos(i * Math.PI / 5), y + 0.054 + 0.0075 * Math.sin(i * Math.PI / 5)])], t: 0.004, bevel: 0.0008 }), (u, v, w) => [u, v, hz + w]), { mirror: true, tex: 'steel' });
+  K.add('REAR_GRILLE', 'plastic', lathe([[0, 0.078], [0.011, 0.078], [0.012, 0.081], [0.010, 0.089], [0.012, 0.097], [0.011, 0.100], [0, 0.100]], 12, (a, b, h) => [mid + a, y + h, hz + 0.002 + b]), { mirror: true, crease: 50 });
+  K.add('REAR_HARDWARE', 'metal', lathe([[0.0042, 0.099], [0.0042, 0.132]], 8, (a, b, h) => [mid + a, y + h, hz + 0.002 + b]), { mirror: true, crease: 50, tex: 'bright', raw: true });
+  K.put('REAR_FASTENERS', 'metal', screws([[0.030, 0.368], [0.166, 0.368], [0.212, 0.322], [0.212, 0.200]].map(([a, b]) => ({ p: [a, b, back + 0.006], n: [0, 0, 1] })), { size: 0.8 }), { mirror: true });
+  K.put('REAR_FASTENERS', 'metal', screws([[1, 0.45], [4, 0.1], [path.length - 6, 0.2], [path.length - 1, -0.45], [path.length - 1, -1.35]].map(([k, t]) => { const i = Math.min(path.length - 2, k), [a, b] = P(i, 0.0035), [c, d] = P(i + 1, 0.0035), q = k > i ? 1 + t * 0.42 : t, [u, v] = [lerp(a, c, q), lerp(b, d, q)]; return { p: [u, v, lip(v)], n: norm([0, 0.12, 1]) }; }), { size: 0.62 }), { mirror: true }); // on the front face of the frame
+}
+const HEAT = table([[0.018, 0.9915], [0.030, 0.9840], [0.044, 0.9745], [0.056, 0.9665], [0.095, 0.9500], [0.190, 0.8600]]); // distance from the mouth -> place along the stock pipe picture
+function weld(R, z, at, half) { // a row of overlapping beads round a pipe
+  const n = half ? 28 : 56, ring = k => { const g = (half ? Math.PI * (k / n - 0.5) : 2 * Math.PI * k / n), fat = k % 2 ? 1 : 0.62, slip = k % 2 ? 0.0006 : -0.0006; return [[R - 0.0005, -0.0042], [R + 0.0026 * fat, -0.0012], [R + 0.0026 * fat, 0.0012], [R - 0.0005, 0.0042]].map(([r, h]) => [...at(r * Math.cos(g), r * Math.sin(g), z + h + slip), 0, 0]); }, out = [];
+  for (let k = 0; k < n; k++) { const a = ring(k), b = ring(half ? k + 1 : (k + 1) % n); for (let i = 0; i < 3; i++) quad(out, a[i], b[i], b[i + 1], a[i + 1]); } return out;
 }
 
 // Diffuser: one tunnel a side under a ramp that ends in a small upturned lip. The trailing edge follows the tail in plan, so the corners
 // tuck in. Four fins a side fan out from upright beside the exhaust to the slant of the bumper's lower corner; the last one is the fence.
 // Drawn at full length; squeeze() shortens it towards the outside.
 const RISE = (h, z1, p) => z => 0.063 + h * Math.max(0, (z - 1.92) / (z1 - 1.92)) ** p, TUNNEL = RISE(0.098, 2.25, 1.3); // height of the ramp along the car; TUNNEL is the middle one
+const side_ = RISE(0.190, 2.325, 1.25); // the outer ramp, as in diffuser()
+const FOOT = 2.262; // the stays stand on the ramp here (z before squeeze())
 const FINS = [[0.262, 0], [0.436, 8], [0.610, 17], [0.784, 26.4]]; // x at y 0.25, degrees out of upright
 function diffuser(K, near) {
   const Z0 = 1.86, Z1 = 2.325, side = RISE(0.190, Z1, 1.25);
@@ -253,21 +366,42 @@ function diffuser(K, near) {
   const edge = { bevel: near ? 0.002 : 0, back: near ? 0.002 : 0 }, add = (soup, M) => K.add('REAR_DIFFUSER', 'carbon', mapped(soup, M), { mirror: true, crease: 40 });
   const ramp = (x0, x1, z1, f, lip, open) => { // x1 may lean: [x, degrees]
     const n = near ? 10 : 4, zs = [Z0, ...Array.from({ length: n + 1 }, (_, i) => lerp(1.92, z1, i / n))], ks = [...zs, z1 + lip], P = track([...zs.map(z => [z, f(z)]), [z1 + 0.3 * lip, f(z1) + 0.95 * lip]], ks, 1);
-    add(cutAt(cutAt(plate([[0, Z0], [1, Z0], [1, z1 + lip], [0, z1 + lip]], { t: 0.008, bevel: 0, back: 0, open }), 1, ks.slice(1, -1)), 0, open ? [] : [1 / 3, 2 / 3]), (u, v, w) => { const [z, y] = P(v, w), x = lerp(x0, at(x1, y), u); return [x, y, open ? z : squeeze(x, z)]; });
+    const wide = at(x1, 0.2) - x0, metres = soup => soup.map(t => t.map(p => [p[0], p[1], p[2], p[3] * wide, p[4]])); // u runs from 0 to 1, the weave needs metres
+    add(metres(cutAt(cutAt(plate([[0, Z0], [1, Z0], [1, z1 + lip], [0, z1 + lip]], { t: 0.008, bevel: 0, back: 0, open }), 1, ks.slice(1, -1)), 0, open ? [] : [1 / 3, 2 / 3])), (u, v, w) => { const [z, y] = P(v, w), x = lerp(x0, at(x1, y), u); return [x, y, open ? z : squeeze(x, z)]; });
   };
   ramp(0, FINS[0], 2.25, TUNNEL, 0.012, (a, b) => seam(a, b)); ramp(FINS[0][0], FINS[3], Z1, side, 0.020);
   const fin = [[1.90, 0.056], [2.20, 0.056], [2.304, 0.092], [2.338, 0.268], [2.318, 0.274], [2.20, side(2.20) + 0.016], [2.06, side(2.06) + 0.014], [1.95, 0.080]];
   const outer = [[1.835, 0.056], [2.20, 0.056], [2.306, 0.092], [2.356, 0.312], [2.322, 0.322], [2.20, 0.290], [2.06, 0.225], [1.96, 0.170], [1.875, 0.112]];
-  const stand = (poly, r, f, t) => add(plate(near ? corners(poly, r, 3) : poly, { t, ...edge }), (u, v, w) => { const x = at(f, v); return [x + w - t / 2, v, squeeze(x, u)]; });
+  const lay = (f, t) => (u, v, w) => { const x = at(f, v); return [x + w - t / 2, v, squeeze(x, u)]; }, stand = (poly, r, f, t, holes = []) => add(plate(near ? corners(poly, r, 3) : poly, { t, holes, ...edge }), lay(f, t));
   for (const f of FINS.slice(0, 3)) stand(fin, [0.03, 0.03, 0.014, 0.008, 0.008, 0.03, 0, 0], f, 0.008);
-  stand(outer, [0.02, 0.03, 0.014, 0.010, 0.012, 0.03, 0.03, 0.02, 0.02], FINS[3], 0.010);
+  // The fence has three slots that lean back like its tail edge, and a raised border on its outer side.
+  const slots = [0, 1, 2].map(i => { const a = 2.128 + 0.050 * i, b = 0.094 + 0.006 * i, h = 0.074 + 0.012 * i; return [[a, b], [a + 0.020, b], [a + 0.020 + h * 0.22, b + h], [a + h * 0.22, b + h]]; }), cutOut = near ? slots.map(q => corners(q, 0.008, 3)) : [], T = 0.010;
+  stand(outer, [0.02, 0.03, 0.014, 0.010, 0.012, 0.03, 0.03, 0.02, 0.02], FINS[3], T, cutOut);
+  if (near) {
+    const edgeLine = corners(outer, [0.02, 0.03, 0.014, 0.010, 0.012, 0.03, 0.03, 0.02, 0.02], 3), M = lay(FINS[3], T);
+    add(plate(inset(ccw(edgeLine), 0.0005), { holes: [inset(ccw(edgeLine), 0.011)], t: 0.0035, bevel: 0.0012 }), (u, v, w) => M(u, v, w + T - 0.001));
+    K.put('REAR_FASTENERS', 'metal', screws(spots([[1.965, 0.105], [2.050, 0.158], [2.130, 0.206], [2.210, 0.246], [2.285, 0.283]], M, T)), { mirror: true }); // along the joint with the ramp
+    FINS.forEach((f, i) => { // folded foot of each fin under the ramp, and a steel skid shoe on its lower edge
+      const side = i === 3 ? -1 : 1, zs = [1.955, 2.00, 2.05, 2.10, 2.15, 2.20, 2.25, 2.29], foot = zs.map(z => { const y0 = RISE(0.190, Z1, 1.25)(z), x0 = at(f, y0), P = (d, h) => { const x = x0 + side * d; return [x, y0 + h, squeeze(x, z)]; }; return [P(-0.002, 0.001), P(-0.002, -0.0095), P(0.0055, -0.0035), P(0.021, -0.0028), P(0.021, 0.001)]; });
+      add([0, 1].map(() => loft(foot))[0], (u, v, w) => [u, v, w]);
+      K.put('REAR_FASTENERS', 'metal', screws([2.02, 2.11, 2.20, 2.275].map(z => { const y0 = side_(z), x = at(f, y0) + side * 0.0145; return { p: [x, y0 - 0.0031, squeeze(x, z)], n: norm([0, -1, 0.45]) }; }), { size: 0.7 }), { mirror: true });
+      const t = i === 3 ? T : 0.008, wide = t + 0.006, S = (u, v, w) => { const x = at(f, v); return [x + w - wide / 2, v, squeeze(x, u)]; }, shoe = i === 3 ? [[1.880, 0.056], [2.196, 0.056], [2.180, 0.076], [1.900, 0.076]] : [[1.950, 0.056], [2.186, 0.056], [2.172, 0.074], [1.968, 0.074]];
+      K.add('REAR_HARDWARE', 'metal', mapped(plate(corners(shoe, 0.004, 2), { t: wide, bevel: 0.0014, back: 0.0014 }), S), { mirror: true, tex: 'steel' });
+      K.put('REAR_FASTENERS', 'metal', screws([0.14, 0.5, 0.86].map(k => { const u = lerp(shoe[3][0], shoe[2][0], k), q = S(u, 0.066, wide); return { p: q, n: norm([1, Math.tan(rad(f[1])), 0]) }; }), { size: 0.62, ring: 'dark' }), { mirror: true });
+    });
+  }
+  for (const x of [0.350, 0.668]) stay(K, [x, 0.312, 2.118], [x, side_(FOOT) + 0.0245, squeeze(x, FOOT)], near);
   add(plate([[0.80, 1.635], [0.918, 1.635], [0.928, 1.650], [0.928, 1.84], [0.914, 1.965], [0.892, 2.005], [0.82, 2.045], [0.80, 2.045]], { t: 0.008, bevel: near ? 0.002 : 0 }), (u, v, w) => [u, 0.143 + w, v]); // floor edge under the black flank, from the tyre to the fence
 }
 
-// The pipes wear the same polished spot of the stock parts sheet as the wheel lips.
-function polished(p) {
-  const { at, size, perMetre } = require('../materials.json').materials.metal.finishes.polish, lo = [9, 9], hi = [-9, -9]; p.uvs.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
-  const k = Math.min(perMetre, size / Math.max(hi[0] - lo[0], hi[1] - lo[1])); return { ...p, finish: 'polish', streams: { uv0: p.uvs.map((v, i) => at[i & 1] + k * (v - (lo[i & 1] + hi[i & 1]) / 2)) } };
+// Adjustable stay from the tail down to the diffuser: rod ends with a bolt in a fork at both ends, lock nuts and a hexagon in the middle.
+function stay(K, a, b, near) {
+  const n = norm(sub(b, a)), L = Math.hypot(...sub(b, a)), put = (soup, tex, crease = 40) => K.add('REAR_HARDWARE', 'metal', soup, { mirror: true, raw: true, tex, crease });
+  if (!near) return put(lathe([[0.0060, 0], [0.0060, L]], 4, along(a, n)), 'steel');
+  put(lathe([[0.0036, 0.004], [0.0036, 0.024], [0.0075, 0.024], [0.0075, 0.031], [0.0050, 0.031], [0.0050, L * 0.36], [0.0072, L * 0.36 + 0.002], [0.0072, L * 0.64 - 0.002], [0.0050, L * 0.64], [0.0050, L - 0.031], [0.0075, L - 0.031], [0.0075, L - 0.024], [0.0036, L - 0.024], [0.0036, L - 0.004]], 8, along(a, n)), 'steel');
+  for (const [p, end] of [[a, [0, 0, -1]], [b, [0, -1, 0]]]) { const cross_ = (r, h, seg, tex) => put(lathe([[0, -h], [r, -h], [r, h], [0, h]], seg, (u, v, w) => [p[0] + w, p[1] + u, p[2] + v]), tex);
+    cross_(0.0085, 0.0040, 12, 'bright'); cross_(0.0036, 0.0125, 8, 'dark');
+    for (const s of [-1, 1]) { const w0 = p[0] + s * 0.0065, out = end[2] ? [[-0.022, -0.012], [-0.022, 0.012], [0.004, 0.009], [0.010, 0], [0.004, -0.009]] : [[-0.013, side_(FOOT - 0.013) + 0.004 - p[1]], [0.013, side_(FOOT + 0.013) + 0.004 - p[1]], [0.009, 0.004], [0, 0.010], [-0.009, 0.004]]; put(mapped(plate(out, { t: 0.0025, bevel: 0 }), (u, v, w) => [w0 + (w - 0.00125), p[1] + v, p[2] + u]), 'dark'); } }
 }
 
 // The bumper's skin round the corner takes the normals of the curve it is folded from, so that no fold shows in the reflections.
@@ -292,5 +426,11 @@ function joined(p, T) {
 
 // Mouths of the three pipes, for the "Exhaust Position" entries of the car's .crd (stock: x 0 and +-0.09, y 0.26, z 2.04).
 const EXHAUSTS = [[0.142, 0.265, 2.262], [-0.142, 0.265, 2.262], [0, 0.265, 2.290]];
-function build({ stance, detail = 'near' } = {}) { const near = detail !== 'far', K = kit(); ducktail(K, stance, near); bumper(K, stance, near); exhaust(K, near); diffuser(K, near); return K.parts().map(p => p.name === 'REAR_EXHAUST' ? polished(p) : p.name === 'REAR_BUMPER' ? joined(rounded(p, near), flares.tail(stance)) : p.name === 'REAR_DUCKTAIL' ? joined(rounded(p, near, (at, i) => Math.abs(at[i + 1] - TOP) < 1e-5), flares.tail(stance)) : p); }
+function build({ stance, detail = 'near' } = {}) {
+  const near = detail !== 'far', K = kit(), T = flares.tail(stance); ducktail(K, stance, near); bumper(K, stance, near); exhaust(K, near); diffuser(K, near);
+  const dress = { REAR_EXHAUST: p => ({ ...p, finish: 'polish' }), REAR_TOW: p => ({ ...p, look: 'paint' }), // finish and look: colours for the pictures of build-kit.js
+    REAR_RAINLIGHT: p => ({ ...p, streams: { ...p.streams, uv4: p.positions.filter((_, i) => i % 3 === 0).flatMap(x => [x < 0 ? 10 : 9, -0.5]) } }), // lights 9 and 10: the brake lights
+    REAR_BUMPER: p => joined(rounded(p, near), T), REAR_DUCKTAIL: p => joined(rounded(p, near, (at, i) => Math.abs(at[i + 1] - TOP) < 1e-5), T) };
+  const parts = K.parts().map(p => dress[p.name] ? dress[p.name](p) : p); return near ? bake(parts) : parts;
+}
 module.exports = { build, lib, EXHAUSTS };

@@ -652,5 +652,5 @@ async function main() {
   else if (cmd === 'log-scan') logScan(opt);
   else { console.log(USAGE); process.exitCode = 1; }
 }
-module.exports = { FIELD, SIZE, get, windows, openMap, readFrame, Calibration, analyse, loadRun, compare, logScan, wheelbase };
+module.exports = { FIELD, SIZE, GAME_STATE, COLUMNS, RUNS, get, text, decode, driftAngle, cell, tidy, stamp, gameRunning, windows, openMap, readFrame, Calibration, analyse, loadRun, compare, logScan, wheelbase };
 if (require.main === module) main().catch(e => { say('Error: ' + e.message); process.exitCode = 1; });

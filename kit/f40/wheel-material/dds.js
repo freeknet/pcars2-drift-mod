@@ -1,5 +1,5 @@
-// Small DDS writer and reader: DXT5 (colour plus alpha) and BC5U (two-channel normal maps), full mip chains, same header as the stock files.
-//   write({ w, h, px }, kind, { from })   px: RGBA bytes. kind 'DXT5' or 'BC5U'. from: 1 starts at the half-size level
+// Small DDS writer and reader: DXT5 (colour plus alpha), DXT1 (colour only) and BC5U (two-channel normal maps), full mip chains, same header as the stock files.
+//   write({ w, h, px }, kind, { from })   px: RGBA bytes. kind 'DXT5', 'DXT1' or 'BC5U'. from: 1 starts at the half-size level
 //   read(buf, level)                      { w, h, px, mips, kind }
 //   length(buf)                           how long the file must be, going by its own header
 'use strict';
@@ -46,10 +46,15 @@ function colour(c, out, at) { // c: 48 numbers, 8 bytes out
   out.writeUInt16LE(pack(best[1][0]), at); out.writeUInt16LE(pack(best[1][1]), at + 2); out.writeUInt32LE(best[2], at + 4);
 }
 
+const SIZE = kind => kind === 'DXT1' ? 8 : 16; // bytes for 4 x 4 pixels
+function opaque(out, at) { // in DXT1 the first colour must be the larger number, or the block has holes
+  const a = out.readUInt16LE(at), b = out.readUInt16LE(at + 2); if (a === b) out.writeUInt32LE(0, at + 4); else if (a < b) { out.writeUInt16LE(b, at); out.writeUInt16LE(a, at + 2); out.writeUInt32LE((out.readUInt32LE(at + 4) ^ 0x55555555) >>> 0, at + 4); }
+}
 function level({ w, h, px }, kind) {
-  const W = Math.max(1, w + 3 >> 2), H = Math.max(1, h + 3 >> 2), out = Buffer.alloc(W * H * 16), c = new Array(48), v = new Array(16), u = new Array(16); let at = 0;
-  for (let y = 0; y < 4 * H; y += 4) for (let x = 0; x < 4 * W; x += 4, at += 16) {
+  const step = SIZE(kind), W = Math.max(1, w + 3 >> 2), H = Math.max(1, h + 3 >> 2), out = Buffer.alloc(W * H * step), c = new Array(48), v = new Array(16), u = new Array(16); let at = 0;
+  for (let y = 0; y < 4 * H; y += 4) for (let x = 0; x < 4 * W; x += 4, at += step) {
     for (let i = 0; i < 16; i++) { const p = 4 * (Math.min(h - 1, y + (i >> 2)) * w + Math.min(w - 1, x + (i & 3))); c[3 * i] = px[p]; c[3 * i + 1] = px[p + 1]; c[3 * i + 2] = px[p + 2]; v[i] = kind === 'DXT5' ? px[p + 3] : px[p]; u[i] = px[p + 1]; }
+    if (kind === 'DXT1') { colour(c, out, at); opaque(out, at); continue; }
     one(v, out, at); if (kind === 'DXT5') colour(c, out, at + 8); else one(u, out, at + 8);
   }
   return out;
@@ -63,15 +68,15 @@ function write(img, kind, { from = 0 } = {}) {
 }
 
 function read(b, want = 0) {
-  const kind = b.toString('latin1', 84, 88), mips = b.readUInt32LE(28); let h = b.readUInt32LE(12), w = b.readUInt32LE(16), at = 128; const size = (w, h) => Math.max(1, w + 3 >> 2) * Math.max(1, h + 3 >> 2) * 16;
-  if (b.toString('latin1', 0, 4) !== 'DDS ' || kind !== 'DXT5' && kind !== 'BC5U') throw new Error('not a DXT5 or BC5U texture');
+  const kind = b.toString('latin1', 84, 88), mips = b.readUInt32LE(28); let h = b.readUInt32LE(12), w = b.readUInt32LE(16), at = 128; const size = (w, h) => Math.max(1, w + 3 >> 2) * Math.max(1, h + 3 >> 2) * SIZE(kind);
+  if (b.toString('latin1', 0, 4) !== 'DDS ' || !['DXT5', 'DXT1', 'BC5U'].includes(kind)) throw new Error('not a DXT5, DXT1 or BC5U texture');
   for (let i = 0; i < want; i++) { at += size(w, h); w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); }
   const px = Buffer.alloc(w * h * 4, 255), single = p => { const t = ramp(b[p], b[p + 1]); if (b[p] <= b[p + 1]) { for (let i = 1; i < 5; i++) t[i + 1] = ((5 - i) * b[p] + i * b[p + 1]) / 5; t[6] = 0; t[7] = 255; } const q = [b.readUIntLE(p + 2, 3), b.readUIntLE(p + 5, 3)]; return i => t[q[i >> 3] >> 3 * (i & 7) & 7]; };
-  for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4, at += 16) {
-    const a = single(at), g = kind === 'BC5U' && single(at + 8), ends = [0, 2].map(o => { const v = b.readUInt16LE(at + 8 + o); return [(v >> 11) * 255 / 31, (v >> 5 & 63) * 255 / 63, (v & 31) * 255 / 31]; }), bits = b.readUInt32LE(at + 12);
+  for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4, at += SIZE(kind)) {
+    const at0 = kind === 'DXT1' ? at : at + 8, a = kind === 'DXT1' ? () => 255 : single(at), g = kind === 'BC5U' && single(at + 8), ends = [0, 2].map(o => { const v = b.readUInt16LE(at0 + o); return [(v >> 11) * 255 / 31, (v >> 5 & 63) * 255 / 63, (v & 31) * 255 / 31]; }), bits = b.readUInt32LE(at0 + 4);
     for (let i = 0; i < 16; i++) { const X = x + (i & 3), Y = y + (i >> 2); if (X >= w || Y >= h) continue; const p = 4 * (Y * w + X), k = bits >>> 2 * i & 3, u = [1, 0, 2 / 3, 1 / 3][k]; if (g) { px[p] = Math.round(a(i)); px[p + 1] = Math.round(g(i)); px[p + 2] = 0; } else { for (let j = 0; j < 3; j++) px[p + j] = Math.round(u * ends[0][j] + (1 - u) * ends[1][j]); px[p + 3] = Math.round(a(i)); } }
   }
   return { w, h, px, mips, kind };
 }
-function length(b) { let h = b.readUInt32LE(12), w = b.readUInt32LE(16), at = 128; for (let i = b.readUInt32LE(28); i > 0; i--) { at += Math.max(1, w + 3 >> 2) * Math.max(1, h + 3 >> 2) * 16; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); } return at; }
+function length(b) { let h = b.readUInt32LE(12), w = b.readUInt32LE(16), at = 128; const step = SIZE(b.toString('latin1', 84, 88)); for (let i = b.readUInt32LE(28); i > 0; i--) { at += Math.max(1, w + 3 >> 2) * Math.max(1, h + 3 >> 2) * step; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); } return at; }
 module.exports = { write, read, half, length };

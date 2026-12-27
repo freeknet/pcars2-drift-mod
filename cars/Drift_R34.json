@@ -23,20 +23,24 @@
       "SteerLockRange": [60, 0, 0],
       "SteerLockSetting": 0,
       "SteerLockAtMaxSpeed": -1.2,
-      "SpeedSensitiveSteeringStartSpeed": 2.4,
+      "SpeedSensitiveSteeringStartSpeed": 5.5,
       "SteerRatioRange": [6, 0.5, 8],
       "SteerRatioSetting": 3,
-      "HandbrakePressRange": [0, 0.05, 40],
-      "HandbrakePressSetting": 20,
+      "HandbrakePressRange": [1.4, 0.05, 20],
+      "HandbrakePressSetting": 10,
       "TCstandard": 0,
-      "SCstandard": 0
+      "SCstandard": 0,
+      "TractionControlSlipRange": [0.1, 0.4, 40],
+      "TractionControlSlipSetting": 4,
+      "TractionControlSlipBase": 6,
+      "TractionControlFallOffSpeed": 45
     },
     "[Suspension]": {
       "FrontAntiSwayRange": [40000, 5000, 12],
       "FrontAntiSwaySetting": 8,
-      "RearAntiSwayRange": [10000, 2000, 10],
+      "RearAntiSwayRange": [20000, 2000, 10],
       "RearAntiSwaySetting": 5,
-      "RearToeInRange": [-0.4, 0.1, 10],
+      "RearToeInRange": [-0.6, 0.1, 10],
       "RearToeInSetting": 6,
       "LeftCasterRange": [5.7, 0.5, 5],
       "LeftCasterSetting": 2,
@@ -90,5 +94,5 @@
       "CamberSetting": 8
     }
   },
-  "notes": "Rear-drive conversion of a four-wheel-drive car: 60 kg taken off the front axle, so mass 1455 and 45 percent rear. Engine left stock (695 hp). Softer springs (dampers scaled to match) and a stiffer front bar move it into the factory drift range. Tyre model shared with the stock Rocket Bunny GT86. Needs the rear-drive driveline group and the WheelDrive text changed from FOUR to REAR."
+  "notes": "Rear-drive conversion of a four-wheel-drive car: 60 kg taken off the front axle, so mass 1455 and 45 percent rear. Engine left stock (695 hp). Softer springs (dampers scaled to match), a stiffer front bar and a stiffer rear bar move it into the factory drift range. No rear toe-in. Traction control is off by default: the garage slider starts far above 100 percent, its left end turns the aid on. The handbrake beats the engine in third gear. More steering angle at speed on a pad. Tyre model shared with the stock Rocket Bunny GT86. Needs the rear-drive driveline group and the WheelDrive text changed from FOUR to REAR."
 }

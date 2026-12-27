@@ -1,8 +1,8 @@
 # Drift handling
 
-The game has not been run. Numbers below are read from the stock files or calculated from them. How the cars feel is untested.
+Numbers below are read from the stock files, from the game program, or calculated from them. The cars have been driven in the game (`docs/game-results.md`), but **the pad tuning of 27 December 2026 (section 3) has not**.
 
-Specs: `cars/*.json`. The F40 has its own page, `docs/f40-handling.md`. To change a car during the test session, see `docs/tuning.md`. Values are quoted with the car's first garage preset applied, because that preset replaces many chassis settings (see "Presets").
+Playing with a gamepad? Section 3 is the one to read. Specs: `cars/*.json`. The F40 has its own page, `docs/f40-handling.md`. To change a car during the test session, see `docs/tuning.md`. Values are quoted with the car's first garage preset applied, because that preset replaces many chassis settings (see "Presets").
 
 ## 1. What makes the factory drift cars different
 
@@ -46,17 +46,107 @@ What is not different: the tyre file's slip curve. DropoffFunction is 0.5 in all
 
 **Presets.** Each car's `.cgp` (in HRDFPERSISTENT.bff) stores named setups as percentages of each Range's count. Matched against 209 cars, most fields agree in 90 to 100 percent of cases. So a changed `...Setting` can be overridden when a clone uses its donor's preset. The specs therefore put the wanted values in the **Range**, and every car was checked three ways: first preset, second preset, plain chassis settings. That the game applies presets this way is inferred from the files.
 
-The handbrake pressure is in the presets too: in 45 of the 48 stock cars that have one, a preset repeats the file's value. The first specs missed this. The GT-86, R34 and BMW would have had 1.0 instead of the 0.75 in the file, and the easy MX-5 2.0. File and presets now agree (easy MX-5: 0.85 and 0.75).
+The handbrake pressure is in the presets too: in 45 of the 48 stock cars that have one, a preset repeats the file's value. File and presets agree in all our cars.
 
 **Tyres.** The player tyre model sits in `tire.bin` and is picked by the tyre file's **name**. A tyre file under a new name matches no model and should fall back to the default tyre. So no spec has a `tyre` section, and clones must keep a stock tyre file name.
 
-*Change to the brief:* the easy car was meant to get a longer slip-curve plateau. With the rule above that is not safe, and the curve probably does not drive the player tyre anyway. It gets a gentler engine instead (section 5).
+*Change to the brief:* the easy car was meant to get a longer slip-curve plateau. With the rule above that is not safe, and the curve probably does not drive the player tyre anyway. It gets a gentler engine instead (section 6).
 
 **Gear tables are sorted**, shortest gear first, whatever the file order. With sorting, calculated top speeds fit the stock figures: Mustang RTR 277 against 264 listed (file order gives 203), KTM 263 against 265, KDR30 281 against 290.
 
 **Drift\* keys.** None of the 938 stock physics files contains any of the 13 `Drift*` keys, neither as fields nor as raw bytes. That includes both factory drift cars, so there are no stock values to copy. The game's chassis reader does ask for all 13 (their hashes are in its code), so adding them is a possible later experiment. Effect and sensible values are unknown.
 
-## 3. How much power an engine really makes
+## 3. Traction control, handbrake and steering in the game program
+
+Read from the machine code of `pCARS2AVX.exe` (27 December 2026) and checked against two handbrake pulls recorded in the game. Addresses are for a program loaded at 0x140000000, so 0xFA2280 means 0x140FA2280. "Sure" means the code is plain and a recording agrees. "Read" means code only.
+
+**In short, for a pad with the owner's settings (Traction Control High, Speed Sensitivity 95):**
+
+| Complaint | Cause | What our cars do now |
+|---|---|---|
+| Hard to break loose | High allows only 8 percent wheelspin above 64 km/h, then shuts the throttle | Allowed wheelspin so large that the aid never cuts in |
+| Handbrake does little | It fights the engine: 4,700 Nm at the rear axle, against about 2,700 Nm of tyre and up to 4,500 Nm of engine in third (F40) | Twice the force or more. It wins with the throttle held |
+| Hard to hold | At 70 km/h the stick reaches only a fifth of the steering lock | Two fifths, and more as the slide grows |
+
+### Traction control (0xFA2280, read)
+
+- Slip = how much faster the driven wheels turn than the car moves. 1.0 means twice as fast.
+- Low: limit = slider. High: limit = 0.8 x slider, but never more than 1.0.
+- Below `TractionControlFallOffSpeed` (mph) the limit grows: + `TractionControlSlipBase` x (1 - speed / fall-off speed).
+- Above the limit the throttle drops by 25 x (slip - limit), so 4 percent too much shuts it completely.
+- Slider = `TractionControlSlipRange` start + step x setting. The garage shows it as percent ("Traction Control 10%", seen in the game). The start setup stores it as byte 66: 9 percent of the count in all our donors, 29 percent in the first setup of the Radbul. That byte fits 531 of 550 stock setups exactly.
+- In the game High did cut the throttle in slides. The exact limits have not been measured.
+- The aid works before the engine, on the throttle only. It never opens the clutch or brakes a wheel.
+
+**Our cars: range (0.1, 0.4, 40), SlipBase 6, FallOffSpeed 45.** Default 170 percent (the easy MX-5's first setup 490). The left end of the slider is 10 percent, the stock value. The next steps are 50 and 90 percent, a mild aid. From 130 up it is off.
+
+Fastest rear wheels that High allows, in km/h:
+
+| Road speed | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 100 | 120 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Stock cars | 36 | 63 | 80 | 89 | 87 | 77 | 76 | 86 | 108 | 130 |
+| Ours, default | 72 | 127 | 165 | 187 | 193 | 182 | 154 | 160 | 200 | 240 |
+| Ours, slider at the left end | 63 | 108 | 138 | 151 | 147 | 126 | 90 | 86 | 108 | 130 |
+
+- Second gear ends at 100 to 132 km/h and third at 143 to 184, so the default is out of reach. The one exception is third gear near the limiter at 65 to 90 km/h, where the F40 could touch it.
+- "Wheels at five times road speed at any speed" is **not possible on High**, because the game stops at 1.0. It holds below about 30 km/h, where it matters for donuts.
+- **At the left end the aid is weaker than in a stock car below about 70 km/h.** Above that it is the same. A larger SlipBase makes the default safer and the left end weaker, so 6 is a compromise.
+- `node tools/tune.js <car> set traction-control on` gives a car the stock aid back for good, `off` removes it again.
+- The game also has a key that switches the aid in the car (K on the owner's keyboard).
+
+### Handbrake (0xFA4B06, sure)
+
+- Torque at each rear wheel = `HandbrakePress` x `BrakeTorque` of that wheel x a heat factor. The recording fits a heat factor of 0.81 (cold discs), which is also what the file's fade values give.
+- It takes 0.1 s to reach full force and 0.25 s to let go, on a button too.
+- **ABS never touches it.** The handbrake is added after ABS has worked on the foot brake (0xFA2380).
+- **Nothing opens the clutch.** The automatic clutch opens only near idle (about 950 rpm). Until then the engine drives the wheels against the brake. In the recording of the old F40 the rear wheels stood still 0.45 s after the pull, although the throttle was shut.
+- No upper limit was found for `HandbrakePress`. Stock cars go up to 2.0, and the strongest stock total is the first Radbul setup with 7,400 Nm.
+
+Value that locks at once: both wheels together, cold, about 1.3 times tyre torque plus engine torque in third. `tune.js show` prints this figure as "Handbrake".
+
+| Car | Press x torque, Nm per wheel | before | "Handbrake" | Stands still after, 3rd gear, throttle shut, 60 / 100 / 140 km/h | Full throttle, 80 / 100 km/h |
+|---|---|---|---|---|---|
+| F40 | 1.70 x 3400 = 5780 | 2890 | 1.29 | 0.11 / 0.16 / 0.20 s | 0.20 / 0.27 s |
+| GT86 | 1.60 x 3700 = 5920 | 3700 | 1.43 | 0.11 / 0.15 / 0.20 | 0.19 / 0.25 |
+| R34 | 1.90 x 3500 = 6650 | 3500 | 1.36 | 0.11 / 0.16 / 0.21 | 0.21 / 0.29 |
+| BMW 1M | 2.00 x 3700 = 7400 | 3700 | 1.44 | 0.10 / 0.14 / 0.18 | 0.21 / 0.27 |
+| Escort | 2.30 x 1500 = 3450 | 1500 | 1.75 | 0.14 / 0.22 / 0.30 | 0.29 / 0.37 |
+| Mustang 66 | 2.70 x 2000 = 5400 | 2000 | 1.49 | 0.11 / 0.16 / 0.20 | 0.24 / 0.30 |
+| Easy MX-5 | 1.50 or 1.40 x 3700 | 3145, 2775 | 1.44, 1.31 | 0.13 / 0.18 / 0.24 | 0.29 / 0.36 |
+| Mustang RTR FD, stock | 0.5 x 3700 = 1850 | | 0.38 | 0.38 / 0.51 / 0.64 | never |
+| Radbul, stock | 2.0 x 3700 = 7400 | | 1.14 | 0.09 / 0.12 / 0.14 | 0.16 / 0.21 |
+
+The times come from the model in section 10. With the old values and the throttle held, only the GT86 locked within half a second at 80 km/h. The range starts 0.5 below the new value, so the garage slider can make it softer or harder.
+
+### Steering with a stick (0xFA3ED0 and 0xFA1B40, sure)
+
+- The stick moves the front wheels at 4 full strokes a second: centre to full in 0.25 s. No value in the car file changes this.
+- At speed the stick reaches only a share of the steering lock:
+
+  share = 1 - (1 - A / lock) x S x (V - V0) / (V + 0.4 x V0)
+
+  S = the player's Speed Sensitivity (0.95), V = speed in m/s, V0 = `SpeedSensitiveSteeringStartSpeed` in m/s, A = `SteerLockAtMaxSpeed` in degrees. The formula gives 0.26 to 0.20 for the old F40 between 50 and 70 km/h. The game showed 0.25 to 0.20.
+- In a slide the share on the counter-steer side grows by 0.675 x slide angle in radians, 0.35 at 30 degrees.
+- **Opposite Lock Assist** moves the middle position of the stick by that same amount. It steers against the slide by itself, about 20 degrees at a 30 degree slide. When the share is already 1 there is nothing left to add, so with Speed Sensitivity 0 the assist does nothing.
+- `MaxSteerVelocityScale`, `SpeedSensitiveSteeringScale` and `JoypadDampeningScale` are loaded, but nothing was found that reads them.
+- The steering ratio does not appear in this path. It matters for a steering wheel only (read).
+
+**Our cars: start speed 5.5 m/s instead of 2.5 (easy MX-5 5.0).** Stock cars go from 1.9 to 9.3, so this is an ordinary value.
+
+| Share of the lock at | 30 | 50 | 70 | 100 | 150 km/h |
+|---|---|---|---|---|---|
+| Before | 0.38 | 0.26 | 0.20 | 0.15 | 0.11 |
+| Now | 0.74 | 0.49 | 0.38 | 0.28 | 0.20 |
+| Now, easy MX-5 | 0.69 | 0.46 | 0.35 | 0.26 | 0.19 |
+
+Why not more: in the model a pad driver catches the biggest swings at a share of about 0.4. With much more lock the assist fades and small stick movements become too strong on a straight. So **leave Speed Sensitivity at 95** with these cars. With 0 every car, stock or ours, gets the full lock at any speed. To try more in one car: `node tools/tune.js f40 more fast-steering`.
+
+### Other aids
+- **ABS** (0xFA2380) works on the foot brake only. It stays as it is.
+- **Stability control "Authentic"** works only in cars with `SCstandard` above 0. Ours have 0, so it is off (0xFA6F20, read).
+- **`YawDampening` does nothing in the player's car.** Its only reader is the simpler physics of the other cars (0xFD6B50, read). It is no longer in the tuning tool. The value 0.03 in two specs is harmless.
+
+## 4. How much power an engine really makes
 
 The specs scale the torque table in the engine file. The menu shows another number, from a separate statistics file. For some cars the two disagreed, so I worked out what was missing between them.
 
@@ -81,44 +171,47 @@ Checked against the menu figures of the 210 stock cars without an electric motor
 - For the F40, 931 Nm was full boost without the intake. Both of its garage setups run 75 percent, which gives 801 Nm and 695 hp. The menu says 826 and 715.
 - The builder scales the menu figure by `torqueScale`. The menu will therefore show about 550 hp for the easy MX-5, which really makes about 380.
 
-## 4. The cars
+## 5. The cars
 
 Push/grip = wheel force at peak torque / rear weight / tyre file grip. With the corrected formula the Mustang RTR FD has 1.40, 1.08 and 0.84 in second, third and fourth, which is the target. Above about 1, a gear should hold wheelspin.
 
 | Spec | Donor | Role | Nm / hp | Push/grip 2nd, 3rd, 4th | km/h at limiter 2nd, 3rd, 4th | Lock, ratio | Front roll share |
 |---|---|---|---|---|---|---|---|
-| Drift_MX5_Easy | Mazda_MX5_Radbul | easy | 581 / 380 | 1.10, 0.88, 0.74 | 132, 166, 197 | 65, 6.5 | 0.76 |
-| Drift_GT86 | Toyota_GT86_RB_Road | Japanese coupe | 751 / 714 | 1.45, 1.02, 0.80 | 115, 163, 207 | 60, 8 | 0.71 |
-| Drift_R34 | Nissan_Skyline_R34_SMSR | Japanese, converted from 4WD | 858 / 703 | 1.48, 1.15, 0.90 | 118, 151, 193 | 60, 7.5 | 0.67 |
-| Drift_BMW_1M | BMW_1M_SW | European | 901 / 644 | 1.47, 0.98, 0.75 | 100, 150, 196 | 60, 7.5 | 0.63 |
-| Drift_Escort | Ford_Escort_Mk1 | old and light | 356 / 283 | 1.44, 1.03, 0.73 | 102, 143, 200 | 60, 8.5 | 0.62 |
-| Drift_Mustang66 | Ford_Mustang_Fastback66 | big V8 | 730 / 459 | 1.47, 1.04, 0.76 | 116, 165, 224 | 60, 9 | 0.73 |
-| Drift_F40 | Ferrari_F40_LM | widebody F40 | 801 / 695 | 1.44, 1.03, 0.81 | 132, 184, 235 | 57, 8 | 0.67 |
+| Drift_MX5_Easy | Mazda_MX5_Radbul | easy | 581 / 380 | 1.10, 0.88, 0.74 | 132, 166, 197 | 65, 6.5 | 0.74 |
+| Drift_GT86 | Toyota_GT86_RB_Road | Japanese coupe | 751 / 714 | 1.45, 1.02, 0.80 | 115, 163, 207 | 60, 8 | 0.68 |
+| Drift_R34 | Nissan_Skyline_R34_SMSR | Japanese, converted from 4WD | 858 / 703 | 1.48, 1.15, 0.90 | 118, 151, 193 | 60, 7.5 | 0.64 |
+| Drift_BMW_1M | BMW_1M_SW | European | 901 / 644 | 1.47, 0.98, 0.75 | 100, 150, 196 | 60, 7.5 | 0.60 |
+| Drift_Escort | Ford_Escort_Mk1 | old and light | 356 / 283 | 1.44, 1.03, 0.73 | 102, 143, 200 | 60, 8.5 | 0.61 |
+| Drift_Mustang66 | Ford_Mustang_Fastback66 | big V8 | 730 / 459 | 1.47, 1.04, 0.76 | 116, 165, 224 | 60, 9 | 0.70 |
+| Drift_F40 | Ferrari_F40_LM | widebody F40 | 801 / 695 | 1.44, 1.03, 0.81 | 132, 184, 235 | 57, 8 | 0.63 |
 
 With the corrected figures only the easy MX-5 was outside its role, and it was changed. The others moved by 1 to 2 percent and keep their specs. The R34 pushes hardest in third.
 
 All seven donors are present in Pakfiles/Vehicles and have no DLC ID. Factory front roll share runs from 0.48 to 0.76.
 
 Same choices on several cars:
-- **Lock 60, -1.2, start speed 2.4** (all but the easy car): the stock Rocket Bunny GT-86 steering. That car uses the plain GT-86 suspension file, so lock needs no suspension change.
+- **Lock 60** (all but the easy car and the F40): the stock Rocket Bunny GT-86 value. That car uses the plain GT-86 suspension file, so lock needs no suspension change.
+- **Steering start speed 5.5, traction control range, handbrake force:** see section 3.
+- **A looser rear (27 December):** rear toe-in 0 (easy car 0.1 and 0.2), stiffer rear bar: +12 N/mm on the F40 and the BMW, +10 on the GT86 and the R34, +8 on the easy MX-5, +6 on the Mustang. The Escort gets a softer front bar instead (31 to 27), because its other garage setups have no rear bar. The front still takes 60 to 74 percent of the roll, more than on the Mustang RTR FD (48), so the rear stays the calmer end.
 - **Ratio range 6 to 10**: 60 deg x 7.5 is 450 deg each way, a 900 deg wheel.
 - **Spool range (1,1,1), other diff types off**: the stock Falcon V8 Supercar's way to a permanently locked axle. It holds in every preset.
-- **Handbrake 1.0, rear BrakeTorque 3700** (GT-86, BMW; R34 with its own 3500): 1.4 to 1.75 times what locks a rear wheel at rest load. All seven cars lie between 1.2 and 1.75. The factory drift cars have 0.8 (RTR FD) and 3.6 (Radbul).
-- **TCstandard and SCstandard 0**: as on both factory drift cars.
+- **Rear BrakeTorque 3700** (GT-86, BMW): the Radbul value.
+- **TCstandard and SCstandard 0**: as on both factory drift cars. They count only when the player lets the car decide ("Authentic").
 - **Sequential shift timings and the HIGHPOWER driveline group** (GT-86, R34, BMW): Radbul values and the group both factory drift cars use; its clutch holds 1500 Nm.
 - **ClutchTorque** 1.4 to 1.6 times engine torque, so it does not slip.
 
 Per car:
 - **Drift_MX5_Easy.** See the next section.
-- **Drift_GT86.** Torque x1.35: reaches the target push. Yaw inertia 1810: the plain GT-86 value. Rear camber about -0.8, toe-in 0.1: flatter contact patch.
+- **Drift_GT86.** Torque x1.35: reaches the target push. Boost 400 rpm earlier: third gear can spin the wheels from about 50 km/h instead of 60. Yaw inertia 1810: the plain GT-86 value. Rear camber about -0.8: flatter contact patch.
 - **Drift_R34.** Mass 1455 and 45 percent rear: estimate, 60 kg of front drive removed. Softer springs, dampers scaled to match, front bar stiffer: into the factory range. Tyre from BMW_1M_SW: the choice the stock Rocket Bunny GT-86 makes. Caster about 6.7: more self-steer.
-- **Drift_BMW_1M.** Torque x1.4 and bevel 5:6: third gear reaches the target at 150 km/h. Yaw inertia 2150: slower rotation for a short car. Rear camber about -0.8. The donor's handbrake pressure is 0, so it needs its own range.
-- **Drift_Escort.** Torque x2.4: target push on narrow 1970s tyres. Rear BrakeTorque 1500: the handbrake can lock the wheels. Front bar slightly stiffer: calmer rear. H-pattern kept; its clutch group is rated 500 Nm.
-- **Drift_Mustang66.** Torque x1.7 and bevel 20:23: target push at 165 km/h. Stiffer front bar, softer rear bar, firmer springs and dampers: the stock car is very soft. Caster about 4 instead of 0.5: steering returns by itself. H-pattern kept.
+- **Drift_BMW_1M.** Torque x1.4 and bevel 5:6: third gear reaches the target at 150 km/h. Yaw inertia 2150: slower rotation for a short car. Rear camber about -0.8. The donor's handbrake pressure is 0, so it has its own range.
+- **Drift_F40.** Boost 500 to 700 rpm earlier, same peak: third gear can spin the wheels from about 60 km/h instead of 70. See `docs/f40-handling.md`.
+- **Drift_Escort.** Torque x2.4: target push on narrow 1970s tyres. Rear BrakeTorque 1500 instead of 900. H-pattern kept; its clutch group is rated 500 Nm.
+- **Drift_Mustang66.** Torque x1.7 and bevel 20:23: target push at 165 km/h. Stiffer front bar, firmer springs and dampers: the stock car is very soft. Caster about 4 instead of 0.5: steering returns by itself. H-pattern kept.
 
-## 5. What makes the easy car easy
+## 6. What makes the easy car easy
 
-The first version was not easy. It made 781 hp, held full torque far up the rev range, and leaned on a yaw damping value that nobody has seen the game use. Its second garage setup had 476 hp and slow steering, so it behaved like another car.
+The first version was not easy. It made 781 hp, held full torque far up the rev range, and leaned on a yaw damping value that the game does not use for the player. Its second garage setup had 476 hp and slow steering, so it behaved like another car.
 
 The new version leans on the torque table, the boost table, the rev limiter, the gears and the steering. All of them follow the menu figures of the stock cars or are ordinary settings, and all values lie within or close to the stock range.
 
@@ -129,116 +222,159 @@ The new version leans on the torque table, the boost table, the rev limiter, the
 | A sixth of the Radbul's boost (pressure ratio 1.3 instead of 2.8; the lowest stock turbo car, the Caterham 620R, has 1.37) | Boost adds 18 percent torque at most, on the Radbul 110. So there is little lag or surge |
 | Boost fixed at 100 percent | The garage setting cannot change the power |
 | Limiter 8500 instead of 11250, flywheel 0.25 instead of 0.14 | Calmer revs |
-| Steering ratio 6.5 to 7.5, front bar 99 to 108 N/mm, same power in both garage setups | The second setup is no longer a trap (it had a ratio of 11.5) |
+| Steering ratio 6.5 to 7.5 (steering wheel only), front bar 99 to 108 N/mm, same power in both garage setups | The second setup is no longer a trap (it had a ratio of 11.5) |
 | Lock 65 and ratio 6.5 kept from the Radbul | The quickest steering and most lock of our seven cars |
-| Handbrake 0.85 instead of 2.0 | Still locks the rear wheels, but less suddenly |
+| Handbrake 1.5 and 1.4 instead of 2.0 | Locks the rear wheels also with the throttle held. Of our seven it leaves the most time before a spin |
 
-Yaw inertia 2100, rear toe-in 0.2 and yaw damping 0.03 are still there, but the car does not need them.
+Yaw inertia 2100 (Radbul 1955) and a little rear toe-in (0.1 and 0.2) help too.
 
-**In a simple drift model** (script in section 9): the car slides at 30 degrees, the driver only steers and keeps the throttle still. The table shows which throttle positions keep the slide alive for 3 seconds, and the largest sudden kick at 25 degrees that steering can catch.
+**In the pad model** (script in section 10): tyre grip 1.25 and Speed Sensitivity 95, as measured in the game. The driver sees the slide 0.2 s late and moves the stick at the game's speed, Opposite Lock Assist is on, traction control is off.
+- *Throttle*: positions that keep a 30 degree slide alive for 3 seconds without moving the foot. Wider is easier.
+- *Kick*: the largest sudden swing at 25 degrees that he still catches, in degrees per second.
+- *Pull*: the longest handbrake pull that does not end in a spin.
 
-| | 50 km/h, 2nd gear | 60 km/h, 2nd gear | Kick caught at 60 km/h, deg/s |
-|---|---|---|---|
-| Easy, new | 42 to 67 % | 41 to 84 % | 66 |
-| Easy, first version | 56 to 57 % | 47 to 51 % | 66 |
-| Mustang RTR FD | 50 to 57 % | 49 to 57 % | 58 |
-| GT-86 | 37 to 41 % | 31 to 49 % | 60 |
-| R34 | 35 to 44 % | 32 to 51 % | 62 |
-| BMW 1M | 32 to 53 % | 32 to 100 % | 64 |
-| Escort | 42 to 62 % | 40 to 100 % | 56 |
-| Mustang 66 | 45 to 65 % | 44 to 73 % | 56 |
-| F40 | 46 % only | 37 to 49 % | 58 |
+| | Throttle, 2nd, 60 km/h | Throttle, 3rd, 80 km/h | Kick, 60 / 80 km/h, before | now | Pull, 60 / 80 km/h, throttle shut |
+|---|---|---|---|---|---|
+| Easy MX-5 | 30 to 84 % | 34 to 94 % | 75 / 60 | 85 / 80 | 0.80 / 0.70 s |
+| BMW 1M | 24 to 100 | 29 to 59 | 70 / 50 | 90 / 80 | 0.35 / 0.25 |
+| Mustang 66 | 36 to 69 | 42 to 75 | 70 / 50 | 90 / 80 | 0.30 / 0.25 |
+| F40 | 32 to 73 (was 34 to 48) | 39 to 76 (was 45 to 50) | 60 / 40 | 80 / 70 | 0.25 / 0.20 |
+| Escort | 31 to 67 | 37 to 70 | 65 / 45 | 85 / 75 | 0.20 / 0.15 |
+| R34 | 26 to 46 | 29 to 52 | 65 / 50 | 85 / 75 | 0.30 / 0.25 |
+| GT86 | 25 to 42 | 32 to 50 | 65 / 50 | 85 / 75 | 0.25 / 0.20 |
+| Mustang RTR FD, stock | 48 to 52 | 50 to 65 | 95 / 60 | | 1.45 / 0.75 (hardly locks) |
+| Radbul, stock | 25 to 31 | 27 to 38 | 75 / 60 | | 1.45 / 0.20 |
 
-The BMW and the Escort look good at 60 km/h because their short second gear runs into the limiter. With more tyre grip, or a sharper loss of grip when sliding, the easy car still has the widest range at 50 km/h in this model. It knows nothing about tyre heat, bumps or turbo lag.
+What this says:
+- **The easy MX-5 is the easiest:** the widest throttle range together with the longest pull.
+- The F40 gained most.
+- **Use the handbrake as a short tap,** 0.2 to 0.3 s. A strong handbrake turns the car quickly, and a longer pull at 80 km/h ends in a spin in every car but the easy one. With the old values a long pull at 60 km/h could still be caught (1.45 s in the F40), because the wheels locked late and the stick gave less angle. That is the price.
+- The GT86 and the R34 ask for the most careful foot. Their upper throttle limit in second is lower than before (was 54 and 58), because more steering angle lets the car swing further.
+- The easy car has the least push in reserve. In third above about 105 km/h it cannot keep the wheels spinning. Drift it in second.
+- The model knows nothing about weight shift, tyre heat, bumps or turbo lag. With grip 1.5 the order of the cars stays about the same.
 
-**A second model** was written separately to test this, with another tyre curve, weight shift, turbo lag and each car's own tyre grip. At 50 km/h in second gear:
-
-| | Usable throttle | Kick caught, deg/s |
-|---|---|---|
-| Easy, new | 48 to 88 % | 48 |
-| Easy, first version | 66 to 68 % | 16 |
-| Mustang RTR FD | 51 to 62 % | 32 |
-| R34 | 52 to 72 % | 30 |
-| Mustang 66 | 42 to 70 % | 40 |
-| GT-86 | 55 to 70 % | 12 |
-| F40 | 56 to 63 % | 12 |
-| BMW 1M | 46 to 100 % | 48 |
-| Escort | 40 to 100 % | 48 |
-
-- Both models say the same about the main point: much easier than the first version and than the factory drift cars.
-- Whether it is easier than the BMW and the Escort is **not shown**. The second model puts those two level or ahead.
-- **It has little push in reserve.** If the real tyre grips much more than assumed (about 1.7 instead of 1.2 to 1.4), it cannot hold a slide in third at 80 km/h. Then use a lower gear, or `node tools/tune.js mx5 more power`. In the second model two such steps cost little of the easiness.
-
-## 6. What the car builder must do
+## 7. What the car builder must do
 - `torqueScale`: multiply only the last column of the engine torque rows, and only where it is positive. The middle column is engine braking.
 - Fields stored empty in the donor: `shcb.setValue` refuses type 8, so set the type first (1 for whole numbers, 2 otherwise).
 - R34: the chassis text `WheelDrive` says FOUR. Change it to REAR (same length). The text block is XORed with a fixed keystream. Whether the game needs this is unknown.
 - Give changed part files new names. The 1M gearbox file is shared with the stock BMW 1M.
 - Keep the donor's tyre file name, or the one in `physicsFrom.tyre`.
 
-## 7. Checks run
-`node tools/test-tune.js` checks the formula, the role of each car, every value of the tuning tool on every car, and that the builder accepts all of it (about a minute).
+## 8. Checks run
+27 December 2026, after the pad changes:
+- `node tools/test-tune.js`: 6908 checks passed, 0 failed. It checks the formula, the role of each car, the traction control default and its slider end, the handbrake figure, every value of the tuning tool on every car, and that the builder accepts all of it (two minutes).
+- `build-cars.js --check` accepts all seven cars. They were also built into a scratch folder, and all 337 chassis values were read back from the built files. None was wrong.
+- The model in section 10 against a recording of the old F40, a handbrake turn from 72 km/h with the steering key held:
 
-All seven cars were also built into a scratch folder and read back with separate code: torque, power, speeds, push, roll share and handbrake match the table in section 4, in every garage setup.
+| Time, s | 0.16 | 0.31 | 0.47 | 0.62 | 0.78 | 0.93 | 1.09 |
+|---|---|---|---|---|---|---|---|
+| Rotation in the game, deg/s | 19 | 51 | 78 | 101 | 117 | 122 | 124 |
+| Rotation in the model | 13 | 49 | 84 | 110 | 126 | 133 | 134 |
+| Steering in the game | 0.12 | 0.20 | 0.21 | 0.22 | 0.23 | 0.25 | 0.28 |
+| Steering in the model | 0.09 | 0.21 | 0.22 | 0.24 | 0.26 | 0.28 | 0.32 |
 
-Earlier, a script applied the first six specs in memory to the real donor files, rebuilt them and read them back: 233 fields, 0 problems. It checks donor, DLC ID, driveline group, section, parameter, list length, setting index, left/right match and tyre name. Every chassis value lies within the span of the stock cars. A deliberately broken spec was rejected.
+That is one recording, at one speed, without throttle. It fits a tyre grip of about 1.2 to 1.25.
+
+Earlier, a script applied the first six specs in memory to the real donor files, rebuilt them and read them back: 233 fields, 0 problems. It checks donor, DLC ID, driveline group, section, parameter, list length, setting index, left/right match and tyre name. Every chassis value lay within the span of the stock cars. Since the pad changes two kinds do not: the traction control range, and the handbrake pressure of the Escort (2.3) and the Mustang (2.7), where stock cars stop at 2.0. A deliberately broken spec was rejected.
 
 A second check from the built files, with separate code, gave the same speeds, push/grip and roll share for all six cars. The GT-86 by hand, third gear:
 - Ratio 1.542 x final drive 3.727 = 5.747. Wheel torque 751 x 5.747 = 4,316 Nm. Tyre radius 0.3275 m, so 13,179 N.
 - Rear weight 1373 kg x 9.81 x 0.435 = 5,859 N. Push / weight 2.25, divided by tyre grip 2.2 = 1.02.
 - Limiter 7600 rpm = 126.7 turns/s / 5.747 x 2.058 m = 45.4 m/s = 163 km/h.
-- Handbrake 1.0 x 3700 = 3,700 Nm per wheel. Locking needs 2,111 at rest load.
+- Handbrake (old value) 1.0 x 3700 = 3,700 Nm per wheel. Locking needs 2,111 at rest load.
 - In all presets the axle stays locked and the lock stays at 60 degrees.
 
-## 8. Only an in-game test can settle
-- Whether presets, tyre choice and the R34 conversion work as read from the files.
-- Whether the engine really makes these figures. The telemetry tool records the game's own engine torque (column `torque`): drive one gear at full throttle and compare with `node tools/tune.js <car> show`.
-- What YawDampening does. It is read from the chassis file, but its use in the code was not found. No car depends on it.
-- Whether the easy car is easy, and whether it has enough push in third.
-- Whether front wheels clip the arches at 60 deg on the R34, BMW, Escort and Mustang.
-- Real tyre grip, so whether push/grip 1.0 is enough or too much, and tyre heat in long slides.
-- Feel on gamepad and wheel. `docs/tuning.md` lists what to change for each complaint.
+## 9. Only an in-game test can settle
+Most important first. Telemetry columns are those of `tools/telemetry.js record`.
 
-## 9. Script for the table in section 5
+1. **Does High leave the throttle alone?** Hold full throttle in second and third at 60 to 100 km/h with the wheels spinning. Column `throttle` must stay at 1.00. Compare `torque` too, in case the game reports the pedal instead of what is left of it.
+2. **Does the garage slider bring the aid back?** It should show 170 percent. At the left end (10 percent) `throttle` must drop below 1 as soon as the wheels spin above 70 km/h.
+3. **Does the handbrake lock at once?** Rear `rps` must reach 0 within about 0.2 s of `handbrake` = 1, at 60, 100 and 140 km/h, also with the throttle held in third.
+4. **Is the steering share right?** Stick fully over at 50 / 70 / 100 km/h: column `steer` should show about 0.49 / 0.38 / 0.28.
+5. Whether a slide can be held with a pad, and whether the easy car really is the easiest.
+6. Whether the engine makes these figures: one gear at full throttle, column `torque` against `node tools/tune.js <car> show`.
+7. Tyre grip under power and tyre heat in long slides. The recording covers braked and rolling tyres only.
+8. Whether front wheels clip the arches at 60 deg on the R34, BMW, Escort and Mustang.
+9. Feel on a steering wheel.
 
-Save it as `slide.js` and run it from `_DriftMod` with `node slide.js`. Two numbers after it change the tyre stand-in, for example `node slide.js 1.9 0.1` for more grip.
+## 10. The pad model
+
+Save it as `pad.js` and run it from `_DriftMod` with `node pad.js`. Numbers after it change the setting: folder of specs, tyre grip, grip lost when sliding, Speed Sensitivity. Example: `node pad.js cars 1.5 0.1 0.7`. It takes two seconds and only reads.
 
 ```js
-// node slide.js, run in _DriftMod. Throttle range that keeps a 30 degree slide alive, and the largest kick caught. Reads only.
+// node pad.js [cars folder] [tyre grip] [grip lost when sliding] [speed sensitivity], run in _DriftMod. Reads only.
+// A drift car driven with a pad: the game's own rules for stick, Opposite Lock Assist and handbrake (section 3), a simple tyre.
 'use strict';
-const T = require(process.cwd() + '/tools/tune.js'), fs = require('fs'), RAD = Math.PI / 180, G = 9.81;
-const MU = +process.argv[2] || 1.35, DROP = +process.argv[3] || 0.1; // tyre stand-in: grip, and how much of it is lost when sliding
-const mu = s => MU * (1 - DROP + DROP * Math.exp(-3 * Math.max(0, s - 0.14))) * Math.tanh(14.86 * s);
-function model(car, gear) { const f = T.figures(car), N = f.gears[gear].total; return { m: f.mass, Iz: f.yawInertia, rear: f.rear, a: f.wheelbase * f.rear, b: f.wheelbase * (1 - f.rear), R: car.rearRadius, N, lock: f.lock * RAD, hand: 700 / f.ratio * RAD, e: f.engine, J: 3.7 + f.engine.inertia * N ** 2 }; }
-function wheelTorque(c, w, throttle) { const r = Math.max(500, w * c.N * 30 / Math.PI), t = throttle * c.e.torque(r) + (1 - throttle) * c.e.braking(r); return c.N * (r > c.e.limiter ? Math.min(t, c.e.braking(c.e.limiter)) : t); }
-// state: forward speed, side speed, yaw rate, rear wheel speed. Steering is the angle of the front wheels.
+const T = require(process.cwd() + '/tools/tune.js'), fs = require('fs'), RAD = Math.PI / 180, G = 9.81, dt = 0.002;
+const DIR = process.argv[2] || 'cars', MU = +process.argv[3] || 1.25, DROP = +(process.argv[4] ?? 0.1), SENS = +(process.argv[5] ?? 0.95);
+const mu = s => MU * (1 - DROP + DROP * Math.exp(-3 * Math.max(0, s - 0.14))) * Math.tanh(14.86 * s), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), slideOf = x => Math.atan2(-x[1], x[0]);
+function model(car, gear, setup = 0) {
+  const f = T.figures(car, setup), ctl = car.chassis['[CONTROLS]'], N = f.gears[gear].total, wheels = 2 * (car.chassis['[RearLeft]'].SpinInertia || 1.7);
+  return { m: f.mass, Iz: f.yawInertia, rear: f.rear, a: f.wheelbase * f.rear, b: f.wheelbase * (1 - f.rear), R: car.rearRadius, N, e: f.engine, wheels, J: wheels + f.engine.inertia * N ** 2,
+    lock: f.lock * RAD, atMax: (ctl.SteerLockAtMaxSpeed || 0) * RAD, v0: ctl.SpeedSensitiveSteeringStartSpeed || 6, brake: 2 * f.handbrakeNm * 0.81 }; // 0.81: cold rear discs
+}
+function engine(c, w, throttle) { const r = Math.max(900, w * c.N * 30 / Math.PI), t = throttle * c.e.torque(r) + (1 - throttle) * c.e.braking(r); return c.N * (r > c.e.limiter ? Math.min(t, c.e.braking(c.e.limiter)) : t); }
+// Share of the full lock that the stick gives at this speed, straight ahead. SENS is the owner's Speed Sensitivity / 100.
+const share = (c, V) => clamp(1 - (1 - c.atMax / c.lock) * SENS * (V > c.v0 ? (V - c.v0) / (V + 0.4 * c.v0) : 0), 0, 1);
+// Angle of the front wheels, + is left. stick + is left. slide > 0: the nose points left of the way the car goes, so counter-steer is to the right.
+function steering(c, stick, slide, V) {
+  const A = share(c, V), B = clamp(A + 0.675 * Math.abs(slide), 0, 1); // B is the limit on the counter-steer side
+  const away = -Math.sign(slide || 1), s = stick * away, shift = B - A; return away * c.lock * clamp(s * (s > 0 ? A : B) + shift, -A, B);
+}
+// state x: forward speed, side speed, yaw rate, rear wheel speed
 function forces(c, [u, v, r, w], steer) {
   const cs = Math.cos(steer), sn = Math.sin(steer), vf = v + c.a * r, sf = (vf * cs - u * sn) / Math.max(1, Math.abs(u * cs + vf * sn)), yf = -mu(Math.abs(sf)) * c.m * G * (1 - c.rear) * Math.sign(sf);
-  const ws = Math.max(1, w * c.R), sx = (ws - u) / Math.max(ws, Math.abs(u)), sy = (v - c.b * r) / ws, s = Math.hypot(sx, sy) || 1e-6, k = mu(s) * c.m * G * c.rear / s;
-  return { fx: -yf * sn, fy: yf * cs, rx: k * sx, ry: -k * sy };
+  const ws = w * c.R, base = Math.max(1, Math.abs(ws), Math.abs(u)), sx = (ws - u) / base, sy = (v - c.b * r) / Math.max(1, Math.abs(ws) > 0.5 * Math.abs(u) ? Math.abs(ws) : Math.abs(u)), s = Math.hypot(sx, sy) || 1e-6, k = mu(s) * c.m * G * c.rear / s;
+  return { fx: -yf * sn - 0.45 * Math.hypot(u, v) * u, fy: yf * cs, rx: k * sx, ry: -k * sy };
 }
 const rates = (c, x, steer, f = forces(c, x, steer)) => [(f.fx + f.rx) / c.m + x[1] * x[2], (f.fy + f.ry) / c.m - x[0] * x[2], (c.a * f.fy - c.b * f.ry) / c.Iz, f.rx * c.R];
+// Traction Control on High: how much throttle is left. aid = { value, base, kmh }: slider value, TractionControlSlipBase, FallOffSpeed
+function traction({ value, base, kmh }, c, x, throttle) { const V = Math.max(1, Math.hypot(x[0], x[1])), limit = clamp(0.8 * value, 0, 1) + base * Math.max(0, 1 - V * 3.6 / kmh); return clamp(throttle - 25 * Math.max(0, Math.abs(x[3] * c.R - x[0]) / V - limit), 0, 1); }
+function step(c, x, steer, throttle, hand) { // x[4]: how long the automatic clutch stays open. It opens near idle, as recorded in the game
+  if (c.aid) throttle = traction(c.aid, c, x, throttle);
+  let open = x[3] * c.N * 30 / Math.PI < 950 ? 0.25 : x[4] || 0; if (hand < 0.05) open = Math.max(0, open - dt);
+  const d = rates(c, x, steer), J = open ? c.wheels : c.J, w = x[3] + dt * ((open ? 0 : engine(c, x[3], throttle)) - d[3]) / J;
+  return [x[0] + dt * d[0], x[1] + dt * d[1], x[2] + dt * d[2], Math.max(0, w - dt * hand * c.brake / J), open];
+}
+function lockTime(c, kmh, throttle) { let x = [kmh / 3.6, 0, 0, kmh / 3.6 / c.R], hand = 0; for (let t = 0; t < 3; t += dt) { hand = Math.min(1, hand + 10 * dt); x = step(c, x, 0, throttle, hand); if (x[3] < 0.05 * x[0] / c.R) return t; } return Infinity; }
 function solve(A, b) { const M = A.map((r, i) => [...r, b[i]]); for (let i = 0; i < 3; i++) { let p = i; for (let j = i; j < 3; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j; [M[i], M[p]] = [M[p], M[i]]; for (let j = 0; j < 3; j++) if (j !== i) { const f = M[j][i] / M[i][i]; for (let k = i; k < 4; k++) M[j][k] -= f * M[i][k]; } } return M.map((r, i) => r[3] / r[i]); }
-function steady(c, speed, angle) { // steering, yaw rate and wheel speed that hold this slide, then the throttle for it
-  const u = speed * Math.cos(angle), v = -speed * Math.sin(angle), left = y => rates(c, [u, v, y[1], y[2]], y[0]).slice(0, 3); let y = [-0.7 * angle, 0.45, 1.4 * u / c.R];
+function steady(c, speed, slide) { // front wheel angle, yaw rate and wheel speed that hold this slide, then the throttle and the stick for it
+  const u = speed * Math.cos(slide), v = -speed * Math.sin(slide), left = y => rates(c, [u, v, y[1], y[2]], y[0]).slice(0, 3); let y = [-0.7 * slide, 0.45, 1.4 * u / c.R];
   for (let i = 0; i < 200; i++) { const r = left(y), J = [[], [], []]; for (let k = 0; k < 3; k++) { const h = 1e-5 * (1 + Math.abs(y[k])), q = left(y.map((t, j) => j === k ? t + h : t)); for (let j = 0; j < 3; j++) J[j][k] = (q[j] - r[j]) / h; } const d = solve(J, r); y = y.map((t, k) => t - 0.3 * d[k]); }
-  const x = [u, v, y[1], y[2]], zero = wheelTorque(c, y[2], 0), throttle = (rates(c, x, y[0])[3] - zero) / (wheelTorque(c, y[2], 1) - zero);
-  return Math.hypot(...left(y)) < 1e-3 && throttle <= 1 && -y[0] <= c.lock ? { x, steer: y[0], throttle, angle } : null;
+  const x = [u, v, y[1], y[2]], zero = engine(c, y[2], 0), throttle = (rates(c, x, y[0])[3] - zero) / (engine(c, y[2], 1) - zero); if (!(Math.hypot(...left(y)) < 1e-3) || throttle > 1) return null;
+  let lo = -1, hi = 1; if (steering(c, lo, slide, speed) > y[0] || steering(c, hi, slide, speed) < y[0]) return null; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (steering(c, m, slide, speed) < y[0]) lo = m; else hi = m; }
+  return { x, steer: y[0], throttle, stick: lo, slide, speed };
 }
-function drive(c, s, throttle, seconds, kick = 0) { // the driver steers against the slide after 0.2 s, at 700 deg/s of steering wheel. Returns the smallest and largest angle
-  let x = [...s.x], steer = s.steer, min = s.angle, max = s.angle; const past = [], dt = 0.002; x[2] += kick;
-  for (let i = 0; i < seconds / dt; i++) {
-    const slide = Math.atan2(-x[1], x[0]); min = Math.min(min, slide); max = Math.max(max, slide); if (Math.abs(slide) > 1.4 || x[0] < 2) return [min, Infinity];
-    past.push(s.steer - (slide - s.angle) - 0.35 * (x[2] - s.x[2])); const want = Math.max(-c.lock, Math.min(c.lock, past[Math.max(0, i - 100)] * (i >= 100) + s.steer * (i < 100)));
-    steer += Math.max(-c.hand * dt, Math.min(c.hand * dt, want - steer)); const d = rates(c, x, steer);
-    x = [x[0] + dt * d[0], x[1] + dt * d[1], x[2] + dt * d[2], Math.max(0, x[3] + dt * (wheelTorque(c, x[3], throttle) - d[3]) / c.J)];
+// A driver with a pad: 0.2 s late, and the game lets the stick make 4 full strokes a second. plan(t) gives { stick, throttle, hand }, or null when he only holds the slide at `aim`.
+function run(c, x, { plan = () => null, aim = 30 * RAD, hold = 0.5, seconds = 4, stick = 0, late = 0.2, kp = 1.2, kd = 0.25 } = {}) {
+  const rest = stick, past = [], lag = Math.round(late / dt); let ola = slideOf(x), last = ola, hand = 0, max = -9, min = 9, at25 = Infinity;
+  for (let i = 0; i * dt < seconds; i++) {
+    const t = i * dt, slide = slideOf(x), p = plan(t, slide), gain = 0.5 / Math.max(0.25, share(c, Math.hypot(x[0], x[1]))); past.push(rest - gain * (kp * (slide - aim) + kd * (slide - last) / dt)); last = slide;
+    stick += clamp((p?.stick ?? clamp(past[Math.max(0, i - lag)], -1, 1)) - stick, -4 * dt, 4 * dt); ola += dt / 0.1 * (slide - ola); hand += clamp((p?.hand ? 1 : 0) - hand, -4 * dt, 10 * dt);
+    x = step(c, x, steering(c, stick, ola, Math.hypot(x[0], x[1])), p ? p.throttle : hold, hand);
+    const b = slideOf(x) / RAD; max = Math.max(max, b); min = Math.min(min, t > 1.5 ? b : 9e9); if (b > 25 && at25 === Infinity) at25 = t; if (Math.abs(b) > 75 || x[0] < 2) return { spun: true, max, min, at25 };
   }
-  return [min, max];
+  return { max, min, at25, end: slideOf(x) / RAD };
 }
-const list = fs.readdirSync('cars').filter(f => f.endsWith('.json')).map(f => [f.slice(6, -5), T.loadCar(JSON.parse(fs.readFileSync('cars/' + f)))]).concat(['Ford_Mustang_RTR_FD', 'Mazda_MX5_Radbul'].map(n => [n, T.loadCar({}, n)]));
-for (const [name, car] of list) console.log(name.padEnd(20), [50, 60].map(kmh => {
-  const c = model(car, 1), s = steady(c, kmh / 3.6, 30 * RAD); if (!s) return 'cannot hold it'; let low = s.throttle, high = low, kick = 0;
-  const alive = p => { const [a, b] = drive(c, s, p, 3); return a > 8 * RAD && b < 60 * RAD; }; while (low > 0 && alive(low - 0.01)) low -= 0.01; while (high < 1 && alive(Math.min(1, high + 0.01))) high = Math.min(1, high + 0.01);
-  const k = steady(c, kmh / 3.6, 25 * RAD); while (k && kick < 300 && drive(c, k, k.throttle, 5, (kick + 2) * RAD)[1] < Infinity) kick += 2;
-  return `${kmh} km/h: throttle ${(100 * low).toFixed(0)} to ${(100 * high).toFixed(0)} %, kick ${kick} deg/s`; }).join('   '));
+const straight = (c, kmh) => [kmh / 3.6, 0, 0, kmh / 3.6 / c.R];
+function throttleRange(c, kmh, angle = 30) { const s = steady(c, kmh / 3.6, angle * RAD); if (!s) return null; const ok = p => { const r = run(c, s.x, { aim: s.slide, hold: p, seconds: 3, stick: s.stick }); return !r.spun && r.max < 60 && r.min > 8 && r.end > 8; }; let lo = s.throttle, hi = lo; if (!ok(lo)) return [lo, lo]; while (lo > 0 && ok(lo - 0.01)) lo -= 0.01; while (hi < 1 && ok(Math.min(1, hi + 0.01))) hi = Math.min(1, hi + 0.01); return [lo, hi]; }
+function kick(c, kmh) { const s = steady(c, kmh / 3.6, 25 * RAD); if (!s) return 0; let k = 0; while (k < 200) { const x = [...s.x]; x[2] += (k + 5) * RAD; if (run(c, x, { aim: s.slide, hold: s.throttle, stick: s.stick }).spun) break; k += 5; } return k; }
+// Handbrake entry: turn in for 0.25 s, pull, counter-steer from 8 degrees on. The foot helps too: less throttle at big angles. Longest pull he still catches, and the angle after 0.3 s of it.
+function pulls(c, kmh, throttle) {
+  const half = (steady(c, kmh / 4, 30 * RAD) || { throttle: 0.5 }).throttle, foot = slide => clamp(half + 1.5 * (30 * RAD - slide), 0, 1);
+  const go = p => { let away = false; return run(c, straight(c, kmh), { plan: (t, slide) => { away ||= slide > 8 * RAD; const pull = t > 0.25 && t < 0.25 + p; return { stick: away ? undefined : 0.6, throttle: t < 0.25 + p ? throttle : foot(slide), hand: pull ? 1 : 0 }; }, seconds: 2.5 }); };
+  let long = 0; for (let p = 0.1; p <= 1.5; p += 0.05) if (!go(p).spun) long = p; else if (long) break; const r = go(0.3); return `${long.toFixed(2)} s (${r.spun ? 'spin' : r.max.toFixed(0) + ' deg'})`;
+}
+module.exports = { share, T, model, step, lockTime, steady, throttleRange, kick, pulls, run, straight, steering, slideOf, RAD, G, dt, clamp, engine, DIR };
+if (require.main === module) {
+  const list = fs.readdirSync(DIR).filter(f => f.endsWith('.json')).map(f => [f.slice(6, -5), T.loadCar(JSON.parse(fs.readFileSync(DIR + '/' + f)))]).concat([['Mustang RTR FD', 'Ford_Mustang_RTR_FD'], ['Radbul', 'Mazda_MX5_Radbul']].map(([a, n]) => [a, T.loadCar({}, n)]));
+  const n = v => Number.isFinite(v) ? v.toFixed(2) : 'never', range = r => r ? r.map(x => (100 * x).toFixed(0)).join('-') : 'no';
+  for (const [name, car] of list) {
+    const g = [1, 2, 3].map(i => model(car, i)), over = (c, v) => n(run(c, straight(c, v), { plan: t => ({ stick: 0.6, throttle: t < 0.4 ? 0.2 : 1 }), seconds: 3 }).at25);
+    console.log(name.padEnd(15) + [`rear locks after, 3rd gear 60/100/140 km/h: off throttle ${[60, 100, 140].map(v => n(lockTime(g[1], v, 0))).join(' ')}, full throttle ${[60, 100, 140].map(v => n(lockTime(g[1], v, 1))).join(' ')}; 2nd full 60/90: ${[60, 90].map(v => n(lockTime(g[0], v, 1))).join(' ')}`,
+      `longest pull he catches (angle with 0.3 s), 80 km/h 3rd: off throttle ${pulls(g[1], 80, 0)}, on it ${pulls(g[1], 80, 1)}; 60 km/h 2nd: ${pulls(g[0], 60, 0)}, ${pulls(g[0], 60, 1)}`,
+      `25 degrees with throttle alone: 2nd 50/70 ${[50, 70].map(v => over(g[0], v)).join(' ')} s, 3rd 70/100 ${[70, 100].map(v => over(g[1], v)).join(' ')} s`,
+      `throttle that holds 30 degrees: 2nd 50/60/70 ${[50, 60, 70].map(v => range(throttleRange(g[0], v))).join(' ')} %, 3rd 60/80/100 ${[60, 80, 100].map(v => range(throttleRange(g[1], v))).join(' ')} %; kick caught 2nd 60 ${kick(g[0], 60)}, 3rd 80 ${kick(g[1], 80)} deg/s`].join('\n' + ' '.repeat(15)));
+  }
+}
 ```

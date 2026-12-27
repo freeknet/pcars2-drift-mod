@@ -37,7 +37,7 @@ console.log('Engine formula against the menu figures of the stock cars');
 console.log('Garage setups: in nearly every stock car one of the setups has the same value as the plain file');
 {
   const cars = stockNames.map(n => T.loadCar({}, n)).filter(c => c.setups.length);
-  for (const [sec, name] of [['[CONTROLS]', 'SteerRatio'], ['[CONTROLS]', 'HandbrakePress'], ['[GENERAL]', 'CGRear'], ...['LeftCaster', 'RearToeIn', 'FrontAntiSway', 'RearAntiSway'].map(n => ['[Suspension]', n]), ...['[FrontLeft]', '[RearLeft]'].flatMap(s => ['Pressure', 'Camber', 'Spring'].map(n => [s, n]))]) {
+  for (const [sec, name] of [['[CONTROLS]', 'SteerRatio'], ['[CONTROLS]', 'HandbrakePress'], ['[CONTROLS]', 'TractionControlSlip'], ['[GENERAL]', 'CGRear'], ...['LeftCaster', 'RearToeIn', 'FrontAntiSway', 'RearAntiSway'].map(n => ['[Suspension]', n]), ...['[FrontLeft]', '[RearLeft]'].flatMap(s => ['Pressure', 'Camber', 'Spring'].map(n => [s, n]))]) {
     const used = cars.filter(c => c.chassis[sec][name + 'Range']?.[2] > 0 && c.chassis[sec][name + 'Setting'] > 0), step = c => { const r = c.chassis[sec][name + 'Range']; return Math.abs(r[1]) * Math.max(0.5, r[2] / 100) * 1.01; };
     const same = used.filter(c => { const plain = T.valueOf({ ...c, setups: [] }, 'chassis', sec, name); return c.setups.some((_, i) => Math.abs(T.valueOf(c, 'chassis', sec, name, i) - plain) <= step(c)); });
     ok(used.length > 40 && same.length / used.length > 0.9, `setup byte for ${sec} ${name}: ${same.length} of ${used.length}`);
@@ -51,7 +51,11 @@ console.log('Roles');
   for (const [id, [f]] of rest) { ok(grip(f, 1) > 1.3 && grip(f, 1) < 1.6 && grip(f, 2) > 0.95 && grip(f, 2) < 1.2, `${id} push in second and third`); ok(grip(easy[0], 1) < 0.8 * grip(f, 1) && grip(easy[0], 2) < 0.9 * grip(f, 2), `the easy car pushes less than ${id}`); ok(easy.every(e => e.ratio <= f.ratio && e.lock >= f.lock), `the easy car steers as quickly as ${id}`); }
   ok(easy.every(e => grip(e, 1) > 0.9), 'the easy car can still hold wheelspin in second');
   ok(easy.every(e => near(e.engine.hp, easy[0].engine.hp, 1e-6)), 'both setups of the easy car have the same power');
-  for (const [id, fs_] of Object.entries(all)) for (const f of fs_) ok(f.clutchNm >= 1.1 * f.engine.Nm && f.handbrakeNm > 1.2 * f.tyreGrip * f.rearLoad / 2 * T.loadCar(specOf(id)).rearRadius, `${id} clutch and handbrake`);
+  for (const [id, fs_] of Object.entries(all)) for (const f of fs_) ok(f.clutchNm >= 1.1 * f.engine.Nm && f.handbrakeHold > 1.2 && f.handbrakeHold < 2, `${id} clutch and handbrake`);
+  // Traction control on High allows 0.8 x slider (at most 1) + SlipBase x (1 - speed / FallOffSpeed) of wheelspin, see docs/handling.md, section 3.
+  for (const id of ids) { const car = T.loadCar(specOf(id)), c = car.chassis['[CONTROLS]'], third = T.figures(car).gears[2].kmh, wheels = (slider, kmh) => kmh * (1 + Math.min(1, 0.8 * slider) + c.TractionControlSlipBase * Math.max(0, 1 - kmh / (1.60934 * c.TractionControlFallOffSpeed)));
+    for (const i of car.setups.keys()) { const at = T.valueOf(car, 'chassis', '[CONTROLS]', 'TractionControlSlip', i); ok([10, 20].every(v => wheels(at, v) >= 5 * v) && [30, 40, 50, 60, 80, 100].every(v => wheels(at, v) >= Math.min(150, third)), `${id}, setup ${i + 1}: traction control never cuts by default`); }
+    ok(wheels(c.TractionControlSlipRange[0], 80) < 90, `${id}: the left end of the slider brings traction control back`); }
 }
 
 console.log('Every value of every car, one step and all the way');
@@ -85,7 +89,7 @@ for (const dir of [1, -1]) {
 
 console.log('Symptoms');
 for (const s of T.SYMPTOMS) for (const t of s.say) ok(T.findSymptom(t) === s, `"${t}" is understood`);
-for (const [said, first] of [['the car spins when I lift off the throttle', 'engine-braking'], ['wont hold the angle', 'power'], ['It straightens much too fast', 'rear-toe'], ['too snappy on lift off', 'engine-braking'], ['it understeers a lot', 'front-bar'], ['not enough lock', 'lock']]) ok(T.findSymptom(said)?.fix[0][1] === first, `"${said}" is understood`);
+for (const [said, first] of [['the car spins when I lift off the throttle', 'engine-braking'], ['wont hold the angle', 'power'], ['It straightens much too fast', 'rear-toe'], ['too snappy on lift off', 'engine-braking'], ['it understeers a lot', 'front-bar'], ['not enough lock', 'lock'], ['handbrake does nothing', 'handbrake'], ['the car wont break loose', 'traction-control'], ['steering dies at speed', 'fast-steering']]) ok(T.findSymptom(said)?.fix[0][1] === first, `"${said}" is understood`);
 for (const said of ['', 'spins', 'banana', 'the car']) ok(T.findSymptom(said) === null, `"${said}" is not guessed`);
 for (const s of T.SYMPTOMS) for (const [dir, name, why] of s.fix) ok(T.KNOBS[name] && ['more', 'less'].includes(dir) && why.endsWith('.'), `fix for "${s.say[0]}"`);
 
@@ -95,9 +99,10 @@ fresh();
   const file = path.join(SPECS, 'Drift_F40.json'), text = () => fs.readFileSync(file, 'utf8'), first = text();
   ok(tune().text.includes('Drift_F40') && tune('f40').text.includes('front-bar'), 'help and show'); ok(text() === first && !fs.existsSync(path.join(SPECS, 'history')), 'show changes nothing');
   for (const args of [['f40', 'set', 'lock', '60'], ['f40', 'set', 'power', '5000'], ['f40', 'set', 'power'], ['f40', 'set', 'power', 'lots'], ['f40', 'more', 'magic'], ['f40', 'constructor'], ['f40', 'more', 'constructor'], ['drift', 'show'], ['volvo', 'show'], ['f40', 'undo'], ['f40', 'build']]) ok(tune(...args).code === 1 && text() === first, 'refused: ' + args.join(' '));
-  const steps = [['set', 'ratio', '7'], ['more', 'power'], ['less', 'engine-braking'], ['set', 'gearing', '170'], ['less', 'lag'], ['set', 'front-camber', '-3'], ['spins on entry'], ['less', 'inertia']], seen = [first];
+  const steps = [['set', 'ratio', '7'], ['more', 'power'], ['less', 'engine-braking'], ['set', 'gearing', '170'], ['less', 'lag'], ['set', 'front-camber', '-3'], ['spins on entry'], ['less', 'inertia'], ['set', 'traction-control', 'on'], ["won't break loose"], ['handbrake too weak']], seen = [first];
   for (const s of steps) { const r = tune('f40', ...s); ok(r.code === 0 && text() !== seen.at(-1), s.join(' ')); seen.push(text()); }
   ok(near(readings(JSON.parse(text()))['front-camber'], 3, 1e-6), 'camber may be typed with a minus');
+  ok(readings(JSON.parse(text()))['traction-control'] === 0 && readings(JSON.parse(seen.at(-3)))['traction-control'] === 1, "traction control: on, and off again after \"won't break loose\"");
   for (const s of [...steps].reverse()) { seen.pop(); tune('f40', 'undo'); ok(text() === seen.at(-1), 'undo ' + s.join(' ')); }
   ok(text() === first && tune('f40', 'undo').code === 1, 'undo ends at the first file, byte for byte');
   ok(tune('f40', 'history').text.trim().split('\n').length === 2 * steps.length, 'history shows changes and undos');

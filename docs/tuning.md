@@ -1,8 +1,14 @@
 # Changing a car during the test session
 
-You say what is wrong, the tool makes one small change and tells you why. Nothing here has been tried in the game yet: the directions come from the car files, a simple drift model and general car knowledge.
+You say what is wrong, the tool makes one small change and tells you why. The directions come from the car files, the game program, a simple drift model and general car knowledge. Few have been tried in the game yet.
 
 Open PowerShell in the `_DriftMod` folder. A part of the car's name is enough: `mx5`, `gt86`, `r34`, `bmw`, `escort`, `mustang`, `f40`.
+
+## On a gamepad, check these first
+
+- **Traction control is off in our cars**, even with the game setting on High. To turn it on in one car, open the garage and move the Traction Control slider all the way to the **left**. 10 percent is the aid of the stock cars, 50 and 90 are a mild one, 130 and more is off (it starts at 170). The other cars are not touched. To make it permanent: `node tools/tune.js f40 set traction-control on`, or `off`.
+- **Speed Sensitivity** (controls options): leave it at 95. Our cars are tuned for that. Lower values give more steering, but Opposite Lock Assist then helps less.
+- **Handbrake:** a tap of 0.2 to 0.3 seconds is enough. Holding it longer spins the car. The garage has a slider for its force.
 
 ## One round
 
@@ -14,7 +20,7 @@ Open PowerShell in the `_DriftMod` folder. A part of the car's name is enough: `
 
 Make one change per round. With two at once you will not know which one helped.
 
-**Faster:** try springs, anti-roll bars, camber, toe, caster, tyre pressure and steering ratio in the garage menu first. That needs no restart. When you like a value, make it permanent, for example `node tools/tune.js r34 set front-bar 85`. For these tests, start from the car's own garage setup. A setup you saved yourself can hide the change.
+**Faster:** try springs, anti-roll bars, camber, toe, caster, tyre pressure and handbrake force in the garage menu first. That needs no restart. When you like a value, make it permanent, for example `node tools/tune.js r34 set front-bar 85`. For these tests, start from the car's own garage setup. A setup you saved yourself can hide the change, also the new traction control and handbrake values.
 
 ## What to say
 
@@ -25,12 +31,14 @@ Make one change per round. With two at once you will not know which one helped.
 | Snaps when you lift | `"too snappy on lift-off"` | less engine braking | more yaw inertia |
 | The slide dies | `"won't hold angle"` | more power | shorter gears |
 | Goes straight again too soon | `"straightens too fast"` | less rear toe-in | more power |
-| Whips back the other way | `"hard to catch"` | quicker steering | more yaw inertia |
+| Whips back the other way | `"hard to catch"` | more steering at speed | more yaw inertia |
 | Swings round too fast | `"swings too fast"` | more yaw inertia | softer rear bar |
-| Slow from left to right | `"transitions too slow"` | less yaw inertia | quicker steering |
+| Slow from left to right | `"transitions too slow"` | less yaw inertia | more steering at speed |
 | Full countersteer, still spins | `"runs out of steering"` | more steering lock | less power |
 | Nose pushes wide | `"understeers"` | softer front bar | more front camber |
-| Rear will not let go | `"won't break loose"` | stiffer rear bar | more power |
+| Rear will not let go | `"won't break loose"` | traction control off, if it is on. Then a stiffer rear bar | more power, then shorter gears |
+| Throttle cuts out in a slide | `"throttle cuts out in a slide"` | traction control off | |
+| Stick does too little at speed | `"steering dies at speed"` | more steering at speed | |
 | Rear wheels do not lock, or lock too hard | `"handbrake too weak"`, `"handbrake too strong"` | handbrake force | |
 | Engine screams, no more speed | `"hits the limiter"` | longer gears | |
 | Engine has no pull | `"bogs down"` | shorter gears | more power |
@@ -56,9 +64,11 @@ Add `--build` to a change to build it at once.
 
 - The tool stops at the limits of the stock cars, more or less, so you cannot make a car that is far out. The F40 stops at 57 degrees of lock because of its body kit.
 - **Push** near 1.0 means that full throttle can just keep the rear wheels spinning in that gear. Drift in the gear that shows 1.0 to 1.5.
+- **Handbrake** near the end of `show`: above about 1.2 it locks the rear wheels with the throttle held in third. Below 1 it needs the throttle shut.
+- `ratio` works for a steering wheel only. On a pad use `fast-steering`.
 - "Not proven" next to a value means that the game may ignore it.
 - More power also raises the clutch limit when needed, so the clutch does not slip.
 - The Escort and the 1966 Mustang have a solid rear axle, so they have no rear toe or camber. The tool then takes the next change.
 - The power in the game's menu is rough. `show` gives the better figure.
 - Your changes are in `cars/<car>.json`, the history in `cars/history/`.
-- To measure instead of guess, record before and after with the telemetry tool: `docs/testing.md`, Test C.
+- To measure instead of guessing, record before and after with the telemetry tool: `docs/testing.md`, Test C.

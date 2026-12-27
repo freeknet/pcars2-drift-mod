@@ -1,0 +1,38 @@
+{
+  "name": "Drift_Lot",
+  "title": "Drift Lot: open tarmac behind the grandstand",
+  "stock": "Jin_Ding",
+  "cone": "cone_lg_red_loda",
+  "coneMass": 10,
+  "trd": { "TrackName": "Drift Lot", "ShortTrackName": "Drift Lot", "Track_Location": "Drift Lot", "Track_Variation": "Open lot", "Track Description": "Open lot with cones for drift practice", "XLASTID": "172" },
+  "frame": { "at": [12.58, 62.27], "turn": -39.6 },
+  "start": 60,
+  "lap": [0.36, 0.67],
+  "map": { "box": [-25, -45, 225, 145] },
+  "line": [
+    [1, 10.4], [7, 10], [18, 10], [32, 10], [50, 10], [66, 10], [84, 10],
+    { "arc": { "at": [100, 42], "r": 32, "from": -90, "to": 90, "n": 13 } },
+    [84, 74], [68, 74], [52, 73.5], [39, 71], [29, 65], [21, 56], [14, 46], [8, 36], [2.5, 27], [-1.5, 20], [-2.5, 14.5]
+  ],
+  "groups": [
+    { "id": "START", "kind": "gate", "model": "cone_lg_green_loda", "gate": [66, 10], "gap": 4.5, "note": "Handbrake box, 60 m from the start place. Pull the handbrake here." },
+    { "id": "TURN", "kind": "marker", "model": "cone_lg_green_loda", "points": [[76, 17.4], [75.2, 16], [76.8, 16]], "note": "Turn left round this post, 90 or 180 degrees." },
+    { "id": "90", "kind": "gate", "points": [[80, 22], [88, 22]], "note": "Out here after a 90-degree turn." },
+    { "id": "180", "kind": "gate", "points": [[66, 19], [66, 26.5]], "note": "Back through here after a 180-degree turn." },
+    { "id": "SWEEP in", "kind": "clip", "model": "cone_lg_green_loda", "arc": { "at": [100, 42], "r": 28, "from": -65, "to": 65, "n": 7 }, "note": "Long left, R 32 on the line, 180 degrees. Nose close to these." },
+    { "id": "SWEEP out", "kind": "zone", "arc": { "at": [100, 42], "r": 37, "from": -65, "to": 70, "n": 12 }, "note": "Tail near these. The road between the rows is 9 m wide." },
+    { "id": "DONUT", "kind": "marker", "model": "cone_lg_green_loda", "points": [[100, 42]], "note": "Donuts round one cone." },
+    { "id": "12 m", "kind": "clip", "model": "cone_lg_green_loda", "arc": { "at": [100, 42], "r": 12, "from": 0, "to": 300, "n": 6 }, "note": "Inner ring, 12 m from the cone." },
+    { "id": "18 m", "kind": "zone", "arc": { "at": [100, 42], "r": 18, "from": 22.5, "to": 337.5, "n": 8 }, "note": "Outer ring, 18 m from the cone. Stay between the rings." },
+    { "id": "EIGHT 1", "kind": "marker", "model": "cone_lg_green_loda", "points": [[30, 45.9], [29.2, 44.5], [30.8, 44.5]], "note": "Figure of eight round two posts, 34 m apart." },
+    { "id": "EIGHT 2", "kind": "marker", "model": "cone_lg_green_loda", "points": [[64, 45.9], [63.2, 44.5], [64.8, 44.5]], "note": "Room for circles of up to 16 m round each." },
+    { "id": "SLALOM", "kind": "zone", "row": { "from": [24, 88], "to": [132, 88], "n": 7 }, "note": "Seven cones, 18 m apart." },
+    { "id": "EDGE", "kind": "zone", "row": { "from": [-6, 4], "to": [148, 4], "n": 15 }, "note": "Stay on this side. The grandstand behind it is only a picture, the car drives into it." }
+  ],
+  "rings": [{ "at": [100, 42], "r": 12 }, { "at": [100, 42], "r": 18 }],
+  "seen": [
+    { "name": "grandstand", "corners": [[-102, -31], [184, -31], [184, -1], [-102, -1]] },
+    { "name": "trucks", "corners": [[134, 56], [155, 56], [155, 29], [172, 29], [172, 72], [134, 72]] },
+    { "name": "truck", "corners": [[9.5, 58], [18.5, 58], [20.5, 74], [11.5, 74]] }
+  ]
+}

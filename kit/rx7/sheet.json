@@ -1,0 +1,46 @@
+{
+  "note": "Who uses the free strip of the 4096 x 4096 paint sheet (x 3080 to 4096), and which loose painted pieces read from the straight views. Boxes are [x, y, width, height] in pixels, 700 pixels per metre. Add your own boxes below; keep 16 pixels free round each.",
+  "boxes": {
+    "wing": {
+      "by": "details",
+      "box": [3096, 16, 984, 400],
+      "what": "the wing blade, both faces, laid flat: nose edge at the top, the car's LEFT end at the left. Plain body green"
+    },
+    "plainGreen": {
+      "by": "details",
+      "box": [3096, 432, 240, 240],
+      "what": "one plain square of body green for small painted pieces: mirror feet and rims, inner sides of the headlight lids, inner sides of the wing's end pieces, tow eye"
+    },
+    "banner": {
+      "by": "paint",
+      "box": [3096, 688, 984, 124],
+      "what": "the white strip across the windscreen as read from the front, the car's right end at the left, 820 pixels per metre. Used by kit/rx7/paint/banner.js"
+    },
+    "bannerInside": {
+      "by": "paint",
+      "box": [3096, 828, 984, 124],
+      "what": "the same strip, darker: the side the driver sees"
+    },
+    "plainWhite": {
+      "by": "paint",
+      "box": [3352, 432, 96, 96],
+      "what": "one plain white square for the writing on the rear glass (kit/rx7/paint/rear-writing.js)"
+    },
+    "cageCorner": {
+      "by": "paint",
+      "box": [0, 3994, 120, 102],
+      "what": "bottom left corner: the colour of the donor's roll cage, which reads the one spot u 0.01, v 0.99"
+    }
+  },
+  "fromTheViews": {
+    "headlight lids": "the top reads the TOP view at the place where the closed lid would lie: |x| 0.468 to 0.728, z -1.86 to -1.62. The outer side reads the LEFT and RIGHT views at its real place, z -1.74 to -1.63, y 0.61 to 0.68, so flames and the white line run on over it",
+    "wing end pieces, outer sides": "read the LEFT and RIGHT views at their real place, z 1.57 to 2.09, y 0.86 to 1.05 (their uvs are moved up by 0.067): END FIELD goes there, middle of the two lines at z 1.89, y 0.925",
+    "mirror housings, outer and front sides": "read an empty place of the LEFT and RIGHT views, z -1.59 to -1.35, y 0.94 to 1.09 (laid flat: height is 1.045 + 1.22 * (y - 0.876), length is -1.52 + 0.85 * (|x| - 0.926 + z + 0.217)): the three-leaf mark goes there, round z -1.52, y 1.045. The body does not read that place, so the mark no longer shows on the windscreen pillar",
+    "door handles": "read the LEFT and RIGHT views at their real place"
+  },
+  "drawnAt": {
+    "note": "Marks that loose parts pick up from the side views. Places in car metres [z, y], the same on both sides. Tell the paint before you move one.",
+    "mirrorMark": [-1.52, 1.045],
+    "wingEndField": [1.885, 0.925]
+  }
+}

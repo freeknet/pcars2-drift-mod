@@ -18,13 +18,17 @@
       "SteerLockRange": [60, 0, 0],
       "SteerLockSetting": 0,
       "SteerLockAtMaxSpeed": -1.2,
-      "SpeedSensitiveSteeringStartSpeed": 2.4,
+      "SpeedSensitiveSteeringStartSpeed": 5.5,
       "SteerRatioRange": [6, 0.5, 8],
       "SteerRatioSetting": 3,
-      "HandbrakePressRange": [0, 0.05, 40],
-      "HandbrakePressSetting": 20,
+      "HandbrakePressRange": [1.5, 0.05, 20],
+      "HandbrakePressSetting": 10,
       "TCstandard": 0,
-      "SCstandard": 0
+      "SCstandard": 0,
+      "TractionControlSlipRange": [0.1, 0.4, 40],
+      "TractionControlSlipSetting": 4,
+      "TractionControlSlipBase": 6,
+      "TractionControlFallOffSpeed": 45
     },
     "[driveline]": {
       "ClutchTorque": 1300,
@@ -57,6 +61,12 @@
       "CamberRange": [-2, 0.1, 16],
       "CamberSetting": 10,
       "BrakeTorque": 3700
+    },
+    "[Suspension]": {
+      "RearAntiSwayRange": [12000, 5000, 15],
+      "RearAntiSwaySetting": 6,
+      "RearToeInRange": [-2.2, 0.1, 40],
+      "RearToeInSetting": 22
     }
   },
   "gearbox": {
@@ -65,5 +75,5 @@
     }
   },
   "torqueScale": 1.4,
-  "notes": "Heavy, stable, turbo torque. Torque x1.4 and a 6:5 shorter final drive bring third gear to the push of the Mustang RTR FD at 150 km/h. Yaw inertia 2150 makes the short car rotate more slowly. The stock car has no handbrake pressure at all, so it gets 1.0, in the file and in all garage setups, with the Radbul rear brake torque. Traction and stability control are not standard any more."
+  "notes": "Heavy, stable, turbo torque. Torque x1.4 and a 6:5 shorter final drive bring third gear to the push of the Mustang RTR FD at 150 km/h. Yaw inertia 2150 makes the short car rotate more slowly. Stiffer rear bar, no rear toe-in. Traction control is off by default: the garage slider starts far above 100 percent, its left end turns the aid on. The handbrake beats the engine in third gear. More steering angle at speed on a pad. The stock car has no handbrake pressure at all, so it gets its own range, with the Radbul rear brake torque. Traction and stability control are not standard any more."
 }

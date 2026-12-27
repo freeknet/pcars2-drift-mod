@@ -1,4 +1,5 @@
-// F40 drift kit, front: one-piece splitter that folds up into low end plates, air dam with a wide mouth, one canard and one stay per side.
+// F40 drift kit, front: one-piece splitter that folds up into low end plates, air dam with a wide mouth, one canard per side. Fittings: two stays with
+// turnbuckles and a fence per side, wire mesh with blades, frame round the stock mouth, brake duct plate, tow strap, quick-release pins, screws.
 // Original shapes. The small mesh kit at the top is exported as `kit` and shared with skirts.js, roof.js and build-kit.js.
 'use strict';
 
@@ -17,7 +18,8 @@ const solid = tris => tris.reduce((v, [a, b, c]) => v + dot(a, cross(b, c)), 0) 
 
 // Weld, weight normals by face area (flat panels stay flat, bevels shade round), split above `crease` degrees,
 // and give each smooth group its own planar UVs at 1 unit per metre, u along the car where possible.
-function part(name, material, tris, crease = 50) {
+// `whole` gives all of it one set of UVs: for metal and plastic, whose texture is one plain spot. That splits fewer vertices.
+function part(name, material, tris, crease = 50, whole = false) {
   const id = p => p.map(v => Math.round(v * 1e5)).join(), T = [], at = new Map();
   for (const t of tris) {
     const k = t.map(id), n = cross(sub(t[1], t[0]), sub(t[2], t[0])), area = len(n);
@@ -26,7 +28,7 @@ function part(name, material, tris, crease = 50) {
     f.ang = t.map((p, i) => Math.acos(Math.max(-1, Math.min(1, dot(norm(sub(t[(i + 1) % 3], p)), norm(sub(t[(i + 2) % 3], p)))))));
     T.push(f); k.forEach((key, i) => { if (!at.has(key)) at.set(key, []); at.get(key).push([f, f.ang[i]]); });
   }
-  const cos = Math.cos(crease * Math.PI / 180), frames = [];
+  const cos = Math.cos(crease * Math.PI / 180), frames = []; if (whole) { frames.push([[0.2, 0, 1], [0.5, 1, 0]]); for (const f of T) f.group = 0; }
   for (const seed of [...T].sort((a, b) => b.area - a.area)) {
     if (seed.group >= 0) continue;
     seed.group = frames.length; let sum = [0, 0, 0]; const todo = [seed];
@@ -148,7 +150,71 @@ function clevis(p, up, side, far = false) {
   for (const s of [-1, 1]) out.push(...rivet({ p: add(add(p, up, 0.004), f, s * 0.021), n: up }));
   return out;
 }
-const kit = { add, sub, mul, dot, cross, len, norm, lerp, quad, flip, mirror, solid, part, mirrorPart, chamfer, frames, loft, gridNormals, slab, sheet, lathe, rod, rivet, along, stay, clevis };
+
+// ---------- details: screws, meshes, frames, cables ----------
+// Countersunk screw in a cup washer, 17 mm across, with a hex socket. The hidden underside is left open.
+const screw = ({ p, n }, r = 0.0085) => lathe(p, n, [[r, -0.0008], [0.84 * r, 0.0030], [0.36 * r, 0.0021], [0.32 * r, 0.0007], [0, 0.0007]], 8);
+// Hex bolt on a round washer, for brackets.
+const bolt = ({ p, n }, r = 0.0055) => [...lathe(p, n, [[1.7 * r, -0.001], [1.7 * r, 0.0012], [1.1 * r, 0.0014]], 10), ...lathe(p, n, [[r, 0.0012], [r, 0.0048], [0.8 * r, 0.006], [0, 0.006]], 6)];
+// The point of a grid row j + v where the car axis `axis` (0 x, 1 y, 2 z) has the value `at`, with the outward normal; `hi` metres above the grid.
+function pick(P, axis, at, j, v = 0, hi = 0) {
+  const row = P.map(c => lerp(c[j], c[j + 1], v)), i = Math.max(1, row.findIndex((p, k) => k && (row[k - 1][axis] - at) * (p[axis] - at) <= 0)), t = (at - row[i - 1][axis]) / (row[i][axis] - row[i - 1][axis] || 1);
+  const n = norm(cross(sub(P[i][j + 1], P[i - 1][j]), sub(P[i - 1][j + 1], P[i][j]))); return { p: add(lerp(row[i - 1], row[i], t), n, hi), n };
+}
+// Closed rings of equal length joined into a skin; `caps` closes both ends with a fan, for tubes and rails that end in the open.
+function rings(loops, caps = false) {
+  const N = loops[0].length, tris = loops.slice(1).flatMap((b, i) => b.flatMap((_, k) => quad(loops[i][k], loops[i][(k + 1) % N], b[(k + 1) % N], b[k])));
+  if (caps) for (const [l, s] of [[loops[0], -1], [loops.at(-1), 1]]) { const m = mul(l.reduce((a, b) => add(a, b)), 1 / N); l.forEach((p, k) => tris.push(s > 0 ? [m, p, l[(k + 1) % N]] : [m, l[(k + 1) % N], p])); }
+  return caps ? solid(tris) : tris;
+}
+// Turn an open skin so that most of it faces the direction d.
+const face = (tris, d) => tris.reduce((s, [a, b, c]) => s + dot(cross(sub(b, a), sub(c, a)), d), 0) < 0 ? flip(tris) : tris;
+// Smooth curve through points (Catmull-Rom), n steps per piece.
+const curve = (pts, n) => { const g = i => pts[Math.min(pts.length - 1, Math.max(0, i))]; return [...pts.slice(1).flatMap((_, i) => Array.from({ length: n }, (_, k) => { const t = k / n, [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)]; return b.map((q, m) => q + 0.5 * t * (c[m] - a[m] + t * (2 * a[m] - 5 * q + 4 * c[m] - d[m] + t * (3 * (q - c[m]) + d[m] - a[m])))); })), pts.at(-1)]; };
+// Section [across, up] swept along a path; the section's "up" stays as close to `up` as the path allows (a direction, or one per point).
+const hoops = (pts, section, up) => pts.map((p, i) => { const d = norm(sub(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)])), U = Array.isArray(up[0]) ? up[i] : up, s = norm(cross(d, U)), u = cross(s, d); return section.map(([a, b]) => add(add(p, s, a), u, b)); });
+const sweep = (pts, section, up) => rings(hoops(pts, section, up), true);
+const circle = (r, n) => Array.from({ length: n }, (_, k) => [r * Math.cos(2 * Math.PI * k / n), r * Math.sin(2 * Math.PI * k / n)]);
+const tube = (pts, r, n = 5) => sweep(pts, circle(r, n), Math.abs(norm(sub(pts.at(-1), pts[0]))[1]) < 0.8 ? [0, 1, 0] : [0, 0, 1]);
+// Outline of a rectangle with round corners, middle at [cx, cy], n points per corner, against the clock.
+const box = (w, h, r, n = 4, [cx, cy] = [0, 0]) => [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]].flatMap(([sx, sy, a]) => Array.from({ length: n }, (_, k) => { const t = (a + 90 * k / Math.max(1, n - 1)) * Math.PI / 180; return [cx + sx * (w / 2 - r) + r * Math.cos(t), cy + sy * (h / 2 - r) + r * Math.sin(t)]; }));
+// Outline moved inwards by d.
+const inset = (o, d) => o.map((p, i) => { const a = o[(i + o.length - 1) % o.length], b = o[(i + 1) % o.length], t = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...t) || 1; return [p[0] - t[1] / l * d, p[1] + t[0] / l * d]; });
+// Flat plate from an outline (against the clock), t thick with a chamfer b, laid out by place(u, v, height). Its underside is left open.
+function pad(o, place, { t = 0.003, b = 0.0012, down = 0.001 } = {}) {
+  const loops = [o.map(([u, v]) => place(u, v, -down)), o.map(([u, v]) => place(u, v, t - b)), inset(o, b).map(([u, v]) => place(u, v, t))], c = o.reduce((s, p) => [s[0] + p[0] / o.length, s[1] + p[1] / o.length], [0, 0]), m = place(...c, t);
+  const tris = [...rings(loops), ...loops[2].map((p, k) => [m, p, loops[2][(k + 1) % o.length]])]; return face(tris, sub(m, place(...c, 0)));
+}
+// place() for pad: a flat spot at p with normal n; v points as far up as it can, u to its right as seen from outside.
+const spot = ({ p, n }, up = [0, 1, 0]) => { const v = norm(add(up, n, -dot(up, n))), u = cross(v, n); return (a, b, h = 0) => add(add(add(p, u, a), v, b), n, h); };
+// Diamond wire mesh on a surface at(u, v) in metres, from u0 to u1 and from v = 0 to top(u), as a finished part. Bars lean by `slope` and stand
+// `pitch` apart along u. Each is a flat strip whose normals lean outwards on both sides, so it shades like a round wire. clear(p) leaves out pieces.
+function lattice(name, at, [u0, u1], top, { pitch = 0.024, slope = 0.5, w = 0.0028, step = 0.09, out = [0, 0, -1], clear = () => true } = {}) {
+  const part = { name, parent: 'body', material: 'metal', positions: [], normals: [], uvs: [], indices: [] }, reach = Math.max(...Array.from({ length: 41 }, (_, i) => top(u0 + (u1 - u0) * i / 40))) / slope, N = 60;
+  const point = (u, v, s) => { const e = 0.002, p = at(u, v), du = sub(at(u + e, v), at(u - e, v)), dv = sub(at(u, v + e), at(u, v - e)); let n = norm(cross(du, dv)); if (dot(n, out) < 0) n = mul(n, -1); return { p: s > 0 ? p : add(p, n, -0.0006), n, x: cross(n, norm(add(du, dv, s * slope))) }; };
+  for (const s of [1, -1]) for (let k = Math.ceil((u0 - reach) / pitch); k * pitch < u1 + reach; k++) {
+    const c = k * pitch, v = u => s * slope * (u - c), a = Math.max(u0, s > 0 ? c : c - reach), b = Math.min(u1, s > 0 ? c + reach : c), ok = u => v(u) > -1e-9 && v(u) <= top(u) + 1e-9 && clear(at(u, v(u))), runs = []; let was = false;
+    for (let i = 0; i <= N; i++) { // the pieces of the bar that lie inside, each with its exact ends
+      const u = a + (b - a) * i / N, now = ok(u); if (now !== was) { let [p, q] = [i ? u - (b - a) / N : u, u]; for (let n = 0; n < 12 && i; n++) { const m = (p + q) / 2; ok(m) === was ? p = m : q = m; } now ? runs.push([q, q]) : runs.at(-1)[1] = p; }
+      if (now) runs.at(-1)[1] = u; was = now;
+    }
+    for (const us of runs) if (us[1] - us[0] > 0.004) {
+      const L = us[1] - us[0], m = Math.max(1, Math.ceil(L / step)), n0 = part.positions.length / 3;
+      for (let i = 0; i <= m; i++) { const u = us[0] + L * i / m, { p, n, x } = point(u, v(u), s); for (const k of [-1, 1]) { part.positions.push(...add(p, x, k * w / 2)); part.normals.push(...norm(add(n, x, k * 0.8))); part.uvs.push(p[2] + 0.2 * p[0], p[1] + 0.5 * p[0]); } }
+      for (let i = 0; i < m; i++) { const q = n0 + 2 * i, P = k => part.positions.slice(3 * k, 3 * k + 3), up = dot(cross(sub(P(q + 1), P(q)), sub(P(q + 2), P(q))), point(us[0], v(us[0]), s).n) > 0; part.indices.push(...(up ? [q, q + 1, q + 2, q + 1, q + 3, q + 2] : [q, q + 2, q + 1, q + 1, q + 2, q + 3])); }
+    }
+  }
+  return part;
+}
+// Two parts of the same material as one, and a part together with its mirror image.
+const join = (a, b) => ({ ...a, positions: [...a.positions, ...b.positions], normals: [...a.normals, ...b.normals], uvs: [...a.uvs, ...b.uvs], indices: [...a.indices, ...b.indices.map(i => i + a.positions.length / 3)] });
+const twin = p => join(p, mirrorPart(p, p.name));
+// A finished metal colour from the stock parts sheet (materials.json, metal.finishes): 'gold', 'polish', 'steel' or 'dark'. `look` is for our pictures.
+function finished(p, finish) {
+  const { at, size, perMetre } = require('../materials.json').materials.metal.finishes[finish], lo = [9, 9], hi = [-9, -9]; p.uvs.forEach((v, i) => { lo[i & 1] = Math.min(lo[i & 1], v); hi[i & 1] = Math.max(hi[i & 1], v); });
+  const k = Math.min(perMetre, size / Math.max(hi[0] - lo[0], hi[1] - lo[1])); return { ...p, finish, look: { gold: 'rim', dark: 'carbon' }[finish] || 'metal', streams: { uv0: p.uvs.map((v, i) => at[i & 1] + k * (v - (lo[i & 1] + hi[i & 1]) / 2)) } };
+}
+const kit = { add, sub, mul, dot, cross, len, norm, lerp, quad, flip, mirror, solid, part, mirrorPart, chamfer, frames, loft, gridNormals, slab, sheet, lathe, rod, rivet, along, stay, clevis, screw, bolt, pick, rings, face, curve, hoops, sweep, circle, tube, box, inset, pad, spot, lattice, join, twin, finished };
 
 // ---------- the front ----------
 // One wedge from the splitter's tip to the edge of the stock mouth: the blade climbs into the bumper, the bumper is a single raked face
@@ -191,18 +257,24 @@ function dam(far) {
   frames(DAM).forEach((at, k) => {
     const put = p => at(-p[0], p[1]), [s, c, i] = [S[k], C[k], I[k]], b = k > 4 ? 0.023 : 0.030, top = [s[0] + b, s[1] + 0.008], low = [b * 0.9, FLOOR + 0.036];
     parts[0].push(bev([i, c, s, [s[0] + b + 0.030, s[1] - 0.005]]).map(put));
-    // louvres, leaning with the face: five steps that fade out towards the tip of the opening
-    const n = far ? 8 : 10, deep = Math.min(0.011, Math.max(0, s[1] - 0.122) * 0.24);
-    parts[1].push(Array.from({ length: n + 1 }, (_, j) => { const t = j / n, q = lerp(top, low, t); return [q[0] + (j % 2 ? deep : 0), q[1]]; }).map(put));
+    parts[1].push([top, low].map(put)); // the opening under the bar: its upper and lower edge
   });
   const a = parts[0][0].length, all = loft(parts[0].map((_, k) => parts.flatMap(p => p[k])), opt);
-  // The louvres stop 3 mm short of each fang, on a face level with their edges, so that they and the paint meet in one straight line.
-  const plain = all.map(c => c.slice(a)), row = (j, x) => { const i = plain.findIndex(c => c[j][0] > x), [p, q] = [plain[i - 1][j], plain[i][j]]; return lerp(p, q, (x - p[0]) / (q[0] - p[0])); };
-  const post = [[-1, 0.02], [-1, 0.005], [-1, 0.003], [1, 0.003], [1, 0.005], [1, 0.02]].map(([side, gap]) => {
-    const c = plain[0].map((_, j) => { const [, y, z] = row(j - j % 2, FANG.x); return row(j, flank(y, z, side)[0] + side * gap); }); return gap > 0.004 ? c : c.map((p, j) => j % 2 ? lerp(c[j - 1], c[j + 1], 0.5) : p);
-  });
-  const grille = [...plain.filter(c => c.every((p, j) => p[0] < post[0][j][0] - 0.004)), ...post, ...plain.filter(c => c.every((p, j) => p[0] > post[5][j][0] + 0.004))];
-  return { high: all.map(c => c.slice(0, a)), grille };
+  return { high: all.map(c => c.slice(0, a)), gap: all.map(c => c.slice(a)) };
+}
+
+// What fills the opening: a dark sheet, wire mesh 14 mm in front of it and two blades across.
+function grille(gap, far) {
+  if (far) return { dark: sheet(gap) };
+  const mid = gap.map(([t, l]) => lerp(l, t, 0.5)), run = [0]; for (let i = 1; i < mid.length; i++) run.push(run[i - 1] + len(sub(mid[i], mid[i - 1])));
+  const at = (u, v, back = 0) => { let i = 1; while (i < run.length - 1 && run[i] < u) i++; const t = (u - run[i - 1]) / (run[i] - run[i - 1]), top = lerp(gap[i - 1][0], gap[i][0], t), low = lerp(gap[i - 1][1], gap[i][1], t), up = norm(sub(top, low)), along = norm(sub(mid[i], mid[i - 1])), n = cross(up, along); return add(add(low, up, v), n, (n[2] > 0 ? 1 : -1) * back); };
+  const tall = u => { let i = 1; while (i < run.length - 1 && run[i] < u) i++; const t = (u - run[i - 1]) / (run[i] - run[i - 1]); return len(sub(lerp(gap[i - 1][0], gap[i][0], t), lerp(gap[i - 1][1], gap[i][1], t))); };
+  const end = run.at(-1), us = Array.from({ length: 19 }, (_, i) => end * i / 18), wing = [[-0.013, -0.0040], [-0.011, -0.0008], [-0.002, 0.0022], [0.012, 0.0035], [-0.002, -0.0022]];
+  // outside(p, side, d): p lies past the fang's flank on that side, or up to d metres inside it. Blades and wires end just inside the fang.
+  const outside = (p, side, d) => (p[0] - FANG.x) * side > 0 && (p[0] - flank(p[1], p[2], side)[0]) * side > -d;
+  const blades = [0.36, 0.70].flatMap(k => { const spine = u => at(u, tall(u) * k, -0.004), fine = us.filter(u => tall(u) > 0.034).flatMap(u => [u, u + end / 54, u + end / 27]);
+    const [a, b] = [fine.findLast(u => outside(spine(u), -1, 0.012)), fine.find(u => outside(spine(u), 1, 0.012))]; return [[...us.filter(u => u < a - 0.02), a], [b, ...us.filter(u => u > b + 0.02 && tall(u) > 0.034)]].flatMap(l => rings(hoops(l.map(spine), wing, [0, 1, 0]), true)); });
+  return { dark: face(sheet(us.map(u => [-0.004, tall(u) + 0.004].map(v => at(u, v, 0.016)))), [0, 0, -1]), wires: lattice('FRONT_MESH', (u, v) => at(u, v, 0.002), [0, end], tall, { clear: p => Math.abs(p[0] - FANG.x) > 0.1 || outside(p, 1, 0.005) || outside(p, -1, 0.005) }), blades };
 }
 
 // Fang: an upright painted knife from the blade to the top of the mouth. Its front edge is one hollow curve through foot, bow and head
@@ -231,25 +303,109 @@ function canard(far) {
   const blade = loft(CANARD.map(([z, y, xi, w]) => (far ? [0, 1] : [0, 0.5, 1]).map(t => [xi + w * t, y + w * 0.09 * t * t, z])), opt);
   // the fin starts a little below the blade, leans out, and ends in a raked tail
   const fin = loft(CANARD.map(([z, y, xi, w, h], i) => (far ? [0, 1] : [0, 0.5, 1]).map(t => [xi + w - 0.004 + h * t * 0.2, y + w * 0.09 - h * 0.24 + h * 1.24 * t, z + (i === 3 ? 0.045 * (t - 0.1) : 0)])), opt);
-  return { blade, fin };
+  // near version only: a strip folded inwards along the fin's upper edge and a small lip across the blade's tail
+  const fold = far ? [] : fin.map((c, i) => { const t = i / (fin.length - 1), w = 0.016 * Math.min(1, 2.5 * t), top = c.at(-1); return [add(top, [0.0005, 0, 0]), add(top, [-w * 0.5, w * 0.10, 0]), add(top, [-w, w * 0.12, 0])]; });
+  const tail = far ? [] : blade.at(-1).map(p => [add(p, [0, -0.002, -0.004]), add(p, [0, 0.007, -0.002]), add(p, [0, 0.016, 0.003])]);
+  return { blade, fin, fold, tail };
 }
 
-// Two parts of the same material as one.
-const join = (a, b) => ({ ...a, positions: [...a.positions, ...b.positions], normals: [...a.normals, ...b.normals], uvs: [...a.uvs, ...b.uvs], indices: [...a.indices, ...b.indices.map(i => i + a.positions.length / 3)] });
+// ---------- fittings on the front ----------
+const only = (list, test) => list.filter(({ p }) => test(p)), nearFang = p => Math.abs(p[0] - FANG.x) < 0.052;
+// Bracket: riveted foot with two ears and a cross bolt. n is the foot's normal, side the bolt's axis.
+function bracket(p, n, side) {
+  side = norm(add(side, n, -dot(side, n))); const at = spot({ p, n }, cross(n, side)), ear = [[-0.011, 0], [0.011, 0], [0.0095, 0.013], [0.0055, 0.0225], [-0.0055, 0.0225], [-0.0095, 0.013]], tris = pad(box(0.022, 0.050, 0.006, 3), at, { t: 0.003, b: 0.001 });
+  for (const s of [-1, 1]) tris.push(...rings([s * 0.0062, s * 0.0092].map(x => ear.map(([v, h]) => at(x, v, h))), true), ...rivet({ p: at(0, s * 0.0185, 0.003), n }));
+  return [...tris, ...lathe(add(add(p, n, 0.0145), side, -0.0135), side, [[0, 0], [0.0052, 0], [0.0052, 0.0043], [0.003, 0.0043], [0.003, 0.0227], [0.0052, 0.0227], [0.0052, 0.027], [0, 0.027]], 6)];
+}
+// Stay with a turnbuckle between two spots: brackets, rod ends, rod and lock nuts in steel, the hexagon in the middle in gold.
+function turnbuckle(A, B, far) {
+  const a = add(A.p, A.n, 0.0145), b = add(B.p, B.n, 0.0145), d = norm(sub(b, a)), L = len(sub(b, a)); if (far) return { steel: rod(a, b, 0.0045, 5), gold: [] };
+  const m = L / 2 - 0.027, eye = (c, n) => lathe(add(c, norm(cross(d, n)), -0.005), cross(d, n), [[0, 0], [0.0078, 0], [0.0095, 0.002], [0.0095, 0.008], [0.0078, 0.010], [0, 0.010]], 8), hex = (s, w, r) => lathe(add(a, d, s), d, [[0, 0], [0.75 * r, 0], [r, 0.12 * r + 0.0015], [r, w - 0.12 * r - 0.0015], [0.75 * r, w], [0, w]], 6);
+  return { steel: [...rod(a, b, 0.004), ...eye(a, A.n), ...eye(b, B.n), ...bracket(A.p, A.n, cross(d, A.n)), ...bracket(B.p, B.n, cross(d, B.n)), ...hex(m - 0.0065, 0.005, 0.0068), ...hex(m + 0.0555, 0.005, 0.0068)], gold: hex(m, 0.054, 0.0082) };
+}
+// Quick-release pin: oval plate, post and spring clip, with a thin wire that hangs down the panel to a rivet. path: spots on the panel for the wire.
+function pin(at, path) {
+  const n = norm(sub(at(0, 0, 1), at(0, 0, 0))), c = (u, v) => at(u, v, 0.0085), end = path.at(-1);
+  const clip = curve([c(-0.023, -0.0035), c(-0.004, -0.0012), c(0.012, -0.0045), c(0.022, -0.006), c(0.0265, 0), c(0.022, 0.006), c(0.012, 0.0045), c(0, 0.0062), c(-0.010, 0.005), c(-0.019, 0.009)], 2), wire = curve([c(0.0265, 0), ...path.slice(0, -1).map(q => add(q.p, q.n, 0.0022)), add(end.p, end.n, 0.004)], 3);
+  return { steel: [...pad(box(0.042, 0.025, 0.0124, 5), at, { t: 0.0025, b: 0.001 }), ...lathe(at(0, 0, 0.002), n, [[0.0045, 0], [0.0045, 0.0105], [0.003, 0.013], [0, 0.013]], 8), ...tube(clip, 0.0013, 4), ...tube(wire, 0.0011, 3)], end };
+}
+// Plain arrow, 0.8 mm thick, pointing along +u of at().
+const arrow = (at, k = 1) => pad([[0.030, 0], [0.006, 0.019], [0.006, 0.0085], [-0.026, 0.0085], [-0.026, -0.0085], [0.006, -0.0085], [0.006, -0.019]].map(p => p.map(v => v * k)), at, { t: 0.0012, b: 0.0004, down: 0.0004 });
+
+// Upright fence on the splitter ahead of the folded end: a painted strake, like the fangs, on a carbon foot that is bolted down.
+const FENCE = [[0.846, 0.004], [0.858, 0.016], [0.878, 0.030], [0.902, 0.041], [0.926, 0.049], [0.946, 0.054], [0.958, 0.056]]; // x, height
+function fence(sp, far) {
+  const rows = far ? FENCE.filter((_, i) => i % 2 === 0) : FENCE, foot = rows.map(([x]) => pick(sp, 0, x, far ? 3 : 6)), side = foot.map(({ n }, i) => norm(cross(n, sub(foot[Math.min(i + 1, foot.length - 1)].p, foot[Math.max(0, i - 1)].p))));
+  const wall = foot.map(({ p, n }, i) => (far ? [0, 1] : [0, 0.5, 1]).map(t => { const q = add(add(p, n, 0.003), n, rows[i][1] * t); return add([q[0], q[1], q[2] + 0.026 * t * (i / (rows.length - 1)) ** 3], side[i], -0.005 * t * t); })); if (far) return { paint: slab(wall, { hi: 0.002, lo: 0.002, bevel: 0 }), carbon: [], screws: [] };
+  const base = foot.slice(1).map(({ p, n }, i) => [-0.0165, 0, 0.0165].map(d => add(add(p, n, 0.0062), side[i + 1], d)));
+  return { paint: slab(wall, { hi: 0.002, lo: 0.002, bevel: 0.001 }), carbon: slab(base, { hi: 0.0012, lo: 0.0012, bevel: 0.0008 }), screws: [0.872, 0.910, 0.944].flatMap(x => { const { p, n } = pick(sp, 0, x, 6), k = rows.findIndex(v => v[0] > x); return [-0.0095, 0.0095].map(d => ({ p: add(add(p, n, 0.0074), side[k], d), n })); }) };
+}
+// Tow strap: a flat webbing loop bolted to the bar under the mouth, long enough to lie on the splitter.
+function strap(high, sp, x, far) {
+  const { p, n } = pick(high, 0, x, far ? 0 : 2, 0.5), rows = sp[0].map((_, j) => pick(sp, 0, x, Math.min(j, sp[0].length - 2), j === sp[0].length - 1 ? 1 : 0).p), W = 0.017, T = 0.0021;
+  const floor = z => { let i = 1; while (i < rows.length - 1 && rows[i][2] > z) i++; return lerp(rows[i - 1], rows[i], (z - rows[i - 1][2]) / (rows[i][2] - rows[i - 1][2]))[1] + 0.005; }, on = (z, h, dx) => [x + dx, floor(z) + h, z], hang = (d, h, dx) => { const q = add(add(p, n, h), norm([0, -0.65, -0.76]), d); return [q[0] + dx, q[1], q[2]]; };
+  const line = curve([hang(far ? -0.002 : -0.020, 0.0035, 0), hang(0.016, 0.0035, 0), hang(0.055, 0.004, 0.002), on(-2.372, 0.010, 0.006), on(-2.408, 0.0035, 0.010), on(-2.445, 0.0040, 0.014), on(-2.459, 0.0085, 0.0155), on(-2.447, 0.0135, 0.0145), on(-2.408, 0.0120, 0.009), on(-2.366, 0.030, 0.004), hang(0.050, 0.017, 0.001), hang(0.016, 0.0082, 0), hang(far ? -0.002 : -0.020, 0.0082, 0)], far ? 1 : 3);
+  const ups = line.map((_, i) => cross([1, 0, 0], norm(sub(line[Math.min(i + 1, line.length - 1)], line[Math.max(0, i - 1)])))), at = spot({ p: add(p, n, 0.0095), n });
+  return { band: sweep(line, [[-W, -T], [W, -T], [W, T], [-W, T]], ups), at: p, steel: far ? [] : [...pad(box(0.046, 0.022, 0.005, 3), at, { t: 0.003, b: 0.001, down: 0.0095 }), ...[-0.013, 0.013].flatMap(u => bolt({ p: at(u, 0, 0.003), n }, 0.0048))] };
+}
+// Frame round the stock mouth: a carbon rail from fang to fang, 12 mm proud of the nose and 40 mm deep, so it also fits a nose that is a little
+// further in or out than we think. Wire mesh sits 10 mm behind its front edge.
+const noseZ = x => -2.270 + 0.165 * x * x, MOUTH = { x: 0.449, low: 0.2285, high: 0.334, r: 0.030 };
+function mouth(far) {
+  const { x, low, high, r } = MOUTH, N = far ? 2 : 6, corner = (cy, a) => Array.from({ length: N }, (_, i) => { const t = (a + 90 * i / (N - 1)) * RAD; return [x - r + r * Math.cos(t), cy + r * Math.sin(t)]; });
+  const xs = (far ? [0, 0.22] : [0, 0.07, 0.14, 0.21, 0.28, 0.35]), path = [...xs.map(v => [v, low]), ...corner(low + r, -90), ...corner(high - r, 0), ...xs.toReversed().map(v => [v, high])];
+  const section = far ? [[-0.008, 0.040], [-0.008, -0.012], [0.008, -0.012], [0.008, 0.040]] : [[-0.0075, 0.040], [-0.0075, -0.0075], [-0.0055, -0.0108], [-0.002, -0.012], [0.002, -0.012], [0.0055, -0.0108], [0.0075, -0.0075], [0.0075, 0.040]];
+  const loops = path.map(([a, b], i) => { const [p, q] = [path[Math.max(0, i - 1)], path[Math.min(path.length - 1, i + 1)]], t = norm([q[0] - p[0], q[1] - p[1], 0]); return section.map(([o, d]) => [a + (a ? t[1] * o : 0), b - t[0] * o, noseZ(a) + d]); });
+  // a dark border behind the wire covers the painted edge of the stock mouth
+  const rim = path.map(([a, b]) => [[0, 0], [1, 1]].map(([k]) => { const mx = Math.max(0, a - (x - r)) / r, y = b - (low + high) / 2; return [a - k * 0.036 * mx, b - k * Math.sign(y) * 0.011 * (1 - mx * mx), noseZ(a) - 0.003]; }));
+  return { frame: solid(rings(loops)), rim: face(sheet(rim), [0, 0, -1]), wires: far ? null : lattice('FRONT_MESH', (u, v) => [u, low + v, noseZ(u) - 0.0065], [0, x], () => high - low, { clear: ([a, b]) => Math.hypot(Math.max(0, a - x + r), Math.max(0, Math.abs(b - (low + high) / 2) - (high - low) / 2 + r)) < r }) };
+}
+
+// Brake duct: a carbon plate over the stock inlet, with a polished ring and a dark ribbed hose behind it. The plate follows the nose, which bends
+// back here; it covers the shallow inner end of the stock inlet, and the hose goes in where that is deep.
+const DUCT = { c: [0.662, 0.265, -2.124], t: [0.834, 0, 0.551], n: [0.551, 0, -0.834], hole: 0.036, size: [0.208, 0.088], proud: 0.010 };
+function brakeDuct(far) {
+  const { c, t, n, hole, size: [w, h], proud } = DUCT, bow = u => 0.010 * (1 - (u / 0.1) ** 2), at = (u, v, k) => [0, 1, 2].map(i => c[i] + t[i] * u + (i === 1 ? v : 0) + n[i] * (k + bow(u)));
+  const o = box(w, h, 0.014, far ? 2 : 6), base = bow(hole), round = (r, d) => o.map((_, i) => { const a = (i + 0.5) / o.length * 2 * Math.PI; return add(add(add(c, t, hole + r * Math.cos(a)), [0, 1, 0], r * Math.sin(a)), n, d + base); });
+  const plate = far ? [o.map(([u, v]) => at(u, v, -0.022)), o.map(([u, v]) => at(u, v, proud)), round(0.034, proud)] : [o.map(([u, v]) => at(u, v, -0.022)), o.map(([u, v]) => at(u, v, proud - 0.002)), inset(o, 0.002).map(([u, v]) => at(u, v, proud)), round(0.040, proud), round(0.040, proud - 0.004)];
+  const ring = far ? [] : [[0.0415, 0.009], [0.0408, 0.0130], [0.0385, 0.0148], [0.0355, 0.0130], [0.034, 0.002]].map(([r, d]) => round(r, d)), hose = [[0.034, 0.003], ...(far ? [] : [[0.030, -0.012]]), [0.0335, -0.030], [0.0002, -0.030]].map(([r, d]) => round(r, d));
+  // the plate's skirt runs all the way round, so its triangles are turned one by one
+  const mid = at(0, 0, 0), skirt = rings(plate.slice(0, 2)).map(q => { const m = mul(add(add(q[0], q[1]), q[2]), 1 / 3), out = sub(m, mid); return dot(cross(sub(q[1], q[0]), sub(q[2], q[0])), add(out, n, -dot(out, n))) < 0 ? [q[0], q[2], q[1]] : q; });
+  const wires = far ? null : lattice('FRONT_MESH', (u, v) => at(u, v - 0.034, -0.006), [hole - 0.034, hole + 0.034], () => 0.068, { pitch: 0.017, slope: 0.6, w: 0.0022, out: n, clear: p => { const q = sub(p, at(hole, 0, 0)); return Math.hypot(dot(q, t), q[1]) < 0.0335; } });
+  const screws = far ? [] : [[-0.086, 0.032], [-0.086, -0.032], [-0.030, 0.032], [-0.030, -0.032], [0.087, 0.032], [0.087, -0.032]].map(([u, v]) => ({ p: at(u, v, proud), n: norm(add(n, t, 0.2 * u / 0.1)) }));
+  return { plate: [...skirt, ...face(rings(plate.slice(1)), n)], ring: far ? [] : face(rings(ring), n), hose: face(rings(hose), n), wires, screws };
+}
 
 function build({ detail = 'near' } = {}) {
-  const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far);
+  const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far), sp = splitter(far), g = grille(d.gap, far), m = mouth(far), duct = brakeDuct(far);
+  const steel = [], gold = [], screws = [], black = [], carbon = [];
   // three bolts a side hold each fang, in a line 15 mm above its foot
-  const metal = [-2.390, -2.360, -2.330].flatMap(z => [1, -1].flatMap(side => {
-    const y = footAt(FANG.x, z) + 0.020, o = flank(y, z, side), n = mul(norm(cross(sub(flank(y + 0.005, z, side), o), sub(flank(y, z + 0.005, side), o))), side); return far ? lathe(o, n, [[0.007, -0.001], [0, 0.005]], 5) : rivet({ p: o, n });
-  }));
-  const canards = part('CANARDS_L', 'carbon', [...slab(c.blade, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }), ...slab(c.fin, { hi: 0.003, lo: 0.003, bevel: far ? 0 : 0.0015 })]);
-  return [
-    part('SPLITTER', 'carbon', both(slab(splitter(far), { hi: 0.005, lo: 0.005, open0: true, bevel: far ? 0 : 0.003 }))),
+  for (const z of [-2.390, -2.360, -2.330]) for (const side of [1, -1]) { const y = footAt(FANG.x, z) + 0.020, o = flank(y, z, side), n = mul(norm(cross(sub(flank(y + 0.005, z, side), o), sub(flank(y, z + 0.005, side), o))), side); screws.push({ p: o, n }); }
+  const bar = (x, v) => pick(d.high, 0, x, far ? 0 : 2, v), floor = (x, j, v = 0) => { const q = pick(sp, 0, x, j, v); return { p: add(q.p, q.n, 0.005), n: q.n }; };
+  const fences = fence(sp, far), tow = strap(d.high, sp, 0.372, far); carbon.push(...fences.carbon); screws.push(...fences.screws);
+  const stays = [[0.690, 0.640], [0.800, 0.745]].map(([a, b]) => [far ? floor(a, 2, 0.12) : floor(a, 5, 0.25), bar(b, 0.62)]);
+  for (const [a, b] of stays) { const s = turnbuckle(a, b, far); steel.push(...s.steel); gold.push(...s.gold); }
+  if (!far) {
+    // evenly spaced rows of screws: along the top of the bar, along the splitter's front edge, up its folded end and along the canard's fin
+    const taken = [...stays.flat().map(q => q.p), tow.at], free = p => !nearFang(p) && taken.every(q => len(sub(p, q)) > 0.034);
+    screws.push(...only(along(d.high, 2, 0.16, { gap: 0.13, open0: true }), p => p[2] < -2.04 && free(p)), ...only(along(sp, 6, 0.55, { gap: 0.13, open0: true, hi: 0.005 }), p => p[2] < -2.15 && free(p)));
+    screws.push(...along(sp, 10, 0.72, { gap: 0.10, end: 0.02, hi: -0.005, back: true }).map(({ p, n }) => ({ p: add(p, n, 0.010), n })).filter(({ p }) => p[2] > -2.12), ...duct.screws);
+    const out = along(c.fin, 0, 0.62, { gap: 0.10, end: 0.03 }), sign = out[0].n[0] > 0 ? 1 : -1; screws.push(...out.slice(1).map(({ p, n }) => ({ p: add(p, n, 0.003 * sign), n: mul(n, sign) })));
+    const at = x => spot(pick(d.high, 0, x, 2, 0.60), [0, 1, 0]); // pins that hold the nose on, and an arrow to the tow strap
+    for (const x of [0.838, 0.893]) { const q = pin(at(x), [[-0.027, 0.78], [-0.012, 0.93], [0.012, 0.90], [0.026, 0.62], [0.029, 0.40]].map(([dx, v]) => pick(d.high, 0, x + dx, 2, v))); steel.push(...q.steel); screws.push({ p: add(q.end.p, q.end.n, 0.0005), n: q.end.n }); }
+    black.push(...arrow((u, v, h) => { const q = spot(pick(d.high, 0, 0.305, 2, 0.55)); return q(-u, v, h); }, 0.75));
+  }
+  const canards = part('CANARDS_L', 'carbon', [...slab(c.blade, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }), ...slab(c.fin, { hi: 0.003, lo: 0.003, bevel: far ? 0 : 0.0015 }), ...(far ? [] : [...slab(c.fold, { hi: 0.0015, lo: 0.0015, bevel: 0 }), ...slab(c.tail, { hi: 0.0015, lo: 0.0015, bevel: 0.0008 })])]);
+  const out = [
+    part('SPLITTER', 'carbon', both(slab(sp, { hi: 0.005, lo: 0.005, open0: true, bevel: far ? 0 : 0.003 }))),
     join(part('AIR_DAM', 'paint', both(slab(d.high, { lo: (i, j) => j ? 0.008 : 0.0035, open0: true, bevel: far ? 0 : 0.0025 })), 75), part('AIR_DAM', 'paint', both(fang(far)), 30)),
-    part('AIR_DAM_GRILLE', 'plastic', both(far ? sheet(d.grille) : slab(d.grille, { lo: 0.004, open0: true, bevel: 0 })), 20),
+    part('AIR_DAM_GRILLE', 'plastic', [...both([...g.dark, ...(g.blades || []), ...m.rim, ...duct.hose]), ...black], 40, true),
+    part('NOSE_FRAME', 'carbon', both([...m.frame, ...duct.plate, ...carbon]), 40),
+    part('TOW_STRAP', 'paint', [...tow.band, ...both(fences.paint)], 50, true),
     canards, mirrorPart(canards, 'CANARDS_R'),
-    part('FRONT_HARDWARE', 'metal', both(metal), 56),
+    join(part('FRONT_HARDWARE', 'metal', [...both(steel), ...tow.steel], 58, true), part('FRONT_HARDWARE', 'metal', both(screws.flatMap(q => far ? lathe(q.p, q.n, [[0.007, -0.001], [0, 0.005]], 5) : screw(q))), 75, true)),
   ];
+  if (!far) out.push(finished(part('FRONT_GOLD', 'metal', both(gold), 30, true), 'gold'), finished(twin(join(join(g.wires, m.wires), duct.wires)), 'dark'), finished(part('FRONT_RINGS', 'metal', both(duct.ring), 60, true), 'polish'));
+  return out;
 }
 module.exports = { build, kit };

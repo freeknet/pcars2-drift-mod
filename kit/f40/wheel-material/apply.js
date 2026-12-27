@@ -1,9 +1,9 @@
-// Our own brushed gold for the F40 wheels, for tools/build-cars.js --gold 1 or --gold 2. See README.md. Nothing here runs by itself.
+// Our own satin gold for the F40 wheels, for tools/build-cars.js --gold 1 or --gold 2. See README.md. Nothing here runs by itself.
 //   forBuilder(way)          all of it for one way: { way, files, mesh(name), list(buffer) }. It uses the pieces below
 //   wheelMeshes(way)         Map: mesh name -> parsed mesh, the rims and blur wheels laid out for our textures
-//   TEXTURES                 the five game paths of our textures, with the stock texture each one stands in for
-//   files('livery')          way 1: { game path: file on disk } for the five textures
-//   files('material')        way 2: the same plus our two materials
+//   TEXTURES, TYRES          the game paths of our five wheel and five tyre textures, with the stock texture each one stands in for
+//   files('livery')          way 1: { game path: file on disk } for the ten textures
+//   files('material')        way 2: the wheel textures plus our two materials. Tyres keep the pictures of the game
 //   liveryText(text)         way 1: the text of a .rcf with our textures put into every livery
 //   ownMaterials(mesh)       way 2: a parsed mesh (tools/mesh.js) with the stock wheel materials exchanged for ours
 //   node kit/f40/wheel-material/apply.js      writes the two materials again
@@ -11,18 +11,19 @@
 const fs = require('fs'), path = require('path'), bmt = require('./bmt.js'), dds = require('./dds.js');
 const CAR = 'vehicles\\ferrari_f40_lm\\', TEX = 'vehicles\\textures\\', STOCK = path.join(__dirname, '..', '..', '..', 'extracted', 'Ferrari_F40_LM');
 const TEXTURES = ['diff', 'spec', 'nmp8888', 'blur_diff', 'blur_spec'].map(k => ({ stock: `${TEX}ferrari_f40lm_wheel_${k}.dds`, ours: `${TEX}drift_f40_wheel_${k}.dds` }));
+const TYRES = ['diff', 'spec', 'nmp8888', 'blur_diff', 'blur_spec'].map(k => ({ stock: `${TEX}common_tire_${k}.dds`, ours: `${TEX}drift_f40_tire_${k}.dds` })); // every stock livery swaps these for a tyre brand; we put ours there instead
 const MATERIALS = ['WHEEL', 'WHEEL_ALPHA'].map(n => ({ stock: 'FERRARI_F40LM_' + n, ours: 'DRIFT_F40_' + n }));
 const disk = game => path.join(__dirname, ...game.split('\\')), lc = s => s.toLowerCase();
 
 // A copy of the stock material in which only its name and the five texture paths are different.
 const material = m => bmt.edit(fs.readFileSync(path.join(STOCK, ...CAR.split('\\'), lc(m.stock) + '.bmt')), { strings: { [m.stock]: m.ours, ...Object.fromEntries(TEXTURES.map(t => [t.stock, t.ours])) } });
-const files = way => Object.fromEntries([...TEXTURES.map(t => t.ours), ...(way === 'material' ? MATERIALS.map(m => CAR + lc(m.ours) + '.bmt') : [])].map(g => [g, disk(g)]));
+const files = way => Object.fromEntries([...TEXTURES.map(t => t.ours), ...(way === 'material' ? MATERIALS.map(m => CAR + lc(m.ours) + '.bmt') : TYRES.map(t => t.ours))].map(g => [g, disk(g)]));
 
 function liveryText(text) {
-  const nl = text.includes('\r\n') ? '\r\n' : '\n', wheel = new Set(TEXTURES.map(t => lc(t.stock))); let n = 0;
+  const nl = text.includes('\r\n') ? '\r\n' : '\n', all = [...TEXTURES, ...TYRES], ours = new Set(all.map(t => lc(t.stock))); let n = 0;
   const out = text.replace(/(<CONDITION LIVERY="\d+">)([\s\S]*?)(\r?\n[ \t]*<\/CONDITION>)/g, (_, open, body, close) => {
-    n++; const kept = body.split(/\r?\n/).filter(l => !wheel.has(lc((l.match(/<REPLACE\s+TEXTURE="([^"]+)"/i) || [])[1] || '')));
-    return open + [...kept, ...TEXTURES.map(t => `\t\t<REPLACE TEXTURE="${t.stock}" NEWTEXTURE="${t.ours}" />`)].join(nl) + close;
+    n++; const kept = body.split(/\r?\n/).filter(l => !ours.has(lc((l.match(/<REPLACE\s+TEXTURE="([^"]+)"/i) || [])[1] || '')));
+    return open + [...kept, ...all.map(t => `\t\t<REPLACE TEXTURE="${t.stock}" NEWTEXTURE="${t.ours}" />`)].join(nl) + close;
   });
   if (!n) throw new Error('no livery conditions in this .rcf'); return out;
 }
@@ -52,5 +53,5 @@ function forBuilder(way) {
     } };
 }
 
-module.exports = { TEXTURES, MATERIALS, files, material, liveryText, ownMaterials, wheelMeshes, forBuilder };
+module.exports = { TEXTURES, TYRES, MATERIALS, files, material, liveryText, ownMaterials, wheelMeshes, forBuilder };
 if (require.main === module) for (const m of MATERIALS) { const f = disk(CAR + lc(m.ours) + '.bmt'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, material(m)); console.log(f); }
