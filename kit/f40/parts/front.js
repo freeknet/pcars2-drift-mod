@@ -147,52 +147,63 @@ function clevis(p, up, side, far = false) {
 const kit = { add, sub, mul, dot, cross, len, norm, lerp, quad, flip, mirror, solid, part, mirrorPart, chamfer, frames, loft, gridNormals, slab, lathe, rod, rivet, along, stay, clevis };
 
 // ---------- the front ----------
+// One wedge from the splitter's tip to the edge of the stock mouth: the blade climbs into the bumper, the bumper is a single raked face
+// (43 degrees) that dives under the mouth, and two painted fangs run down it on the F40's own pillars, between mouth and brake ducts.
 const RAD = Math.PI / 180;
 const FLOOR = 0.070; // middle of the splitter sheet; its underside is 5 mm lower, 65 mm off the ground
 
-// One carbon sheet: a flat blade in front that folds up round the corner and ends as a low end plate against the arch lip.
-// It stops 20 mm ahead of the stock splitter (header box z -2.388), so the two never share a height.
-const BLADE = [[0, -2.525], [0.42, -2.513], [0.70, -2.435], [0.893, -2.25], [0.988, -2.02], [1.022, -1.645]];
-const LIP = [[0.03, 0], [0.03, 0], [0.036, 8], [0.064, 40], [0.100, 72], [0.125, 84]]; // length and fold angle of the outer edge
+// Foot line of the bumper and outer edge of the blade in plan, station by station. Towards the fender the bumper already turns outwards, so that it
+// runs into the fender's front face without a step; the blade under it goes on straight.
+const DAM = [[0, -2.392], [0.40, -2.378], [0.63, -2.305], [0.81, -2.140], [0.897, -1.985], [0.940, -1.87], [0.992, -1.725]];
+const BLADE = [[0, -2.505], [0.42, -2.493], [0.69, -2.415], [0.890, -2.235], [0.972, -2.06], [1.002, -1.90], [1.022, -1.618]];
+const LIP = [[0.03, 0], [0.03, 0], [0.034, 6], [0.050, 28], [0.092, 60], [0.135, 77], [0.170, 84]]; // length and fold angle of the outer edge
+
+// One carbon sheet. It lies over the stock splitter (header box z -2.388), climbs from the blade to the foot of the bumper, and folds up
+// round the corner into a tall end plate whose tail stands parallel to the arch lip.
 function splitter(far) {
-  const cols = frames(BLADE).map((at, k) => {
-    const [L, a] = LIP[k], deep = 0.12, rows = [[-deep, FLOOR + 0.03], [-deep, FLOOR], [0, FLOOR]]; let [d, y] = [0, FLOOR];
-    for (const [l, w] of far ? [[L * 0.6, a], [L * 0.4, a * 0.95]] : [[0.013, a / 3], [0.013, a * 2 / 3], [(L - 0.026) * 0.62, a], [(L - 0.026) * 0.38, a * 0.95]]) rows.push([d += l * Math.cos(w * RAD), y += l * Math.sin(w * RAD)]);
-    return rows.map(r => { const p = at(...r); return k === 5 ? add(p, [0, 0, (r[1] - FLOOR) * 0.2]) : p; }); // raked tail
+  const inner = frames([...DAM.slice(0, -1), [0.955, -1.66]]), cols = frames(BLADE).map((at, k) => {
+    const [L, a] = LIP[k], foot = inner[k], rows = [[-0.06, 0.042], ...(far ? [[0.010, 0.041], [0.056, 0.004]] : [[0.006, 0.041], [0.022, 0.029], [0.042, 0.014], [0.066, 0.004]])].map(([d, h]) => foot(d, FLOOR + h)).concat([at(0, FLOOR)]); let [d, y] = [0, FLOOR];
+    for (const [l, w] of far ? [[0.026, a / 2], [L - 0.026, a * 0.98]] : [[0.013, a / 3], [0.013, a * 2 / 3], [(L - 0.026) * 0.62, a], [(L - 0.026) * 0.38, a * 0.95]]) rows.push(at(d += l * Math.cos(w * RAD), y += l * Math.sin(w * RAD)));
+    return rows;
   });
-  return loft(cols, { cut: 0.07, step: far ? 0.2 : 0.09, crown: far ? 0 : 0.012, round: far ? 1 : 3 });
+  return loft(cols, { cut: 0.08, step: far ? 0.2 : 0.07, crown: far ? 0 : 0.014, round: far ? 1 : 4 });
 }
 
-// Air dam: painted lower lip and upper band with a wedge-shaped mouth between them, louvres behind.
-// The mouth narrows to an 8 mm slit just ahead of the flare flange (z -1.85). Per station: mouth top, crease height, ledge depth into the body, louvre recess, face lean.
-const DAM = [[0, -2.43], [0.40, -2.42], [0.67, -2.352], [0.845, -2.185], [0.925, -1.965], [0.938, -1.87], [0.955, -1.66]];
-const MOUTH = [0.168, 0.168, 0.172, 0.178, 0.152, 0.123, 0.122], CREASE = [0.216, 0.216, 0.224, 0.238, 0.243, 0.245, 0.25], INNER = [0.198, 0.198, 0.2, 0.158, 0.138, 0.125, 0.1], BACK = [0.040, 0.040, 0.040, 0.036, 0.029, 0.023, 0.023], LEAN = [0.085, 0.085, 0.078, 0.066, 0.05, 0.046, 0.04];
+// Bumper face. Per station, as [distance behind the foot line, height]: S lower edge of the painted bar, C its upper edge, I the end inside the stock nose.
+const S = [[0.080, 0.183], [0.080, 0.183], [0.078, 0.182], [0.058, 0.176], [0.030, 0.150], [0.0138, 0.123], [0.012, 0.122]];
+const C = [[0.126, 0.222], [0.126, 0.222], [0.124, 0.218], [0.094, 0.224], [0.064, 0.238], [0.046, 0.245], [0.040, 0.25]];
+const I = [[0.165, 0.224], [0.165, 0.224], [0.170, 0.222], [0.158, 0.236], [0.135, 0.256], [0.125, 0.267], [0.100, 0.272]];
 function dam(far) {
-  const opt = { cut: 0.06, step: far ? 0.2 : 0.07, crown: far ? 0 : 0.01, round: far ? 1 : 3 }, bev = p => far ? p : chamfer(p, 0.009), parts = [[], [], []];
+  const opt = { cut: 0.06, step: far ? 0.2 : 0.07, crown: far ? 0 : 0.01, round: far ? 1 : 3 }, bev = p => far ? p : chamfer(p, 0.009), parts = [[], []];
   frames(DAM).forEach((at, k) => {
-    const s = MOUTH[k], c = CREASE[k], b = BACK[k], lean = LEAN[k], put = p => at(...p);
-    parts[0].push(bev([[-b - 0.018, FLOOR + 0.043], [-0.004, FLOOR + 0.038], [0, FLOOR + 0.003]]).map(put));
-    parts[1].push(bev([[-INNER[k], c + 0.022], [-lean, c], [-lean * 0.3, s], [-b - 0.03, s - 0.005]]).map(put));
-    // louvres; the first and last strips stand upright and run 10 mm behind the painted lips, so the lips cut them in a clean line. The steps fade out towards the tip of the mouth
-    const base = FLOOR + 0.0435, slats = Array.from({ length: far ? 0 : 5 }, (_, j) => [-b - ((j + 1) % 2) * Math.min(0.011, (s - 0.122) * 0.24), s - 0.006 + (base - s + 0.006) * (j + 0.5) / 5]);
-    parts[2].push([[-b, s + 0.01], ...(far ? [] : [[-b, s - 0.006]]), ...slats, ...(far ? [] : [[-b, base]]), [-b, FLOOR + 0.028]].map(put));
+    const put = p => at(-p[0], p[1]), [s, c, i] = [S[k], C[k], I[k]], b = k > 4 ? 0.023 : 0.030, top = [s[0] + b, s[1] + 0.008], low = [b * 0.9, FLOOR + 0.036];
+    parts[0].push(bev([i, c, s, [s[0] + b + 0.030, s[1] - 0.005]]).map(put));
+    // louvres, leaning with the face: five steps that fade out towards the tip of the opening
+    const n = far ? 4 : 10, deep = Math.min(0.011, Math.max(0, s[1] - 0.122) * 0.24);
+    parts[1].push(Array.from({ length: n + 1 }, (_, j) => { const t = j / n, q = lerp(top, low, t); return [q[0] + (j % 2 ? deep : 0), q[1]]; }).map(put));
   });
-  const [a, b] = parts.map(p => p[0].length), all = loft(parts[0].map((_, k) => parts.flatMap(p => p[k])), opt); // one loft: all three share their columns
-  return { low: all.map(c => c.slice(0, a)), high: all.map(c => c.slice(a, a + b)), grille: all.map(c => c.slice(a + b)) };
+  const a = parts[0][0].length, all = loft(parts[0].map((_, k) => parts.flatMap(p => p[k])), opt);
+  return { high: all.map(c => c.slice(0, a)), grille: all.map(c => c.slice(a)) };
 }
-// One broad body-colour pillar per side: it splits the mouth into a middle grille and two brake ducts, like the F40's own three openings.
-// `end` is a dark plate just behind it, 8 mm wider, where the louvres stop in a straight line.
-function pillar(d, far) {
-  const hi = far ? 2 : 4, lo = far ? 1 : 2, X = 0.50, i = d.high.findIndex(c => c[hi][0] > X), [a, b] = [d.high[i - 1][hi], d.high[i][hi]], run = mul(norm(sub(b, a)), 0.07);
-  const [high, low, back] = [d.high, d.low, d.grille].map(g => g[i - 1].map((p, j) => lerp(p, g[i][j], (X - a[0]) / (b[0] - a[0])))); // the cross-section at x = X
-  const plate = (top, foot, wide) => [-wide, 1 + wide].map(t => [add(top, run, t), add(foot, run, t * 1.25 - 0.1)]);
-  const post = slab(plate(add(high[hi], [0, 0.006, 0.004]), add(low[lo], [0, -0.004, 0.004]), 0), { lo: 0.055, bevel: far ? 0 : 0.006 });
-  return { post, end: slab(plate(back[0], back.at(-1), 0.12), { hi: 0.002, lo: 0.014, bevel: 0 }) };
+
+// Fang: an upright painted knife from the blade to the top of the mouth. Its front edge is one hollow curve through foot, bow and head
+// [z, height]; it grows wider backwards and stands on the body between mouth and brake duct.
+const FANG = { x: 0.495, toe: 0.020, foot: [-2.470, 0.076], bow: [-2.312, 0.160], head: [-2.200, 0.342], half: 0.030 };
+function fangRow(y) { // cross-section at height y: six points round the front, from the inner back corner to the outer one
+  const { x, toe, foot, bow, head, half } = FANG, a = foot[1] - 2 * bow[1] + head[1], b = bow[1] - foot[1], t = (Math.sqrt(b * b + a * (y - foot[1])) - b) / a, z = lerp(lerp(foot, bow, t), lerp(bow, head, t), t)[0], back = -2.150 - 0.08 * (1 - t), at = (w, zz) => [x - toe * (1 - (zz - foot[0]) / (back - foot[0])) + w, y, zz];
+  const e = 0.0035, L = Math.min(0.10, back - z); return [at(-half, back), at(-half * 0.92, z + L), at(-e, z + 0.002), at(e, z + 0.002), at(half * 0.92, z + L), at(half, back)];
+}
+function fang(far) {
+  const n = far ? 3 : 9, rows = Array.from({ length: n + 1 }, (_, i) => fangRow(FANG.foot[1] + (FANG.head[1] - FANG.foot[1]) * i / n));
+  const tris = []; for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) tris.push(...quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]));
+  for (const [r, s] of [[rows[0], 1], [rows[n], -1]]) for (let j = 1; j < 5; j++) tris.push(s > 0 ? [r[0], r[j + 1], r[j]] : [r[0], r[j], r[j + 1]]);
+  for (let i = 0; i < n; i++) tris.push(...quad(rows[i][5], rows[i][0], rows[i + 1][0], rows[i + 1][5]));
+  return solid(tris);
 }
 
 // Canard rows: z, height, inner x (inside the nose), width, end fin height. Kept under y 0.37, below the clear headlight covers, and
 // behind the F40's own brake duct (x 0.58 to 0.75).
-const CANARD = [[-2.10, 0.268, 0.800, 0.016, 0.004], [-1.98, 0.268, 0.81, 0.138, 0.028], [-1.84, 0.281, 0.83, 0.176, 0.054], [-1.70, 0.302, 0.845, 0.185, 0.068]];
+const CANARD = [[-2.12, 0.266, 0.796, 0.016, 0.004], [-1.98, 0.267, 0.81, 0.152, 0.034], [-1.84, 0.281, 0.83, 0.196, 0.066], [-1.69, 0.304, 0.845, 0.210, 0.086]];
 function canard(far) {
   const opt = { cut: 0.05, step: far ? 0.2 : 0.07, crown: far ? 0 : 0.01, round: far ? 0 : 2 };
   const blade = loft(CANARD.map(([z, y, xi, w]) => (far ? [0, 1] : [0, 0.5, 1]).map(t => [xi + w * t, y + w * 0.09 * t * t, z])), opt);
@@ -201,20 +212,21 @@ function canard(far) {
   return { blade, fin };
 }
 
+// Two parts of the same material as one.
+const join = (a, b) => ({ ...a, positions: [...a.positions, ...b.positions], normals: [...a.normals, ...b.normals], uvs: [...a.uvs, ...b.uvs], indices: [...a.indices, ...b.indices.map(i => i + a.positions.length / 3)] });
+
 function build({ detail = 'near' } = {}) {
-  const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far), { post, end } = pillar(d, far);
-  const panel = g => slab(g, { lo: (i, j) => j ? 0.008 : 0.0035, open0: true, bevel: far ? 0 : 0.0025 }); // row 0 is the edge on the body
-  const metal = [], foot = [0.27, FLOOR + 0.005, -2.485], head = [0.27, 0.196, -2.362]; // short stays from the blade to the dam, both our own parts
-  metal.push(...clevis(foot, [0, 1, 0], [1, 0, 0], far), ...(far ? rod : stay)(add(foot, [0, 0.016, 0]), head, 0.0055));
-  if (!far) {
-    metal.push(...lathe(head, [0, 0.76, -0.65], [[0, -0.004], [0.017, -0.004], [0.017, 0.003], [0.013, 0.006], [0.008, 0.006], [0.007, 0.013], [0, 0.013]], 12));
-    for (const r of along(d.high, 0, 0.8, { open0: true })) if (r.p[2] < -2.14) metal.push(...rivet(r)); // none under the canard or the fender's edge
-  }
+  const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far);
+  // the louvres end on a dark plate, 8 mm wider than the fang on both sides
+  const at = (x, j) => { const i = d.grille.findIndex(c => c.at(j)[0] > x), [a, b] = [d.grille[i - 1].at(j), d.grille[i].at(j)]; return lerp(a, b, (x - a[0]) / (b[0] - a[0])); };
+  const plate = slab([-0.039, -0.020, 0, 0.014, 0.028].map(x => [0, -1].map(j => at(FANG.x + x, j))), { hi: 0.005, lo: 0.014, bevel: 0 });
+  // three bolts a side, in a line 20 mm above the blade, hold each fang
+  const metal = [0.096, 0.120, 0.148].flatMap((y, k) => [[2, 1, -1], [3, 4, 1]].flatMap(([a, b, s]) => { const s0 = [0.20, 0.42, 0.66][k], p = q => lerp(fangRow(q)[a], fangRow(q)[b], s0), o = p(y), n = mul(norm(cross(sub(p(y + 0.01), o), sub(fangRow(y)[b], o))), s); return far ? lathe(o, n, [[0.007, -0.001], [0, 0.005]], 5) : rivet({ p: o, n }); }));
   const canards = part('CANARDS_L', 'carbon', [...slab(c.blade, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }), ...slab(c.fin, { hi: 0.003, lo: 0.003, bevel: far ? 0 : 0.0015 })]);
   return [
     part('SPLITTER', 'carbon', both(slab(splitter(far), { hi: 0.005, lo: 0.005, open0: true, bevel: far ? 0 : 0.003 }))),
-    part('AIR_DAM', 'paint', both([...panel(d.low), ...panel(d.high), ...post]), 75),
-    part('AIR_DAM_GRILLE', 'plastic', both([...slab(d.grille, { lo: 0.004, open0: true, bevel: 0 }), ...(far ? [] : end)]), 20),
+    join(part('AIR_DAM', 'paint', both(slab(d.high, { lo: (i, j) => j ? 0.008 : 0.0035, open0: true, bevel: far ? 0 : 0.0025 })), 75), part('AIR_DAM', 'paint', both(fang(far)), 30)),
+    part('AIR_DAM_GRILLE', 'plastic', both([...slab(d.grille, { lo: 0.004, open0: true, bevel: 0 }), ...(far ? [] : plate)]), 20),
     canards, mirrorPart(canards, 'CANARDS_R'),
     part('FRONT_HARDWARE', 'metal', both(metal), 56),
   ];
