@@ -2,22 +2,22 @@
 // wheel arch liners, floor and ducts. The smooth skin is a function (../shape/surface.js), the panel lines lie on it (../shape/lines.js) and
 // ../shape/panels.js cuts it into panels with real gaps. Glass: glass.js. Lamps, wing, mirrors and small parts: lights.js and trim.js.
 'use strict';
-const S = require('../shape/surface.js'), { panel, backing, EDGE } = require('../shape/panels.js'), { L, RIDGES, back, straight, side } = require('../shape/lines.js'), { spot } = require('../textures/sheet.js'), { Part, evenly } = require('../shape/mesh.js'), U = require('../shape/under.js'), { add, step } = require('../shape/maths.js');
+const S = require('../shape/surface.js'), { panel, backing, project, EDGE } = require('../shape/panels.js'), SCOOP = require('../shape/scoop.js'), { L, RIDGES, back, straight, side } = require('../shape/lines.js'), { spot } = require('../textures/sheet.js'), { Part, evenly } = require('../shape/mesh.js'), U = require('../shape/under.js'), { add, sub, dot, cross, unit, step } = require('../shape/maths.js');
 const middle = (a, b, at) => Array.from({ length: 61 }, (_, i) => i && i < 60 ? at(i / 60) : i ? b : a); // line along the middle of the car
 const over = (a, b) => middle(a, b, t => S.top(0, a[2] + (b[2] - a[2]) * t)), ahead = (a, b) => middle(a, b, t => S.front(0, a[1] + (b[1] - a[1]) * t)), behind = (a, b) => middle(a, b, t => S.rear(0, a[1] + (b[1] - a[1]) * t));
-const LEVEL = { near: { k: 1, line: 0.013, edge: EDGE.near }, mid: { k: 1.9, line: 0.040, edge: EDGE.mid }, far: { k: 3.7, line: 0.09, edge: null } };
+const LEVEL = { near: { k: 1, line: 0.013, rim: 0.013, edge: EDGE.near }, mid: { k: 1.9, line: 0.040, rim: 0.040, edge: EDGE.mid }, far: { k: 3.7, line: 0.09, rim: 0.05, edge: null } };
 
 const PANELS = {
   BONNET: { chart: 'top', h: 0.026, legs: () => [[L.bonnetNose, 'gap'], [L.lidInner, 'gap'], [L.bonnetSide, 'gap'], [back(L.cowl), 'gap'], [over(L.cowl[0], L.bonnetNose[0]), 'mid']] },
-  FENDER_FRONT: { chart: 'flank', h: 0.023, ridges: RIDGES.fender, legs: () => [[L.bonnetSide, 'gap'], [L.screenCowl, 'gap'], [L.screenLow, 'gap'], [L.pillarSeam, 'gap'], [L.doorUpper, 'gap'], [L.slotTop, 'seam'], [L.slotEdge, 'lip'], [L.slotFoot, 'seam'], [L.doorLower, 'gap'], [L.skirtSeam, 'gap'], [back(L.archFender), 'arch'], [back(L.bumperFenderLow), 'gap'], [back(L.bumperFender), 'gap'], [back(L.lidOuter), 'gap']] },
+  FENDER_FRONT: { chart: 'flank', h: 0.023, ridges: RIDGES.fender, legs: () => [[L.bonnetSide, 'gap'], [L.screenCowl, 'gap'], [L.screenLow, 'gap'], [L.pillarSeam, 'gap'], [L.doorUpper, 'gap'], [L.slotTop, 'seam'], [L.slotEdge, 'lip'], [L.slotFoot, 'seam'], [L.doorLower, 'gap'], [L.skirtSeam, 'gap'], [back(L.archFender), 'arch'], [back(L.fenderFoot), 'gap'], [back(L.bumperFender), 'gap'], [back(L.lidOuter), 'gap']] },
   DOOR: { chart: 'flank', h: 0.03, field: S.closed, legs: () => [[L.windowFoot, 'gap'], [back(L.doorFoot), 'gap'], [back(L.doorFront), 'gap']] },
   SHELL: { chart: 'flank', h: 0.028, legs: () => [[L.pillarSeam, 'gap'], [L.windowTop, 'gap'], [back(L.doorFoot), 'gap'], [L.skirtSeam, 'gap'], [L.archSkirt, 'arch'], [L.skirtFoot, 'lip'], [L.archRear, 'arch'], [back(L.apronSeam), 'gap'], [back(L.tailCorner), 'gap'], [back(L.tailSeam), 'gap'], [back(L.lidFrontEdge), 'gap'], [over(L.lidFrontEdge[0], L.screenTop.at(-1)), 'mid'], [back(L.screenTop), 'gap'], [back(L.screenSide), 'gap']] },
-  APRON: { chart: 'tail', h: 0.022, ridges: RIDGES.apron, rows: true, legs: () => [[L.apronSeam, 'gap'], [L.archApron, 'arch'], [L.apronFoot, 'lip'], [L.apronShelf, 'seam'], [L.apronEnd, 'lip'], [back(L.bumperTurn), 'gap'], [back(L.bumperRear), 'gap']] },
+  APRON: { chart: 'tail', h: 0.022, deep: 0.006, ridges: RIDGES.apron, rows: true, legs: () => [[L.apronSeam, 'gap'], [L.archApron, 'arch'], [L.apronFoot, 'lip'], [L.apronShelf, 'seam'], [L.apronEnd, 'lip'], [back(L.bellyCrease), 'seam'], [back(L.tailCrease), 'seam']] },
   HATCH: { chart: 'top', h: 0.024, legs: () => [[L.lidFrontEdge, 'gap'], [L.lidRearEdge, 'gap'], [over(L.lidRearEdge.at(-1), L.glassRear.at(-1)), 'mid'], [back(L.glassRear), 'gap'], [over(L.glassRear[0], L.lidFrontEdge[0]), 'mid']] },
-  TAIL_PANEL: { chart: 'lamps', h: 0.026, far: (x, y, z) => S.field(x, y, z) + 0.014 * step(0.60, 0.625, y) * step(0.772, 0.755, y) * step(0.76, 0.72, x), // from far away the lamps are coarse, so the skin behind them steps back
-    legs: () => [[L.lidRearEdge, 'gap'], [behind(L.lidRearEdge.at(-1), L.shelf[0]), 'mid'], [L.shelf, 'gap'], [back(L.tailCorner), 'gap'], [back(L.tailSeam), 'gap']] },
-  BUMPER_REAR: { chart: 'tail', h: 0.022, ridges: RIDGES.bumper, legs: () => [[L.shelf, 'gap'], [L.bumperRear, 'gap'], [L.bumperTurn, 'gap'], [L.bumperFoot, 'lip'], [behind(L.bumperFoot.at(-1), L.shelf[0]), 'mid']] },
-  BUMPER_FRONT: { chart: 'nose', h: 0.018, ridges: RIDGES.nose, legs: () => [[L.bonnetNose, 'gap'], [back(L.lidFront), 'gap'], [L.bumperFender, 'gap'], [L.bumperFenderLow, 'gap'], [back(L.archBumper), 'arch'], [back(L.lipFoot), 'lip'], [ahead(L.lipFoot[0], L.intake.at(-1)), 'mid'], [back(L.intake), 'lip'], [ahead(L.intake[0], L.bonnetNose[0]), 'mid']], holes: () => [[[[...L.sideIntake, L.sideIntake[0]], 'lip']]] },
+  TAIL_PANEL: { chart: 'lamps', h: 0.026, far: (x, y, z) => S.field(x, y, z) + 0.026 * step(0.60, 0.625, y) * step(0.772, 0.755, y) * step(0.76, 0.72, x), // from far away the lamps are coarse, so the skin behind them steps back
+    legs: () => [[L.lidRearEdge, 'gap'], [behind(L.lidRearEdge.at(-1), L.shelf[0]), 'mid'], [L.shelf, 'seam'], [back(L.tailCorner), 'gap'], [back(L.tailSeam), 'gap']] },
+  BUMPER_REAR: { chart: 'tail', h: 0.022, ridges: RIDGES.bumper, legs: () => [[L.shelf, 'seam'], [L.tailCrease, 'seam'], [L.bellyCrease, 'seam'], [L.bumperFoot, 'lip'], [behind(L.bumperFoot.at(-1), L.shelf[0]), 'mid']] },
+  BUMPER_FRONT: { chart: 'nose', h: 0.018, ridges: RIDGES.nose, rows: true, legs: rim => [[L.bonnetNose, 'gap'], [back(L.lidFront), 'gap'], [L.bumperFender, 'gap'], [L.fenderFoot, 'gap'], [back(L.archBumper), 'arch'], [back(L.lipFoot), 'lip'], [ahead(L.lipFoot[0], L.mouth.at(-1)), 'mid'], [back(L.mouth), 'seam', rim], [ahead(L.mouth[0], L.bonnetNose[0]), 'mid']], holes: rim => [[[L.scoop, 'seam', rim]]] },
 };
 // Dark lining a little behind the paint round the cabin: through the glass nobody sees the outside skin from behind.
 const reversed = (p, name, d = 0) => ({ ...p, name, positions: p.positions.map((v, i) => v - p.normals[i] * d), normals: p.normals.map(v => -v), indices: p.indices.flatMap((_, i, a) => i % 3 ? [] : [a[i], a[i + 2], a[i + 1]]) });
@@ -27,29 +27,38 @@ function lining(k) {
   one('SHELL_IN', 'flank', [[L.windowTop, s], [straight(doorTop, deckEnd), s], [back(L.lidFrontEdge), s], [roof, 'mid'], [back(L.screenTop), s], [back(L.screenSide), s], [L.pillarSeam, s]]);
   one('DOOR_IN', 'flank', [[L.windowFoot, s], [straight(L.windowFoot.at(-1), low.at(-1)), s], [back(low), s], [straight(low[0], L.windowFoot[0]), s]]);
   // A dark wall from the foot of the windscreen down behind the dashboard: nobody looks past it to the inside of the nose.
-  const wall = new Part('FIREWALL', 'plastic', { uvOf: spot('dark') }), foot = evenly([...L.glassFoot, ...L.screenLow.slice(1)], 0.05 * k, false).map(p => [0, 0.3].map(d => wall.add([p[0], p[1] - 0.001 - d, p[2]], [0, 0, 1])));
+  const wall = new Part('FIREWALL', 'plastic', { uvOf: spot('dark') }), foot = evenly([...L.glassFoot, ...L.screenLow.slice(1)], 0.05 * k, false).map(p => [0, 0.3].map(d => wall.add([p[0] * 0.992, p[1] - 0.001 - d, p[2] + 0.005], [0, 0, 1])));
   for (let i = 1; i < foot.length; i++) wall.strip(foot[i], foot[i - 1]); out.push(...wall.both());
+  // Between this lining and the glass: a narrow dark strip, so that nobody inside sees the painted edges of the openings.
+  const sill = new Part('GLASS_SILL', 'plastic', { uvOf: spot('dark') });
+  for (const [lines, c] of [[[L.glassRear], [0.05, 1, 1.33]], [[L.screenSide, L.screenTop], [0.1, 1, -0.35]], [[L.windowTop], [0.75, 0.9, 0.2]], [[L.windowFoot], [0.75, 1.1, 0.2]]]) {
+    const l = evenly([lines[0][0], ...lines.flatMap(q => q.slice(1))], 0.03 * k, false), a = [], b = [];
+    l.forEach((p, i) => { const n = S.normal(...p), t = sub(l[Math.min(l.length - 1, i + 1)], l[Math.max(0, i - 1)]); let m = unit(cross(n, t)); if (dot(m, sub(c, p)) < 0) m = m.map(v => -v); if (p[0] === 0) m[0] = n[0] = 0; const face = unit(add(m, n, -1)); a.push(sill.add(add(add(p, m, 0.010), n, -0.0045), face)); b.push(sill.add(add(add(p, m, -0.003), n, -0.0185), face)); });
+    sill.strip(a, b);
+  }
+  out.push(...sill.both());
   for (const [name, of] of [['HATCH_IN', PANELS.HATCH], ['TAIL_IN', PANELS.TAIL_PANEL]]) one(name, of.chart, of.legs().map(([l, kind]) => [l, kind === 'mid' ? kind : s])); return out;
 }
 const cache = new Map();
 function shell(detail) {
   if (cache.has(detail)) return cache.get(detail);
-  const { k, line, edge } = LEVEL[detail], out = [];
+  const { k, line, rim, edge } = LEVEL[detail], out = [];
   for (const [name, p] of Object.entries(PANELS)) {
-    const bends = p.ridges || [], ridges = detail === 'near' ? bends : detail === 'mid' ? [...bends, ...(name === 'SHELL' ? RIDGES.skirt : [])] : name === 'BUMPER_FRONT' ? [bends[0], bends[4], bends[5], bends[9]] : name === 'SHELL' ? [RIDGES.skirt[0], RIDGES.skirt[2]] : name === 'APRON' ? [bends[0], bends[6]] : [];
-    const make = holes => panel({ name, chart: p.chart, h: p.h * k, line, edge, field: detail === 'far' && p.far || p.field, ridges, rows: p.rows, ridgeStep: { near: p.h * 0.62, mid: p.h, far: 0.07 }[detail], legs: p.legs(), holes }), holes = p.holes ? p.holes() : [];
-    if (name === 'SHELL' && detail !== 'far') out.push(make([[[L.fuelFlap, 'gap']]]).export(1), make([]).export(-1), panel({ name: 'FUEL_FLAP', chart: 'flank', h: 0.03 * k, line: line * 0.8, edge, legs: [[L.fuelFlap, 'gap']] }).export(1), backing(U.dark('GAPS_FLAP'), L.fuelFlap, { h: 0.02 * k }).export(1)); // the flap is on the left only
+    const bends = p.ridges || [], ridges = detail === 'near' ? bends : detail === 'mid' ? [...bends, ...(name === 'SHELL' ? RIDGES.skirt : [])] : name === 'BUMPER_FRONT' ? [bends[3], bends[8], bends[10]] : name === 'SHELL' ? [RIDGES.skirt[0], RIDGES.skirt[2]] : name === 'APRON' ? [bends[0], bends[6]] : [];
+    const make = holes => panel({ name, chart: p.chart, h: p.h * k, line, edge, field: detail === 'far' && p.far || p.field, ridges, rows: p.rows, deep: p.deep, ridgeStep: { near: p.h * 0.62, mid: p.h, far: 0.07 }[detail], round: detail === 'far' ? 0.012 : 0.0015, legs: p.legs(rim), holes }), holes = p.holes ? p.holes(rim) : [];
+    if (name === 'SHELL' && detail !== 'far') out.push(make([[[L.fuelFlap, 'gap']]]).export(1), make([]).export(-1), panel({ name: 'FUEL_FLAP', chart: 'flank', h: 0.03 * k, line: line * 0.8, edge, legs: [[L.fuelFlap, 'gap']] }).export(1), backing(U.dark('GAPS_FLAP', 'beltGreen'), L.fuelFlap, { h: 0.02 * k }).export(1)); // the flap is on the left only
     else out.push(...make(holes).both());
   }
   out.push(U.shelf('left', detail).export(1), U.shelf('right', detail).export(-1));
   if (detail !== 'far') { // dark strips behind the gaps, and the piece of body behind the slot
-    const gaps = U.dark('GAPS'); for (const l of [L.bonnetNose, L.lidInner, L.lidOuter, L.lidFront, L.bonnetSide, L.bumperFender, L.bumperFenderLow, L.pillarSeam, L.doorUpper, L.doorLower, L.doorFoot, L.skirtSeam, L.lidFrontEdge, L.lidRearEdge, L.tailSeam, L.tailCorner, L.shelf, L.bumperRear, L.bumperTurn, L.apronSeam, L.windowTop, L.windowFoot]) backing(gaps, l, { h: detail === 'near' ? 0.03 : 0.07, half: l === L.bumperTurn ? 0.005 : 0.011 });
+    const gaps = U.dark('GAPS', 'beltGreen'); for (const l of [L.bonnetNose, L.lidInner, L.lidOuter, L.lidFront, L.bonnetSide, L.bumperFender, L.fenderFoot, L.pillarSeam, L.doorUpper, L.doorLower, L.doorFoot, L.skirtSeam, L.lidFrontEdge, L.lidRearEdge, L.tailSeam, L.tailCorner, L.apronSeam, L.windowTop, L.windowFoot]) backing(gaps, l, { h: detail === 'near' ? 0.03 : 0.07 });
     backing(gaps, L.doorSlot, { field: S.closed }); out.push(...gaps.both());
   }
-  out.push(...slot(detail === 'far' ? 0.06 : 0.018)); const arches = U.arches(detail).both(); out.push(...arches, ...U.floor(L, detail).both());
+  out.push(...slot(detail === 'far' ? 0.06 : 0.018)); const arches = U.arches(detail).both(); out.push(...arches, ...U.floor(L, detail).both(), ...U.apronFloor(L, detail).flatMap(p => p.both()));
   if (detail !== 'far') out.push(...arches.map(p => reversed(p, p.name.replace('LINER', 'BACK'), 0.002)), ...lining(detail === 'near' ? 1 : 2));
-  const h = detail === 'far' ? 0.09 : 0.025; out.push(...U.duct('INTAKE', L.intake, { closed: false, depth: 0.05, h }).flatMap(p => p.both()), ...U.duct('INTAKE_SIDE', L.sideIntake, { depth: 0.03, h }).flatMap(p => p.both()));
-  const lid = evenly([...L.lidInner.slice(0, -1), ...L.lidOuter.slice(0, -1), ...L.lidFront.slice(0, -1)], detail === 'near' ? 0.02 : 0.05); out.push(...U.duct('LAMP_TUB', lid, { dir: [0, -1, 0], depth: 0.05, face: 'dark', h: detail === 'near' ? 0.025 : 0.07 }).flatMap(p => p.both()));
+  for (const name of ['MOUTH', 'SCOOP']) out.push(...SCOOP.funnel(name, rim, p => project(p, S.field), detail).both()); // the two deep openings of the front bumper, with their grilles
+  const h = detail === 'far' ? 0.05 : 0.025; out.push(...U.grille('INTAKE_FACE', L.intake, { h }).both(), ...U.grille('INTAKE_SIDE_FACE', L.sideIntake, { h, mid: 0.6, more: 0.2 }).both());
+  const lid = evenly([...L.lidInner.slice(0, -1), ...L.lidOuter.slice(0, -1), ...L.lidFront.slice(0, -1)], detail === 'near' ? 0.02 : 0.05); out.push(...U.tub('LAMP_TUB', lid, { h: detail === 'near' ? 0.025 : 0.07 }).flatMap(p => p.both()));
   cache.set(detail, out); return out;
 }
 // Behind the open end of the fender: a painted strip next to the door, black further in.

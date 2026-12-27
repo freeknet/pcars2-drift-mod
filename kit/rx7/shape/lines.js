@@ -1,7 +1,7 @@
 // The lines on the body: panel gaps, window edges, wheel openings. Read from the line drawing in its pixels (see drawing.js) or off the photos
 // in metres, and laid on the skin. Every line is a list of points [x, y, z] in car metres, left half of the car.
 'use strict';
-const S = require('./surface.js'), D = require('./drawing.js'), K = require('./kit.js'), { curve, sub, add } = require('./maths.js');
+const S = require('./surface.js'), D = require('./drawing.js'), K = require('./kit.js'), SCOOP = require('./scoop.js'), { curve, sub, add } = require('./maths.js');
 // Smooth line through [a, b] points, with points `h` apart.
 function smooth(points, h = 0.006, scale = 1 / D.S) {
   const t = [0]; for (let i = 1; i < points.length; i++) t.push(t[i - 1] + Math.sqrt(Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1])) || 1e-6);
@@ -14,7 +14,7 @@ const fromSide = (points, skin = S.side) => smooth(points).map(([px, py]) => ski
 const fromTop = points => smooth(points).map(([px, py]) => mid(S.top(Math.max(0, (centreOf(px) - py) / D.S), D.Z(px))));
 const fromRear = points => smooth(points).map(([px, py]) => mid(S.rear(Math.max(0, D.rearX(px)), D.rearY(py))));
 const metres = (points, place, h = 0.006) => smooth(points, h, 1).map(p => mid(place(...p)));
-const side = points => metres(points, (z, y) => S.side(z, y)), top = points => metres(points, (x, z) => S.top(x, z)), rear = points => metres(points, (x, y) => S.rear(x, y)), front = points => metres(points, (x, y) => S.front(x, y));
+const side = points => metres(points, (z, y) => S.side(z, y)), top = points => metres(points, (x, z) => S.top(x, z)), rear = points => metres(points, (x, y) => S.rear(x, y)), front = points => metres(points, (x, y) => S.skin(x, y));
 const onto = p => { let q = p; for (let i = 0; i < 6; i++) { const f = S.field(...q), n = S.normal(...q); q = add(q, n, -f); } return q; }; // nearest point of the skin
 const straight = (a, b, h = 0.006) => { const n = Math.max(2, Math.ceil(Math.hypot(...sub(b, a)) / h)); return Array.from({ length: n + 1 }, (_, i) => i && i < n ? onto(add(a, sub(b, a), i / n)) : i ? b : a); };
 const join = (...lines) => lines.flatMap((l, i) => i ? l.slice(1) : l), back = l => l.slice().reverse();
@@ -33,8 +33,9 @@ const lidLow = L.lidOuter.at(-1);
 L.lidFront = ends(fromTop([[113.7, 395.3], [108, 398.5], [103, 405], [99, 413], [97.2, 421], [97, 427], [98.4, 430.6], [101.5, 432]]), lidLow, lidCorner);
 L.bonnetSide = ends(fromTop([[143.6, 400.8], [160, 400.2], [200, 398.8], [240, 398], [270, 397.4], [279, 397.9], [285, 399.6]]), lidRear);
 const cowlEnd = L.bonnetSide.at(-1);
-L.cowl = ends(fromTop([[248.2, 501], [248.8, 480], [251, 460], [255, 441], [261, 426], [268, 414], [276, 405], [285, 399.6]]), null, cowlEnd);
-L.bumperFender = fromSide([[118.5, 211.5], [122, 218], [125, 223.2]]); L.bumperFender = join(straight(lidLow, L.bumperFender[0]), L.bumperFender);
+L.cowl = ends(top([[0, -0.778], [0.13, -0.775], [0.25, -0.765], [0.37, -0.747], [0.456, -0.722], [0.54, -0.690], [0.60, -0.660], [0.65, -0.630], [cowlEnd[0], cowlEnd[2]]]), null, cowlEnd); // the bonnet reaches close to the glass (photo 01)
+// From the corner of the lamp the seam runs down to the wheel, then upright to the lip (photos 01, 02 and 04). Its last piece is laid further down.
+const seamHead = side([[-1.776, 0.548], [-1.745, 0.495], [-1.718, 0.455], [-1.693, 0.428], [-1.677, 0.395], [-1.676, 0.350], [-1.684, 0.275], [-1.690, 0.215], [-1.693, 0.172]]); L.bumperFender = join(straight(lidLow, seamHead[0]), seamHead);
 // ---- windscreen, along the outer edge of its black border ----
 const screen = ends(fromTop([[285, 399.6], [293, 397.6], [302, 396.8], [310, 397.6], [320, 400.6], [335, 406], [350, 411.5], [362, 416.2], [369, 419], [373, 422.4], [373.6, 426]]), cowlEnd);
 let rest; [L.screenCowl, rest] = split(screen, S.top(0.695, D.Z(294.5))); [L.screenLow, L.screenSide] = split(rest, S.top(0.7, D.Z(303)));
@@ -50,21 +51,25 @@ L.pillarSeam = straight(pillar, winFront);
 L.doorFront = ends(fromSide([[318, 175.3], [311, 177.2], [305, 179.4], [301.3, 182.4], [299.4, 187], [298.3, 196], [297.6, 215], [298, 235], [299, 250], [300, 256]], (z, y) => S.hit([1.15, y, z], [-1, 0, 0], 1.2, S.closed)), winFront);
 const doorLow = L.doorFront.at(-1);
 L.doorFoot = ends(fromSide([[300, 256], [302, 258.4], [306, 259], [320, 259], [340, 258.6], [370, 257.3], [400, 255], [425, 251], [440, 247], [452, 241.5], [462, 233.5], [470, 224.5], [477, 213.5], [483, 201], [486.5, 190], [487.8, 180], [487.2, 172], [485.5, 166.2]]), doorLow, doorTop);
-// ---- tail lid with the rear glass ----
-L.lidFrontEdge = fromTop([[487.5, 500], [487.3, 470], [487.3, 442], [488.5, 430], [493, 421.5], [502, 413], [513, 406.5], [525, 402.3], [540, 400], [560, 400.3], [590, 401.8], [620, 404.3], [640, 406.4], [656, 409.5]]);
+// ---- tail lid with the rear glass: outlines of photos 00, 01, 04 and 06 laid on the skin ----
+const lidEnd = fromTop([[640, 406.4], [656, 409.5]]).at(-1);
+L.lidFrontEdge = ends(top([[0, 0.786], [0.15, 0.786], [0.30, 0.786], [0.40, 0.787], [0.46, 0.793], [0.505, 0.812], [0.545, 0.848], [0.585, 0.900], [0.622, 0.958], [0.655, 1.02], [0.685, 1.09], [0.710, 1.17], [0.727, 1.26], [0.733, 1.36], [0.731, 1.46], [0.722, 1.58], [0.708, 1.70], [0.685, 1.81], [0.655, 1.90], [lidEnd[0], lidEnd[2]]]), null, lidEnd);
 const deckEnd = L.lidFrontEdge.at(-1);
 L.lidRearEdge = ends(fromRear([[649.5, 777.6], [640, 776.2], [625, 775.4], [610, 774.2], [590, 772.4], [575, 771.7], [559, 771.6]]), deckEnd);
-L.glassRear = fromTop([[497, 500], [496.8, 470], [497, 446], [499, 433.5], [505, 424.5], [513, 417.5], [522, 411.5], [531, 408], [540, 407], [553, 408.5], [567, 413], [580, 419.5], [592, 427.5], [602, 436.5], [611, 449], [618, 462], [623, 478], [626, 490], [627, 500]]);
+L.glassRear = top([[0, 0.868], [0.25, 0.868], [0.36, 0.870], [0.44, 0.880], [0.49, 0.902], [0.535, 0.945], [0.575, 1.00], [0.615, 1.06], [0.650, 1.12], [0.674, 1.185], [0.682, 1.25], [0.676, 1.32], [0.655, 1.395], [0.617, 1.465], [0.562, 1.535], [0.49, 1.605], [0.40, 1.67], [0.30, 1.725], [0.18, 1.772], [0.08, 1.795], [0, 1.802]]);
 // ---- tail. The seam between fender and tail panel follows the round end of the black band ----
 const bandEnd = fromRear([[655, 780.2], [664, 784.6], [670, 790.6], [672.8, 797.6], [671.2, 803]]);
 L.tailSeam = join(straight(deckEnd, bandEnd[0]), bandEnd);
 const shelfEnd = S.side(D.Z(653.6), 0.530);
 L.shelf = ends(fromRear([[559, 808], [600, 809], [640, 811], [660, 811.6]]), null); L.shelf = join(L.shelf, straight(L.shelf.at(-1), shelfEnd));
 L.tailCorner = straight(L.tailSeam.at(-1), shelfEnd);
-// Rear bumper: its edge runs down the side and turns in over the apron; the foot is the edge over the openings.
-{ const { CHART } = require('./panels.js'), at = [CHART.tail.to(shelfEnd)], s0 = at[0][0]; at.push([s0 + 0.002, 0.48], [s0 + 0.006, 0.42], [s0 + 0.014, 0.36], ...[[0.712, 0.306], [0.680, 0.286], [0.632, 0.277]].map(p => CHART.tail.to(S.rear(...p)))); const l = metres(at, (s, v) => CHART.tail.from(s, v, S.field)); l[0] = shelfEnd;
-  [L.bumperRear, L.bumperTurn] = split(l, S.rear(0.748, 0.328)); }
-L.bumperFoot = rear([[0.632, 0.276], [0.56, 0.281], [0.44, 0.274], [0.30, 0.262], [0.22, 0.257], [0.12, 0.254], [0, 0.253]]); L.bumperFoot[0] = L.bumperTurn.at(-1);
+// Rear bumper: its edge runs down the side along the rear edge of the apron, then along the crease under the round belly to the cut-out. No groove: in the
+// photos bumper and apron are one piece. The line only keeps the net of triangles on the crease.
+const crease = Array.from({ length: 41 }, (_, i) => { // where the flat rear face of the apron meets the round bumper: looked for from a point inside, turning from the outer side down
+  const a = (42 - 122 * i / 40) * Math.PI / 180, at = r => { const y = 0.36 + r * Math.sin(a); return [0.60 + r * Math.cos(a), y, K.APRON.end(y)]; }; let lo = 0, hi = 0.25; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (S.bumper(...at(m)) < 0) lo = m; else hi = m; } return at(lo); }).filter(p => p[1] < 0.435 && p[0] > K.APRON.joint.x).map(onto);
+{ const { CHART } = require('./panels.js'), J = K.APRON.joint, l = metres([shelfEnd, ...crease.filter((_, i) => i % 3 === 0), S.rear(J.x, crease.at(-1)[1])].map(CHART.tail.to), (s, v) => CHART.tail.from(s, v, S.field)); l[0] = shelfEnd;
+  [L.tailCrease, L.bellyCrease] = split(l, [0.728, 0.335, 2.015]); }
+L.bumperFoot = rear([0.615, 0.56, 0.488, 0.40, 0.30, 0.22, 0.12, 0].map(x => [x, K.bellyFoot(x)])); L.bumperFoot[0] = L.bellyCrease.at(-1);
 
 // Fuel flap, on the left side only: a circle on the skin behind the door, over the wheel.
 { const c = S.side(D.Z(611), D.sideY(611, 202) + 0.014), n = S.normal(...c), u = [0, n[2] * -1, n[1]], l = Math.hypot(...u), a = u.map(v => v / l), b = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]], R = 0.070;
@@ -73,33 +78,40 @@ L.bumperFoot = rear([[0.632, 0.276], [0.56, 0.281], [0.44, 0.274], [0.30, 0.262]
 // ---- openings over the wheels ----
 const arch = (which, from, to, n = Math.ceil(Math.abs(to - from) / 0.9)) => { const A = K.ARCH[which]; return Array.from({ length: n + 1 }, (_, i) => { const a = from + (to - from) * i / n, r = A.r(a), t = a * Math.PI / 180; return S.side(A.at[0] + r * Math.sin(t), A.at[1] + r * Math.cos(t)); }); };
 const angleAt = (which, y, dir) => { const A = K.ARCH[which]; let lo = 0, hi = 135; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (A.at[1] + A.r(m * dir) * Math.cos(m * Math.PI / 180) > y) lo = m; else hi = m; } return lo * dir; };
-const FOOT = { lip: 0.083, skirt: 0.090 }, SEAM = 0.224; // heights of the lower edges, and of the joint between fender and skirt
-const low = L.bumperFender.at(-1), A = { bumper: angleAt('front', low[1] - 0.004, -1), lip: angleAt('front', FOOT.lip, -1), seam: angleAt('front', SEAM, 1), skirtF: angleAt('front', FOOT.skirt, 1), skirtR: angleAt('rear', FOOT.skirt, -1), apron: angleAt('rear', 0.104, 1), apronSeam: angleAt('rear', 0.502, 1) };
+const FOOT = { lip: 0.082, skirt: 0.090 }, SEAM = 0.224; // heights of the lower edges, and of the joint between fender and skirt
+const low = L.bumperFender.at(-1), A = { bumper: angleAt('front', 0.166, -1), lip: angleAt('front', FOOT.lip, -1), seam: angleAt('front', SEAM, 1), skirtF: angleAt('front', FOOT.skirt, 1), skirtR: angleAt('rear', FOOT.skirt, -1), apron: angleAt('rear', 0.104, 1), apronSeam: angleAt('rear', 0.502, 1) };
 L.archBumper = arch('front', A.lip, A.bumper); L.archFender = arch('front', A.bumper, A.seam); L.archSkirt = arch('front', A.seam, A.skirtF); L.archRear = arch('rear', A.skirtR, A.apronSeam); L.archApron = arch('rear', A.apronSeam, A.apron);
 // The rear bumper reaches forward to the wheel: a joint runs from the corner of the tail to the opening (photos 00, 01, 02, 04).
 L.apronSeam = ends(side([[shelfEnd[2], shelfEnd[1]], [1.80, 0.527], [1.62, 0.514], [L.archApron[0][2], 0.502]]), shelfEnd, L.archApron[0]);
-L.bumperFenderLow = straight(low, L.archFender[0]);
+L.fenderFoot = ends(side([[low[2], low[1]], [-1.67, 0.171], [L.archFender[0][2], 0.166]]), low, L.archFender[0]); // the fender stands on the lip here
 L.skirtSeam = metres([[doorLow[2], doorLow[1]], [-0.56, SEAM], [-0.65, SEAM], [L.archFender.at(-1)[2], SEAM]], (z, y) => S.hit([1.15, y, z], [-1, 0, 0], 1.2, S.closed)); L.skirtSeam = ends(L.skirtSeam, doorLow, L.archFender.at(-1));
 L.skirtFoot = side([[L.archSkirt.at(-1)[2], FOOT.skirt], [-0.5, FOOT.skirt], [0, FOOT.skirt], [0.5, FOOT.skirt], [L.archRear[0][2], FOOT.skirt]]); L.skirtFoot = ends(L.skirtFoot, L.archSkirt.at(-1), L.archRear[0]);
-const z0 = L.archApron.at(-1)[2], tip = [0.632, 0.213];
+const J = K.APRON.joint, foot = K.APRON.foot, tip = [J.x, J.low];
 const tailLine = pts => { const { CHART } = require('./panels.js'); return metres(pts.map(CHART.tail.to), (s, v) => CHART.tail.from(s, v, S.field)); };
-const footSide = ends(side([[z0, 0.104], [1.72, K.apronFoot(1.72)], [1.85, K.apronFoot(1.85)], [1.95, K.apronFoot(1.95)], [2.03, K.apronFoot(2.03)]]), L.archApron.at(-1)), footRear = rear([[0.690, 0.2115], [0.665, 0.213], tip]);
+const footSide = side([1, 0.72, 0.45, 0.2, 0].map(t => { const z = 2.02 + (L.archApron.at(-1)[2] - 2.02) * t; return [z, t === 1 ? L.archApron.at(-1)[1] : foot(z)]; })), footRear = rear([[0.700, foot(2.045)], [0.66, foot(2.045)], tip]);
 L.apronFoot = ends(tailLine([...[0, 0.33, 0.66, 1].map(t => footSide[Math.round(t * (footSide.length - 1))]), ...[0, 0.5, 1].map(t => footRear[Math.round(t * (footRear.length - 1))])]), L.archApron.at(-1), footRear.at(-1));
 // ---- front bumper: lower edge of the lip, and the two intakes ----
 { const { CHART } = require('./panels.js'), s1 = CHART.nose.to(L.archBumper[0])[0], n = 260; L.lipFoot = Array.from({ length: n + 1 }, (_, i) => i < n ? mid(CHART.nose.from(s1 * i / n, FOOT.lip, S.field)) : L.archBumper[0]); }
-L.intake = front([[0, 0.338], [0.15, 0.338], [0.245, 0.337], [0.283, 0.327], [0.307, 0.300], [0.324, 0.25], [0.336, 0.19], [0.337, 0.163], [0.325, 0.146], [0.29, 0.140], [0.15, 0.139], [0, 0.139]]);
-L.sideIntake = front([[0.580, 0.26], [0.579, 0.31], [0.587, 0.334], [0.605, 0.345], [0.67, 0.346], [0.718, 0.340], [0.741, 0.320], [0.751, 0.28], [0.752, 0.22], [0.744, 0.182], [0.722, 0.164], [0.68, 0.158], [0.625, 0.158], [0.596, 0.166], [0.582, 0.19], [0.580, 0.26]]).slice(0, -1);
+L.mouth = SCOOP.rim('MOUTH'); L.intake = SCOOP.grille('MOUTH');
+L.scoop = SCOOP.rim('SCOOP'); L.sideIntake = SCOOP.grille('SCOOP');
 // ---- the slot behind the front wheel: edge of the fender, and where the door line passes it ----
 { const at = y => L.doorFront.reduce((b, p, i) => Math.abs(p[1] - y) < Math.abs(L.doorFront[b][1] - y) ? i : b, 0), hi = at(0.470), lo = at(0.236), skin = (z, y) => S.hit([1.15, y, z], [-1, 0, 0], 1.2, S.closed);
   L.doorUpper = L.doorFront.slice(0, hi + 1); L.doorSlot = L.doorFront.slice(hi, lo + 1); L.doorLower = L.doorFront.slice(lo); const P = L.doorFront[hi], Q = L.doorFront[lo], y = P[1];
   L.slotTop = metres([[P[2], y], [-0.535, y], [-0.560, y]], (z, y) => S.side(z, y)); L.slotTop[0] = P;
   L.slotEdge = ends(side([[-0.560, y], [-0.558, 0.44], [-0.553, 0.36], [-0.547, 0.28], [-0.543, 0.245], [-0.541, Q[1]]]), L.slotTop.at(-1)); L.slotFoot = metres([[-0.541, Q[1]], [-0.52, Q[1]], [Q[2], Q[1]]], skin); L.slotFoot[0] = L.slotEdge.at(-1); L.slotFoot[L.slotFoot.length - 1] = Q; }
-L.apronEnd = rear([tip, [0.632, 0.245], [0.632, 0.276]]); L.apronEnd = ends(L.apronEnd, L.apronFoot.at(-1), L.bumperTurn.at(-1)); [L.apronShelf, L.apronEnd] = split(L.apronEnd, S.rear(0.632, 0.246));
+L.apronEnd = ends(rear([tip, [J.x, J.mid], [J.x, L.bellyCrease.at(-1)[1]]]), L.apronFoot.at(-1), L.bellyCrease.at(-1)); [L.apronShelf, L.apronEnd] = split(L.apronEnd, S.rear(J.x, J.mid));
 for (const k of Object.keys(L)) L[k] = L[k].filter((p, i, l) => p[0] !== 0 || i === 0 || i === l.length - 1); // only the end of a line lies on the middle of the car
+// Lines on the apron: along the fold, over the flared part below it, and beside its upright rear edge.
+const beside = d => crease.map(p => { const c = [0.60, 0.36], l = Math.hypot(p[0] - c[0], p[1] - c[1]), q = 1 + d / l; return [c[0] + (p[0] - c[0]) * q, c[1] + (p[1] - c[1]) * q]; }); // the crease of the belly, moved d outwards
+const onRear = l => l.map(([x, y]) => S.rear(x, y)).filter((p, i, a) => p && (!i || !a[i - 1] || Math.abs(p[2] - a[i - 1][2]) < 0.02));
+function apronRidges() {
+  const { CHART } = require('./panels.js'), { fold, foot, joint } = K.APRON, a = CHART.tail.to(S.side(1.60, 0.2))[0], b = CHART.tail.to(S.rear(joint.x + 0.01, 0.23))[0], n = 64, row = y => Array.from({ length: n + 1 }, (_, i) => { const s = a + (b - a) * i / n; let z = 1.8; for (let k = 0; k < 5; k++) z = CHART.tail.from(s, y(z), S.field)[2]; return CHART.tail.from(s, y(z), S.field); });
+  return [0.022, 0.008, -0.004].map(d => row(() => fold + d)).concat([0.7, 0.42, 0.14].map(t => row(z => foot(z) + (fold - foot(z)) * t)), [0.006, 0.013].map(d => onRear(beside(d))));
+}
 // Lines along the sharp bends of the kit: five for each step, from its start to its end.
 const along = (steps, at, parts = [0, 0.2, 0.5, 0.8, 1]) => parts.map(t => at(z => { const [a, b] = steps(z); return a + (b - a) * t; }));
 const flankLine = (z0, z1, y) => { const n = Math.ceil((z1 - z0) / 0.012); return Array.from({ length: n + 1 }, (_, i) => { const z = z0 + (z1 - z0) * i / n; return S.side(z, y(z)); }).filter(Boolean); };
 const roundNose = (sEnd, y) => { const { CHART } = require('./panels.js'), n = Math.ceil(sEnd / 0.012); return Array.from({ length: n + 1 }, (_, i) => { let z = -2; for (let k = 0; k < 4; k++) z = CHART.nose.from(sEnd * i / n, y(z), S.field)[2]; return CHART.nose.from(sEnd * i / n, y(z), S.field); }); };
-const nose = require('./panels.js').CHART.nose, RIDGES = { nose: [...along(K.RIM.lip, y => roundNose(nose.to(L.archBumper[0])[0], y)), ...along(K.RIM.brow, y => roundNose(nose.to(S.front(0.79, 0.37))[0], y))], fender: [...along(K.RIM.ventTop, y => flankLine(-0.86, -0.565, y)), ...along(K.RIM.ventFoot, y => flankLine(-0.86, -0.55, y))], skirt: [0.216, 0.176, 0.136, 0.100].map(y => flankLine(L.archSkirt.at(-1)[2] + 0.02, L.archRear[0][2] - 0.02, () => y)), apron: along(K.RIM.apron, y => { const { CHART } = require('./panels.js'), a = CHART.tail.to(S.side(1.57, 0.2))[0], b = CHART.tail.to(S.rear(0.64, 0.23))[0], n = 60; return Array.from({ length: n + 1 }, (_, i) => { const s = a + (b - a) * i / n; let z = 1.7; for (let k = 0; k < 4; k++) z = CHART.tail.from(s, y(z), S.field)[2]; return CHART.tail.from(s, y(z), S.field); }); }, [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1]),
-  bumper: [0.176, 0.184, 0.192].flatMap(x => [rear([[x, 0.27], [x, 0.36], [x, 0.448]])]).concat([0.432, 0.440, 0.448].map(y => rear([[0, y], [0.09, y], [0.176, y]]))) };
+const nose = require('./panels.js').CHART.nose, RIDGES = { nose: [...along(K.RIM.lip, y => roundNose(nose.to(L.archBumper[0])[0], y), [0, 0.2, 0.4, 0.6, 0.8, 1, 1.3]), ...along(K.RIM.brow, y => roundNose(nose.to(S.front(0.79, 0.37))[0], y))], fender: [...along(K.RIM.ventTop, y => flankLine(-0.86, -0.565, y)), ...along(K.RIM.ventFoot, y => flankLine(-0.86, -0.55, y))], skirt: [0.216, 0.176, 0.136, 0.100].map(y => flankLine(L.archSkirt.at(-1)[2] + 0.02, L.archRear[0][2] - 0.02, () => y)), apron: apronRidges(),
+  bumper: [0.176, 0.184, 0.192].flatMap(x => [rear([[x, 0.27], [x, 0.36], [x, 0.448]])]).concat([0.432, 0.440, 0.448].map(y => rear([[0, y], [0.09, y], [0.176, y]])), [-0.005, -0.011, -0.019].map(d => onRear(beside(d)))) };
 module.exports = { RIDGES, L, A, FOOT, SEAM, arch, smooth, fromSide, fromTop, fromRear, side, top, rear, front, metres, onto, straight, join, back, split, nearest };

@@ -1,13 +1,14 @@
 // Glass of the RX-7: windscreen, side windows with the black corner behind them, rear glass in the tail lid; each with its printed black border,
 // the black cowl under the windscreen and the seal along the foot of the side windows. It lies in the openings that body.js leaves.
 'use strict';
-const S = require('../shape/surface.js'), { panel, CHART, project } = require('../shape/panels.js'), { L, back } = require('../shape/lines.js'), { LEVEL } = require('./body.js'), { Part, evenly } = require('../shape/mesh.js'), { sub, add, cross, unit } = require('../shape/maths.js'), { spot } = require('../textures/sheet.js');
+const S = require('../shape/surface.js'), { panel, CHART, project } = require('../shape/panels.js'), { L, back } = require('../shape/lines.js'), { LEVEL } = require('./body.js'), { Part, evenly } = require('../shape/mesh.js'), { sub, add, cross, unit, step } = require('../shape/maths.js'), { spot } = require('../textures/sheet.js');
 const DEEP = -0.0030; // the glass lies this much under the skin
 
-// The line that runs `wide` metres inside an open row of legs [[line, wide], ...] from the middle of the car back to the middle.
+// The line that runs `wide` metres (a number, or a function of the place) inside an open row of legs [[line, wide], ...] from the middle of the car back to the middle.
+const REAR = ([x, , z]) => 0.032 + 0.054 * step(0.30, 0.50, x) * (1 - 0.75 * step(1.02, 1.30, z)); // black border of the rear glass: 8 to 9 cm at the front corners, 4 to 5 cm along the sides
 function border(legs) {
-  const out = []; legs.forEach(([l, wide]) => { const e = evenly(l, 0.008, false); e.forEach((p, i) => { const n = S.normal(...p), t = unit(sub(e[Math.min(e.length - 1, i + 1)], e[Math.max(0, i - 1)])); let m = cross(n, t); if (legs.inside && m[0] * (legs.inside[0] - p[0]) + m[1] * (legs.inside[1] - p[1]) + m[2] * (legs.inside[2] - p[2]) < 0) m = m.map(v => -v); if (p[0] === 0) m[0] = 0; out.push(project(add(p, m, wide), S.field)); }); });
-  const all = legs.map(([l, wide]) => [evenly(l, 0.008, false), wide]), keep = out.filter(p => all.every(([l, wide]) => l.every(q => Math.hypot(...sub(p, q)) > wide * 0.985))); keep[0][0] = 0; keep[keep.length - 1][0] = 0;
+  const out = [], of = (w, p) => typeof w === 'function' ? w(p) : w; legs.forEach(([l, wide]) => { const e = evenly(l, 0.008, false); e.forEach((p, i) => { const n = S.normal(...p), t = unit(sub(e[Math.min(e.length - 1, i + 1)], e[Math.max(0, i - 1)])); let m = cross(n, t); if (legs.inside && m[0] * (legs.inside[0] - p[0]) + m[1] * (legs.inside[1] - p[1]) + m[2] * (legs.inside[2] - p[2]) < 0) m = m.map(v => -v); if (p[0] === 0) m[0] = 0; out.push(project(add(p, m, of(wide, p)), S.field)); }); });
+  const all = legs.map(([l, wide]) => [evenly(l, 0.008, false), wide]), keep = out.filter(p => all.every(([l, wide]) => l.every(q => Math.hypot(...sub(p, q)) > of(wide, q) * 0.985))); keep[0][0] = 0; keep[keep.length - 1][0] = 0;
   return keep;
 }
 const line = (a, b) => { const n = 24, out = []; for (let i = 0; i <= n; i++) out.push(i === 0 ? a : i === n ? b : project(add(a, sub(b, a), i / n), S.field)); return out.map(p => [0, p[1], p[2]]); }; // along the middle
@@ -16,7 +17,7 @@ function inwards(p, name) { const d = 0.0008; return { ...p, name, positions: p.
 
 let lines = null;
 function edges() {
-  if (lines) return lines; const screen = [[L.glassFoot, 0.030], [L.screenLow, 0.026], [L.screenSide, 0.026], [L.screenTop, 0.022]], rear = [[L.glassRear, 0.030]]; screen.inside = [0.1, 1, -0.35]; rear.inside = [0.05, 1.0, 1.33];
+  if (lines) return lines; const screen = [[L.glassFoot, 0.030], [L.screenLow, 0.026], [L.screenSide, 0.026], [L.screenTop, 0.022]], rear = [[L.glassRear, REAR]]; screen.inside = [0.1, 1, -0.35]; rear.inside = [0.05, 1.0, 1.33];
   return lines = { screen: border(screen), rear: border(rear) };
 }
 function build({ detail = 'near' } = {}) {

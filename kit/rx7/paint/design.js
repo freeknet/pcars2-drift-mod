@@ -6,9 +6,8 @@ const { cover } = require('../../f40/livery/draw.js'), S = require('./sheet.js')
 const LIME = [150, 204, 8], GREEN = [5, 128, 22], WHITE = [238, 240, 240], INK = [20, 19, 23], SILVER = [230, 232, 240], PALE = [226, 246, 204], RED = [206, 14, 26];
 const GLOSS = { paint: 235, sticker: 215, silver: 200 }; // how sharp the mirror is, 0 to 255
 
-// The mark on the mirrors is drawn on an empty place of the side views when the housings in parts/trim.js look there (sheet z below -1),
-// else at the place beside the window. That one also shows on the foot of the windscreen pillar, where the real car has none.
-const MIRROR = (() => { const m = require('../parts/trim.js').build({ stance: require('../stance.json'), detail: 'far' }).find(p => p.name === 'MIRROR_L'); let z = 0; for (let i = 0; m && i < m.uvs.length; i += 2) z += m.uvs[i] * S.SIZE / S.SCALE - 2.2; return m && z / (m.uvs.length / 2) < -1 ? [-1.52, 1.045] : [-.32, .845]; })();
+// The mark on the mirrors is drawn on an empty place of the side views. The housings in parts/trim.js look there (drawnAt in ../sheet.json).
+const MIRROR = [-1.52, 1.045];
 
 // The place whose nearest point of the cowl's front edge (../shape/lines.js) is d away and that lies at x on the left half: [z, x].
 function byCowl(x, d, otherwise) {

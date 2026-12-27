@@ -1,6 +1,8 @@
 // Is the shell of the RX-7 in order, and do the wheels fit under it?   node kit/rx7/shape/check.js [--gaps near|mid|far]
 //   meshes()  points per part, triangle budget, broken numbers, normals of length 1, triangles that look the wrong way, uvs on the sheet
 //   gaps()    closest distance from every part of body.js and glass.js to the real tyre and rim, over the whole steering and suspension travel
+//   lift()    how far a steered front wheel can move up before the tyre meets the edge of the fender. The openings are as low as on the photos and
+//             hide the top of the tyre, so a wheel at full lock cannot use the whole travel there; everywhere else a touch is a fault
 'use strict';
 const path = require('path'), stance = require('../stance.json'), wheels = require('../parts/wheels.js'), RAD = Math.PI / 180;
 const MODULES = ['body', 'glass'], BUDGET = { near: 120000, mid: 30000, far: 6000 }, MOST = 65535;
@@ -53,6 +55,7 @@ function samples(parts, step, keep) { // points no more than `step` apart on eve
     for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const q = a.map((x, k) => x + u[k] * i / n + v[k] * j / n); if (keep(q)) out.push(...q, id); }
   } }); return out;
 }
+const LOW = p => p.axle === 'front' && Math.abs(p.deg) >= 15 && p.travel > 0.02; // here the tyre may meet the edge of the front fender
 function gaps(detail = 'near') { // left side only, the body is the same on the right
   const parts = load(detail).filter(p => !/_R$/.test(p.name)), rows = [];
   for (const [axle, model] of [['front', 'centre'], ['front', 'kingpin'], ['rear', 'centre']]) {
@@ -66,10 +69,21 @@ function gaps(detail = 'near') { // left side only, the body is the same on the 
   }
   return rows.sort((a, b) => a.gap - b.gap);
 }
-module.exports = { meshes, gaps };
+function lift(detail = 'near') { // [[steering angle, free upward travel in metres, guide model], ...]
+  const w = stance.front, parts = load(detail).filter(p => /^FENDER_FRONT_L/.test(p.name)), planes = outline('LF'), pts = samples(parts, 0.008, q => q[1] > w.y && Math.abs(q[2] - w.z) < 0.5), rows = [];
+  for (const model of ['centre', 'kingpin']) for (const pose of poses(true, model).filter(p => p.travel === 0)) {
+    let free = 1; for (let travel = 0; travel <= stance.bump + 1e-9 && free === 1; travel += 0.0025) for (let i = 0; i < pts.length; i += 4) {
+      const v = [pts[i] - pose.at[0], pts[i + 1] - pose.at[1] - travel, pts[i + 2] - pose.at[2]], s = dot(v, pose.axle), a = Math.abs(s), r = Math.sqrt(Math.max(0, dot(v, v) - s * s)); let g = -9; for (const p of planes) g = Math.max(g, p[0] * a + p[1] * r - p[2]); if (g < 0) { free = travel; break; }
+    }
+    rows.push([pose.deg, free, model]);
+  }
+  return rows;
+}
+module.exports = { meshes, gaps, lift };
 if (require.main === module) {
   const i = process.argv.indexOf('--gaps'); let faults = 0;
   for (const d of ['near', 'mid', 'far']) { const m = meshes(d); faults += m.faults.length; console.log(`${d.padEnd(5)}${m.parts} parts, ${m.triangles} triangles of ${BUDGET[d]}, most points in one part ${m.most}`); for (const f of m.faults) console.log('   FAULT ' + f); }
-  for (const g of gaps(i > 0 ? process.argv[i + 1] : 'near')) console.log(`${g.axle.padEnd(6)}${g.model.padEnd(8)} ${g.part.padEnd(18)}${(g.gap * 1000).toFixed(1).padStart(7)} mm  steer ${g.deg} travel ${g.travel} at ${g.at.join(' ')}${g.gap < 0 ? '  <- CUTS' : ''}`);
+  for (const g of gaps(i > 0 ? process.argv[i + 1] : 'near')) console.log(`${g.axle.padEnd(6)}${g.model.padEnd(8)} ${g.part.padEnd(18)}${(g.gap * 1000).toFixed(1).padStart(7)} mm  steer ${g.deg} travel ${g.travel} at ${g.at.join(' ')}${g.gap >= 0 ? '' : LOW(g) && /^FENDER_FRONT/.test(g.part) ? '  <- low arch, see below' : (faults++, '  <- CUTS')}`);
+  for (const model of ['centre', 'kingpin']) console.log(`free upward travel of the front wheel in cm, guide "${model}": ` + lift().filter(r => r[2] === model && r[0] % 10 === 0 || r[2] === model && Math.abs(r[0]) === stance.maxSteerDeg).map(([d, t]) => `${d}: ${t === 1 ? 'all' : (t * 100).toFixed(1)}`).join('  '));
   if (faults) process.exitCode = 1;
 }

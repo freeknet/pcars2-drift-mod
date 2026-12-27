@@ -17,7 +17,7 @@ node --no-warnings kit/rx7/paint/menu.js                          cars/Drift_RX7
 | `letters.ps1`, `letters.json` | words as outlines. Run the first again only when a word or font changes |
 | `sheet.js` | which place on the car is which pixel, and the free boxes at the right |
 | `make.js` | puts it all together: views, edges, dust, files |
-| `banner.js` | the thin white strip on the windscreen glass, a part like those in `../parts`. The builder takes it from here by itself |
+| `banner.js` | the thin white strip on the windscreen glass, a part like those in `../parts`. The builder takes it from here by itself. Its lower edge is placed as in the photos, almost straight across; the white above it goes up to wherever the roof begins |
 | `rear-writing.js` | the white brush writing and the model name on the rear glass. Every stroke is a thin shape of its own, because our paint cannot be see-through. `banner.js` hands it on |
 | `menu.js` | the pictures for the menu |
 | `sheet.png` | the finished sheet, for looking and for `../preview.js` |
@@ -28,7 +28,7 @@ node --no-warnings kit/rx7/paint/menu.js                          cars/Drift_RX7
 
 - **Words are never mirrored.** Flames are mirrored left to right, words sit in the same places on both sides and read forwards on both.
 - Places were measured on the photos in `build/rx7-ref`: the camera of each photo was worked out, and the photo laid flat on the body. They agree within 1 to 2 cm.
-- Marks on mirrors and wing ends are drawn on the side views at the places listed in `../sheet.json`. `parts/trim.js` reads them there. The mark for the mirrors goes to an empty place at z -1.52, y 1.045 by itself as soon as `trim.js` looks there; at its first place, z -0.32, y 0.842, it also shows on the foot of the windscreen pillar.
+- Marks on mirrors and wing ends are drawn on the side views at the places listed in `../sheet.json`. `parts/trim.js` reads them there. The mark for the mirrors sits at an empty place, z -1.52, y 1.045, so that no other part shows it. `trim.js` presses the picture a little flatter there, so the mark is drawn larger than it looks on the car.
 - Two faces that lie behind each other in one flat view share the same pixels. The outermost face decides what is drawn. Inner walls and shelves should use `plainGreen` from `../sheet.json` or a view where nothing is drawn, or they show pieces of a sticker.
 - Guesses, because the photos are too small to read them: the two short rows on the black sign behind the door, the tiny line under the brush writing, and the worn little tag in the word SPEEDHUNTERS.
 - The two warning signs on the bonnet keep their distance from the black cowl: they follow its line in `../shape/lines.js`.

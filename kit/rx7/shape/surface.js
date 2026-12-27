@@ -105,12 +105,20 @@ const edge = z => 0.12 - 0.07 * step(1.6, 2.0, z) + 0.02 * step(-1.7, -2.0, z);
 const back = M.curve(Array.from({ length: 97 }, (_, i) => { const z = -2.4 + i * 0.05; return [z, D.unmapZ(z)]; }));
 let flares = null; // set at the end of this file
 // `open` false: the fender without its open rear end, for the piece of body behind the slot.
-function field(x, y, z, open = true) {
-  x = Math.abs(x); if (x > 0.5 && flares) { if (z < -0.5) x -= flares[0](x, y, z); else if (z > 0.5) x -= flares[1](x, y, z); }
-  const more = y < 0.5 ? K.out(x, y, z, open) : 0; z = back(z); y = D.unmapY(y, z); // from the car to the drawing, where all the curves above live
+function body(x, y, z, open, more = 0) {
+  if (y < 0.6) more += K.out(x, y, z, open); z = back(z); y = D.unmapY(y, z); // from the car to the drawing, where all the curves above live
   const r = ring(x, y, z, more), low = smax(r, up(lid, z, x, y), edge(z)), cab = cabin(x, y, z), below = r + 0.2 - 0.6 * step(0.56, 0.74, y); // under the belt line the cabin must not reach through the skin
   return smin(low, Math.max(cab, below), soft(z));
 }
+function field(x, y, z, open = true) {
+  x = Math.abs(x); let wide = 0; if (x > 0.5 && flares) wide = z < -0.5 ? flares[0](x, y, z) : z > 0.5 ? flares[1](x, y, z) : 0;
+  if (z < 1.5 || y > 0.54) return body(x - wide, y, z, open);
+  // The apron behind the rear wheel: the side moved out and cut off flat behind. The round end of the bumper stands out of that flat face.
+  const round = bumper(x, y, z, open); if (x < 0.5) return round;
+  const fin = Math.max(smax(body(x - wide - K.APRON.side(y, z), y, z, open), K.APRON.rear(y, z), 0.014), 0.59 - x);
+  return smin(fin, round, 0.0001 + 0.010 * step(0.46, 0.40, y)); // higher up both are the same skin
+}
+const bumper = (x, y, z, open = true) => body(x, y, z, open, K.belly(x, y, z)) + 0.05 * step(2.008, 1.93, z) * step(0.55, 0.65, x) * step(0.40, 0.30, y); // the rear bumper alone, with its round end
 const closed = (x, y, z) => field(x, y, z, false);
 function normal(x, y, z, e = 0.0015, f = field) { return unit([f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)]); }
 // First point of the skin on a line from outside: start o, direction d (length 1), or null.
@@ -123,6 +131,8 @@ function hit(o, d, max = 3, f = field) {
   }
   return null;
 }
-const side = (z, y, left = 1) => hit([1.15 * left, y, z], [-left, 0, 0], 1.2), top = (x, z) => hit([x, 1.4, z], [0, -1, 0], 1.4), front = (x, y) => hit([x, y, -2.4], [0, 0, 1], 3), rear = (x, y) => hit([x, y, 2.5], [0, 0, -1], 3);
-{ const stock = (z, y) => (side(z, y) || [0.85])[0]; flares = [K.swell('front', stock), K.swell('rear', stock)]; }
-module.exports = { field, closed, normal, hit, side, top, front, rear, plan, planTail, place, inset, lid, roof, flank, ring, cabin, along, LEVELS };
+const side = (z, y, left = 1) => hit([1.15 * left, y, z], [-left, 0, 0], 1.2), top = (x, z) => hit([x, 1.4, z], [0, -1, 0], 1.4), skin = (x, y) => hit([x, y, -2.4], [0, 0, 1], 3), rear = (x, y) => hit([x, y, 2.5], [0, 0, -1], 3);
+{ const stock = (z, y) => (side(z, y) || [0.85])[0] - (z < -1.5 && y < 0.2 ? K.lip(y, z) : 0); flares = [K.swell('front', stock), K.swell('rear', stock)]; }
+// Straight in from the front. Inside the outer scoop of the bumper that is the black grille at its end.
+const front = (x, y) => x > 0.498 && x < 0.700 && y > 0.147 && y < 0.314 + 0.024 * (x - 0.498) / 0.202 ? [x, y, -1.824 + 0.024 * (x - 0.498) / 0.202] : skin(x, y);
+module.exports = { field, closed, bumper, normal, normalOf: p => normal(...p), hit, side, top, front, skin, rear, plan, planTail, place, inset, lid, roof, flank, ring, cabin, along, LEVELS };
