@@ -1,0 +1,1 @@
+const fs=require('fs');const all=[0,1,2,3,4,5].flatMap(k=>JSON.parse(fs.readFileSync('census'+k+'.json')).out);const d=new Map();let same=0;for(const x of all){const b=x.f.toLowerCase().split('\\').pop().replace('.bmt','');if(b===x.name.toLowerCase())same++;else d.set(b,x.name);}console.log(all.length,'same',same,'differ',d.size,[...d].slice(0,8));

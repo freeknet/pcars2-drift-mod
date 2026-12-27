@@ -1,0 +1,75 @@
+// Where each body panel of the F40 LM lies on its livery sheet (vehicles/textures/common_paint.dds, square).
+// Read by eye from the seven stock sheets and checked against the game's menu pictures of the same liveries. No mesh data is used.
+// Good to about 2 cm on the bonnet, doors and rear flanks. The rest of the car is less certain, see README.md.
+//
+// Numbers are pixels on a 2048 sheet. The sheet is the car seen from above with the nose at the top and the sides folded out,
+// so the car's left side (+x) is the left half. Across the car 1 m is about 530 pixels, along it about 335: art must be drawn in metres.
+'use strict';
+const SIZE = 2048, MID = SIZE / 2, K = SIZE / 1932; // tables below were read from pictures 1932 pixels wide
+const table = rows => v => { let i = 0; while (i < rows.length - 2 && v > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return K * (a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0])); };
+
+const along = table([[-2.26, 165], [-2.13, 216], [-1.95, 275], [-1.755, 350], [-1.55, 425], [-1.38, 492], [-1.1, 575], [-.69, 733], [0, 952], [.35, 1067], [.85, 1222], [1.01, 1281], [2.05, 1610]]);
+const doorUp = table([[.10, 835], [.165, 806], [.19, 760], [.30, 702], [.384, 663], [.43, 640], [.50, 602], [.67, 508], [.72, 481], [.80, 440]]);
+const flankUp = table([[.13, 941], [.39, 811], [.563, 731], [.681, 666], [.72, 652], [.778, 621], [.936, 545], [.988, 505], [1.09, 455]]);
+const flankAlong = z => K * (1264 + 317 * z);
+
+// Each map turns a place on the car (metres; x left +, y up, z back) into sheet pixels. k = 1 left side, -1 right side.
+const maps = {
+  bonnet: (x, z) => [MID - 495 * K * x, along(z)],              // also the roof and the rear deck between the wing posts
+  door: (k, z, y) => [MID - k * doorUp(y), along(z)],           // door, sill and the quarter up to the seam in front of the rear wheel
+  flank: (k, z, y) => [MID - k * flankUp(y), flankAlong(z)],    // rear wing behind that seam, and the outside of the wing post
+  bumper: (s, y) => [MID - 500 * K * s, K * (54 + 325 * y)],    // s = distance from the middle, measured round the nose
+  tail: (x, y) => [MID - 500 * K * x, K * (1615 + 320 * (.77 - y))],
+  blade: (x, t) => [MID - 500 * K * x, K * (1826 + 103 * t)],   // top of the stock wing, t 0 front to 1 back
+  banner: (x, t) => [MID - 500 * K * x, K * (790 + 51 * t)],    // strip across the top of the windscreen, t 0 lower to 1 upper edge
+};
+// Parts of the sheet that the door and flank maps may paint, [x0, y0, x1, y1] on the left half.
+const DOOR_AREA = [0, 640 * K, 536 * K, 1290 * K], FLANK_AREA = [0, 1545 * K, 522 * K, SIZE];
+const BANNER_AREA = [690 * K, 786 * K, 1242 * K, 845 * K];
+
+// The kit's painted parts take their colour from this square (kit/f40/materials.json). It must stay one flat colour.
+const KIT_SQUARE = [.385, .600, .615, .830].map(v => v * SIZE);
+
+// Trim that six of the seven stock sheets keep black (the seventh is body colour there). Left half or middle; the right half mirrors.
+const TRIM = {
+  'wing blade': [[660, 1935], [1389, 1935], [1389, 2045], [660, 2045]],
+  'tail light panel': [[621, 1762], [992, 1762], [992, 1795], [621, 1795]],
+  'block at the rear wheel': [[164, 1361], [531, 1361], [531, 1446], [164, 1446]],
+  'corner at the rear wheel': [[107, 1848], [165, 1822], [192, 1842], [126, 1866]],
+};
+// Bucket under the headlight cover, as blacked out on one stock livery, and the strip along the top edge of the cover.
+const HEADLIGHT = [[752, 200], [748, 325], [570, 359], [566, 350], [590, 246], [610, 234], [660, 217], [735, 197]];
+const LIGHT_STRIP = [[108, 224], [302, 196], [298, 239], [112, 270], [104, 268]];
+// Front wing above the black strip, from the line along the bonnet edge (stock livery 54) out to the wheel arch, with the piece
+// behind the wheel and the small one before the door.
+const FRONT_WING = [[[564, 246], [534, 330], [560, 456], [677, 712], [394, 704], [394, 660], [470, 600], [485, 500], [478, 440], [426, 390], [464, 350], [490, 300]], [[99, 610], [205, 606], [330, 616], [380, 645], [393, 684], [282, 675], [99, 678]], [[191, 682], [298, 678], [298, 734], [191, 734]]];
+// Front bumper beside and under the black strip, from the brake duct to the wheel arch.
+const BUMPER_SIDE = [[306, 40], [660, 40], [660, 118], [640, 150], [560, 158], [470, 188], [306, 198]];
+
+// ---- the way back, for pictures only: a point on the stand-in body to a place on the sheet -----------------------------------
+const NOSE = [[0, -2.262], [.34, -2.243], [.56, -2.192], [.69, -2.110], [.775, -2.010], [.826, -1.912], [.879, -1.700], [.918, -1.380]];
+function round(x, z) { // distance from the middle, measured round the nose
+  let best = 9, at = 0, s = 0;
+  for (let i = 1; i < NOSE.length; i++) { const [a, b] = NOSE[i - 1], [c, d] = NOSE[i], l = Math.hypot(c - a, d - b), t = Math.max(0, Math.min(1, ((x - a) * (c - a) + (z - b) * (d - b)) / l / l)), q = Math.hypot(a + (c - a) * t - x, b + (d - b) * t - z); if (q < best) { best = q; at = s + l * t; } s += l; }
+  return at;
+}
+// Half girth of the upper body at each z, by angle from straight up: made once from the points of the stand-in.
+function girth(points) {
+  const NZ = 110, NA = 48, r = Array.from({ length: NZ }, () => new Float32Array(NA)), zOf = z => (z + 2.3) / 4.4 * NZ, aOf = (x, y) => Math.atan2(x, y - .25) / (Math.PI * .62) * NA;
+  for (const [x, y, z] of points) { const i = Math.floor(zOf(z)), a = Math.round(aOf(x, y)); if (i >= 0 && i < NZ && a >= 0 && a < NA) r[i][a] = Math.max(r[i][a], Math.hypot(x, y - .25)); }
+  const arc = r.map(row => { let last = 0; for (let a = NA - 1; a >= 0; a--) if (row[a]) last = row[a]; else row[a] = last; for (let a = 1; a < NA; a++) if (!row[a]) row[a] = row[a - 1]; let s = 0; const da = Math.PI * .62 / NA; return Float32Array.from(row, (v, a) => a ? (s += Math.hypot((v + row[a - 1]) / 2 * da, v - row[a - 1])) : 0); });
+  return (x, y, z) => { const i = Math.max(0, Math.min(NZ - 1.001, zOf(z) - .5)), a = Math.max(0, Math.min(NA - 1.001, aOf(x, y))), I = i | 0, A = a | 0, f = i - I, g = a - A; return (arc[I][A] * (1 - g) + arc[I][A + 1] * g) * (1 - f) + (arc[I + 1][A] * (1 - g) + arc[I + 1][A + 1] * g) * f; };
+}
+function finder(points) {
+  const arc = girth(points);
+  return ([x, y, z], n) => {
+    const k = x < 0 ? -1 : 1, a = Math.abs(x), out = n[0] * k;
+    if (n[2] > .75 && z > 1.95) return maps.tail(x, y);
+    if (z < -1.2 && y < .352 + .05 * Math.max(0, z + 1.9)) return maps.bumper(k * round(a, z), y);
+    if (y > .79 && z > 1.4 && a > .64) return out > 0 ? maps.flank(k, z, y) : [MID - k * K * (300 + 560 * (y - .78)), along(z)];
+    if (z > .944 + .7 * (.76 - y) && a > .72 && (out > .35 || y < .7)) return maps.flank(k, z, y);
+    if (z > -.76 && y < .72 && a > .78) return maps.door(k, z, y);
+    return [MID - k * 495 * K * arc(a, y, z), along(z)];
+  };
+}
+module.exports = { SIZE, MID, K, maps, along, DOOR_AREA, FLANK_AREA, BANNER_AREA, KIT_SQUARE, TRIM, HEADLIGHT, LIGHT_STRIP, FRONT_WING, BUMPER_SIDE, finder };

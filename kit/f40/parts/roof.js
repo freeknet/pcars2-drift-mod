@@ -1,4 +1,4 @@
-// F40 drift kit, roof: a low ram scoop, 75 mm tall, that tapers in a straight line into the engine cover, with cross slats like the F40's own rear cover.
+// F40 drift kit, roof: one low ram scoop, about 75 mm tall, that tapers in a straight line and ends ahead of the F40's own louvred rear cover.
 // Original shapes only.
 'use strict';
 const { lerp, mirror, part, slab } = require('./front.js').kit;
@@ -7,19 +7,21 @@ const table = rows => x => { let i = 0; while (i < rows.length - 2 && x > rows[i
 const bend = (a, p, b, n) => Array.from({ length: n + 1 }, (_, k) => lerp(lerp(a, p, k / n), lerp(p, b, k / n), k / n)); // rounded corner at p
 const toward = (p, q, r) => lerp(p, q, Math.min(0.48, r / (Math.hypot(q[0] - p[0], q[1] - p[1]) || 1)));
 
-const ROOF = table([[-0.29, 1.056], [0, 1.091], [0.63, 1.047], [1.656, 0.811], [1.745, 0.812]]); // top of the stock roof and engine cover on the centre line
-const NOSE = -0.12, TAIL = 1.60, EDGE = 0.0035; // the skin ends 3.5 mm above the stock roof
+// Top of the stock roof on the centre line. It is not known exactly: the cabin lining reaches y 1.082 (mesh header), the collision hull has 1.091 and
+// the stand-in drawn from the menu picture 1.115. This line runs between the last two, and the scoop looks right on either: its skirt reaches down to
+// the hull and the mouth floor stays above the stand-in.
+const ROOF = table([[-0.29, 1.073], [-0.20, 1.088], [-0.12, 1.097], [0, 1.106], [0.10, 1.107], [0.20, 1.104], [0.40, 1.088], [0.60, 1.062], [0.70, 1.044], [0.80, 1.025]]);
+const NOSE = -0.12, TAIL = 0.77, EDGE = 0.0035, SINK = 0.024, FLOOR = 0.022; // skin edge above ROOF, skirt below it, floor of the mouth above it
 // Rows along the car. Half widths shrink in a straight line, so the driver keeps a view past the tail on both sides.
-const TOP = table([[NOSE, 0.166], [TAIL, 0.034]]), BASE = table([[NOSE, 0.198], [TAIL, 0.056]]);
-const HIGH = table([[NOSE, 0.058], [0.20, 0.060], [0.45, 0.056], [0.63, 0.050], [0.80, 0.042], [1.20, 0.022], [TAIL, 0.005]]), CROWN = table([[NOSE, 0.013], [0.63, 0.011], [TAIL, 0.003]]);
+const TOP = table([[NOSE, 0.166], [TAIL, 0.092]]), BASE = table([[NOSE, 0.198], [TAIL, 0.112]]);
+const HIGH = table([[NOSE, 0.062], [0.10, 0.061], [0.30, 0.052], [0.52, 0.032], [TAIL, 0.004]]), CROWN = table([[NOSE, 0.013], [0.30, 0.011], [TAIL, 0.003]]);
 const FOOT = table([[-0.09, 0], [0.14, 0.022]]); // width of the flat foot, none at the mouth
-const SINK = table([[0.86, 0.012], [1.10, 0.045]]); // the cockpit lining sits just under the roof, so the skirt goes deep only behind z 0.87
 
-// Cross-section [x, y] from the ridge outwards. `flat` is the last point of the crowned top.
+// Cross-section [x, y] from the ridge outwards.
 function section(z, far) {
   const b = ROOF(z), a = TOP(z), c = BASE(z), h = HIGH(z), n = far ? 1 : 4, C = [a, b + h], D = [c, b + EDGE], F = [c + FOOT(z), b + EDGE], rc = Math.min(0.026, 0.45 * h), x1 = a - rc, crown = x => [x, b + h + CROWN(z) * (1 - (x / a) ** 2)];
   const top = (far ? [0, 1] : [0, 0.35, 0.7, 1]).map(t => crown(x1 * t)), first = top.at(-1);
-  return Object.assign([...top, ...bend(first, C, toward(C, D, rc), n).slice(1), ...bend(toward(D, C, 0.45 * h), D, toward(D, F, 0.014), n), F, [c + FOOT(z) + 0.001, b - SINK(z)]], { flat: top.length - 1 });
+  return [...top, ...bend(first, C, toward(C, D, rc), n).slice(1), ...bend(toward(D, C, 0.45 * h), D, toward(D, F, 0.014), n), F, [c + FOOT(z) + 0.001, b - SINK]];
 }
 const rake = f => -0.028 - 0.092 * (1 - f); // the mouth leans back: z at height fraction f
 function skin(zs, far) { // grid [across][along]
@@ -40,24 +42,15 @@ function mouth(z, far, grow, floor, round) {
 // The same loop on the raked front edge: every point is taken at its own z.
 const raked = (far, ...size) => mouth(NOSE, far, ...size).map(({ f }, i) => { const { x, y } = mouth(rake(f), far, ...size)[i]; return (dz = 0) => [x, y, rake(f) + dz]; });
 
-const SLATS = { from: 0.70, pitch: 0.098, open: 0.054, count: 7 };
 function build({ detail = 'near' } = {}) {
-  const far = detail === 'far', both = t => [...t, ...mirror(t)], slots = Array.from({ length: SLATS.count }, (_, k) => [SLATS.from + k * SLATS.pitch, SLATS.from + k * SLATS.pitch + SLATS.open]);
-  const zs = [...(far ? [NOSE, 0.2, 0.45, 0.63] : [NOSE, -0.06, 0, 0.06, 0.12, 0.2, 0.32, 0.45, 0.54, 0.63]), ...slots.flat(), 1.44, 1.52, TAIL, TAIL + 0.004], P = skin(zs, far), { flat } = section(0, far);
-  const inSlot = j => slots.some(([a]) => Math.abs(zs[j] - a) < 1e-6), scoop = slab(P, { lo: 0.005, bevel: 0, open0: true, hole: (i, j) => i < flat && inSlot(j) });
-
+  const far = detail === 'far', both = t => [...t, ...mirror(t)];
+  const scoop = slab(skin([...(far ? [NOSE, 0.10, 0.30, 0.52] : [NOSE, -0.06, 0, 0.05, 0.10, 0.20, 0.30, 0.41, 0.52, 0.64]), TAIL, TAIL + 0.004], far), { lo: 0.005, bevel: 0, open0: true });
   // Carbon frame with a rounded front edge, all the way round the mouth. Rows go from its inner loop (0) to its outer loop (1), which sinks into the roof.
-  const inner = raked(far, -0.010, 0.013, 0.05), outer = raked(far, 0.004, -0.012, 0.006), rows = far ? [[0, 0.05], [0, -0.012], [1, -0.012], [1, 0.003]] : [[0, 0.05], [0, 0], [0.2, -0.010], [0.6, -0.014], [0.9, -0.010], [1, -0.004], [1, 0.003]];
+  const inner = raked(far, -0.010, FLOOR, 0.05), outer = raked(far, 0.004, -0.020, 0.006), rows = far ? [[0, 0.05], [0, -0.012], [1, -0.012], [1, 0.003]] : [[0, 0.05], [0, 0], [0.2, -0.010], [0.6, -0.014], [0.9, -0.010], [1, -0.004], [1, 0.003]];
   const carbon = slab(inner.map((p, i) => rows.map(([t, dz]) => lerp(p(dz), outer[i](dz), t))), { lo: 0.001, bevel: 0, open0: true });
-  // Slats: every blade starts below the skin and rises towards the tail.
-  if (!far) for (const [a, b] of slots) {
-    const k = Math.min(1, HIGH(a) / 0.03), row = (z, w) => section(z).slice(0, flat + 1).map(([x, y], i) => [i === flat ? x + 0.003 : x, y + w * k, z]), r = [row(a - 0.004, -0.014), row((a + b) / 2, -0.004), row(b + 0.010, 0.010)];
-    carbon.push(...slab(r[0].map((_, i) => r.map(q => q[i])), { lo: 0.003, bevel: 0.001, open0: true }));
-  }
-  // Dark duct behind the mouth, closed at the end, and a dark floor below the slats.
-  const duct = [raked(far, -0.008, 0.011, 0.05).map(p => p(0.046)), ...[0.08, 0.2, 0.32].map(z => mouth(z, far, -0.012, 0.012, 0.05).map(p => [p.x, p.y, z]))];
+  // Dark duct behind the mouth, closed at the end.
+  const duct = [raked(far, -0.008, FLOOR - 0.002, 0.05).map(p => p(0.046)), ...[0.08, 0.2, 0.32].map(z => mouth(z, far, -0.012, FLOOR, 0.05).map(p => [p.x, p.y, z]))];
   const dark = slab(inner.map((_, i) => [...duct.map(d => d[i]), [0, ROOF(0.33) + 0.03, 0.335]]), { lo: 0.0015, bevel: 0, open0: true });
-  const floor = [0.68, 0.9, 1.15, 1.42].map(z => section(z, far).slice(0, flat + 1).map(([x, y]) => [x * 1.04, y - Math.min(0.022, 0.8 * HIGH(z)), z])); dark.push(...slab(floor[0].map((_, i) => floor.map(q => q[i])), { lo: 0.0015, bevel: 0, open0: true }));
   return [part('ROOF_SCOOP', 'paint', both(scoop)), part('ROOF_CARBON', 'carbon', both(carbon)), part('ROOF_DUCT', 'plastic', both(dark))];
 }
 module.exports = { build };

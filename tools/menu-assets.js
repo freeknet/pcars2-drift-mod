@@ -1,13 +1,14 @@
-// Makes the menu images that new cars and tracks need. See docs/menu-assets.md.
-//   node --no-warnings --experimental-ffi tools/menu-assets.js [build|check] [--root <folder with cars/, tracks/, build/>]
-// Reads cars/*.json and tracks/*.json. Writes build/menu/cars/GUI/... and build/menu/tracks/GUI/... (laid out like
-// the game folder) and PNG previews in build/menu/preview/. Never writes anywhere else.
+// Makes the menu images that new cars and tracks need, and the optional map for the race display. See docs/menu-assets.md.
+//   node --no-warnings --experimental-ffi tools/menu-assets.js [build|cars|tracks|check] [--root <folder with cars/, tracks/, build/>]
+//   build = everything, cars = car images only, tracks = track images and the map for the race display
+// Reads cars/*.json, cars/<id>/menu.png and tracks/*.json. Writes build/menu/cars/GUI/... and build/menu/tracks/GUI/... (laid
+// out like the game folder), PNG previews in build/menu/preview/, and build/patch/. Never writes anywhere else.
 'use strict';
-const fs = require('fs'), path = require('path');
-const bff = require('./bff.js'), { png } = require('./render.js'), T = require('./track-lib.js');
+const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const bff = require('./bff.js'), { pack: packBff, writeArchive } = require('./bff-pack.js'), { png } = require('./render.js'), T = require('./track-lib.js'), C = require('./track-course.js');
 
 const MOD = path.resolve(__dirname, '..'), GAME = path.resolve(MOD, '..');
-const WHITE = [255, 255, 255], DARK = [16, 18, 22], AMBER = [255, 150, 20];
+const WHITE = [255, 255, 255], DARK = [16, 18, 22], AMBER = [255, 150, 20], GREEN = [70, 210, 90], RED = [235, 60, 50];
 
 // ---- images: { w, h, d } with d = RGBA bytes ----
 const blank = (w, h) => ({ w, h, d: Buffer.alloc(w * h * 4) });
@@ -140,13 +141,85 @@ function ddsWrite(im, { mips = 1, dxt5 = false } = {}) {
   return Buffer.concat(out);
 }
 
+// ---- PNG: 8 bits per channel, RGB or RGBA, not interlaced ----
+function pngRead(b) {
+  if (b.toString('latin1', 1, 4) !== 'PNG') throw new Error('not a PNG file');
+  const w = b.readUInt32BE(16), h = b.readUInt32BE(20), n = { 2: 3, 6: 4 }[b[25]], idat = [];
+  if (b[24] !== 8 || !n || b[28]) throw new Error('save it as a plain 8-bit RGB or RGBA PNG, not interlaced');
+  for (let p = 8; p < b.length; p += 12 + b.readUInt32BE(p)) if (b.toString('latin1', p + 4, p + 8) === 'IDAT') idat.push(b.subarray(p + 8, p + 8 + b.readUInt32BE(p)));
+  const raw = zlib.inflateSync(Buffer.concat(idat)), row = w * n, px = Buffer.alloc(row * h), im = blank(w, h);
+  if (raw.length !== (row + 1) * h) throw new Error('damaged PNG');
+  for (let y = 0; y < h; y++) for (let i = 0, o = y * row, kind = raw[y * (row + 1)]; i < row; i++) {
+    const left = i < n ? 0 : px[o + i - n], up = y ? px[o + i - row] : 0, corner = i < n || !y ? 0 : px[o + i - row - n], t = left + up - corner;
+    const da = Math.abs(t - left), db = Math.abs(t - up), dc = Math.abs(t - corner), paeth = da <= db && da <= dc ? left : db <= dc ? up : corner;
+    px[o + i] = raw[y * (row + 1) + 1 + i] + [0, left, up, left + up >> 1, paeth][kind];
+  }
+  for (let i = 0; i < w * h; i++) { for (let k = 0; k < 3; k++) im.d[i * 4 + k] = px[i * n + k]; im.d[i * 4 + 3] = n === 4 ? px[i * n + 3] : 255; }
+  return im;
+}
+
+// ---- supplied car renders ----
+// Cuts a car out of a render without transparency. The background may change from top to bottom and from left to right (it is
+// read from both ends of every row), but it must be smooth and the car must not touch the sides.
+function cutOut(im) {
+  const { w, h, d } = im, at = (x, y) => (y * w + x) * 4, off = new Float32Array(w * h), bg = (x, y, k) => { const l = d[at(0, y) + k], r = d[at(w - 1, y) + k]; return l + (r - l) * x / (w - 1); };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) off[y * w + x] = Math.hypot(...[0, 1, 2].map(k => d[at(x, y) + k] - bg(x, y, k)));
+  const back = new Uint8Array(w * h);
+  const grow = (seeds, limit) => { // marks everything joined to the seeds that is close to the background colour
+    const got = [], visit = i => { if (!back[i] && off[i] < limit) { back[i] = 1; got.push(i); } };
+    seeds.forEach(visit);
+    for (let n = 0; n < got.length; n++) { const i = got[n], x = i % w; if (x) visit(i - 1); if (x < w - 1) visit(i + 1); if (i >= w) visit(i - w); if (i < w * (h - 1)) visit(i + w); }
+    return got;
+  };
+  grow([...Array(w).keys()].flatMap(x => [x, (h - 1) * w + x]).concat([...Array(h).keys()].flatMap(y => [y * w, y * w + w - 1])), 12);
+  for (let i = 0; i < w * h; i++) if (!back[i] && off[i] < 3) { // gaps inside the outline, such as under a rear wing: a closer match and a fair size
+    const got = grow([i], 3); if (got.length < w * h / 8000) for (const q of got) { back[q] = 0; off[q] = 3; }
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, o = i * 4; let edge = false, car = i; if (back[i]) { d[o + 3] = 0; continue; }
+    for (let v = Math.max(0, y - 2); v <= Math.min(h - 1, y + 2); v++) for (let u = Math.max(0, x - 2); u <= Math.min(w - 1, x + 2); u++) {
+      const q = v * w + u; if (back[q]) edge ||= Math.abs(u - x) + Math.abs(v - y) === 1; else if (off[q] > off[car]) car = q;
+    }
+    if (edge) { d.copy(d, o, car * 4, car * 4 + 3); d[o + 3] = clamp(off[i] / off[car] * 255); } // half car, half background: colour of the car next to it
+  }
+  return im;
+}
+function boxOf(im) { // smallest box around everything visible
+  let x0 = im.w, y0 = im.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) if (im.d[(y * im.w + x) * 4 + 3] > 100) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return { x0, y0, x1: x1 + 1, y1: y1 + 1 };
+}
+// Puts the render where the stock car stands in the donor's picture: same middle, same ground line, as large as fits its box.
+function placeRender(donor, file) {
+  let im; try { im = pngRead(fs.readFileSync(file)); } catch (e) { throw new Error(`${file}: ${e.message}`); }
+  let clear = 0; for (let i = 3; i < im.d.length; i += 4) if (im.d[i] < 10) clear++;
+  if (!clear) cutOut(im);
+  const to = boxOf(donor), b = boxOf(im), share = b.x1 > b.x0 ? (b.x1 - b.x0) * (b.y1 - b.y0) / (im.w * im.h) : 0;
+  if (share < 0.05) throw new Error(`${file}: found no car in it`);
+  if (!clear && (!b.x0 || !b.y0 || b.x1 === im.w || b.y1 === im.h)) throw new Error(`${file}: the car touches the edge of the picture, or the background is not smooth. Leave free space all round, or save it with a transparent background`);
+  const k = Math.min((to.x1 - to.x0) / (b.x1 - b.x0), (to.y1 - to.y0) / (b.y1 - b.y0)), out = blank(donor.w, donor.h), n = Math.max(1, Math.ceil(1.5 / k)); // n x n samples per pixel
+  const left = (to.x0 + to.x1) / 2 - (b.x1 - b.x0) / 2 * k, top = to.y1 - (b.y1 - b.y0) * k;
+  const get = (x, y, c) => x < 0 || y < 0 || x >= im.w || y >= im.h ? 0 : im.d[(y * im.w + x) * 4 + c];
+  for (let y = Math.max(0, Math.floor(top)); y < Math.min(out.h, Math.ceil(to.y1) + 1); y++) for (let x = Math.max(0, Math.floor(left)); x < out.w; x++) {
+    const sum = [0, 0, 0, 0];
+    for (let j = 0; j < n * n; j++) {
+      const sx = (x + (j % n + 0.5) / n - left) / k + b.x0 - 0.5, sy = (y + (Math.floor(j / n) + 0.5) / n - top) / k + b.y0 - 0.5, fx = Math.floor(sx), fy = Math.floor(sy);
+      for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const a = get(fx + u, fy + v, 3) * (u ? sx - fx : 1 - sx + fx) * (v ? sy - fy : 1 - sy + fy); if (a) { for (let c = 0; c < 3; c++) sum[c] += get(fx + u, fy + v, c) * a; sum[3] += a; } }
+    }
+    const o = (y * out.w + x) * 4; if (sum[3]) { for (let c = 0; c < 3; c++) out.d[o + c] = clamp(sum[c] / sum[3]); out.d[o + 3] = clamp(sum[3] / (n * n)); }
+  }
+  return out;
+}
+
 // ---- pictures ----
 const accentOf = o => (o.menu && o.menu.accent) || o.accent || AMBER;
 
-// Donor's car picture with a small DRIFT badge. An optional "menu": { "tint": [r, g, b], "strength": 0..1 } recolours it.
-function carImage(donor, spec) {
-  const im = ddsRead(donor), { tint, strength = 0.5 } = spec.menu || {}, s = im.h / 320;
-  if (tint) for (let i = 0; i < im.d.length; i += 4) {
+// Donor's car picture, or the supplied render in its place, with a small DRIFT badge. An optional
+// "menu": { "tint": [r, g, b], "strength": 0..1 } recolours the donor's picture.
+function carImage(donor, spec, render) {
+  let im = ddsRead(donor); const { tint, strength = 0.5 } = spec.menu || {}, s = im.h / 320;
+  if (render) im = placeRender(im, render);
+  else if (tint) for (let i = 0; i < im.d.length; i += 4) {
     const grey = 0.3 * im.d[i] + 0.59 * im.d[i + 1] + 0.11 * im.d[i + 2];
     for (let k = 0; k < 3; k++) im.d[i + k] = clamp(im.d[i + k] * (1 - strength) + grey * tint[k] / 160 * strength);
   }
@@ -234,7 +307,13 @@ function specs(dir, key) { // key = the field that becomes the file name of the 
 
 // ---- what is needed: a list of { part, file, how, like, draw() -> image }, like = size and format of the texture ----
 const bgra = (w, h, mips = 1) => ({ w, h, mips, dxt5: false });
-function needsOfCar(spec, built) {
+// A supplied render: "menu": { "image": "path from the project folder" }, or cars/<id>/menu.png. cars/<id>/menu_<livery>.png wins for one livery.
+function renderFor(root, spec, livery) {
+  const set = spec.menu && spec.menu.image, at = p => path.join(root, 'cars', spec.id, p);
+  if (set && !fs.existsSync(path.resolve(root, set))) throw new Error(`${spec.id}: "menu" names ${set}, which does not exist`);
+  return [at(`menu_${livery}.png`), set && path.resolve(root, set), at('menu.png')].find(p => p && fs.existsSync(p));
+}
+function needsOfCar(spec, built, root) {
   const donor = definition(`vehicles/${spec.donor}/${spec.donor}.crd`), out = [], base = `gui/vehicleimages/vehicleimages_${spec.donor}/${spec.donor}_livery_`;
   const own = built.find(f => path.basename(f).toLowerCase() === spec.id.toLowerCase() + '.rcf'); // the new car's livery list, if it is built already
   const ids = liveries(own ? fs.readFileSync(own) : stock('Vehicles/vehiclespersistent.bff', `vehicles/${spec.donor}/${donor['Vehicle Properties']}.rcf`));
@@ -242,7 +321,8 @@ function needsOfCar(spec, built) {
   for (const n of ids) {
     const src = stock('GUIVEHICLEIMAGES.bff', `${base}${n}.dds`) || ids.map(i => stock('GUIVEHICLEIMAGES.bff', `${base}${i}.dds`)).find(Boolean);
     if (!src) throw new Error(`${spec.id}: donor ${spec.donor} has no picture`);
-    out.push({ part: 'cars', file: `GUI/VehicleImages/VehicleImages_${spec.id}/${spec.id}_livery_${n}.dds`, how: `picture of ${spec.donor} with badge`, like: ddsInfo(src), draw: () => carImage(src, spec) });
+    const render = renderFor(root, spec, n);
+    out.push({ part: 'cars', file: `GUI/VehicleImages/VehicleImages_${spec.id}/${spec.id}_livery_${n}.dds`, how: render ? `render ${path.relative(root, render).replace(/\\/g, '/')} with badge` : `picture of ${spec.donor} with badge`, like: ddsInfo(src), draw: () => carImage(src, spec, render) });
   }
   const maker = compact(spec.manufacturer || donor.VehicleManufacturer), cls = compact(spec.vehicleClass || donor['Vehicle Class']), accent = accentOf(spec);
   if (!stock('GUIMANUFACTURERLOGOS.bff', `gui/manufacturerlogos/${maker}.dds`)) out.push({ part: 'cars', file: `GUI/manufacturerlogos/${maker}.dds`, how: 'drawn', like: bgra(200, 200), draw: () => wordLogo(maker, 200, 200, accent) });
@@ -251,16 +331,19 @@ function needsOfCar(spec, built) {
     { part: 'cars', file: `GUI/VehicleClassLogosHUD/${cls}.dds`, how: 'drawn', like: bgra(42, 21), draw: () => wordLogo(cls, 42, 21, accent) });
   return out;
 }
+const courses = new Map();
+function course(spec) { // the drift line and cones as track-build.js uses them, or null for a track without a line
+  if (!courses.has(spec)) courses.set(spec, spec.line ? C.build(spec, C.loadVenue(spec.stock)) : null);
+  return courses.get(spec);
+}
 function trackLines(spec) {
-  const { wps, main } = T.parseAiw(stock(`TRACKS/${spec.stock}_Physics.bff`, `tracks/_data/aiw/${spec.stock}.aiw`).toString('latin1')), circuit = [];
+  const { wps } = T.parseAiw(stock(`TRACKS/${spec.stock}_Physics.bff`, `tracks/_data/aiw/${spec.stock}.aiw`).toString('latin1')), circuit = [];
   for (let i = 0, seen = new Set(); wps[i] && !seen.has(i); i = wps[i].PTRS[1]) { seen.add(i); circuit.push(wps[i].pos); } // file order is not driving order
   if (Math.hypot(circuit[0][0] - circuit.at(-1)[0], circuit[0][2] - circuit.at(-1)[2]) < 40) circuit.push(circuit[0]);
   const size = k => Math.max(...circuit.map(p => p[k])) - Math.min(...circuit.map(p => p[k])), tall = size(2) > size(0);
   const turned = line => tall ? line.map(([x, y, z]) => [z, y, -x]) : line; // a quarter turn, so that the long side lies across the picture
-  if (!spec.line) return { circuit: turned(circuit) };
-  const points = spec.line.flatMap(p => Array.isArray(p) ? [p] : main.slice(p.wps[0], p.wps[1] + 1).map(w => [w.pos[0], w.pos[2]])); // as in track-course.js, without the metre or two of sideways shift
-  const height = (x, z) => circuit.reduce((b, p) => { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2; return d < b[0] ? [d, p[1]] : b; }, [Infinity, 0])[1];
-  return { circuit: turned(circuit), route: turned(T.curve(points, 5).map(([x, z]) => [x, height(x, z), z])) };
+  const run = course(spec);
+  return { circuit: turned(circuit), route: run && turned(run.line.filter((p, i) => i % 5 === 0 && p.y === p.y).map(p => [p.x, p.y, p.z])) }; // y is not a number where there is no ground
 }
 function needsOfTrack(spec) {
   const donor = definition(`tracks/${spec.stock}/${spec.stock}.trd`), lines = trackLines(spec), accent = accentOf(spec), noSpace = g => g.replace(' ', ''); // the game drops only the first space here (0x755CA0)
@@ -275,24 +358,135 @@ function needsOfTrack(spec) {
   return out;
 }
 
-function plan(root) {
-  const cars = specs(path.join(root, 'cars'), 'id'), tracks = specs(path.join(root, 'tracks'), 'name'), built = ['cars', 'tracks'].flatMap(p => walk(path.join(root, 'build', p))).map(f => f.replace(/\\/g, '/'));
-  if (!cars.length && !tracks.length) throw new Error(`no cars/*.json or tracks/*.json in ${root}`);
+// ---- the map in the race display ----
+// The game looks up the track in hud_maps.xml inside IGPHASEHUD.bff. A loose copy of that file is ignored, so the list with our
+// tracks goes into a patch archive of its own (build/patch, optional). Why and how: docs/menu-assets.md.
+const HUD = 'IGPHASEHUD.bff', HUD_XML = 'gui\\hud\\hud_maps.xml', TIME = new Date(2026, 11, 26); // fixed time, so a rebuild gives the same bytes
+const hudEntries = xml => [...xml.matchAll(/<Map\s+name="([^"]+)"\s+texture="([^"]+)"[^>]*>([\s\S]*?)<\/Map>/g)].map(m => ({
+  body: m[0], name: m[1].toLowerCase(), file: 'gui\\' + m[2].toLowerCase().replace(/(\.dds)?$/, '.dds'),
+  coords: [...m[3].matchAll(/realx="([^"]+)"\s+realz="([^"]+)"\s+mapx="([^"]+)"\s+mapy="([^"]+)"/g)].map(c => c.slice(1).map(parseFloat)),
+}));
+// World x, z -> picture x, y in pixels: turn, scale and shift taken from the first two Coord lines, z points up the picture.
+function hudPlace([a, b]) {
+  const rx = b[0] - a[0], rz = b[1] - a[1], mx = b[2] - a[2], my = b[3] - a[3], l = rx * rx + rz * rz, kx = (mx * rx - my * rz) / l, ky = (mx * rz + my * rx) / l;
+  const place = (x, z) => { const dx = x - a[0], dy = a[1] - z; return [a[2] + kx * dx - ky * dy, a[3] + kx * dy + ky * dx]; };
+  place.scale = Math.hypot(kx, ky); // pixels per metre
+  return place;
+}
+function hudStock(tracks) { // the stock list, and for every new track the entry of the track it is made from
+  const b = stock(HUD, HUD_XML); if (!b) throw new Error(`${HUD} holds no ${HUD_XML}`);
+  const xml = b.toString('latin1'), all = hudEntries(xml), find = name => all.find(e => e.name === name.toLowerCase());
+  return { xml, donors: tracks.map(t => {
+    if (find(t.name)) throw new Error(`${HUD} already lists ${t.name}. Put the stock file back first`);
+    if (!find(t.stock)) throw new Error(`${t.name}: ${t.stock} has no map entry to start from`);
+    return find(t.stock);
+  }) };
+}
+const hudFile = spec => `gui\\maps\\map_${spec.name.toLowerCase()}.dds`;
+function hudList({ xml, donors }, tracks) {
+  const own = tracks.map((t, i) => donors[i].body.replace(/name="[^"]+"/, `name="${t.name.toLowerCase()}"`).replace(/texture="[^"]+"/, `texture="Maps\\${hudFile(t).split('\\').pop()}"`));
+  let out = xml.replace('</Maps>', () => own.map(e => ` ${e}\r\n\r\n`).join('') + '</Maps>'), extra = out.length - xml.length;
+  out = out.replace(/^ {4}(?=\t<Coord )/gm, s => { const n = Math.min(4, extra); extra -= n; return s.slice(n); }); // drop leading spaces until the file is as long as the stock one
+  return Buffer.from(out, 'latin1');
+}
+function hudPicture(spec, donor) { // the stock map with the drift course on it. The game shows about 180 m around the car
+  const im = ddsRead(stock('Dir/GUI.bff', donor.file)), place = hudPlace(donor.coords), m = place.scale, run = course(spec);
+  if (!run) return im;
+  const line = run.line.filter((_, i) => i % 3 === 0 || i === run.line.length - 1).map(p => place(p.x, p.z));
+  stroke(im, line, 6 * m, accentOf(spec), 0.95);
+  for (const p of run.added) if (!/start|finish/i.test(p.group)) disc(im, ...place(p.x, p.z), 1.6 * m, WHITE);
+  mark(im, line[0], 7 * m, WHITE, GREEN); mark(im, line.at(-1), 7 * m, WHITE, RED);
+  return im;
+}
+const PATCH_README = names => `# Optional: map in the race display for our tracks
+
+Without this, ${names} have no map on screen while driving. Everything else works. Not part of the main install, and **not tried in the game yet**. Made by \`tools/menu-assets.js\`, explained in \`docs/menu-assets.md\`.
+
+## Plan A: add one file
+
+1. Close the game. Check that the game folder has no \`Pakfiles/0000\`. If it has, a patch test from \`build/tests/patch-test\` is still there: delete it first.
+2. Copy \`Pakfiles\` from here into the game folder and let Windows merge it. You now have \`Pakfiles/0000/patch.bff\`. No stock file is touched.
+3. Start the game and drive one of our tracks and one stock track.
+4. To undo: close the game and delete the folder \`Pakfiles/0000\`.
+
+Expected: our tracks show the stock circuit with the drift course as an amber line, green dot at the start, red dot at the finish, white dots for cones. The car sits on the line it is driving. Stock tracks look as before.
+
+## Plan B: only if plan A shows no map
+
+It replaces a stock file, so make a copy first.
+
+1. Undo plan A.
+2. Move \`Pakfiles/${HUD}\` to a safe place outside the game folder.
+3. Copy \`Pakfiles\` and \`GUI\` from \`plan-b\` into the game folder.
+4. To undo: put the stock \`${HUD}\` back and delete \`GUI/Maps/map_drift_*.dds\`.
+
+## What the result means
+
+| You see | Meaning |
+|---|---|
+| Map with the course on our tracks | Works. \`patch.bff\` can also carry other changed files |
+| No map with A, map with B | The game does not take this file from a patch archive |
+| No map with A or B | The track name in the list does not match. Note whether stock tracks still have their map |
+| Map, but the car is beside the road | The four \`Coord\` lines are wrong |
+| Crash or hang while loading a track | Undo, and note at which screen |
+| Any change in stock tracks or menus | Undo, and note what |
+`;
+function buildPatch(root, tracks) {
+  const out = path.join(root, 'build/patch'), base = hudStock(tracks), list = hudList(base, tracks);
+  const pictures = tracks.map((t, i) => { const im = hudPicture(t, base.donors[i]); return { name: hudFile(t), time: TIME, data: ddsWrite(im, { dxt5: true }) }; });
+  for (const d of ['Pakfiles', 'plan-b', 'preview']) fs.rmSync(path.join(out, d), { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  const save = (rel, data, write = fs.writeFileSync) => { const f = path.join(out, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); write(f, data); };
+  save('Pakfiles/0000/patch.bff', packBff([{ name: HUD_XML, time: TIME, data: list }, ...pictures], { name: 'patch' }), writeArchive);
+  const p = pack(HUD); // plan B: the whole stock archive again with the one file changed, in stock order
+  save('plan-b/Pakfiles/' + HUD, packBff(p.entries.map(e => ({ name: e.name, time: TIME, data: e.name === HUD_XML ? list : p.read(e) })), { name: path.parse(HUD).name, compress: 'oodle', keepOrder: true }), writeArchive);
+  for (const f of pictures) { save('plan-b/GUI/Maps/' + f.name.split('\\').pop(), f.data); preview(ddsRead(f.data), path.join(out, 'preview', f.name.split('\\').pop().replace('.dds', '.png')), 1); }
+  save('README.md', PATCH_README(tracks.map(t => t.name).join(' and ')));
+  console.log(`made  build/patch: ${tracks.length} maps for the race display, optional`);
+}
+function checkPatch(root, tracks) { // reads both archives back and drives the course over the stock picture
+  const out = path.join(root, 'build/patch'), base = hudStock(tracks), bad = [], squash = t => t.replace(/\s+/g, ' '), without = (xml, names) => hudEntries(xml).filter(e => names.includes(e.name)).reduce((t, e) => t.replace(e.body, ''), xml);
+  const names = tracks.map(t => t.name.toLowerCase()), open = rel => { const f = path.join(out, rel); if (!fs.existsSync(f)) { bad.push(`build/patch/${rel}: missing`); return null; } const p = bff.open(f), m = new Map(p.entries.map(e => [e.name, p.read(e)])); p.close(); return m; };
+  for (const rel of ['Pakfiles/0000/patch.bff', 'plan-b/Pakfiles/' + HUD]) {
+    const files = open(rel), list = files && files.get(HUD_XML); if (!files) continue;
+    if (!list) { bad.push(`${rel}: no ${HUD_XML}`); continue; }
+    const xml = list.toString('latin1');
+    if (squash(without(xml, names)) !== squash(base.xml)) bad.push(`${rel}: the stock entries were changed`);
+    if (list.length !== base.xml.length) bad.push(`${rel}: the list is not as long as the stock one`);
+    tracks.forEach((t, i) => {
+      const e = hudEntries(xml).find(q => q.name === names[i]), file = path.join(out, 'plan-b/GUI/Maps', hudFile(t).split('\\').pop());
+      if (!e || e.file !== hudFile(t) || e.coords.length !== 4 || String(e.coords) !== String(base.donors[i].coords)) return bad.push(`${rel}: entry for ${t.name} missing or wrong`);
+      const pic = rel.startsWith('plan-b') ? fs.existsSync(file) && fs.readFileSync(file) : files.get(e.file), like = ddsInfo(stock('Dir/GUI.bff', base.donors[i].file));
+      if (!pic || pic.length !== ddsSize({ ...like, mips: 1 }) || !pic.subarray(0, 128).equals(ddsHeader(like.w, like.h, 1, true))) bad.push(`${rel}: picture for ${t.name} missing or damaged`);
+    });
+  }
+  tracks.forEach((t, i) => {
+    const run = course(t); if (!run) return;
+    const im = ddsRead(stock('Dir/GUI.bff', base.donors[i].file)), place = hudPlace(base.donors[i].coords);
+    const on = run.line.filter(p => { const [x, y] = place(p.x, p.z).map(Math.floor); return x >= 0 && y >= 0 && x < im.w && y < im.h && im.d[(y * im.w + x) * 4 + 3] > 110; }).length / run.line.length;
+    console.log(`${t.name}: ${(on * 100).toFixed(1)}% of the drift line lies on the road of the stock map, ${(1 / place.scale).toFixed(2)} m per pixel`);
+  });
+  return bad;
+}
+
+// what: 'cars', 'tracks' or undefined for both
+function plan(root, what) {
+  const cars = what === 'tracks' ? [] : specs(path.join(root, 'cars'), 'id'), tracks = what === 'cars' ? [] : specs(path.join(root, 'tracks'), 'name'), built = ['cars', 'tracks'].flatMap(p => walk(path.join(root, 'build', p))).map(f => f.replace(/\\/g, '/'));
+  if (!cars.length && !tracks.length) throw new Error(`no ${what || 'cars or tracks'} described in ${root}`);
   const copies = new Set(built.map(f => f.toLowerCase()).map(f => f.slice(f.lastIndexOf('/gui/') + 1)));
   const byFile = new Map();
-  for (const n of [...cars.flatMap(c => needsOfCar(c, built)), ...tracks.flatMap(needsOfTrack)]) if (!byFile.has(n.file.toLowerCase())) byFile.set(n.file.toLowerCase(), n);
+  for (const n of [...cars.flatMap(c => needsOfCar(c, built, root)), ...tracks.flatMap(needsOfTrack)]) if (!byFile.has(n.file.toLowerCase())) byFile.set(n.file.toLowerCase(), n);
   return { cars, tracks, needs: [...byFile.values()].map(n => ({ ...n, alsoBuilt: copies.has(n.file.toLowerCase()) })) };
 }
 
-function preview(im, file) { // PNG on grey, at most 512 wide
-  const k = Math.max(1, Math.ceil(im.w / 512)), w = Math.floor(im.w / k), h = Math.floor(im.h / k), rgb = Buffer.alloc(w * h * 3);
+function preview(im, file, k = Math.max(1, Math.ceil(im.w / 512))) { // PNG on grey, at most 512 wide
+  const w = Math.floor(im.w / k), h = Math.floor(im.h / k), rgb = Buffer.alloc(w * h * 3);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = (y * k * im.w + x * k) * 4, a = im.d[q + 3] / 255; for (let c = 0; c < 3; c++) rgb[(y * w + x) * 3 + c] = clamp(im.d[q + c] * a + 110 * (1 - a)); }
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, png(w, h, rgb));
 }
 
-function build(root) {
-  const out = path.join(root, 'build/menu'), { cars, tracks, needs } = plan(root);
-  for (const d of ['cars', 'tracks', 'preview']) fs.rmSync(path.join(out, d), { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+function build(root, what) {
+  const out = path.join(root, 'build/menu'), { cars, tracks, needs } = plan(root, what);
+  for (const d of what ? [what] : ['cars', 'tracks', 'preview']) fs.rmSync(path.join(out, d), { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   const done = new Map(); // folder, format and origin -> file names
   for (const n of needs) {
     const im = n.draw(), dest = path.join(out, n.part, n.file), data = ddsWrite(im, n.like);
@@ -304,12 +498,13 @@ function build(root) {
   for (const [key, names] of done) console.log(`made  ${names.length} x ${key}: ${names.length > 1 ? names[0] + ' ... ' + names.at(-1) : names[0]}`);
   const twice = needs.filter(n => n.alsoBuilt).length;
   console.log(`${cars.length} cars, ${tracks.length} tracks, ${needs.length} images.${twice ? ` ${twice} of them also exist in build/cars or build/tracks as plain copies: the ones in build/menu are meant to win.` : ''}`);
+  if (tracks.length) buildPatch(root, tracks);
 }
 
 // Every needed image must exist, have the right size and format, and not share a path with a stock file. No other files may
 // be there, because the installer takes all it finds.
 function check(root) {
-  const { needs } = plan(root), bad = [], wanted = new Set(needs.map(n => `${n.part}/${n.file}`.toLowerCase())), names = new Set(['GUIVEHICLEIMAGES.bff', 'GUITRACKLOGOS.bff', 'GUITRACKMAPS.bff', 'GUITRACKPHOTOS.bff', 'GUIMANUFACTURERLOGOS.bff', 'guiloadingtextures.bff'].flatMap(p => [...pack(p).files.keys()]));
+  const { tracks, needs } = plan(root), bad = tracks.length ? checkPatch(root, tracks) : [], wanted = new Set(needs.map(n => `${n.part}/${n.file}`.toLowerCase())), names = new Set(['GUIVEHICLEIMAGES.bff', 'GUITRACKLOGOS.bff', 'GUITRACKMAPS.bff', 'GUITRACKPHOTOS.bff', 'GUIMANUFACTURERLOGOS.bff', 'guiloadingtextures.bff'].flatMap(p => [...pack(p).files.keys()]));
   for (const n of needs) {
     if (names.has(n.file.toLowerCase().replace(/\//g, '\\'))) bad.push(`${n.file}: a stock archive already holds this name, so a loose file would be ignored`);
     const f = path.join(root, 'build/menu', n.part, n.file);
@@ -319,16 +514,16 @@ function check(root) {
   }
   const top = path.join(root, 'build/menu');
   for (const f of ['cars', 'tracks'].flatMap(p => walk(path.join(top, p))).map(f => path.relative(top, f).replace(/\\/g, '/'))) if (!wanted.has(f.toLowerCase())) bad.push(`${f}: belongs to no car or track, run the build again`);
-  console.log(bad.length ? bad.join('\n') : `all ${needs.length} images are in place`);
+  console.log(bad.length ? bad.join('\n') : `all ${needs.length} images${tracks.length ? ' and build/patch' : ''} are in place`);
   if (bad.length) process.exitCode = 1;
 }
 
-module.exports = { ddsRead, ddsWrite, ddsInfo, ddsSize, ddsHeader, liveries, stock, pack, plan, blank, text };
+module.exports = { ddsRead, ddsWrite, ddsInfo, ddsSize, ddsHeader, pngRead, liveries, stock, pack, plan, blank, text };
 
 if (require.main === module) {
-  const args = process.argv.slice(2), at = args.indexOf('--root'), root = at < 0 ? MOD : args.splice(at, 2)[1], run = { build, check }[args[0] || 'build'];
+  const args = process.argv.slice(2), at = args.indexOf('--root'), root = at < 0 ? MOD : args.splice(at, 2)[1], run = { build, check, cars: r => build(r, 'cars'), tracks: r => build(r, 'tracks') }[args[0] || 'build'];
   try {
-    if (!run || !root || args.length > 1) throw new Error('usage: menu-assets.js [build|check] [--root <folder>]');
+    if (!run || !root || args.length > 1) throw new Error('usage: menu-assets.js [build|cars|tracks|check] [--root <folder>]');
     run(path.resolve(root));
   } catch (e) { console.error('ERROR: ' + e.message); process.exitCode = 1; }
 }

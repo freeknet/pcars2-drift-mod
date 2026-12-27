@@ -12,6 +12,7 @@ const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t), bez = (a, b, c, t)
 const mean = l => mul(l.reduce((a, b) => add(a, b)), 1 / l.length), towards = (a, b, d) => add(a, unit(sub(b, a)), d);
 const uniq = list => [...list].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 1e-6);
 const table = rows => x => { let i = 0; while (i < rows.length - 2 && x > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0]))); };
+const smooth = rows => { const f = table(rows); return x => { const i = rows.findIndex(r => r[0] >= x); if (i <= 0) return f(x); const [a, b] = [rows[i - 1], rows[i]]; return a[1] + (b[1] - a[1]) * step((x - a[0]) / (b[0] - a[0])); }; }; // the same without kinks
 const step = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, ramp = (d, e) => (d + Math.hypot(d, e)) / 2; // ramp: max(0, d) with a soft corner of size e
 
 // ---------- shape tables (metres, left side) ----------
@@ -24,22 +25,23 @@ const SHAPES = {
     lip: 0.347, width: 1.054, round: 0.036, ends: [0.10, 0.10], flankColumns: 6,
     plan: d => 0.022 * (d / 0.5) ** 2, lean: y => 0.016 * (Math.max(0, y - 0.45) / 0.35) ** 2 + 0.020 * (Math.max(0, 0.31 - y) / 0.21) ** 2,
     // shoulder line in side view: z, y, corner blend
-    outline: [[-1.715, 0.10], [-1.700, 0.36, 0.08], [-1.460, 0.738, 0.14], [-1.000, 0.745, 0.13], [-0.805, 0.47, 0.08], [-0.790, 0.10]],
+    outline: [[-1.715, 0.10], [-1.708, 0.41, 0.09], [-1.515, 0.738, 0.13], [-1.000, 0.745, 0.13], [-0.805, 0.47, 0.08], [-0.790, 0.10]],
     // how far the lip's return may reach inwards, by angle around the arch: the turning tyre sweeps close by
     inward: [[0, 0.075], [20, 0.060], [40, 0.036], [60, 0.022], [90, 0.020]],
     // flange edge: points on the body skin with the skin's direction, six per outline corner, read off the plain-text collision shape
     edge: [
       [0.906, 0.1, -1.845, 0.993, 0.083, -0.086], [0.901, 0.139, -1.842, 0.988, 0.111, -0.11], [0.895, 0.178, -1.839, 0.916, 0.245, -0.318], [0.883, 0.219, -1.834, 0.901, 0.273, -0.339], [0.867, 0.272, -1.827, 0.883, 0.302, -0.358], [0.844, 0.345, -1.82, 0.865, 0.332, -0.377],
-      [0.825, 0.418, -1.803, 0.844, 0.368, -0.389], [0.82, 0.48, -1.762, 0.823, 0.419, -0.383], [0.823, 0.543, -1.718, 0.791, 0.483, -0.375], [0.789, 0.585, -1.669, 0.221, 0.896, -0.386], [0.741, 0.604, -1.619, 0.099, 0.944, -0.315], [0.695, 0.621, -1.569, 0.052, 0.95, -0.307],
-      [0.668, 0.639, -1.512, 0.024, 0.959, -0.281], [0.654, 0.658, -1.445, 0.098, 0.988, -0.121], [0.648, 0.665, -1.368, 0.103, 0.991, -0.088], [0.647, 0.672, -1.282, 0.103, 0.992, -0.079], [0.65, 0.679, -1.191, 0.104, 0.992, -0.078], [0.659, 0.685, -1.094, 0.109, 0.991, -0.079],
+      [0.825, 0.418, -1.803, 0.844, 0.368, -0.389], [0.82, 0.481, -1.761, 0.823, 0.419, -0.383], [0.822, 0.541, -1.719, 0.791, 0.483, -0.375], [0.795, 0.578, -1.684, 0.221, 0.896, -0.386], [0.757, 0.594, -1.647, 0.152, 0.915, -0.374], [0.715, 0.609, -1.604, 0.052, 0.95, -0.307],
+      [0.674, 0.629, -1.546, 0.024, 0.959, -0.281], [0.655, 0.654, -1.472, 0.018, 0.967, -0.254], [0.647, 0.666, -1.384, 0.103, 0.991, -0.088], [0.646, 0.672, -1.289, 0.103, 0.992, -0.079], [0.65, 0.679, -1.19, 0.104, 0.992, -0.078], [0.659, 0.685, -1.094, 0.109, 0.991, -0.079],
       [0.683, 0.688, -1.013, 0.113, 0.991, -0.074], [0.725, 0.688, -0.949, 0.121, 0.991, -0.065], [0.79, 0.683, -0.898, 0.141, 0.989, -0.051], [0.847, 0.679, -0.854, 0.182, 0.982, -0.045], [0.891, 0.683, -0.817, 0.253, 0.966, -0.047], [0.919, 0.642, -0.796, 0.959, 0.283, -0.034],
       [0.919, 0.574, -0.782, 0.99, 0.136, -0.033], [0.927, 0.493, -0.771, 0.995, 0.093, -0.033], [0.941, 0.427, -0.75, 0.959, 0.28, -0.045], [0.941, 0.363, -0.73, 0.996, -0.085, -0.002], [0.928, 0.286, -0.72, 0.997, -0.083, -0.002], [0.915, 0.194, -0.719, 0.997, -0.083, -0.002],
       [0.902, 0.1, -0.72, 0.997, -0.083, -0.002],
     ],
     foot: table([[0, 0.04], [1.2, 0.03], [1.7, 0.016], [2.7, 0.012], [3, 0.03], [3.6, 0.05], [4.3, 0.05], [5, 0.04]]), // depth below the skin
     slant: table([[1.3, 0], [1.8, 1.2], [2.7, 1.2], [3.1, 0]]), // the foot runs inboard as it goes down, away from the tyre at full lock
-    flange: () => 0.034, rise: table([[1.2, 0.005], [1.5, 0.015], [1.8, 0.013], [2.1, 0.005], [3.2, 0.005], [3.5, 0.014], [3.8, 0.014], [4.1, 0.005]]), // width, and height of its inner end
-    holes: [...slots(5, 2.18, 2.90, 0.14, 0.86), ...slots(4, 3.46, 4.14, 0.12, 0.88)],
+    rivets: [0.95, 4.2], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
+    flange: smooth([[1.4, 0.034], [1.9, 0.046], [2.1, 0.046], [2.6, 0.034]]), rise: smooth([[1.1, 0.005], [2.0, 0.027], [2.8, 0.005], [3.0, 0.005], [3.65, 0.015], [4.4, 0.005]]), // width, and height of its inner end
+    holes: [...slots(5, 2.26, 2.90, 0.14, 0.86)],
   },
   rear: {
     lip: 0.362, width: 1.143, round: 0.050, ends: [0.10, SEAM.low], flankColumns: 10, seam: 4,
@@ -53,9 +55,9 @@ const SHAPES = {
       [0.89, 0.778, 1.06, 0.061, 0.998, -0.014], [0.888, 0.781, 1.203, 0.043, 0.999, -0.013], [0.886, 0.781, 1.365, 0.054, 0.999, 0.007], [0.883, 0.778, 1.517, 0.05, 0.999, 0.007], [0.877, 0.777, 1.67, 0.054, 0.999, 0.007], [0.867, 0.775, 1.825, 0.073, 0.997, 0.007],
       [0.85, 0.775, 1.975, 0.074, 0.997, 0.007],
     ],
-    foot: table([[0, 0.04], [2, 0.04], [2.6, 0.03], [4, 0.03]]), slant: () => 0,
+    foot: table([[0, 0.04], [2, 0.04], [2.6, 0.03], [4, 0.03]]), slant: () => 0, rivets: [1.05, 3.55],
     flange: table([[3.2, 0.036], [4, 0.014]]), rise: () => 0.005,
-    holes: [{ kind: 'mouth', on: 'top', u0: 1.02, u1: 1.72, w0: 0.10, w1: 0.86 }, ...slots(6, 3.06, 3.52, 0.14, 0.86), { kind: 'vent', on: 'flank', u0: 4.28, u1: 4.86, w0: 0.24, w1: 0.74, depth: 0.05, vanes: 5, chord: [-0.045, 0.012, -0.012] }],
+    holes: [{ kind: 'mouth', on: 'top', u0: 1.02, u1: 1.72, w0: 0.10, w1: 0.86 }, ...slots(6, 3.06, 3.52, 0.14, 0.86), { kind: 'vent', on: 'flank', u0: 4.28, u1: 4.86, w0: 0.24, w1: 0.74, depth: 0.036, vanes: 5, chord: [-0.032, 0.012, -0.010] }],
   },
 };
 const T = 0.008, THIN = 0.0035, TRIM = 0.036, RIVET_IN = 0.016; // skin thickness, flange edge, carbon strip width, rivet distance from an edge
@@ -195,15 +197,13 @@ function rivet(m, p, n) { // 14 mm dome
   const A = ring(0.007, -0.001, 0.15), B = ring(0.0055, 0.0026, 0.6), top = m.vert(add(p, n, 0.0042), n, [0, 0]);
   for (let i = 0; i < N; i++) { const j = (i + 1) % N; m.quad(A[i], A[j], B[j], B[i]); m.tri(B[i], B[j], top); }
 }
-// Rivets that would sit half inside a neighbour's panel are left out.
-const COVERED = [], covered = p => COVERED.some(q => len(sub(p, q)) < 0.016);
 function rivetRow(m, gap, from, to, at) { // evenly spaced along the curve at(x), x from..to -> { p, n }
   const N = 600, pts = Array.from({ length: N + 1 }, (_, i) => at(from + (to - from) * i / N)), acc = [0]; for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + len(sub(pts[i].p, pts[i - 1].p)));
-  const total = acc[N] - 2 * RIVET_IN, n = Math.round(total / gap); for (let k = 0, j = 0; k <= n; k++) { while (j < N && acc[j] < RIVET_IN + total * k / n) j++; if (!covered(pts[j].p)) rivet(m, pts[j].p, pts[j].n); }
+  const total = acc[N] - 2 * RIVET_IN, n = Math.round(total / gap); for (let k = 0, j = 0; k <= n; k++) { while (j < N && acc[j] < RIVET_IN + total * k / n) j++; rivet(m, pts[j].p, pts[j].n); }
 }
 const lift = (F, h) => (u, w, up = 0) => { const q = F.at(u, h.on, w); return add(q.p, q.n, up); };
 function louvre(m, F, h, near) { // one wide blade per slot: its front edge dips into the slot, its rear edge stands 7 mm proud over the next panel
-  const P = lift(F, h), w0 = h.w0 - 0.01, w1 = h.w1 + 0.01, prof = near ? [[-0.04, -0.003], [0.3, 0.0025], [0.65, 0.0055], [1.02, 0.007]] : [[-0.04, -0.002], [1.02, 0.007]], spans = near ? 3 : 1, at = (f, w, up) => P(h.u0 + (h.u1 - h.u0) * f, w, up);
+  const P = lift(F, h), w0 = h.w0 - 0.01, w1 = h.w1 + 0.01, prof = near ? [[-0.04, -0.003], [0.3, 0.0025], [0.65, 0.0055], [1.02, 0.007]] : [[0, 0.001], [1.02, 0.007]], spans = near ? 3 : 1, at = (f, w, up) => P(h.u0 + (h.u1 - h.u0) * f, w, up);
   m.loft(Array.from({ length: spans + 1 }, (_, i) => { const w = w0 + (w1 - w0) * i / spans; return [...prof.map(([f, up]) => at(f, w, up)), ...prof.toReversed().map(([f, up]) => at(f, w, up - 0.003))]; }));
   if (near) for (const [a, b] of [[w0, w0 + 0.014], [w1 - 0.014, w1]]) m.loft([a, b].map(w => [at(0.2, w, -0.004), at(1.02, w, 0.006), at(1.02, w, -0.004)])); // side cheeks
 }
@@ -231,16 +231,17 @@ function duct(m, F, h, near) { // dark box behind the intake mouth
 
 // ---------- assembly ----------
 function buildLeft(end, stance, near) {
-  const shape = SHAPES[end], { holes } = shape, F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh() };
+  const shape = SHAPES[end], holes = shape.holes.filter(h => near || h.kind !== 'louvre'), // the far version lays its louvres on a closed skin
+     F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh() };
   shell(M.paint, M.plastic, F, stations(F, near ? 0.045 : 0.15, near ? 8 : 3, holes.flatMap(h => [h.u0, h.u1])), holes, near, shape.flankColumns);
   archLip(M.carbon, F, shape, near);
-  for (const h of holes) {
+  for (const h of shape.holes) {
     if (h.kind === 'mouth') { duct(M.plastic, F, h, near); grille(M.carbon, F, h, { vanes: 2, chord: [0, 0.018, 0.07], near }); }
     if (h.kind === 'louvre') louvre(M.carbon, F, h, near);
     if (h.kind === 'vent') { tray(M.plastic, F, h); grille(M.carbon, F, h, { ...h, near }); }
   }
   if (near) {
-    rivetRow(M.metal, 0.15, 0, shape.seam ? 3.55 : F.last, u => { const s = F.section(u), { n } = F.at(u, 'flange', 0.5); return { p: add(add(s.E, s.across, RIVET_IN), n, 0.002), n }; });
+    rivetRow(M.metal, 0.15, ...shape.rivets, u => { const s = F.section(u); return F.at(u, 'flange', Math.max(0, 1 - 0.013 / len(sub(s.E, s.flange(0))))); });
     const line = archLine(F, shape.ends); rivetRow(M.metal, 0.09, 0, line.total, s => { const { p, r } = line.at(s), [z, y] = add(p, r, 0.018), q = F.on([z, y]); q[0] += 0.008; return { p: q, n: F.flankN(z, y) }; });
   }
   return M;

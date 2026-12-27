@@ -1,15 +1,16 @@
 // Builds a new drift track entry from a stock venue. Reads the game's archives, writes only under build/.
 //   node --no-warnings --experimental-ffi tools/track-build.js [name ...] [--plain] [--out <dir>]
 //   node --no-warnings --experimental-ffi tools/track-build.js --limits-off <Stock_Track> [--out <dir>]
-// Default: Drift_Long_Beach. --plain keeps the stock props, to test the new entry on its own.
+// Default: every track in tracks/. Each build replaces the one before, so naming one track builds only that one.
+// --plain keeps the stock props, to test the new entry on its own.
 // --limits-off builds no new track, only the stock .trd with cut-track and wrong-way checks switched off.
 'use strict';
 const fs = require('fs'), path = require('path');
-const { GAME } = require('./bff.js'), T = require('./track-lib.js');
+const bff = require('./bff.js'), { pack, writeArchive } = require('./bff-pack.js'), T = require('./track-lib.js');
 const { isHrdf, restamp } = require('./vdfm.js');
 const { MOD, readSpec, readArchive, loadVenue, build } = require('./track-course.js');
 
-const TRACKS = 'Pakfiles/TRACKS', SEASONS = ['SPR_', 'SUM_', 'AUT_', 'WIN_', 'SNO_'];
+const { GAME } = bff, TRACKS = 'Pakfiles/TRACKS', SEASONS = ['SPR_', 'SUM_', 'AUT_', 'WIN_', 'SNO_'];
 const STAYS = /\.(meb|imb|bmt|dds|vhf)$/; // the scene names these by full stock path, so they stay in the stock archive
 const CASE = { tracks: 'Tracks', _data: '_Data', aiw: 'AIW', dynamic: 'Dynamic', physics: 'Physics', livetrack: 'LiveTrack', track_cut: 'Track_Cut', cameras: 'Cameras', audio: 'Audio', crowds: 'Crowds', tracklights: 'TrackLights', gui: 'GUI', tracklogos: 'TrackLogos', trackphotos: 'TrackPhotos', trackmaps: 'TrackMaps', trackmaps3d: 'TrackMaps3D' };
 const CAMERAS = 'Pakfiles/HRDFPERSISTENT.bff'; // grid and pre-race camera files, all 154 listed stock tracks have the four of them
@@ -37,6 +38,13 @@ function limitsOff(trd) {
   const add = (text, after, line) => { const m = text.match(after); if (!m) throw new Error('unexpected .trd layout'); return text.replace(after, all => all + keys.map(k => m[1] + line(k) + eol).join('')); };
   trd = add(trd, /([ \t]*)<prop name="Setup group" type="String" \/>\r?\n/, k => `<prop name="${k}" type="Bool" />`);
   return add(trd, /([ \t]*)<prop name="Setup group" data="[^"]*" \/>\r?\n/, k => `<prop name="${k}" data="true" />`);
+}
+
+// Weight of one model in dynamic_collisions.xml. The game hands it to PhysX as it is (0x133A450, 0x1342AB0).
+function setMass(xml, model, kg) {
+  const re = new RegExp(`(<PxRigidDynamic>\\s*<Name>${model}</Name>(?:(?!</PxRigidDynamic>)[^])*?<Mass>)[^<]*`);
+  if (!re.test(xml)) throw new Error('no mass for ' + model);
+  return xml.replace(re, (_, a) => a + kg.toFixed(6));
 }
 
 // While the mod is installed the game's BOOTFLOW.bff is not the stock one, so the unpacked copy comes first.
@@ -72,18 +80,39 @@ function trackFiles(spec, plain) {
       if (!re.test(aiw)) throw new Error('no time attack start in the .aiw');
       out.set(f, latin(aiw.replace(re, '$1' + spec.timeAttackStart.toFixed(3))));
     }
+    if (spec.coneMass) {
+      const f = `Tracks/${name}/Physics/dynamic_collisions.xml`;
+      out.set(f, latin([...new Set(course.added.map(p => p.model))].reduce((s, m) => setMass(s, m, spec.coneMass), out.get(f).toString('latin1'))));
+    }
   }
 
-  // Archives. The physics archive is always opened by track name. The scene archives go through the share group
-  // file; a name that file does not know falls back to its own <name>.bff, as stock Long_Beach does.
+  // Archives. The physics archive is always opened by track name. For the scene the game looks in the share group file;
+  // a name that file does not know gets its season archive and its own <name>.bff and nothing else, as stock Long_Beach
+  // does. So a donor with shared parents needs those merged in. That way the group file stays stock.
   out.set(`${TRACKS}/${name}_Physics.bff`, { copy: `${TRACKS}/${archive(stock + '_Physics')}` });
-  const g = T.parseGroups(fs.readFileSync(path.join(GAME, TRACKS, 'TRACKSHAREGROUP.GRP'))), find = n => g.names.findIndex(x => x.toLowerCase() === n.toLowerCase());
-  const grouped = g.pairs.some(([k]) => k === find(stock + '.bff'));
-  if (grouped) {
-    for (const s of ['', ...SEASONS]) { const parent = find(s + stock + '.bff'); if (parent >= 0) g.pairs.push([g.names.push(`${s}${name}.bff`) - 1, parent]); }
-    out.set(`${TRACKS}/TRACKSHAREGROUP.GRP`, T.buildGroups(g));
-  } else for (const s of ['', ...SEASONS]) if (archive(s + stock)) out.set(`${TRACKS}/${s}${name}.bff`, { copy: `${TRACKS}/${archive(s + stock)}` });
-  return { out, course, grouped };
+  const groups = T.parseGroups(fs.readFileSync(path.join(GAME, TRACKS, 'TRACKSHAREGROUP.GRP')));
+  if (groups.names.some(n => n.toLowerCase() === name.toLowerCase() + '.bff')) throw new Error(name + ' is in the share group file');
+  for (const s of ['', ...SEASONS]) if (archive(s + stock)) {
+    const from = T.withParents(groups, archive(s + stock)).map(n => `${TRACKS}/${n}`);
+    out.set(`${TRACKS}/${s}${name}.bff`, from.length > 1 ? { merge: from, label: s + name } : { copy: from[0] });
+  }
+  return { out, course };
+}
+
+// One archive out of several stock ones, parents first, because the donor's materials use their textures. Each half keeps
+// its stock order and its runs (files read in one go); files outside the runs go to the end, as in stock. A path that
+// two halves share stops the build.
+function merge(archives, label) {
+  const front = [], back = [], runs = [];
+  for (const rel of archives) {
+    const file = path.join(GAME, rel), own = T.runTable(file), end = own.reduce((n, r) => n + r[1], 0), time = fs.statSync(file).mtime, pak = bff.open(rel);
+    try {
+      const files = pak.entries.map(e => ({ name: e.name, data: pak.read(e), time }));
+      runs.push(...own.map(([first, count]) => [first + front.length, count]));
+      front.push(...files.slice(0, end)); back.push(...files.slice(end));
+    } finally { pak.close(); }
+  }
+  return pack([...front, ...back], { name: label, compress: 'oodle', stream: true, keepOrder: true, runs });
 }
 
 // Bring a folder in line with the plan. Copies that are already there are kept, the big archive is half a gigabyte.
@@ -94,6 +123,7 @@ function writeAll(root, plan) {
   for (const [f, item] of plan) {
     const to = path.join(root, f); fs.mkdirSync(path.dirname(to), { recursive: true });
     if (Buffer.isBuffer(item)) { fs.writeFileSync(to, item); bytes += item.length; continue; }
+    if (item.merge) { const data = merge(item.merge, item.label); writeArchive(to, data); bytes += data.length; continue; }
     const from = path.join(GAME, item.copy), a = fs.statSync(from), b = fs.existsSync(to) && fs.statSync(to);
     if (!b || a.size !== b.size || Math.abs(a.mtimeMs - b.mtimeMs) > 2000) fs.copyFileSync(from, to);
     bytes += a.size;
@@ -102,7 +132,7 @@ function writeAll(root, plan) {
   return bytes;
 }
 
-module.exports = { rename, renamed, setProp, limitsOff, stockTrd, stockTrds, trackFiles };
+module.exports = { rename, renamed, setProp, setMass, limitsOff, stockTrd, stockTrds, trackFiles, merge };
 
 if (require.main === module) {
   const args = process.argv.slice(2), take = f => { const i = args.indexOf(f); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = f => { const i = args.indexOf(f); return i >= 0 && !!args.splice(i, 1); };
@@ -110,12 +140,11 @@ if (require.main === module) {
   const plan = new Map(), lines = [];
   if (loose) {
     const l = loose.toLowerCase(); plan.set(`tracks/${l}/${l}.trd`, Buffer.from(limitsOff(stockTrd(loose)), 'latin1'));
-  } else for (const name of args.length ? args : ['Drift_Long_Beach']) {
-    const { out, course, grouped } = trackFiles(readSpec(name), plain);
+  } else for (const name of args.length ? args : fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))) {
+    const { out, course } = trackFiles(readSpec(name), plain);
     for (const [k, v] of out) { if (plan.has(k)) throw new Error('two tracks both change ' + k); plan.set(k, v); }
     lines.push(`Tracks\\${name}\\@${name}.trd`);
-    console.log(`${name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}, archives ${grouped ? 'through a changed TRACKSHAREGROUP.GRP' : 'as own copies'}`);
-    if (grouped) console.log('  NOTE: that is a stock loose file. tools/install.js refuses to replace it.');
+    console.log(`${name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}, ${[...out.values()].filter(v => v.copy).length} archives copied, ${[...out.values()].filter(v => v.merge).length} merged`);
   }
   const bytes = writeAll(path.join(base, 'tracks'), plan);
   fs.mkdirSync(path.join(base, 'lists'), { recursive: true });

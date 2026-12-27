@@ -4,6 +4,8 @@
 // fitted to a few plain facts: the bounding boxes in the mesh headers, the wheel positions in the .vhf and the corner points of the
 // collision file. No stock vertex data is used. The side that faces the camera in that picture is the reliable one; the tail, the
 // underside and the middle of the engine deck are not in it and are guesses. Expect a few centimetres of error anywhere.
+// Measured 2026-12-26: 24 mm from the collision hull on average, 91% of the surface within 50 mm, worst 79 mm out and 108 mm in (the hull is
+// itself coarse). Its outline covers 96.6% of the car in the menu picture. Light openings end 33 mm short of the stock box on each side.
 //
 //   build()            contract parts (see kit/CONTRACT.md) in car space, cached
 //   COLOURS            colours for the extra materials: render(parts, { colours: { ...COLOURS, ... } })
@@ -16,7 +18,7 @@ const COLOURS = {
   paint_body: [196, 20, 24], inside: [112, 14, 18], glass: [30, 36, 44], cover: [92, 74, 80], lamp: [206, 212, 220], tail: [176, 12, 14],
   ring: [92, 94, 98], trim: [17, 17, 19], gap: [46, 10, 12], well: [15, 15, 16], carbon: [46, 49, 55],
 };
-const MENU_VIEW = { eye: [5.2635, 1.785, -3.4074], target: [0, 0.4453, -0.2983], fov: 16.896, width: 1480, height: 568 };
+const MENU_VIEW = { eye: [5.4046, 1.8403, -3.5317], target: [0, 0.4387, -0.2876], fov: 16.253, width: 1480, height: 568 };
 
 // ---- small maths ---------------------------------------------------------------------------------------------------
 const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s], sub = (a, b) => add(a, b, -1);
@@ -169,7 +171,7 @@ function build() {
   }
   const duct = outline([[.150, -1.668], [.180, -1.668], [.425, -1.405], [.055, -1.405]]);
   upper = sink(upper, top2(duct, .3), p => .045 * clamp((-1.400 - p[2]) / .20), 'paint_body', 'paint_body');
-  const lid = outline([[-.405, -1.708], [.405, -1.708], [.415, -1.385], [-.415, -1.385]]), clam = p => p[1] < .3 ? 1 : p[2] - (-.975 + .30 * (p[0] / .72) ** 2);
+  const lid = outline([[-.405, -1.708], [.405, -1.708], [.415, -1.385], [-.415, -1.385]]);
   upper = sink(upper, top2(outline([[-.006, -2.100], [.006, -2.100], [.032, -1.962], [-.032, -1.962]]), .3), p => .022 * ease((p[2] + 2.1) / .13), 'paint_body', 'inside');
   upper = groove(upper, top2(lid, .3)); upper = groove(upper, p => p[0] > .80 ? 1 : p[1] < .3 ? 1 : p[2] - (-1.750 - .07 * (1 - p[0] / .7)));
 
@@ -209,7 +211,7 @@ function build() {
   // Floor, front lip with stays, rear valance.
   const foot = edge.map((p, i) => [p[0] - .11 * Math.abs(side[i][0]), p[2] - side[i][2] * .06]);
   put('well', skin(foot.map(([x, z]) => range(1, v => [x * v, z < 1.5 ? .075 : footY(z) - .015, z])).filter(r => r[1][2] > -2.2)));
-  const lipEdge = [[0, -2.388], [.22, -2.384], [.42, -2.366], [.60, -2.318], [.735, -2.215], [.835, -2.075], [.885, -1.93], [.904, -1.75], [.906, -1.535]], lt = lengths(lipEdge.map(q => [q[0], 0, q[1]])), lc = curve(lt, lipEdge), lip = range(60, s => lc(lt.at(-1) * s));
+  const lipEdge = [[0, -2.388], [.22, -2.384], [.42, -2.366], [.60, -2.318], [.735, -2.215], [.835, -2.075], [.885, -1.93], [.904, -1.75], [.906, -1.562]], lt = lengths(lipEdge.map(q => [q[0], 0, q[1]])), lc = curve(lt, lipEdge), lip = range(60, s => lc(lt.at(-1) * s));
   const inner = lip.map(([x, z]) => [x * .72, Math.max(z + .30, -2.09)]), ring = (y0, y1, a, b) => skin(lip.map((q, i) => [[a[i][0], y0, a[i][1]], [b[i][0], y1, b[i][1]]]));
   const up = m => m.n[0][1] < 0 ? flipped(m) : m, out2 = m => m.n[0][2] > 0 ? flipped(m) : m;
   put('carbon', up(ring(.098, .092, inner, lip)), out2(ring(.092, .064, lip, lip)), flipped(up(ring(.066, .064, inner, lip))));

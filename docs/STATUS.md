@@ -29,3 +29,15 @@ Read this first when picking the work up again. Then read `docs/HANDOFF.md` (rul
 4. Ask the owner, then install and test.
 
 `extracted/` and `build/` are not in the repo; `README.md` says how to recreate them from the game's own files.
+
+## Paused at 20:15 (usage limit)
+All agents were stopped on purpose; their files are in this commit as they stood. Nobody is editing anything now.
+
+| Piece | How far | How to continue |
+|---|---|---|
+| Installer and telemetry check | 7 of 8 agents done, only the last checker was cut off | resume workflow `wf_ed2a22b4-b33`, or just run and review both tests |
+| F40 restyle and fitting | 3 of 5 rework agents done; two unfinished, then assembly and three checks | resume `wf_0f3c906d-82c` |
+| Leipzig, maps, power and tuning, liveries | four agents started, none finished; drafts on disk | resume `wf_94c042f5-102` |
+| Gold mesh wheels | started, `parts/wheels.js` still holds the old split-spoke design | drafts, if any, in `kit/f40/drafts/`; reference pictures in `build/wheel-ref/` (PC only); brief in `kit/CONTRACT.md` |
+
+Resuming a workflow only works in the original Claude Code session: finished agents are reused, cut-off ones start again and should first look at what is already on disk.

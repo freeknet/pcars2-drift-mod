@@ -179,10 +179,13 @@ function dam(far) {
   return { low: all.map(c => c.slice(0, a)), high: all.map(c => c.slice(a, a + b)), grille: all.map(c => c.slice(a + b)) };
 }
 // One broad body-colour pillar per side: it splits the mouth into a middle grille and two brake ducts, like the F40's own three openings.
-// `wide` and `back` make the dark block behind it, which gives the louvres a straight end.
-function pillar(d, far, wide = 0, back = 0) {
-  const i = d.high.findIndex(c => c[0][0] > 0.43), [top, low] = far ? [2, 1] : [4, 2], hi = d.high[i], lo = d.low[i], run = mul(norm(sub(d.high[i + 1][top], hi[top])), 0.07), sink = [0, 0, 0.004 + back];
-  return slab([-wide, 1 + wide].map(t => [add(add(hi[top], run, t), add(sink, [0, 0.006, 0])), add(add(add(lo[low], run, t * 1.25 - 0.1), sink), [0, -0.004, 0])]), { lo: 0.055, bevel: far || back ? 0 : 0.006 });
+// `end` is a dark plate just behind it, 8 mm wider, where the louvres stop in a straight line.
+function pillar(d, far) {
+  const hi = far ? 2 : 4, lo = far ? 1 : 2, X = 0.50, i = d.high.findIndex(c => c[hi][0] > X), [a, b] = [d.high[i - 1][hi], d.high[i][hi]], run = mul(norm(sub(b, a)), 0.07);
+  const [high, low, back] = [d.high, d.low, d.grille].map(g => g[i - 1].map((p, j) => lerp(p, g[i][j], (X - a[0]) / (b[0] - a[0])))); // the cross-section at x = X
+  const plate = (top, foot, wide) => [-wide, 1 + wide].map(t => [add(top, run, t), add(foot, run, t * 1.25 - 0.1)]);
+  const post = slab(plate(add(high[hi], [0, 0.006, 0.004]), add(low[lo], [0, -0.004, 0.004]), 0), { lo: 0.055, bevel: far ? 0 : 0.006 });
+  return { post, end: slab(plate(back[0], back.at(-1), 0.12), { hi: 0.002, lo: 0.014, bevel: 0 }) };
 }
 
 // Canard rows: z, height, inner x (inside the nose), width, end fin height. Kept under y 0.37, below the clear headlight covers.
@@ -196,7 +199,7 @@ function canard(far) {
 }
 
 function build({ detail = 'near' } = {}) {
-  const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far);
+  const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far), { post, end } = pillar(d, far);
   const panel = g => slab(g, { lo: (i, j) => j ? 0.008 : 0.0035, open0: true, bevel: far ? 0 : 0.0025 }); // row 0 is the edge on the body
   const metal = [], foot = [0.27, FLOOR + 0.005, -2.485], head = [0.27, 0.196, -2.362]; // short stays from the blade to the dam, both our own parts
   metal.push(...clevis(foot, [0, 1, 0], [1, 0, 0], far), ...(far ? rod : stay)(add(foot, [0, 0.016, 0]), head, 0.0055, 4));
@@ -207,8 +210,8 @@ function build({ detail = 'near' } = {}) {
   const canards = part('CANARDS_L', 'carbon', [...slab(c.blade, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }), ...slab(c.fin, { hi: 0.003, lo: 0.003, bevel: far ? 0 : 0.0015 })]);
   return [
     part('SPLITTER', 'carbon', both(slab(splitter(far), { hi: 0.005, lo: 0.005, open0: true, bevel: far ? 0 : 0.003 }))),
-    part('AIR_DAM', 'paint', both([...panel(d.low), ...panel(d.high), ...pillar(d, far)])),
-    part('AIR_DAM_GRILLE', 'plastic', both([...slab(d.grille, { lo: 0.004, open0: true, bevel: 0 }), ...(far ? [] : pillar(d, far, 0.12, 0.024))]), 20),
+    part('AIR_DAM', 'paint', both([...panel(d.low), ...panel(d.high), ...post])),
+    part('AIR_DAM_GRILLE', 'plastic', both([...slab(d.grille, { lo: 0.004, open0: true, bevel: 0 }), ...(far ? [] : end)]), 20),
     canards, mirrorPart(canards, 'CANARDS_R'),
     part('FRONT_HARDWARE', 'metal', both(metal), 56),
   ];

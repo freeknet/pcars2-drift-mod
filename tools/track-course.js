@@ -49,11 +49,12 @@ function build(spec, venue) {
   const dir = i => { const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], l = Math.hypot(b.x - a.x, b.z - a.z); return [(b.x - a.x) / l, (b.z - a.z) / l]; };
   const spot = p => { const q = Array.isArray(p) ? p : (a => [a.x, a.z])(T.onLine(ai, p.wp)); let best = 0; line.forEach((c, i) => { if (Math.hypot(c.x - q[0], c.z - q[1]) < Math.hypot(line[best].x - q[0], line[best].z - q[1])) best = i; }); return best; };
 
-  // 2. Props. side + gap measures from the drift line; side + inset measures back from the edge of the road.
+  // 2. Props. side + gap measures from the drift line; side + inset measures back from the edge
+  // of the road, and side + verge outwards from it, so the full width of a narrow road stays free.
   const errors = [], added = [];
   const beside = (i, side, g) => {
     const t = dir(i), s = side === 'right' ? 1 : -1, d = [t[1] * s, -t[0] * s], c = line[i];
-    const off = g.inset !== undefined ? edge(c.x, c.z, c.y, d) - g.inset : g.gap;
+    const off = g.gap ?? edge(c.x, c.z, c.y, d) - (g.inset ?? -g.verge);
     return [c.x + d[0] * off, c.z + d[1] * off];
   };
   for (const g of spec.groups) {
@@ -69,7 +70,7 @@ function build(spec, venue) {
       const c = line[near], gap = Math.hypot(c.x - x, c.z - z), name = `${g.id} at ${x.toFixed(1)}, ${z.toFixed(1)}`;
       if (!h) return errors.push(name + ': no ground');
       const wall = walls.distance(x, z, h.y);
-      if (!T.PAVED.has(h.surface)) errors.push(`${name}: on ${T.SURFACES[h.surface]}, not on paving`);
+      if (g.verge ? h.surface !== 7 : !T.PAVED.has(h.surface)) errors.push(`${name}: on ${T.SURFACES[h.surface]}, not on ${g.verge ? 'grass' : 'paving'}`);
       if (h.n[1] < 0.9) errors.push(name + ': slope too steep');
       if (gap < 30 && walls.blocked([x, z], [c.x, c.z], h.y)) errors.push(name + ': behind a barrier');
       if (wall < 0.35) errors.push(`${name}: ${wall.toFixed(2)} m from a barrier`);

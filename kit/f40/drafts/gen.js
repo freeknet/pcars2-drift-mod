@@ -1,0 +1,6 @@
+const fs=require('fs');const all=[0,1,2,3,4,5].flatMap(k=>JSON.parse(fs.readFileSync('census'+k+'.json')).out);
+const g=new Map();for(const x of all.filter(x=>/_generic_materials/i.test(x.f)&&!/auto(cpit|skin)/i.test(x.f))){const k=x.f.toLowerCase().replace(/.*\\/,'');if(!g.has(k))g.set(k,{...x,arch:[]});g.get(k).arch.push(x.a);}
+console.log(g.size);for(const [k,x] of g)if(/gold|chrome|alu|silver|metal(?!lic)|brass|bronz|copper|oro|satin/i.test(k+JSON.stringify(x.textures)))console.log(k,'|',x.shader,x.arch.length,x.arch.slice(0,3).join(' '),'|',JSON.stringify(x.params),JSON.stringify(x.textures).replace(/vehicles\\\\textures\\\\/gi,''),x.flags.join('|'));
+// chrome or polished vehicles_basic materials and their constants
+const h={};for(const x of all.filter(x=>x.shader==='vehicles_basic.fx'&&!/_livery/i.test(x.a))){const p=x.params,k=['fresnelFactor','minSpecPower','maxSpecPower','globalSpecularFactor','globalEMapFactor'].map(n=>p[n]).join('/');(h[k]??=[]).push(x.a+':'+x.f.replace(/.*\\/,''));}
+console.log('\nvehicles_basic fresnel/min/max/spec/emap');for(const [k,v] of Object.entries(h).sort((a,b)=>b[1].length-a[1].length).slice(0,22))console.log(v.length,k,[...new Set(v.map(s=>s.split(':')[1]))].slice(0,5).join(' '),'| chrome-like:',[...new Set(v.map(s=>s.split(':')[1]))].filter(s=>/chrom|polish|alu|gold/i.test(s)).slice(0,6).join(' '));
