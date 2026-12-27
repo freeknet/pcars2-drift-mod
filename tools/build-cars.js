@@ -1,8 +1,10 @@
 // Builds add-on cars from cars/*.json: whole copies of the donor's three archives under the new name, plus a few new files.
 // The recipe and its reasons are in docs/car-cloning.md.
-//   node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose]
+//   node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose] [--gold <1|2>]
 // --packed puts body kit files into the car's own livery archive. Without it they are loose files.
 // --loose is an experiment: the donor's files loose instead of archives. By the game's code such a car never finishes loading.
+// --gold gives the F40 our own brushed gold wheels instead of the plain stock gold, in one of two ways (kit/f40/wheel-material/README.md).
+// Not tried in the game yet, so the normal build does without. All other files, and all other cars, stay the same.
 // Every spec is checked and prepared in memory first; the output folder is only touched when all of them are good.
 // Reads the stock archives, writes <out>/cars and the two lists <out>/lists/{vehiclelist,driveline}.add.txt.
 'use strict';
@@ -187,7 +189,16 @@ const SPECIAL = /WHEEL|TIRE|DISC|CALIPER|FENDER|SUSPENSION|WIPER|WINDOW|POPUP|_W
 const el = (tag, at, kids = []) => ({ tag, at, kids }), f6 = a => Array.from(a, v => (Math.abs(v) < 5e-7 ? 0 : +v).toFixed(6)).join(' ');
 const vec = s => s.trim().split(/\s+/).map(Number), offsetOf = m => vec(m.at.Offset);
 
-function readKit(k) {
+// Our own gold for the wheels, if the spec or --gold asks for it. It lives next to the parts.json of the kit.
+const goldFile = k => path.join(path.dirname(path.resolve(MOD, k.parts)), 'wheel-material', 'apply.js');
+function goldFor(k) {
+  if (!k || !k.gold) return null;
+  if (!fs.existsSync(goldFile(k))) fail('kit: this kit has no gold of our own');
+  return require(goldFile(k)).forBuilder(k.gold);
+}
+const isRim = n => n.replaces && !/_TIRE_/.test(n.part);
+
+function readKit(k, gold) {
   const file = path.resolve(MOD, k.parts);
   if (!fs.existsSync(file)) fail(`kit: ${k.parts} is missing. Run the kit build first`);
   const kit = JSON.parse(fs.readFileSync(file, 'utf8')), all = kit.nodes.map(n => n.part);
@@ -199,14 +210,19 @@ function readKit(k) {
     if (f.lod !== 'LOD' + 'ABCD'[i] || f.file !== `${n.part}_${f.lod}.meb` || m.name !== f.file.slice(0, -4)) fail(`kit: ${f.file} is not named after its part and level`);
     if (!mesh.isPlain(m)) fail(`kit: ${f.file} has no plain positions, so it is not one of our own meshes`);
     if (m.vertexCount !== f.vertices) fail(`kit: ${f.file} and ${k.parts} are not from the same kit build. Build the kit again`);
-    return m;
+    if (!isRim(n)) return m;
+    if (!gold) { if (m.materials.some(t => /_WHEEL(_ALPHA)?\.mtx$/i.test(t.path))) fail(`kit: ${f.file} is laid out for our own gold. Set wheels.finish in materials.json to "stock" and build the kit again. For the gold use --gold`); return m; }
+    const own = gold.mesh(m.name), shape = x => JSON.stringify([x.vertexCount, [...x.box], [...x.sphere], x.materials.reduce((s, t) => s + t.indices.length, 0)]);
+    if (shape(own) !== shape(m)) fail(`kit: ${f.file} is not from today's wheels.js. Build the kit again`);
+    return own;
   });
-  return { nodes, folder: kit.folder };
+  if (gold && !nodes.some(isRim)) fail('kit: the gold is for the wheels, and this kit has none');
+  return { nodes, folder: kit.folder, extra: new Set(gold ? gold.files.map(([p]) => lc(p)) : []) };
 }
 
 // Puts the kit into a .vhf. Returns the new .vhf, its meshes and, for each corner with a new wheel, where its rim, tyre and blur wheel sit. `has` tells whether the game can find a path.
 function fitKit(kit, buf, has, log) {
-  const doc = vdfm.parseVhf(buf), scene = vdfm.sceneOf(doc), lods = () => vdfm.nodesOf(scene), meshes = new Map(), ours = new Set(), moved = {}, wheels = {}, radius = new Map();
+  const doc = vdfm.parseVhf(buf), scene = vdfm.sceneOf(doc), lods = () => vdfm.nodesOf(scene), meshes = new Map(), ours = new Set(), moved = {}, wheels = {}, radius = new Map(), known = p => has(p) || kit.extra.has(lc(p));
   const matrixOf = n => scene.kids[scene.kids.indexOf(n) - 1], kind = name => (name.match(/_(WHEEL|TIRE)_(LF|RF|LR|RR)(_BLUR)?_LOD0$/) || [])[0]; // the game finds wheels by this part of the name
   const levelsOf = n => vdfm.nodesOf(n).map(k => k.at.type === 'DAMAGE' ? vdfm.nodesOf(k)[0] : k);
   const body = lods().find(n => /_BODY_LOD0$/.test(n.at.Name)) || fail('kit: this car has no _BODY_LOD0 node to copy the settings from');
@@ -216,7 +232,7 @@ function fitKit(kit, buf, has, log) {
   const makeLod = (n, id, like) => {
     const kids = levelsOf(like).map((stockMesh, i) => {
       const name = `${n.part}_LOD${'ABCD'[i]}`, m = { ...(n.levels[i] || n.levels.at(-1)), name }, file = `${kit.folder}${name}.meb`;
-      for (const t of m.materials) if (!has(t.path.replace(/\.mtx$/i, '.bmt'))) fail(`kit: ${name} uses ${t.path}, which this car does not have`);
+      for (const t of m.materials) if (!known(t.path.replace(/\.mtx$/i, '.bmt'))) fail(`kit: ${name} uses ${t.path}, which this car does not have`);
       if (has(file)) fail(`kit: ${file} exists in stock, and the stock file would win`);
       meshes.set(lc(file), mesh.build(m));
       const sphere = () => el('SPHERE', { Centre: f6([...m.sphere.slice(0, 3), 1]), Radius: f6([m.sphere[3]]) });
@@ -290,11 +306,12 @@ function checkSpec(s, file) {
   for (const k of [...EDITABLE, 'tyre', 'physicsFrom', 'driveline', 'wheels', 'kit']) if (s[k] !== undefined && !isObject(s[k])) fail(`"${k}" must be an object`);
   for (const k of ['ownModel', 'liveries']) if (s[k] !== undefined && typeof s[k] !== 'boolean') fail(`"${k}" must be true or false`);
   if (s.kit) {
-    for (const k of Object.keys(s.kit)) if (!['parts', 'only', 'exhausts', 'packed'].includes(k)) fail(`kit: unknown key "${k}"`);
+    for (const k of Object.keys(s.kit)) if (!['parts', 'only', 'exhausts', 'packed', 'gold'].includes(k)) fail(`kit: unknown key "${k}"`);
     if (typeof s.kit.parts !== 'string') fail('kit: "parts" must be the path of a parts.json');
     if (s.kit.only !== undefined && !(Array.isArray(s.kit.only) && s.kit.only.length)) fail('kit: "only" must be a list of part names');
     if (s.kit.exhausts !== undefined && typeof s.kit.exhausts !== 'string') fail('kit: "exhausts" must be the path of a part file');
     if (s.kit.packed !== undefined && typeof s.kit.packed !== 'boolean') fail('kit: "packed" must be true or false');
+    if (s.kit.gold !== undefined && ![1, 2].includes(s.kit.gold)) fail('kit: "gold" must be 1 or 2, the way to make it');
   }
   if (s.torqueScale !== undefined && !(s.torqueScale > 0 && s.torqueScale <= 10)) fail('"torqueScale" must be above 0 and at most 10');
   if (s.menuPower !== undefined && !(s.menuPower > 0 && s.menuPower <= 3000)) fail('"menuPower" is horsepower: above 0 and at most 3000');
@@ -325,7 +342,7 @@ function prepare(s, xlastId, packed) {
   const lines = [], warnings = [], files = new Map();
   const log = (what, from, to) => { if (String(from) !== String(to)) lines.push(`  ${what}: ${from} -> ${to}`); };
   log.warn = m => warnings.push(m);
-  const { id } = s, donor = carInfo(s.donor), N = lc(donor.name), dir = donor.dir;
+  const { id } = s, donor = carInfo(s.donor), N = lc(donor.name), dir = donor.dir, gold = goldFor(s.kit);
 
   // Every renamed file goes through here. HRDF files carry the hash of their own path, so they get a new one.
   const add = (dst, buf) => {
@@ -402,7 +419,8 @@ function prepare(s, xlastId, packed) {
   // Setup, sounds, liveries and animation go by the car's name. Cockpit, driver and render model stay the donor's.
   put(`${dir}${donor.ref('Vehicle Properties')}.cgp`, `${dir}${id}.cgp`);
   const own = s.liveries === false ? null : require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
-  for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, own && x.endsWith('.rcf') ? b => own.list(b, x === '_hr.rcf') : undefined);
+  const liveries = hr => b => { if (own) b = own.list(b, hr); return gold ? gold.list(b) : b; };
+  for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, x.endsWith('.rcf') ? liveries(x === '_hr.rcf') : undefined);
   if (own) for (const [p, data] of own.files) add(p, data);
   for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`);
   // Without a .bml, because the game reads that first and would ignore parts added to the .vhf.
@@ -410,11 +428,12 @@ function prepare(s, xlastId, packed) {
   let livery = null;
   if (s.kit) {
     const open = new Set(donor.archives.flatMap(a => a.names)), has = p => open.has(lc(p)) || alwaysOpen.has(lc(p));
-    const kit = readKit(s.kit), { vhf, meshes, wheels } = fitKit(kit, renameCar(read(`${dir}${model}.vhf`), model, id), has, log);
+    const kit = readKit(s.kit, gold), { vhf, meshes, wheels } = fitKit(kit, renameCar(read(`${dir}${model}.vhf`), model, id), has, log);
     checkStance(doc.data, wheels);
     const left = vdfm.CORNERS.filter((c, i) => s.wheels?.[i < 2 ? 'front' : 'rear'] && !wheels[c]);
     if (left.length) log.warn('the physics moves the wheels, but the kit has none to show there: ' + left.join(' '));
-    const parts = [[`${dir}${id}.vhf`, vhf], ...meshes];
+    const parts = [[`${dir}${id}.vhf`, vhf], ...meshes, ...(gold ? gold.files.map(([p, data]) => [lc(p), data]) : [])];
+    for (const p of kit.extra) if (has(p)) fail(`kit: ${p} exists in stock, and the stock file would win`);
     if (!packed && !s.kit.packed) for (const [p, data] of parts) add(p, data);
     else { // our own livery archive in place of the copy. The donor's livery files come from the donor's archive, which is open from the start
       if (prop(donor.crd, 'DLC ID')) fail('kit: a donor with a DLC ID cannot have a packed kit, its livery archive is not opened at start');
@@ -422,6 +441,7 @@ function prepare(s, xlastId, packed) {
       livery = pack(parts.map(([name, data]) => ({ name, data, time: packTime(new Date(2026, 0, 1)) })), { name: lc(id) + '_livery', stream: true });
     }
     lines.push(`  kit: ${kit.nodes.length} parts, ${meshes.size} meshes, ${(parts.reduce((n, [, d]) => n + d.length, 0) / 2 ** 20).toFixed(1)} MB, ${livery ? 'packed into ' + lc(id) + '_livery.bff' : 'loose'}`);
+    if (gold) lines.push(`  wheels: our own brushed gold, way ${gold.way} (${gold.way === 1 ? 'our textures through the livery lists' : 'our own materials'})`);
   } else if (s.ownModel) put(`${dir}${model}.vhf`, `${dir}${id}.vhf`, b => renameCar(b, model, id));
   const images = `gui\\vehicleimages\\vehicleimages_${N}\\${N}_livery_`, found = [...stock.keys()].filter(p => p.startsWith(images));
   if (!found.length) log.warn('no menu images found');
@@ -452,11 +472,12 @@ function assignIds(specs) {
 }
 
 function main(argv) {
-  const opt = { specs: path.join(MOD, 'cars'), out: path.join(MOD, 'build'), check: false, packed: false, loose: false };
+  const opt = { specs: path.join(MOD, 'cars'), out: path.join(MOD, 'build'), check: false, packed: false, loose: false, gold: 0 };
   for (let i = 0; i < argv.length; i++) {
     if (['--check', '--packed', '--loose'].includes(argv[i])) opt[argv[i].slice(2)] = true;
     else if ((argv[i] === '--specs' || argv[i] === '--out') && argv[i + 1]) opt[argv[i].slice(2)] = path.resolve(argv[++i]);
-    else fail('usage: build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose]');
+    else if (argv[i] === '--gold' && /^[12]$/.test(argv[i + 1])) opt.gold = +argv[++i];
+    else fail('usage: build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose] [--gold <1|2>]');
   }
   if (opt.packed && opt.loose) fail('--packed and --loose do not go together');
   const inside = (p, dir) => { const r = path.relative(dir, p); return r === '' || !r.startsWith('..') && !path.isAbsolute(r); };
@@ -471,6 +492,7 @@ function main(argv) {
     if (specs.some(o => lc(o.id) === lc(spec.id))) fail('this id is used twice');
     specs.push({ id: spec.id, file: f, spec });
   });
+  if (opt.gold && !problems.length) attempt('--gold', () => { const fit = specs.map(s => s.spec.kit).filter(k => k && fs.existsSync(goldFile(k))); if (!fit.length) fail('no car here has a kit with our own gold'); for (const k of fit) k.gold = opt.gold; });
   attempt('ids', () => assignIds(specs));
   if (!problems.length) for (const s of specs) attempt(s.file, () => cars.push(prepare(s.spec, s.xlast, opt.packed)));
   if (problems.length) { console.error('Nothing was written.\n' + problems.map(p => '  ' + p).join('\n')); process.exitCode = 1; return; }

@@ -29,6 +29,9 @@ const BANNER_AREA = [690 * K, 786 * K, 1242 * K, 845 * K];
 
 // The kit's painted parts take their colour from this square (kit/f40/materials.json). It must stay one flat colour.
 const KIT_SQUARE = [.385, .600, .615, .830].map(v => v * SIZE);
+// The same with 50 pixels to spare all round, for a livery whose kit has another colour than its body. On the car this is the engine cover
+// round its window and the deck between the wing posts, so that panel then belongs to the kit. The second piece is the upper edge of the tail, which runs on from it.
+const KIT_PLATE = [[[738, 1179], [1310, 1179], [1310, 1762], [738, 1762]], [[505, 1714], [1543, 1714], [1543, 1762], [505, 1762]]];
 
 // Trim that six of the seven stock sheets keep black (the seventh is body colour there). Left half or middle; the right half mirrors.
 const TRIM = {
@@ -36,6 +39,16 @@ const TRIM = {
   'tail light panel': [[621, 1762], [992, 1762], [992, 1795], [621, 1795]],
   'block at the rear wheel': [[164, 1361], [531, 1361], [531, 1446], [164, 1446]],
   'corner at the rear wheel': [[107, 1848], [165, 1822], [192, 1842], [126, 1866]],
+};
+// The two posts of the stock wing, left side. Ours are black in every livery: they stand 45 to 107 mm beside the kit's wing fins, and in
+// the body colour each pair reads as a double leg. Both areas are drawn a little larger than the post.
+// - outside: the upper end of the rear flank. Well known, stock liveries 51, 53 and 55 have lettering on it.
+// - inside: AN EDUCATED GUESS, see README.md. Taken to follow on from the deck, at the same scale: out along the deck to the foot of the
+//   post, then up it. A wrong guess is harmless: read as deck, this is the strip 0.87 m and more from the middle, which lies under our
+//   fenders but for a hair line. Then only the inner side of the post keeps the plain body colour. For the same reason no design may paint here.
+const POSTS = {
+  'wing post outside': [[366, 1806], [420, 1836], [540, 1892], [640, 1916], [640, 2048], [366, 2048]],
+  'wing post inside': [[566, 1534], [514, 1578], [450, 1596], [408, 1604], [408, 1724], [566, 1724]],
 };
 // Bucket under the headlight cover, as blacked out on one stock livery, and the strip along the top edge of the cover.
 const HEADLIGHT = [[752, 200], [748, 325], [570, 359], [566, 350], [590, 246], [610, 234], [660, 217], [735, 197]];
@@ -67,12 +80,12 @@ function finder(points) {
   const arc = girth(points);
   return ([x, y, z], n) => {
     const k = x < 0 ? -1 : 1, a = Math.abs(x), out = n[0] * k;
+    if (y > .79 && z > 1.4 && a > .64 && (n[1] < .6 || y > .85)) return out > 0 ? maps.flank(k, z, y) : maps.bonnet(k * (.87 + y - .80), z); // the wing post; its inner side is a guess
     if (n[2] > .75 && z > 1.95) return maps.tail(x, y);
     if (z < -1.2 && y < .352 + .05 * Math.max(0, z + 1.9)) return maps.bumper(k * round(a, z), y);
-    if (y > .79 && z > 1.4 && a > .64) return out > 0 ? maps.flank(k, z, y) : [MID - k * K * (300 + 560 * (y - .78)), along(z)];
     if (z > .944 + .7 * (.76 - y) && a > .72 && (out > .35 || y < .7)) return maps.flank(k, z, y);
     if (z > -.76 && y < .72 && a > .78) return maps.door(k, z, y);
     return [MID - k * 495 * K * arc(a, y, z), along(z)];
   };
 }
-module.exports = { SIZE, MID, K, maps, along, DOOR_AREA, FLANK_AREA, BANNER_AREA, KIT_SQUARE, TRIM, HEADLIGHT, LIGHT_STRIP, FRONT_WING, BUMPER_SIDE, finder };
+module.exports = { SIZE, MID, K, maps, along, DOOR_AREA, FLANK_AREA, BANNER_AREA, KIT_SQUARE, KIT_PLATE, TRIM, POSTS, HEADLIGHT, LIGHT_STRIP, FRONT_WING, BUMPER_SIDE, finder };

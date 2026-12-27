@@ -51,11 +51,19 @@ Run slow test suites in independent parts at the same time where that is safe, a
 
 OneDrive runs on this PC, as `OneDrive.Sync.Service.exe`, and is signed in. An earlier note here or in the chat that it was not running is wrong: that check looked for the old name `OneDrive.exe`. Files in the game folder and in `_DriftMod/build` report sync state 4 (waiting to upload). Over 20 seconds it moved no data. Pause it before every install and test; `tools/session.js` asks for that and looks for both names.
 
-## F40 v3: open points (27 December, 00:35)
+## F40 v4: open points (27 December, 04:00)
 
-The v3 kit is checked and built. Next, at full speed after 02:40:
-1. Open the rear fender behind the wheel (behind z 1.45, below y 0.50) so the wide tyre shows from behind: v3 shows less of it than v2. Needs a carbon lip, a moved or smaller flank vent, a closed bumper corner at z 1.98, a black cover over the stock flank, near and far, then every check again. Mock-up: `kit/f40/notes/mock-open-rear-own2-v3.png` (an idea, not the kit).
-2. In our three liveries: paint the stock wing posts black and remove the stripes on them.
-3. Straighten the front edge of the rear fender on the door, or end the white livery's stripe before it.
+The three points that v3 left open are done and built: the open rear fender, the black wing posts, the straight door edge with a white livery that no longer breaks off there.
 
-Known and not fixable on our side: the front tyre passes through the stock inner arch, and so our black cover, from about 5 degrees of steering at normal ride height (22 to 50 mm deep between 10 and 60 degrees, on the stand-in body). Look at this first in the game. Our renderer draws faces seen from behind, so it hides holes; use `leak.js` and `pic.js` in `kit/f40/notes` as a pattern (written for a scratch folder, paths need changing) when looking for them.
+For the owner to decide:
+- The black livery has a lime kit on a matt black body. It is bold on purpose: a black kit on the black car could not be seen. A calm grey is one line in `kit/f40/livery/designs.js` (`kit: { colour: [120, 124, 130], gloss: 110 }`), then the final build again.
+
+Look at these first in the game:
+1. The front tyre passes through the stock inner arch, and so through our black cover, from about 5 degrees of steering at normal ride height (22 to 50 mm deep between 10 and 60 degrees, on the stand-in body). Not fixable on our side.
+2. The open corner behind the rear wheel. The black cover there must hide the stock flank and bumper. If red shows, the cover (`FLARE_LR_LINER` in `parts/flares.js`) has to go further out.
+3. The wing posts. Which area of the livery sheet is their inner side is a guess (`POSTS` in `livery/sheet.js`).
+4. The kit against the real body, wherever the two meet. The list is in `kit/f40/README.md`, "Only the game can settle".
+
+Our renderer draws faces seen from behind, so it hides holes. When looking for them, use `leak.js` and `pic.js` in `kit/f40/notes` as a pattern (written for a scratch folder, paths need changing).
+
+Small, not touched: `tools/test-install.js` refuses a scratch folder whose path merely begins with the game folder's path. `test-session.js` had the same fault and is fixed.

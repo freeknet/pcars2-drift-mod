@@ -197,7 +197,12 @@ const builtAt = kind => { try { return fs.statSync(path.join(MOD, 'build/lists',
 const parts = want => ({ cars: ['cars'], all: ['cars', 'tracks'] }[want.stage] || []);
 // The label of what build/ holds. A build that somebody made outside the session counts as the normal one.
 const versions = () => readJson(path.join(MOD, VERSIONS)) || { cars: { label: 'normal' }, tracks: { label: 'normal' } };
-const built = kind => { const b = versions()[kind]; return b && b.at !== undefined && b.at !== builtAt(kind) ? 'normal' : b && b.label; };
+// The exception: gold wheels that were tried by hand. The main test must start with the safe ones.
+const goldKept = () => { const spec = readJson(path.join(MOD, 'cars', CARS.f40 + '.json')); return !!(spec && spec.kit && spec.kit.gold); };
+const built = kind => {
+  const b = versions()[kind], at = builtAt(kind), label = b && b.at !== undefined && b.at !== at && !(Math.abs(b.at - at) < 10) ? 'normal' : b && b.label; // 10 ms: a copied folder keeps its times, but not to the last digit
+  return label === 'normal' && kind === 'cars' && fs.existsSync(path.join(MOD, 'build/cars/vehicles/textures/drift_f40_wheel_diff.dds')) && !goldKept() ? 'gold by hand' : label;
+};
 const listState = (c, s) => s.list && shaIf(c.at(CARLIST)) === s.list.after;
 
 function installed(c, s, want, now) { // is this version in the game, as last built?
@@ -210,10 +215,16 @@ function installed(c, s, want, now) { // is this version in the game, as last bu
 const opsLeft = (s, want) => want.tune.filter(k => !s.tune[k]);
 const fits = (c, s, want, now = look(c, s)) => installed(c, s, want, now) && !opsLeft(s, want).length && !!s.list === want.list && (!want.list || listState(c, s)) && (want.patch ? now.patchNew : !now.patchTrace);
 
+const GOLD = /^gold-([12])(-packed)?$/; // the normal cars, but the F40 with our own gold wheels: way 1 or 2
 function carBuild(c, s, label) {
   if (label === 'normal') return tool(c, s, 'tools/build-cars.js', []);
   const step = /^f40-(\d)(-stock)?(-packed)?$/.exec(label);
   if (step) return tool(c, s, 'build/tests/f40-steps/make.js', [step[1], ...(step[2] ? ['--stock-handling'] : []), ...(step[3] ? ['--packed'] : [])]);
+  const gold = GOLD.exec(label);
+  if (gold) try { return tool(c, s, 'tools/build-cars.js', ['--gold', gold[1], ...(gold[2] ? ['--packed'] : [])]); } catch (e) { // an extra must not hold up the session
+    s.answers['gold-' + gold[1]] = { value: 'skip', note: 'could not be built', at: c.now() }; save(c, s);
+    throw Object.assign(new Error(e.message + '\nSo I leave your own gold wheels out for now, and we go on with the wheels that worked.'), { settled: true });
+  }
   // plain-car: only the easy Mazda, as an exact copy of its stock car under a new name
   const id = CARS.mx5, spec = readJson(path.join(MOD, 'cars', id + '.json')), dir = path.join(s.dir, 'specs');
   const group = new RegExp(`name\\s+"${spec.donor}"\\s+contents\\s+(\\S+)`, 'i').exec(fs.readFileSync(path.join(MOD, 'extracted/PHYSICSPERSISTENT/vehicles/physics/driveline/driveline.rg'), 'latin1'));
@@ -374,7 +385,7 @@ function backToStock(c, s) { // returns what the two archives were compared with
 const PROOF = { copy: 'Its two start files are the same as the safe copies.', known: 'Its two start files are the original ones.', '': 'I have no copy of the original files to compare it with.' };
 
 // ---- the path through the questions ----
-function flow({ ask, go, note, end, tuned, gold, trouble }) {
+function flow({ ask, go, note, end, tuned, gold, trouble, open }) {
   const fails = v => v === 'no' || v === 'hang', works = id => !fails(ask(id)), fine = id => { const v = ask(id); if (fails(v) || v === 'partly') trouble(id); return !fails(v); }, stop = id => { go({ ...STOCK }); end(id); };
 
   // Part 1: the normal game
@@ -395,7 +406,7 @@ function flow({ ask, go, note, end, tuned, gold, trouble }) {
   const plainCar = () => { go({ cars: 'plain-car' }); const ok = works('plain-car'); note(ok ? 'One plain copy of a normal car works. So the fault is in our changes or in another car.' : 'Not even one plain copy of a normal car works.'); return ok; };
 
   go({ stage: 'all' });
-  let tracks = [LB, LZ], cars = true, f40 = false, mx5 = false, menu = works('menu');
+  let tracks = [LB, LZ], cars = true, f40 = false, rims = false, mx5 = false, menu = works('menu');
   if (!menu && boot() === 'small') { go({ stage: 'all' }); menu = works('menu-small'); }
   if (!menu) {
     go({ stage: 'cars' });
@@ -432,13 +443,27 @@ function flow({ ask, go, note, end, tuned, gold, trouble }) {
     if (front === 'partly') { note('The game shows our car parts, but wrongly.'); return false; }
     if (fails(front)) { p = '-packed'; go({ cars: 'f40-2-packed' }); const v = ask('f40-2-packed'); if (v === 'partly' || fails(v)) { note('The game does not show our car parts properly, loose or packed.'); return false; } }
     go({ cars: 'f40-3' + p }); if (!works('f40-3' + p)) { best = 'f40-2' + p; note('The body kit works, our wheels do not.'); return true; }
-    if (p) { go({ cars: 'f40-4-packed' }); if (works('f40-4-packed')) { best = 'f40-4-packed'; note('The F40 works when its parts are packed.', 'To keep it: "packed": true under "kit" in cars/Drift_F40.json.', true); return true; } }
+    if (p) { go({ cars: 'f40-4-packed' }); if (works('f40-4-packed')) { best = 'f40-4-packed'; rims = true; note('The F40 works when its parts are packed.', 'To keep it: "packed": true under "kit" in cars/Drift_F40.json.', true); return true; } }
     best = 'f40-3' + p; note('The F40 works without the rear part and our own paint. One of those is at fault.'); return true;
+  };
+  // Our own gold wheels. Two new things at once would hide which one fails, so this comes after everything else on the car works.
+  // Way 1 first: the game does the same itself for its white wheels. Way 2 has the same meshes and textures, but finds the textures in another way.
+  // So it can help where way 1 shows a wrong picture. It adds a new kind of file, so after a hang the old wheels come back at once.
+  const ownGold = safe => {
+    const p = safe.endsWith('-packed') ? '-packed' : '', seen = [];
+    for (const way of [1, 2]) {
+      const id = 'gold-' + way; go({ cars: id + p }); let v = ask(id); seen.push(`Way ${way}: ${v}`);
+      if (v === 'partly') { const odd = ask(id + '-odd'); if (odd === 'keep') { trouble(id); v = 'yes'; } else if (odd !== 'second') { note('Your own gold wheels load, but do not look right. The plain gold ones are back.', seen.join(', ') + '.'); break; } }
+      if (v === 'yes') return note('Your own gold wheels work in the game.', `To have them in every build: "gold": ${way} under "kit" in cars/Drift_F40.json.`, true);
+      if (v === 'skip') { open(); break; }
+      if (v === 'hang' || way === 2) { note('Your own gold wheels do not work yet. The plain gold ones are back.', `${seen.join(', ')}.${way === 2 && !p ? ' Not tried: tools/build-cars.js --gold 2 --packed.' : ''}`); break; }
+    }
+    go({ cars: safe });
   };
   if (cars) {
     const v = ask('f40');
     if (fails(v)) { f40 = steps(true); if (!f40) trouble('f40'); }
-    else if (v !== 'skip') { f40 = true; if (v === 'partly') trouble('f40'); if (fails(ask('f40-kit'))) { if (!steps(false)) trouble('f40-kit'); } else { fine('f40-kit'); fine('f40-wheels'); fine('f40-liveries'); } }
+    else if (v !== 'skip') { f40 = true; if (v === 'partly') trouble('f40'); if (fails(ask('f40-kit'))) { if (!steps(false)) trouble('f40-kit'); } else { fine('f40-kit'); rims = fine('f40-wheels'); rims = fine('f40-liveries') && rims; } }
   }
 
   if (tracks.length) {
@@ -455,8 +480,8 @@ function flow({ ask, go, note, end, tuned, gold, trouble }) {
 
   // Extras
   if (cars) go({ cars: best });
+  if (f40 && rims && !gold.kept) { if (gold.ready && ask('gold-wanted') === 'yes') ownGold(best); else open(); }
   if (tracks.length && ask('maps-wanted') === 'yes') { go({ patch: true }); if (fails(ask('maps'))) { go({ patch: false }); note('The map on the screen does not work this way.', 'patch.bff failed. The other way is plan B in build/patch/README.md.'); } else if (ask('maps') === 'partly') trouble('maps'); }
-  if (gold && f40) fine('gold');
   for (const car of [f40 && 'f40', mx5 && 'mx5'].filter(Boolean)) for (let n = 1; ; n++) {
     const feel = `feel-${car}-${n}`; if (['good', 'skip'].includes(ask(feel))) break;
     go({ tune: feel }); if (tuned(feel) && !tuned(feel).changed) continue; // that value is at its limit already
@@ -464,14 +489,15 @@ function flow({ ask, go, note, end, tuned, gold, trouble }) {
   }
   end(cars ? 'done' : 'done-no-cars');
 }
+const GOLDFILES = [...['diff', 'spec', 'nmp8888', 'blur_diff', 'blur_spec'].map(k => `textures/drift_f40_wheel_${k}.dds`), 'ferrari_f40_lm/drift_f40_wheel.bmt', 'ferrari_f40_lm/drift_f40_wheel_alpha.bmt']; // not in the repo, so they can be missing
 const extra = id => !QUESTIONS[id] || QUESTIONS[id]().part === 3;
 function plan(s, smooth) { // smooth: count on, as if every open question of the main test were answered with yes
   const want = { ...STOCK, tune: [] }, notes = [], asked = [], wrong = [], out = {}, halt = (k, v) => { out[k] = v; throw out; };
-  const answers = s ? s.answers : {}, materials = readJson(path.join(MOD, 'kit/f40/materials.json')), gold = !!materials && !!materials.wheels && materials.wheels.finish === 'own';
+  const answers = s ? s.answers : {}, gold = { ready: GOLDFILES.every(f => fs.existsSync(path.join(MOD, 'kit/f40/wheel-material/vehicles', f))), kept: goldKept(), open: false };
   try {
     flow({
       ask: id => { if (!asked.includes(id)) asked.push(id); return answers[id] ? answers[id].value : smooth && !extra(id) ? 'yes' : halt('question', id); }, end: id => halt('end', id), note: (text, detail, solved) => { notes.push({ text, detail, solved }); }, tuned: k => s && s.tune[k], trouble: id => { if (!wrong.includes(id)) wrong.push(id); },
-      go: v => { if (typeof v.tune === 'string') want.tune.push(v.tune); else Object.assign(want, v, v.tune && { tune: [...want.tune] }); }, gold,
+      go: v => { if (typeof v.tune === 'string') want.tune.push(v.tune); else Object.assign(want, v, v.tune && { tune: [...want.tune] }); }, gold, open: () => { gold.open = true; },
     });
   } catch (e) { if (e !== out) throw e; }
   return { ...out, want, notes, asked, gold, wrong: wrong.map(id => ({ id, value: answers[id] && answers[id].value })) };
@@ -479,19 +505,19 @@ function plan(s, smooth) { // smooth: count on, as if every open question of the
 // What comes next: the OneDrive pause, the safety check, file work, a question, or the end.
 function pending(c, s) {
   const p = plan(s), q = p.question ? question(p.question, s, p.want) : ENDS[p.end], cloud = () => cloudRunning(c) && !(s && s.cloud && c.now() - s.cloud < 20 * HOURS);
-  const step = !s || !s.checked ? { kind: 'check', name: 'check' } : !fits(c, s, p.want) ? { kind: 'step', name: (q.step || ['mod'])[0], text: (q.step || [])[1] || (p.want.stage === 'none' ? TAKE_OUT : 'I put the mod back into the game, the way it has to be for the next question.') } : null;
+  const step = !s || !s.checked ? { kind: 'check', name: 'check' } : !fits(c, s, p.want) ? { kind: 'step', name: (q.step || ['mod'])[0], text: (q.step || [])[1] || (p.want.stage === 'none' ? TAKE_OUT : s.world && GOLD.test(s.world.cars) && !GOLD.test(p.want.cars) ? 'I take the new gold wheels out. The F40 gets the wheels back that it had before.' : 'I put the mod back into the game, the way it has to be for the next question.') } : null;
   return { ...p, q, ...(step ? cloud() ? { ...step, kind: 'cloud' } : step : { kind: p.question ? 'question' : 'end' }) };
 }
 
 // ---- the words ----
 const nameOf = id => (readJson(path.join(MOD, 'cars', id + '.json')) || { vehicleName: id }).vehicleName;
-const THING = { 'cars-listed': 'The list of cars', 'tracks-listed': 'The list of tracks', 'f40-kit': 'The body kit of the F40', 'f40-wheels': 'The wheels of the F40', 'f40-liveries': 'The paints of the F40', gold: 'The gold wheels of the F40', maps: 'The map on the screen', 'long-beach': 'Drift Long Beach', leipzig: 'Drift Leipzig' };
+const THING = { 'cars-listed': 'The list of cars', 'tracks-listed': 'The list of tracks', 'f40-kit': 'The body kit of the F40', 'f40-wheels': 'The wheels of the F40', 'f40-liveries': 'The paints of the F40', 'gold-1': 'The new gold wheels of the F40', 'gold-2': 'The new gold wheels of the F40', maps: 'The map on the screen', 'long-beach': 'Drift Long Beach', leipzig: 'Drift Leipzig' };
 const wrongLine = ({ id, value }) => `${CARS[id] ? nameOf(CARS[id]) : THING[id]}: ${QUESTIONS[id]().say[value]}${CARS[id] && value !== 'partly' ? '. Leave this car alone for now' : ''}`;
 const RTR = '"Ford Mustang RTR Spec - 5D"', TAKE_OUT = 'I take the mod out. The game is then exactly as it was before.';
 const LOADS = { yes: 'it loads and drives', no: 'it does not', hang: 'it hangs or crashes', partly: 'it loads, but something is wrong' }, SLOW = 'If it is still loading after three minutes, it hangs.';
 const KIT = { yes: 'it is all there', no: 'the body kit is missing, or the car is invisible', partly: 'it is there, but something looks wrong', hang: 'the game hangs or crashes' };
 const FRONT = { yes: 'the new parts are there', no: 'they are missing, or the car is invisible', partly: 'they are there, but crumpled or in the wrong place', hang: 'the game hangs or crashes' };
-const F40PIC = 'kit/f40/livery/preview/front34-1.png';
+const F40PIC = 'kit/f40/livery/preview/front34-1.png', GOLDPIC = 'kit/f40/wheel-material/preview-both.png';
 const SYMPTOMS = [
   ['It spins when I throw it into the corner', 'spins on entry'], ['It spins when I press the throttle', 'spins on throttle'], ['It snaps round when I lift off the throttle', 'too snappy on lift-off'],
   ['The slide ends too early', "won't hold angle"], ['It whips back the other way', 'hard to catch'], ['It turns round too fast', 'swings too fast'],
@@ -503,16 +529,16 @@ const QUESTIONS = {
   'stock-menu': () => ({ part: 1, do: 'Start the game the way you always do.', see: 'The main menu, as always.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
   'shared-memory': () => ({ part: 1, do: 'In the game, open Options, then System. Set "Use Shared Memory" to "Project CARS 2". With this I can read your speed and steering while you drive.', ask: 'Is it set?', say: { yes: 'it is set', no: 'I cannot find it' } }),
   'stock-drive': () => ({ part: 1, do: `In "Quick Play", choose "Private Testing". There you are alone on the track.\nTake the car ${RTR} and a short track, for example Oschersleben, "C Course". Set the weather to clear. Then drive off.\nIf you do not have that car, any other will do. Remember the track, we use the same one again later.`, see: 'The track loads and the car drives as always.', ask: 'Does it load and drive?', say: LOADS }),
-  'stock-record': () => ({ part: 1, record: 'stock-rtr', do: 'Now drive for two minutes and slide around a bit. I measure how the car moves, to compare the drift cars with it later. Please also turn one slow circle with the steering all the way to the left, and one to the right.', ask: 'Does that fit what you just drove?', say: { yes: 'yes, about right', no: 'no, that is wrong' } }),
+  'stock-record': () => ({ part: 1, record: 'stock-rtr', do: 'Now I measure how the car moves, to compare the drift cars with it later. When measuring has started, drive for two minutes and slide around a bit. Please also turn one slow circle with the steering all the way to the left, and one to the right.', ask: 'Does that fit what you just drove?', say: { yes: 'yes, about right', no: 'no, that is wrong' } }),
 
   menu: () => ({ part: 2, step: ['everything', 'Now I put the whole mod into the game: seven cars and two tracks. This takes a minute or two.'], do: 'Start the game.', see: 'The main menu, the same as before.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
   'cars-listed': () => ({ part: 2, do: 'Open the car selection and choose the class "Drift".', see: 'Nine cars. These seven are new:\n' + Object.values(CARS).map(id => '  ' + nameOf(id)).join('\n'), ask: 'Are the seven new cars there?', say: { yes: 'all seven', no: 'none of them', partly: 'some are missing', hang: 'the game hangs or crashes' } }),
   'tracks-listed': () => ({ part: 2, do: 'Open the track selection and look under D.', see: 'Two new tracks: "Drift Leipzig" and "Drift Long Beach".', ask: 'Are both there?', say: { yes: 'both', no: 'neither', partly: 'only one, or the name looks odd', hang: 'the game hangs or crashes' } }),
   mx5: () => ({ part: 2, do: `Choose the car "${nameOf(CARS.mx5)}" and the same track as before. Drive a little. It is the easiest car for drifting.`, see: `The track loads, the car stands on the road and drives. ${SLOW}`, ask: 'Does it load and drive?', say: LOADS }),
   f40: () => ({ part: 2, do: `Same track, now with the car "${nameOf(CARS.f40)}".\nChoose the paint "Drift Red #32" (the game calls paints liveries).`, see: 'The track loads. The front wheels turn much further than on a normal car.', ask: 'Does it load and drive?', say: LOADS }),
-  'f40-kit': () => ({ part: 2, picture: F40PIC, do: 'Look at the F40 from an outside camera.', see: 'A red F40 with number 32, wide wheel arches, a low front lip, side skirts and a tall rear wing.\nThe cockpit view does not show the kit. That is normal.', ask: 'Is the body kit there?', say: KIT }),
+  'f40-kit': () => ({ part: 2, picture: F40PIC, do: 'Look at the F40 from an outside camera.', see: 'A red F40 with a black roof and number 32, wide wheel arches, a low front lip, side skirts and a tall rear wing.\nBehind the rear wheels the bodywork is cut away, so that the wide tyres show. That is meant to be so.\nThe cockpit view does not show the kit. That is normal.', ask: 'Is the body kit there?', say: KIT }),
   'f40-wheels': () => ({ part: 2, picture: F40PIC, do: 'Look at the wheels. Steer all the way left and right, then drive off.', see: 'Wide gold wheels that touch the road, steer and spin, and do not cut through the arches.', ask: 'Are the wheels right?', say: { yes: 'they are right', no: 'they are missing or in the wrong place', partly: 'almost, something is off' } }),
-  'f40-liveries': () => ({ part: 2, do: 'Go back to the car selection. Look at the F40 in our three paints:\n  Drift Red #32, Drift White #73, Drift Black #06', see: 'Three different designs. The body kit has the colour of the car.\nOnly the big 3D car counts, not the small pictures.', ask: 'Are all three right?', say: { yes: 'all three', no: 'none of them', partly: 'some are right, some are not' } }),
+  'f40-liveries': () => ({ part: 2, do: 'Go back to the car selection. Look at the F40 in our three paints:\n  Drift Red #32, Drift White #73, Drift Black #06', see: 'Three different designs. The body kit is red on the red car, white on the white car and lime green on the black car.\nOnly the big 3D car counts, not the small pictures.', ask: 'Are all three right?', say: { yes: 'all three', no: 'none of them', partly: 'some are right, some are not' } }),
   'long-beach': () => ({ part: 2, picture: 'tracks/Drift_Long_Beach.svg', do: 'Choose the track "Drift Long Beach", with any car that worked. Drive through the cones.', see: `The streets of Long Beach with rows of cones. The cones stand on the road and fall over when you hit them. ${SLOW}`, ask: 'Does it load, and can you drift there?', say: LOADS }),
   leipzig: () => ({ part: 2, picture: 'tracks/Drift_Leipzig.svg', do: 'Choose the track "Drift Leipzig", with any car that worked.', see: `A big round area, a link road and a small hill, all with cones. ${SLOW}`, ask: 'Does it load, and can you drift there?', say: LOADS }),
   'other-cars': () => ({ part: 2, do: 'Now have fun with the other five cars, on any track:\n' + ['gt86', 'r34', 'bmw', 'escort', 'mustang66'].map(k => '  ' + nameOf(CARS[k])).join('\n'), see: 'Each one loads and drives.', ask: 'Are all five fine?', say: { yes: 'all five', no: 'at least one is not' } }),
@@ -542,12 +568,17 @@ const QUESTIONS = {
   'skid-pad': () => ({ part: 2, step: ['skid-pad', 'I take our two tracks out. Instead I switch off the lap penalties on a normal track that has a big round area for drifting.'], do: 'Start the game. Choose the track "Porsche Leipzig On-road Circuit", layout "Dynamic Circuit". Slide across the round area.', see: 'Your lap is not cancelled when you cut across.', ask: 'Does it work?', say: { yes: 'the lap still counts', no: 'the lap is cancelled, or the track does not load', hang: 'the game hangs or crashes' } }),
   'long-beach-repack': () => ({ ...QUESTIONS['long-beach'](), step: ['long-beach-repack', 'I pack Drift Long Beach in another way. This takes two or three minutes.'], do: 'Start the game and choose the track "Drift Long Beach", with any car that worked.' }),
 
+  'gold-wanted': () => ({ part: 3, picture: GOLDPIC, do: 'The main test is done. Here is an extra: your own brushed gold wheels for the F40.\nThe wheels you have now use a plain gold that the game brings along. The new ones use our own colours, and no game has ever loaded those. I put them in and you start the game once more. If they do not work, the wheels you have now come back. The picture shows both, drawn by us.', ask: 'Do you want to try them?', say: { yes: 'yes', no: 'no, thanks' } }),
+  'gold-1': () => ({ part: 3, picture: GOLDPIC, step: ['gold-1', 'I put your brushed gold wheels on the F40. Nothing else changes.'], do: `Start the game. Choose the car "${nameOf(CARS.f40)}" with the paint "Drift Red #32" and your usual track.\nLook at the wheels from outside, in the sun if you can. Then drive off and look again.`, see: 'Warm brushed gold with fine lines, and a polished outer ring.\nAt speed the spokes blur, but the wheels stay gold.', ask: 'Are the wheels right?', say: { yes: 'they are right', no: 'they are white, black, patchy or missing', partly: 'they are gold, but something is odd', hang: 'the game hangs or crashes' } }),
+  'gold-1-odd': () => ({ part: 3, do: 'I can put the same gold on in a second way. That may help, and you start the game once more. Or you keep the wheels like this, or have the old ones back.', ask: 'What do you want?', pick: [['Try the second way', 'second'], ['Keep them like this', 'keep'], ['Take the old ones back', 'back']] }),
+  'gold-2': () => ({ ...QUESTIONS['gold-1'](), step: ['gold-2', 'I put the same gold on in a second way. Nothing else changes.'] }),
+  'gold-2-odd': () => ({ part: 3, do: 'You can keep the wheels like this, or have the old ones back.', ask: 'What do you want?', pick: [['Keep them like this', 'keep'], ['Take the old ones back', 'back']] }),
   'maps-wanted': () => ({ part: 3, do: 'The main test is done. Here is an extra: a small map on the screen while you drive our tracks.\nFor this I add one file to the game and you start it once more.', ask: 'Do you want to try it?', say: { yes: 'yes', no: 'no, thanks' } }),
   maps: () => ({ part: 3, step: ['maps', 'I add the file with the maps.'], do: 'Start the game. Drive on one of our tracks, then on a normal track.', see: 'Our track has a small map with the drift course in amber. The map of the normal track looks as before.', ask: 'Do the maps work?', say: { yes: 'they do', no: 'no map on our track', partly: 'a map, but something is wrong', hang: 'the game hangs or crashes' } }),
-  gold: () => ({ part: 3, do: 'Look at the wheels of the F40, in the sun if you can.', see: 'Warm brushed gold with fine lines, and a polished outer ring.', ask: 'Do they look right?', say: { yes: 'yes', no: 'no, wrong colour or pattern', partly: 'almost' } }),
 };
 function question(id, s, want) {
   if (id === 'tracks-listed' && want && /^only-/.test(want.tracks)) return { id, ...QUESTIONS[id](), see: `One new track: "${want.tracks === 'only-' + LB ? THING['long-beach'] : THING.leipzig}". I left the other one out.`, ask: 'Is it there?', say: { yes: 'it is there', no: 'it is not', partly: 'the name looks odd', hang: 'the game hangs or crashes' } };
+  if (id === 'maps-wanted' && s && s.answers['gold-wanted']) { const q = QUESTIONS[id](); return { id, ...q, do: q.do.replace(/^.*? Here is an extra/, 'Here is another extra') }; }
   if (QUESTIONS[id]) return { id, ...QUESTIONS[id]() };
   const [, kind, car, n] = /^(feel|better)-(\w+)-(\d+)$/.exec(id), name = nameOf(CARS[car]), shared = !(s.answers['shared-memory'] && s.answers['shared-memory'].value === 'no'), t = s.tune[`feel-${car}-${kind === 'better' ? n : n - 1}`];
   if (kind === 'feel') return { id, part: 3, record: n === '1' && shared ? `${car}-0` : null, step: s.answers[`better-${car}-${n - 1}`] && s.answers[`better-${car}-${n - 1}`].value === 'no' ? ['tune-back', `I change the car "${name}" back to how it was before.`] : undefined, do: `${+n === 1 ? `Now we make the car "${name}" suit you.` : t && !t.changed ? `That is at its limit already, so nothing was changed. Pick something else for the car "${name}".` : `Drive the car "${name}" some more.`} Slide it around for as long as you like. Then tell me what bothers you.`, ask: 'What bothers you most?', pick: [...SYMPTOMS, ['Nothing. It is good like this', 'good']] };
@@ -585,7 +616,7 @@ const CLOUD_HELP = 'Then close OneDrive for today: click the cloud, the gear whe
 const HANG_HELP = 'If the game does not react: wait two minutes. Then press Ctrl+Shift+Esc, click Project CARS 2 and choose "End task".';
 
 // ---- answers ----
-const SIMPLE = ['shared-memory', 'stock-record', 'maps-wanted', 'other-cars']; // no note and no look at the logs needed
+const SIMPLE = ['shared-memory', 'stock-record', 'gold-wanted', 'maps-wanted', 'other-cars']; // no note and no look at the logs needed
 const LABEL = { yes: 'Y', partly: 'P', no: 'N', hang: 'H' };
 function answer(c, s, id, value, note = '') {
   const p = plan(s), q = p.asked.includes(id) && question(id, s);
@@ -595,7 +626,7 @@ function answer(c, s, id, value, note = '') {
   else if (value !== 'skip' && !q.say[value]) throw new Error(`Answer "${id}" with one of these: ${Object.keys(q.say).join(', ')}, skip`);
   update(c, s, () => { if (s.answers[id]) takeBack(s, id); s.answers[id] = { value, note, at: c.now() }; });
   diary(c, s, `answer: ${id} = ${value}${note ? ' (' + note + ')' : ''}`);
-  if (value === 'hang' || ['no', 'partly'].includes(value) && q.part < 3 && !SIMPLE.includes(id)) {
+  if (value === 'hang' || ['no', 'partly'].includes(value) && (q.part < 3 || /^gold-/.test(id)) && !SIMPLE.includes(id)) {
     const hits = logScan(c, s); if (hits.length) { update(c, s, () => s.logs.push({ question: id, at: c.now(), hits })); logScan(c, s, true); }
   }
 }
@@ -643,16 +674,18 @@ const wrap = text => text.replace(/"[^"\n]{1,60}"/g, q => q.replace(/ /g, '\x01'
 }).join('\n').replace(/\x01/g, ' ');
 function screen(c, s, p, keys) { // what the owner reads for one step or question
   const answered = p.asked.filter(id => s && s.answers[id]).length, head = `${RULE}\n${p.kind === 'question' ? `${PARTS[p.q.part]}${p.q.part < 3 ? `, question ${answered + 1} of ${Math.max(answered + 1, plan(s, true).asked.filter(id => !extra(id)).length)}` : ''}` : p.kind === 'end' ? 'The end' : p.kind === 'check' ? 'Safety check' : p.kind === 'cloud' ? 'OneDrive' : 'My turn: I prepare the game'}\n`;
-  if (p.kind === 'cloud') return head + '\n' + wrap(CLOUD);
-  if (p.kind === 'check') return head + '\n' + wrap(CHECK(c));
-  if (p.kind === 'step') return head + '\n' + (gameRunning(c) ? 'Please close the game completely.\n' : '') + wrap(p.text);
+  const half = look(c, s).stage === 'broken' ? wrap(HALF + (keys ? ' Enter finishes the work, R brings your normal game back.' : '')) + '\n\n' : '';
+  if (p.kind === 'cloud') return head + '\n' + half + wrap(CLOUD);
+  if (p.kind === 'check') return head + '\n' + half + wrap(CHECK(c));
+  if (p.kind === 'step') return head + '\n' + half + (gameRunning(c) ? 'Please close the game completely.\n' : '') + wrap(p.text);
   const skipped = p.asked.filter(id => !extra(id) && s.answers[id] && s.answers[id].value === 'skip').length;
-  if (p.kind === 'end') return head + '\n' + wrap((p.end === 'done' && (p.wrong.length || p.notes.some(x => !x.solved)) ? ENDS['done-but'] : p.q).text) + (p.wrong.length && /^done/.test(p.end) ? '\n\nNot right yet:\n' + p.wrong.map(w => wrap('- ' + wrongLine(w))).join('\n') : '') + (skipped && /^done/.test(p.end) ? '\n\n' + wrap(`You skipped ${skipped} question${skipped > 1 ? 's' : ''}, so I do not know whether those parts work.`) : '') + (p.notes.length ? '\n\nWhat we found out:\n' + p.notes.map(n => wrap('- ' + n.text)).join('\n') : '') + (p.end === 'done' && !p.gold ? '\n\nStill to come: your own brushed gold wheels for the F40. The assistant has to\nbuild them first.' : '');
+  if (p.kind === 'end') return head + '\n' + wrap((p.end === 'done' && (p.wrong.length || p.notes.some(x => !x.solved)) ? ENDS['done-but'] : p.q).text) + (p.wrong.length && /^done/.test(p.end) ? '\n\nNot right yet:\n' + p.wrong.map(w => wrap('- ' + wrongLine(w))).join('\n') : '') + (skipped && /^done/.test(p.end) ? '\n\n' + wrap(`You skipped ${skipped} question${skipped > 1 ? 's' : ''}, so I do not know whether those parts work.`) : '') + (p.notes.length ? '\n\nWhat we found out:\n' + p.notes.map(n => wrap('- ' + n.text)).join('\n') : '') + (/^done/.test(p.end) && p.gold.open ? '\n\n' + wrap(`Still to come: your own brushed gold wheels for the F40. ${p.gold.ready ? 'They are ready, but no game has loaded them yet. Tell the assistant when you want to try them.' : 'The assistant has to make their files first.'}`) : '');
   const { q } = p, seen = recorded(s, q), lines = [q.do];
-  if (q.part > 1 && !/start the game/i.test(q.do) && q.id !== 'maps-wanted' && !gameRunning(c)) lines.unshift('(The game is closed. Start it first.)');
+  if (q.part > 1 && !/start the game/i.test(q.do) && !/-(wanted|odd)$/.test(q.id) && !gameRunning(c)) lines.unshift('(The game is closed. Start it first.)');
   if (seen) return `${head}\n${seen}\n\n${q.ask}`;
   return head + '\n' + wrap(lines.join('\n')) + (q.see ? '\n\nYou should see:\n' + wrap(q.see.replace(/^/gm, '  ')) : '') + (keys && q.record ? '' : '\n\n' + q.ask);
 }
+const HALF = 'The files in the game are only half done. Do not start the game now.';
 const VERSION = { none: 'the normal game', A1: 'only the exchanged start files', cars: 'the drift cars', all: 'the drift cars and tracks', broken: 'a half-finished install' };
 function status(c, s) {
   const now = look(c, s), p = pending(c, s), safe = [BOOT, PHYS].every(a => fs.existsSync(safeOf(c, a)));
@@ -710,7 +743,7 @@ async function guided(c, ui) {
   if (!s) { say(wrap(HELLO) + '\n'); say('Enter  begin        Q  close'); if (await ui.key(['ENTER', 'Q']) === 'Q') return; s = create(c); }
   else say(`DRIFT MOD TEST. Welcome back, we go on where we stopped. Answers so far: ${Object.keys(s.answers).length}`);
   const modIn = () => { const n = look(c, s); return n.stage !== 'none' || n.patch || n.boot !== 'stock' || n.phys !== 'stock'; };
-  const goodbye = () => { say('\nYour answers are saved. Open test.cmd again to go on.' + (modIn() ? '\nThe drift mod is still in the game. To take it out, open test.cmd and press R.' : '')); };
+  const goodbye = () => { say('\nYour answers are saved. Open test.cmd again to go on.' + (look(c, s).stage === 'broken' ? '\n' + wrap(HALF + ' Open test.cmd first: Enter finishes the work, R brings your normal game back.') : modIn() ? '\nThe drift mod is still in the game. To take it out, open test.cmd and press R.' : '')); };
   const normal = async () => {
     say('\n' + wrap(TAKE_OUT)); say('\nEnter  take it out        B  back');
     if (await ui.key(['ENTER', 'B', 'Q']) !== 'ENTER') return;
@@ -721,7 +754,8 @@ async function guided(c, ui) {
     say('\nI am working. Please do not start the game yet ...'); s = find(c) || s;
     try { fn(); return true; } catch (e) {
       s = find(c) || s; failed(c, s, name, e); diary(c, s, `FAILED ${name}: ${e.stack}`);
-      say('\nThat did not work:\n  ' + e.message.replace(/\n/g, '\n  ') + (look(c, s).stage === 'broken' ? '\n\nDo not start the game now. The files are only half done.' : '') + '\n\nYou can simply try again. If it fails twice, show this to the assistant.'); return false;
+      const held = /^(EPERM|EBUSY|EACCES)\b/.test(e.message) && !/Another program/.test(e.message) ? '\nAnother program may have this file open. Close it, then try again.' : '';
+      say('\nThat did not work:\n  ' + (e.message + held).replace(/\n/g, '\n  ') + (e.settled ? '' : '\n\nYou can simply try again. If it fails twice, show this to the assistant.')); return false;
     }
   };
   let pause = false; // after going back to the normal game, wait before offering to install again
@@ -731,7 +765,8 @@ async function guided(c, ui) {
     const more = [...(back ? ['B'] : []), 'Q', ...(modIn() ? ['R'] : [])], foot = `${back ? 'B  back        ' : ''}Q  close        ${more.includes('R') ? 'R  back to the normal game' : ''}`.trimEnd();
     const common = async k => { if (k === 'Q') { goodbye(); return 'close'; } if (k === 'B') { const answers = { ...s.answers }; delete answers[back];
       if (p.kind === 'question' && !fits(c, s, plan({ ...s, answers }).want)) { say('\n' + wrap('To ask that again, I have to change the files in the game first. That takes a minute or two.') + '\n\nEnter  do that        S  stay here'); if (await ui.key(['ENTER', 'S', 'Q']) !== 'ENTER') return; }
-      try { again(c, s, back); } catch (e) { say('\n' + wrap(e.message)); } } if (k === 'R') { const was = modIn(); await normal(); if (was && !modIn()) pause = true; } };
+      const a = s.answers[back], was = question(back, s), words = a.value === 'skip' ? 'skipped' : was.pick ? (was.pick.find(x => x[1] === a.value) || [a.value])[0] : was.say[a.value];
+      try { again(c, s, back); say('\n' + wrap(`Taken back: "${was.ask}" Your answer was: ${words}`)); } catch (e) { say('\n' + wrap(e.message)); } } if (k === 'R') { const was = modIn(); await normal(); if (was && !modIn()) pause = true; } };
     if (p.kind === 'question' && p.question === 'shared-memory' && gameRunning(c) && c.shares()) { say('\n"Use Shared Memory" is set already. Good.'); answer(c, s, p.question, 'yes', SEEN); continue; }
     say('\n' + screen(c, s, p, true) + '\n');
 

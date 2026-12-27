@@ -24,6 +24,7 @@ const VIEWS = {
   front: { eye: [0, 0.85, -9], target: [0, 0.68, 0], fov: 15.5 },
   top: { eye: [0.01, 11, -0.04], target: [0, 0, -0.04], fov: 15.5 * 1.35 },
   low: { eye: [2.45, 0.30, -4.35], target: [0.02, 0.56, -0.70], fov: 33.5 },
+  behind: { eye: [0, 0.75, 9], target: [0, 0.74, 0], fov: 15.5, turn: true }, // straight behind, where the wide rear tyres show
 };
 // Colours close to what the stock materials in materials.json give: gold wheel centres, polished lips, mid-grey metal.
 const COLOURS = { paint: [196, 20, 24], carbon: [50, 53, 60], plastic: [24, 24, 26], rim: [190, 150, 30], polish: [205, 208, 213], metal: [112, 114, 119], glow: [120, 44, 26] };

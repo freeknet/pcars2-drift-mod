@@ -98,12 +98,27 @@ Write down what you see. Go on to step 4 only if all wheels are there.
 
 **Good:** front, rear and wheels fit together, and the car drives like in step 3.
 
-- Look for gaps, flickering surfaces and stock parts poking through the kit.
-- Try our liveries: Drift Red #32, Drift White #73, Drift Black #06. The kit must have the colour of the car. The black one is matt. If only the liveries are wrong, the kit is still fine.
+- Look for gaps, flickering surfaces and stock parts poking through the kit. Behind the rear wheels the bodywork is cut away on purpose: there the tyre and a black cover show, never the painted body.
+- Try our liveries: Drift Red #32, Drift White #73, Drift Black #06. The kit is red on the red car, white on the white car and lime green on the black car, whose body is matt. If only the liveries are wrong, the kit is still fine.
 - Lift off at high revs in the dark: flames, if there are any, come out of the new exhaust tips. Missing flames are expected, the installer leaves two flame materials out.
 - Compare the frame rate from close outside with step 1, on the same spot. Without a frame rate display, note whether it stutters.
 - Load the car five times. All five must work.
 - Last, with damage switched on: our parts have no dented version. They should stay straight while the stock body dents.
+
+## After step 4: your own brushed gold wheels
+
+The wheels of steps 3 and 4 use a plain gold spot of a stock picture. Our own brushed gold has never been loaded by the game, so it comes last and alone. `test.cmd` offers it at the end of the guided session. By hand it is **6** in `steps.cmd`, or `make.js 4 --gold 1`.
+
+**Good:** warm brushed gold with fine lines, and a polished outer ring. At speed the spokes blur, but the wheels stay gold.
+
+| You see | It means |
+|---|---|
+| Wheels white, black, patchy or missing | the game does not find our textures this way. Try **7**, the second way |
+| Gold, but the light on them looks wrong | the swap of one texture is not allowed. Try **7** |
+| The game hangs | go back to step 4. The second way has one more unknown, so do not try it next |
+| Both ways fail | go back to step 4 and report it |
+
+The numbers are the ways in `kit/f40/wheel-material/README.md`. If one works, put `"gold": 1` or `"gold": 2` under `"kit"` in `cars/Drift_F40.json`. Then every normal build has it.
 
 ## Going back
 

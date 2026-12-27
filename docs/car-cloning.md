@@ -5,13 +5,13 @@
 **The game has not been run.** "Checked" below means checked on files. "Static" means read from `pCARS2AVX.exe`.
 
 ```
-node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose]
+node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose] [--gold <1|2>]
 ```
 
 - Output: `build/cars/` (laid out like the game folder), `build/lists/vehiclelist.add.txt`, `build/lists/driveline.add.txt`.
 - All specs are checked and prepared in memory first. One bad spec stops the build and nothing is written.
 - A run replaces `build/cars` and those two lists only. Same specs, same bytes.
-- `--check` writes nothing. `--packed` puts body kits into an archive, see "Body kits". `--loose` is an experiment that probably does not load, see below.
+- `--check` writes nothing. `--packed` puts body kits into an archive, and `--gold` gives the F40 our own gold wheels, see "Body kits". `--loose` is an experiment that probably does not load, see below.
 - It reads BOOTFLOW, PHYSICSPERSISTENT, PHYSICSMENU and PHYSICSBOOTFLOW from `extracted/`, so it still works while the mod is installed.
 
 ## Spec format
@@ -27,7 +27,7 @@ node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out
 | `torqueScale` | Multiplies full-throttle torque (last column, where positive) and `TorqueAverage`. Engine braking stays |
 | `menuPower` | Horsepower shown in the menu, for a car whose torque curve changed shape. Without it: the donor's figure times `torqueScale` |
 | `wheels` | `{ "front": { "centreX", "width", "radius", "y" }, "rear": {...} }` in metres. Sets the `.vdfm` wheels and moves the four wheel bodies in the suspension file |
-| `kit` | `{ "parts": "kit/f40/parts.json" }`: our own body parts and wheels, see "Body kits". Optional: `exhausts` = a kit part file with an `EXHAUSTS` list, `only` = a list of part names (for tests), `packed` = `true` for the archive version |
+| `kit` | `{ "parts": "kit/f40/parts.json" }`: our own body parts and wheels, see "Body kits". Optional: `exhausts` = a kit part file with an `EXHAUSTS` list, `only` = a list of part names (for tests), `packed` = `true` for the archive version, `gold` = `1` or `2` for our own gold wheels |
 | `liveries` | `false` leaves out our own liveries. Only `Drift_F40` has some, and they are in by default. They come from `build/livery`, so run `tools/livery.js` first |
 | `ownModel` | `true` gives the car its own unchanged copy of the render model `.vhf`, without a `.bml`. `kit` includes this |
 | `xlastId` | Optional fixed car number, 1 to 254 |
@@ -73,6 +73,7 @@ Livery archives are registered at start, for every car in the list without a `DL
 | Menu images | `gui/vehicleimages/vehicleimages_<N>/<N>_livery_##.dds` | GUIVEHICLEIMAGES |
 | Our liveries (F40) | `vehicles/textures/liveries/<N>_livery0#*.dds`, three more menu images, and three more entries in `<N>.rcf`, `<N>_hr.rcf` | `build/livery` |
 | Body kit, if any | `vehicles/<F>/<N>.vhf` and the kit's `.meb` files | the donor's `.vhf`, and `kit/` |
+| Own gold wheels, only with `--gold` | `vehicles/textures/drift_f40_wheel_*.dds`, and with way 2 `vehicles/<F>/drift_f40_wheel*.bmt` | `kit/f40/wheel-material/` |
 
 The clone's `.crd` differs from the donor's in ten lines at most: the four names, car number, physics model, vehicle properties, class, group, grid grouping. A kit adds the render model and the exhaust positions.
 
@@ -113,6 +114,8 @@ Renaming a file is not always enough:
 | The other six cars, made by the builder from before the kit and by today's from the same specs | 227 files, byte-identical except the one menu figure that the newer key `menuPower` sets |
 | Rebuild every stock `.vhf` from its parsed parts (`tools/vdfm.js --test-vhf`) | 468 of 468 byte-identical. All 234 exteriors pass `checkVhf` |
 | F40 with kit, by a third checker with its own readers for `.crd`, `.vhf`, `.vdfm`, `.rcf` and mesh headers | 3,436 checks, 0 wrong. Every mesh, material, texture, livery and physics file is found where the game looks: archives in memory, archives registered at start, disk. The `.vhf` uses only structures that stock files have. All test steps pass too, loose and packed. 8 planted faults were all found |
+| Our own gold wheels: the builder from before `--gold` and today's, normal build and all F40 test steps, loose and packed | byte-identical, all 7 cars. With `--gold` the other six cars are byte-identical too |
+| F40 with our own gold, both ways, loose and packed, by `kit/f40/wheel-material/check-build.js` with its own readers | every named file found, only the files for the wheels differ from the normal build. 18 of 18 planted faults found |
 | Broken kits refused | 18 of 18, nothing written. Later also: a rim, tyre or blur wheel that does not sit with the others |
 | Second checker (before the kit) with its own path hash, container and `.vdfm` reader | 3,347 checks on the 7 cars, 0 failed |
 | The same checker on 17 planted faults | all 17 found |
@@ -154,6 +157,8 @@ With a `kit` key the car gets its own `<N>.vhf`, an edited copy of the donor's, 
 The build stops if a mesh or material is not in the car's archives or in the kit, if the rim, tyre or blur wheel of a new wheel is more than 1 cm from the `wheels` of the spec (so they can only be swapped together), if `parts.json` and the meshes come from different kit builds, if a mesh is not one of ours, or if a rule below is broken.
 
 **Loose or packed.** The normal build puts the `.vhf` and the meshes loose into `vehicles/<F>/` (B1 in `docs/loader-notes.md`). With `--packed`, or `"packed": true` in the spec, they go into our own `<N>_livery.bff` (B2), and the paint files come from the donor's livery archive. Our kit uses only materials of the donor, so no loose `.bmt` is needed either way. Use packed if the loose version does not show up in the game.
+
+**Our own gold wheels.** The normal build paints the rims with a plain gold spot of the donor's parts sheet, because that has the fewest unknowns. `--gold 1`, `--gold 2` or `"gold"` in the spec put our own brushed gold on them, in one of two ways: through the livery lists, or with two materials of our own. Only the 16 rim and blur wheel meshes, five textures and either the two lists or the two materials are different. It works for a kit that has a folder `wheel-material` next to its `parts.json`, so only for the F40. What the ways are, and what is still unknown: `kit/f40/wheel-material/README.md`.
 
 ### Rules of a car `.vhf`
 

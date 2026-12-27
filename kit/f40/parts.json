@@ -18,8 +18,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FRONT_LODA.meb",
-     "vertices": 33558,
-     "triangles": 36954,
+     "vertices": 36196,
+     "triangles": 40804,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
@@ -27,10 +27,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
      "bounds": {
-      "min": [ -1.138959, 0.063402, -2.536124 ],
+      "min": [ -1.138959, 0.063524, -2.536123 ],
       "max": [ 1.138959, 0.83062, 0.851176 ],
-      "centre": [ 0, 0.447011, -0.842474 ],
-      "radius": 2.058455
+      "centre": [ 0, 0.447072, -0.842473 ],
+      "radius": 2.058465
      },
      "holds": [
       "SPLITTER",
@@ -62,8 +62,8 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_FRONT_LODB.meb",
-     "vertices": 10322,
-     "triangles": 10714,
+     "vertices": 11119,
+     "triangles": 11812,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
@@ -71,8 +71,8 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
      "bounds": {
-      "min": [ -1.127987, 0.064028, -2.535012 ],
-      "max": [ 1.127987, 0.829501, 0.851472 ],
+      "min": [ -1.125863, 0.064028, -2.535012 ],
+      "max": [ 1.125863, 0.829501, 0.851472 ],
       "centre": [ 0, 0.446765, -0.84177 ],
       "radius": 2.052819
      },
@@ -116,8 +116,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_REAR_LODA.meb",
-     "vertices": 37799,
-     "triangles": 42684,
+     "vertices": 40543,
+     "triangles": 48548,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -126,8 +126,8 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_LIGHTS.mtx"
      ],
      "bounds": {
-      "min": [ -1.150644, 0.056, -0.122016 ],
-      "max": [ 1.150644, 1.523807, 2.33464 ],
+      "min": [ -1.138278, 0.056, -0.122016 ],
+      "max": [ 1.138278, 1.523807, 2.33464 ],
       "centre": [ 0, 0.789904, 1.106312 ],
       "radius": 1.787591
      },
@@ -145,8 +145,8 @@
       "REAR_DUCKTAIL",
       "REAR_FASTENERS",
       "REAR_BUMPER",
-      "REAR_GRILLE",
       "REAR_DIFFUSER",
+      "REAR_GRILLE",
       "REAR_EXHAUST",
       "REAR_EXHAUST_GLOW",
       "ROOF_SCOOP",
@@ -161,8 +161,8 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_REAR_LODB.meb",
-     "vertices": 11016,
-     "triangles": 10502,
+     "vertices": 11400,
+     "triangles": 11926,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -171,8 +171,8 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_LIGHTS.mtx"
      ],
      "bounds": {
-      "min": [ -1.147545, 0.056, -0.125144 ],
-      "max": [ 1.147545, 1.523753, 2.336152 ],
+      "min": [ -1.136194, 0.056, -0.125144 ],
+      "max": [ 1.136194, 1.523753, 2.336152 ],
       "centre": [ 0, 0.789876, 1.105504 ],
       "radius": 1.786019
      },
@@ -187,8 +187,8 @@
       "FLARE_RR_LINER",
       "REAR_DUCKTAIL",
       "REAR_BUMPER",
-      "REAR_GRILLE",
       "REAR_DIFFUSER",
+      "REAR_GRILLE",
       "REAR_EXHAUST",
       "REAR_EXHAUST_GLOW",
       "ROOF_SCOOP",
