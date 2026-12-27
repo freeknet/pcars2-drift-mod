@@ -1,6 +1,7 @@
 // Small DDS writer and reader: DXT5 (colour plus alpha) and BC5U (two-channel normal maps), full mip chains, same header as the stock files.
 //   write({ w, h, px }, kind, { from })   px: RGBA bytes. kind 'DXT5' or 'BC5U'. from: 1 starts at the half-size level
 //   read(buf, level)                      { w, h, px, mips, kind }
+//   length(buf)                           how long the file must be, going by its own header
 'use strict';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
@@ -72,4 +73,5 @@ function read(b, want = 0) {
   }
   return { w, h, px, mips, kind };
 }
-module.exports = { write, read, half };
+function length(b) { let h = b.readUInt32LE(12), w = b.readUInt32LE(16), at = 128; for (let i = b.readUInt32LE(28); i > 0; i--) { at += Math.max(1, w + 3 >> 2) * Math.max(1, h + 3 >> 2) * 16; w = Math.max(1, w >> 1); h = Math.max(1, h >> 1); } return at; }
+module.exports = { write, read, half, length };

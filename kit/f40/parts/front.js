@@ -98,14 +98,16 @@ function gridNormals(P) {
   }));
 }
 // Panel from a grid: `hi` above it, `lo` below, chamfered edges. open0 leaves the i = 0 edge open (centre line).
-// `lo` may be a function (i, j), for a panel that gets thinner towards an edge. hole(i, j) cuts out cells and closes the cut with walls.
-function slab(P, { hi = 0, lo = 0.008, bevel = 0.0025, open0 = false, hole = () => false } = {}) {
+// `lo` may be a function (i, j), for a panel that gets thinner towards an edge. hole(i, j) cuts out cells and closes the cut with walls,
+// unless walls is false: then the caller fills the cut itself.
+function slab(P, { hi = 0, lo = 0.008, bevel = 0.0025, open0 = false, hole = () => false, walls = true } = {}) {
   const N = gridNormals(P), ni = P.length - 1, nj = P[0].length - 1, tris = [], depth = typeof lo === 'function' ? lo : () => lo, cut = (i, j) => Math.min(bevel, 0.35 * (hi + depth(i, j)));
   if (open0) N[0] = N[0].map(n => [0, n[1], n[2]]); // keep the open edge on the centre plane
   const inset = (i, j) => { let p = P[i][j]; if (!bevel) return p; const pull = q => { p = add(p, norm(sub(q, P[i][j])), cut(i, j)); }; if (i === ni) pull(P[i - 1][j]); if (!i && !open0) pull(P[1][j]); if (!j) pull(P[i][1]); if (j === nj) pull(P[i][j - 1]); return p; };
   const top = P.map((c, i) => c.map((_, j) => add(inset(i, j), N[i][j], hi))), bot = P.map((c, i) => c.map((_, j) => add(inset(i, j), N[i][j], -depth(i, j))));
   for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) {
     if (!hole(i, j)) { tris.push(...quad(top[i][j], top[i + 1][j], top[i + 1][j + 1], top[i][j + 1]), ...quad(bot[i][j + 1], bot[i + 1][j + 1], bot[i + 1][j], bot[i][j])); continue; }
+    if (!walls) continue;
     for (const [a, b, c, d, u, v] of [[i, j, i + 1, j, i, j - 1], [i + 1, j, i + 1, j + 1, i + 1, j], [i + 1, j + 1, i, j + 1, i, j + 1], [i, j + 1, i, j, i - 1, j]]) if (!hole(u, v)) tris.push(...quad(top[a][b], top[c][d], bot[c][d], bot[a][b]));
   }
   const rim = []; for (let i = 0; i <= ni; i++) rim.push([i, 0]); for (let j = 1; j <= nj; j++) rim.push([ni, j]); for (let i = ni - 1; i >= 0; i--) rim.push([i, nj]); if (!open0) for (let j = nj - 1; j >= 0; j--) rim.push([0, j]);
@@ -113,6 +115,8 @@ function slab(P, { hi = 0, lo = 0.008, bevel = 0.0025, open0 = false, hole = () 
   for (let k = 0; k + 1 < rim.length; k++) for (let r = 0; r + 1 < rings.length; r++) tris.push(...quad(rings[r](rim[k]), rings[r](rim[k + 1]), rings[r + 1](rim[k + 1]), rings[r + 1](rim[k])));
   return solid(tris);
 }
+// The same grid as a bare skin without thickness, for places whose back nobody sees.
+const sheet = P => { const tris = []; for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j + 1 < P[0].length; j++) tris.push(...quad(P[i][j], P[i + 1][j], P[i + 1][j + 1], P[i][j + 1])); return tris; };
 // Turned shape on the axis p + n: rings [radius, height] listed from the bottom, outwards and up; closed where the radius is 0.
 function lathe(p, n, rings, sides = 8, turn = 0) {
   n = norm(n); const a = norm(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), b = cross(n, a), tris = [];
@@ -144,7 +148,7 @@ function clevis(p, up, side, far = false) {
   for (const s of [-1, 1]) out.push(...rivet({ p: add(add(p, up, 0.004), f, s * 0.021), n: up }));
   return out;
 }
-const kit = { add, sub, mul, dot, cross, len, norm, lerp, quad, flip, mirror, solid, part, mirrorPart, chamfer, frames, loft, gridNormals, slab, lathe, rod, rivet, along, stay, clevis };
+const kit = { add, sub, mul, dot, cross, len, norm, lerp, quad, flip, mirror, solid, part, mirrorPart, chamfer, frames, loft, gridNormals, slab, sheet, lathe, rod, rivet, along, stay, clevis };
 
 // ---------- the front ----------
 // One wedge from the splitter's tip to the edge of the stock mouth: the blade climbs into the bumper, the bumper is a single raked face
@@ -158,15 +162,24 @@ const DAM = [[0, -2.392], [0.40, -2.378], [0.63, -2.305], [0.81, -2.140], [0.897
 const BLADE = [[0, -2.505], [0.42, -2.493], [0.69, -2.415], [0.890, -2.235], [0.972, -2.06], [1.002, -1.90], [1.022, -1.618]];
 const LIP = [[0.03, 0], [0.03, 0], [0.034, 6], [0.050, 28], [0.092, 60], [0.135, 77], [0.170, 84]]; // length and fold angle of the outer edge
 
+// A grid that runs outwards from the centre line, with extra columns every `gap` metres from x0 to x1 (measured along row j).
+function columnsAt(P, j, x0, x1, gap) {
+  const x = c => c[j][0], cut = v => { const i = P.findIndex(c => x(c) > v); return P[i].map((q, k) => lerp(P[i - 1][k], q, (v - x(P[i - 1])) / (x(P[i]) - x(P[i - 1])))); }, n = Math.round((x1 - x0) / gap);
+  return [...P.filter(c => x(c) < x0 - 0.008), ...Array.from({ length: n + 1 }, (_, i) => cut(x0 + (x1 - x0) * i / n)), ...P.filter(c => x(c) > x1 + 0.008)];
+}
+const ease = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
 // One carbon sheet. It lies over the stock splitter (header box z -2.388), climbs from the blade to the foot of the bumper, and folds up
 // round the corner into a tall end plate whose tail stands parallel to the arch lip.
 function splitter(far) {
   const inner = frames([...DAM.slice(0, -1), [0.955, -1.66]]), cols = frames(BLADE).map((at, k) => {
-    const [L, a] = LIP[k], foot = inner[k], rows = [[-0.06, 0.042], ...(far ? [[0.010, 0.041], [0.056, 0.004]] : [[0.006, 0.041], [0.022, 0.029], [0.042, 0.014], [0.066, 0.004]])].map(([d, h]) => foot(d, FLOOR + h)).concat([at(0, FLOOR)]); let [d, y] = [0, FLOOR];
+    const [L, a] = LIP[k], foot = inner[k], rows = [[-0.06, 0.042], ...(far ? [[0.010, 0.041], [0.056, 0.004]] : [[-0.027, 0.042], [0.006, 0.041], [0.022, 0.029], [0.042, 0.014], [0.066, 0.004]])].map(([d, h]) => foot(d, FLOOR + h)); if (!far) rows.push(lerp(rows.at(-1), at(0, FLOOR), 0.45).map((v, i) => i === 1 ? FLOOR + 0.001 : v)); rows.push(at(0, FLOOR)); let [d, y] = [0, FLOOR];
     for (const [l, w] of far ? [[0.026, a / 2], [L - 0.026, a * 0.98]] : [[0.013, a / 3], [0.013, a * 2 / 3], [(L - 0.026) * 0.62, a], [(L - 0.026) * 0.38, a * 0.95]]) rows.push(at(d += l * Math.cos(w * RAD), y += l * Math.sin(w * RAD)));
     return rows;
   });
-  return loft(cols, { cut: 0.08, step: far ? 0.2 : 0.07, crown: far ? 0 : 0.014, round: far ? 1 : 4 });
+  const P = loft(cols, { cut: 0.08, step: far ? 0.2 : 0.07, crown: far ? 0 : 0.014, round: far ? 1 : 4 });
+  // Under each fang the sheet swells a little, so that the fang stands on one easy curve from its tip to the grille instead of on blade, ramp and shelf in turn.
+  return columnsAt(P, far ? 3 : 4, FANG.x - 0.14, FANG.x + 0.12, far ? 0.065 : 0.013).map(c => c.map(([x, y, z]) => [x, footAt(x, z) + (y - footAt(x, z)) * ease(Math.abs(x - fangX(z)), 0.034, 0.125), z]));
 }
 
 // Bumper face. Per station, as [distance behind the foot line, height]: S lower edge of the painted bar, C its upper edge, I the end inside the stock nose.
@@ -179,22 +192,31 @@ function dam(far) {
     const put = p => at(-p[0], p[1]), [s, c, i] = [S[k], C[k], I[k]], b = k > 4 ? 0.023 : 0.030, top = [s[0] + b, s[1] + 0.008], low = [b * 0.9, FLOOR + 0.036];
     parts[0].push(bev([i, c, s, [s[0] + b + 0.030, s[1] - 0.005]]).map(put));
     // louvres, leaning with the face: five steps that fade out towards the tip of the opening
-    const n = far ? 4 : 10, deep = Math.min(0.011, Math.max(0, s[1] - 0.122) * 0.24);
+    const n = far ? 8 : 10, deep = Math.min(0.011, Math.max(0, s[1] - 0.122) * 0.24);
     parts[1].push(Array.from({ length: n + 1 }, (_, j) => { const t = j / n, q = lerp(top, low, t); return [q[0] + (j % 2 ? deep : 0), q[1]]; }).map(put));
   });
   const a = parts[0][0].length, all = loft(parts[0].map((_, k) => parts.flatMap(p => p[k])), opt);
-  return { high: all.map(c => c.slice(0, a)), grille: all.map(c => c.slice(a)) };
+  // The louvres stop 3 mm short of each fang, on a face level with their edges, so that they and the paint meet in one straight line.
+  const plain = all.map(c => c.slice(a)), row = (j, x) => { const i = plain.findIndex(c => c[j][0] > x), [p, q] = [plain[i - 1][j], plain[i][j]]; return lerp(p, q, (x - p[0]) / (q[0] - p[0])); };
+  const post = [[-1, 0.02], [-1, 0.005], [-1, 0.003], [1, 0.003], [1, 0.005], [1, 0.02]].map(([side, gap]) => {
+    const c = plain[0].map((_, j) => { const [, y, z] = row(j - j % 2, FANG.x); return row(j, flank(y, z, side)[0] + side * gap); }); return gap > 0.004 ? c : c.map((p, j) => j % 2 ? lerp(c[j - 1], c[j + 1], 0.5) : p);
+  });
+  const grille = [...plain.filter(c => c.every((p, j) => p[0] < post[0][j][0] - 0.004)), ...post, ...plain.filter(c => c.every((p, j) => p[0] > post[5][j][0] + 0.004))];
+  return { high: all.map(c => c.slice(0, a)), grille };
 }
 
 // Fang: an upright painted knife from the blade to the top of the mouth. Its front edge is one hollow curve through foot, bow and head
 // [z, height]; it grows wider backwards and stands on the body between mouth and brake duct.
 const FANG = { x: 0.495, toe: 0.020, foot: [-2.470, 0.076], bow: [-2.312, 0.160], head: [-2.200, 0.342], half: 0.030 };
+const fangX = z => FANG.x - FANG.toe * (1 - (z - FANG.foot[0]) / 0.28); // its middle line leans inwards towards the tip
+const footAt = (x, z) => { const back = DAM[1][1] + (DAM[2][1] - DAM[1][1]) * (x - DAM[1][0]) / (DAM[2][0] - DAM[1][0]) + 0.027, s = (z - FANG.foot[0]) / (back - FANG.foot[0]); return FLOOR + 0.042 * Math.min(1, Math.max(0, s)) ** 1.25; }; // the curve it stands on
 function fangRow(y) { // cross-section at height y: six points round the front, from the inner back corner to the outer one
   const { x, toe, foot, bow, head, half } = FANG, a = foot[1] - 2 * bow[1] + head[1], b = bow[1] - foot[1], t = (Math.sqrt(b * b + a * (y - foot[1])) - b) / a, z = lerp(lerp(foot, bow, t), lerp(bow, head, t), t)[0], back = -2.150 - 0.08 * (1 - t), at = (w, zz) => [x - toe * (1 - (zz - foot[0]) / (back - foot[0])) + w, y, zz];
-  const e = 0.0035, L = Math.min(0.10, back - z); return [at(-half, back), at(-half * 0.92, z + L), at(-e, z + 0.002), at(e, z + 0.002), at(half * 0.92, z + L), at(half, back)];
+  const e = 0.0035, L = 0.7 * (back - z); return [at(-half, back), at(-half * 0.92, z + L), at(-e, z + 0.002), at(e, z + 0.002), at(half * 0.92, z + L), at(half, back)];
 }
+const flank = (y, z, side) => { const r = fangRow(y), l = side > 0 ? r.slice(3) : [r[2], r[1], r[0]], i = Math.max(1, l.findIndex(p => p[2] > z)); return lerp(l[i - 1], l[i], (z - l[i - 1][2]) / (l[i][2] - l[i - 1][2])); }; // point on its side, 1 outer, -1 inner
 function fang(far) {
-  const n = far ? 3 : 9, rows = Array.from({ length: n + 1 }, (_, i) => fangRow(FANG.foot[1] + (FANG.head[1] - FANG.foot[1]) * i / n));
+  const n = far ? 6 : 14, rows = Array.from({ length: n + 1 }, (_, i) => fangRow(FANG.foot[1] + (FANG.head[1] - FANG.foot[1]) * i / n));
   const tris = []; for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) tris.push(...quad(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]));
   for (const [r, s] of [[rows[0], 1], [rows[n], -1]]) for (let j = 1; j < 5; j++) tris.push(s > 0 ? [r[0], r[j + 1], r[j]] : [r[0], r[j], r[j + 1]]);
   for (let i = 0; i < n; i++) tris.push(...quad(rows[i][5], rows[i][0], rows[i + 1][0], rows[i + 1][5]));
@@ -217,16 +239,15 @@ const join = (a, b) => ({ ...a, positions: [...a.positions, ...b.positions], nor
 
 function build({ detail = 'near' } = {}) {
   const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far);
-  // the louvres end on a dark plate, 8 mm wider than the fang on both sides
-  const at = (x, j) => { const i = d.grille.findIndex(c => c.at(j)[0] > x), [a, b] = [d.grille[i - 1].at(j), d.grille[i].at(j)]; return lerp(a, b, (x - a[0]) / (b[0] - a[0])); };
-  const plate = slab([-0.039, -0.020, 0, 0.014, 0.028].map(x => [0, -1].map(j => at(FANG.x + x, j))), { hi: 0.005, lo: 0.014, bevel: 0 });
-  // three bolts a side, in a line 20 mm above the blade, hold each fang
-  const metal = [0.096, 0.120, 0.148].flatMap((y, k) => [[2, 1, -1], [3, 4, 1]].flatMap(([a, b, s]) => { const s0 = [0.20, 0.42, 0.66][k], p = q => lerp(fangRow(q)[a], fangRow(q)[b], s0), o = p(y), n = mul(norm(cross(sub(p(y + 0.01), o), sub(fangRow(y)[b], o))), s); return far ? lathe(o, n, [[0.007, -0.001], [0, 0.005]], 5) : rivet({ p: o, n }); }));
+  // three bolts a side hold each fang, in a line 15 mm above its foot
+  const metal = [-2.390, -2.360, -2.330].flatMap(z => [1, -1].flatMap(side => {
+    const y = footAt(FANG.x, z) + 0.020, o = flank(y, z, side), n = mul(norm(cross(sub(flank(y + 0.005, z, side), o), sub(flank(y, z + 0.005, side), o))), side); return far ? lathe(o, n, [[0.007, -0.001], [0, 0.005]], 5) : rivet({ p: o, n });
+  }));
   const canards = part('CANARDS_L', 'carbon', [...slab(c.blade, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }), ...slab(c.fin, { hi: 0.003, lo: 0.003, bevel: far ? 0 : 0.0015 })]);
   return [
     part('SPLITTER', 'carbon', both(slab(splitter(far), { hi: 0.005, lo: 0.005, open0: true, bevel: far ? 0 : 0.003 }))),
     join(part('AIR_DAM', 'paint', both(slab(d.high, { lo: (i, j) => j ? 0.008 : 0.0035, open0: true, bevel: far ? 0 : 0.0025 })), 75), part('AIR_DAM', 'paint', both(fang(far)), 30)),
-    part('AIR_DAM_GRILLE', 'plastic', both([...slab(d.grille, { lo: 0.004, open0: true, bevel: 0 }), ...(far ? [] : plate)]), 20),
+    part('AIR_DAM_GRILLE', 'plastic', both(far ? sheet(d.grille) : slab(d.grille, { lo: 0.004, open0: true, bevel: 0 })), 20),
     canards, mirrorPart(canards, 'CANARDS_R'),
     part('FRONT_HARDWARE', 'metal', both(metal), 56),
   ];

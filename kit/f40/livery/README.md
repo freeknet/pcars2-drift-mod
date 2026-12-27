@@ -4,9 +4,11 @@ Three liveries, all shapes, words and numbers our own, drawn by code:
 
 | Number | Name in the menu | Look |
 |---|---|---|
-| 1 | Drift Red #32 | red, black bonnet and roof with white lines, black wedge on the doors, strip "SIDEWAYS" |
-| 2 | Drift White #73 | white, red blades with gold lines, strip "FULL LOCK" |
-| 3 | Drift Black #06 | matt black, lime stripes and speed lines, shiny black arrows on the matt, strip "NO GRIP" |
+| 1 | Drift Red #32 | red kit. Black spear on the bonnet, black roof running back to a point at each wing fin, black wedge on the doors, all with white lines. Strip "SIDEWAYS" |
+| 2 | Drift White #73 | white kit. Red blades with gold lines on bonnet and roof, a red field behind the number on each door. Strip "FULL LOCK" |
+| 3 | Drift Black #06 | lime kit on a matt black body, shiny black roof, one lime stripe on the bonnet, lime streaks on the doors. Strip "NO GRIP" |
+
+**The idea of the set:** the kit wears one loud plain colour, because the game gives it no other choice (see "The kit square" below), and the body between the kit parts carries the graphics. A painted field either runs under the kit as a whole field or ends in a point before it. No stripe is cut off by a fender.
 
 They come first in the list, in front of the eight stock ones. **The game has not been run**, so everything about how they look there is untested.
 
@@ -17,7 +19,7 @@ node --no-warnings --experimental-ffi tools/livery.js check           test what 
 ```
 
 - `designs.js` the three designs, `draw.js` shapes and lettering, `sheet.js` which area of the sheet is which panel, `view.js` the 3D preview.
-- `preview/` has the flat sheets, four views of each livery, and `menu_1.png` to `menu_3.png` for the menu. The preview uses the simplified car body from `kit/f40/standin.js`, not the game's mesh.
+- `preview/` has the flat sheets, five views of each livery, and `menu_1.png` to `menu_3.png` for the menu. The preview uses the simplified car body from `kit/f40/standin.js`, not the game's mesh.
 - `build/livery/files/` holds the finished files by game path, `build/livery/manifest.json` lists them with sizes and sha256.
 
 ## Merging into the build
@@ -45,7 +47,9 @@ Run `tools/livery.js` again when the kit's shape changes, so the menu pictures s
 
 ## Rules for every design
 
-- **The kit square stays one plain colour.** The painted kit parts (fenders, bumpers, skirts, wing plates) take their colour from u 0.385 to 0.615, v 0.600 to 0.830. This square also covers a real panel: the middle of the engine cover and the deck between the wing posts. So no graphics there, and it must be the body colour. Keep about 50 pixels of a 2048 sheet free around it, or small mip levels pick up the graphics. `check` tests this.
+- **The kit square stays one plain colour.** The painted kit parts (fenders, bumpers, skirts, wing plates) take their colour from u 0.385 to 0.615, v 0.600 to 0.830. This square also covers a real panel: the middle of the engine cover and the deck between the wing posts. So no graphics there. Keep about 50 pixels of a 2048 sheet free around it, or small mip levels pick up the graphics. `check` tests this.
+- **The kit may have another colour than the body.** Give the livery `kit: { colour, gloss }`, as on the black one. The engine cover round its window and the upper edge of the tail then get the kit's colour too (`KIT_PLATE` in `sheet.js`), so the edge falls on a panel edge. It needs nothing from the game but the paint and gloss sheets we ship anyway. A check of the finished car that expects the kit square of livery 3 to be black has to expect `LIVERIES[2].kit.colour` instead. A calmer version of the black car is one line: `kit: { colour: [120, 124, 130], gloss: 110 }`, a grey metal kit.
+- **The stock wing posts are black in every livery** (`POSTS` in `sheet.js`), and no design paints there. They stand 45 to 107 mm beside our wing fins; in the same colour each pair looks like a double leg. `check` tests this.
 - Four pieces of trim stay black, as on six of the seven stock sheets: wing blade, tail light panel, and two small pieces at the rear wheels (`TRIM` in `sheet.js`).
 - Use new numbers below 51 for new liveries. Number 99 and 51 to 57 are the donor's, and stock has leftover pictures for 58 to 71.
 
@@ -56,6 +60,11 @@ To add a livery, add an entry to `LIVERIES` in `designs.js` with the next number
 The car seen from above, nose at the top, sides folded out. The car's left side is the left half. Across the car one metre is about 530 pixels of 2048, along it about 335, so art is drawn in metres and `sheet.js` converts it.
 
 The map was read by eye from the seven stock sheets. As a test, a stock livery was put on the stand-in body and compared with the game's menu picture of it: logos, number and stripes were within a few centimetres. A second check with stock liveries 51 and 54 showed the same. Bonnet, roof, doors and rear flanks are good. Less certain: tail, wing blade, front bumper sides, mirrors and other small parts. The designs keep those plain.
+
+**The inner side of a wing post is a guess.** The outer side is well known, because stock liveries 51, 53 and 55 have lettering on it. For the inner side there is only this: stock liveries 54 and 55 have a green strip with a white line at 424 to 704 across and 1662 to 1706 down (of 2048), and the game's menu pictures show just that on the back edge of the post's inner side. That the area goes on from there to the post's front edge is assumed. If it is wrong:
+
+- The inner side of the posts keeps the body colour, as before, and is mostly hidden behind the blade and its supports.
+- If the area is really deck, it lies under our fenders. Seen from 24 cameras round the back of the car, 660 of 6.2 million car pixels would turn black: a hair line along the fender edge. On the stand-in body, not in the game.
 
 ## Formats, as in the stock files
 
@@ -76,6 +85,7 @@ The map was read by eye from the seven stock sheets. As a test, a stock livery w
 ## What only the game can settle
 
 1. Numbers 1 to 3 come first and load as loose files, with normal and with high texture detail.
-2. Kit parts have the same colour as the body, and the black car is matt on body and kit alike. If only the black car is white, invisible or has no texture, the shared material was not found: take the three `REPLACE MATERIAL` lines out of `Drift_F40.rcf` and `Drift_F40_hr.rcf` in the game folder. It is then shiny, but complete.
-3. The graphics sit where the preview shows them, and small parts have a sensible colour.
-4. The strip reads correctly from outside and is mirrored from the driver's seat.
+2. Kit parts have the same colour as the body, and the black car has a matt body with a shiny roof and a shiny lime kit. If only the black car is white, invisible or has no texture, the shared material was not found: take the three `REPLACE MATERIAL` lines out of `Drift_F40.rcf` and `Drift_F40_hr.rcf` in the game folder. It is then shiny, but complete.
+3. The graphics sit where the preview shows them, and small parts have a sensible colour. Look at the inner side of the stock wing posts: black, or still in the body colour?
+4. On the black car the body is another colour than the kit, so stock skin that pokes through a fender would show as a black spot.
+5. The strip reads correctly from outside and is mirrored from the driver's seat.

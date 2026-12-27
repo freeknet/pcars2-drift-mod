@@ -1,10 +1,10 @@
-// F40 drift kit, sides: painted sill that swells into the rear fender, one NACA duct per side, and a carbon blade that kicks up at the rear wheel.
+// F40 drift kit, sides: painted sill that grows out of the front fender and swells into the rear one, one NACA duct per side, and a carbon blade that kicks up at the rear wheel.
 // Original shapes. The left side is built and the right side is its exact mirror.
 'use strict';
-const { add, lerp, part, mirrorPart, chamfer, loft, slab, rivet, along, gridNormals } = require('./front.js').kit, { leg } = require('./flares.js');
+const { add, sub, mul, norm, lerp, quad, part, mirrorPart, chamfer, loft, slab, sheet, rivet, along, gridNormals } = require('./front.js').kit, { leg, fender, SHAPES } = require('./flares.js');
 const RAD = Math.PI / 180, FLOOR = 0.069; // middle of the blade; its underside is 65 mm off the ground
 
-// Stations along the car. The wheels at full lock reach z -0.874 (front) and 0.88 (rear). The front end sits inside the fender's leg.
+// Stations along the car. The wheels at full lock reach z -0.874 (front) and 0.88 (rear). The front end lies on the fender's heel, see ROOT.
 // The sill climbs steadily towards the rear fender and covers the F40's low side intake (z 0.20 to 0.61, y up to 0.398); its own duct replaces it.
 // top: panel top edge [x, y], 3 to 4 mm outside the body skin; crease: [x, y]; foot: x on the blade; edge: blade outer x; lip: [length, fold angle];
 // lift: the front end rises to meet the underside of the arch leg (y 0.10), so the blade grows out of the arch instead of hanging below it.
@@ -24,9 +24,13 @@ const RUN = [
   { z: 0.725, y: 0.426, crease: [1.101, 0.272], foot: 1.028 }, { z: 0.755, y: 0.429, crease: [1.106, 0.285], foot: 1.038 }, { z: 0.780, y: 0.431, crease: [1.108, 0.298], foot: 1.046 },
   { z: 0.805, y: 0.433, crease: [1.106, 0.312], foot: 1.050 }, { z: 0.825, y: 0.434, crease: [1.102, 0.324], foot: 1.050 }, { z: 0.845, y: 0.435, crease: [1.098, 0.336], foot: 1.050 },
 ];
+// The first 30 cm. At its front edge the sill is the fender's own flank, from the leg's lower end to just under its vent; from there every row
+// runs back in one easy curve, and shoulder, crease and undercut come out of the flat flank little by little.
+// y: height of each of the eight rows at the front edge; to: where each row reaches the plain sill.
+const ROOT = { z: -0.815, y: [0.349, 0.345, 0.337, 0.315, 0.295, 0.240, 0.200, 0.096], to: [-0.72, -0.56, -0.56, -0.55, -0.55, -0.58, -0.58, -0.52] };
 const BLADE = [
-  { z: -0.815, foot: 0.972, edge: 1.016, lip: [0.030, 14], lift: 0.024 },
-  { z: -0.70, foot: 0.963, edge: 1.026, lip: [0.032, 14], lift: 0.014 },
+  { z: -0.815, foot: 0.968, edge: 0.984, lip: [0.026, 14], lift: 0.024 },
+  { z: -0.70, foot: 0.963, edge: 1.016, lip: [0.032, 14], lift: 0.014 },
   { z: -0.50, foot: 0.952, edge: 1.040, lip: [0.034, 14], lift: 0 },
   { z: -0.02, foot: 0.947, edge: 1.052, lip: [0.034, 14], lift: 0 },
   { z: 0.38, foot: 0.960, edge: 1.076, lip: [0.050, 36], lift: 0 },
@@ -35,9 +39,30 @@ const BLADE = [
 const at = (S, j, z) => { let i = 0; while (i < S.length - 2 && S[i + 1][j][2] < z) i++; return lerp(S[i][j], S[i + 1][j], (z - S[i][j][2]) / (S[i + 1][j][2] - S[i][j][2])); };
 const column = (S, z) => S[0].map((_, j) => at(S, j, z));
 
-// The classic NACA outline: half width along the duct, from the point at the front (0) to the lip at the rear (1).
-const NACA = [[0, 0.042], [0.1, 0.084], [0.2, 0.120], [0.3, 0.156], [0.4, 0.194], [0.5, 0.236], [0.6, 0.312], [0.7, 0.390], [0.8, 0.466], [0.9, 0.498], [1, 0.5]];
-const DUCT = { from: -0.10, to: 0.46, mid: 0.51, span: 0.92, depth: 0.034 }; // z range; middle and full width as parts of the sill's upper face; depth at the lip
+// How far out the front fender reaches behind the wheel at (z, y).
+const heel = stance => { const F = fender(SHAPES.front, stance.front); return (z, y) => {
+  let a = 3.2, b = F.seam; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; F.crest(m)[1] > y ? a = m : b = m; }
+  const pts = [['shoulder', [0, 1, 2, 3, 4, 5, 6, 7]], ['top', [0, 1, 2, 3, 4, 5, 6, 7, 8]]].flatMap(([p, ws]) => ws.map(w => F.at(a, p, w / 8).p)), i = pts.findIndex(p => p[2] > z);
+  return i < 0 ? 0 : i ? lerp(pts[i - 1], pts[i], (z - pts[i - 1][2]) / (pts[i][2] - pts[i - 1][2]))[0] : F.X(z, y);
+}; };
+function root(S, stance, zs) {
+  const reach = heel(stance), e = 0.004, z0 = ROOT.z, rows = ROOT.y.map((y, j) => {
+    const z1 = ROOT.to[j], L = z1 - z0, B = at(S, j, z1), C = at(S, j, z1 + 0.02), A = [reach(z0, y) - (j ? 0.0012 : 0.06), y], end = [0, 1].map(k => (C[k] - B[k]) / 0.02 * L), dx = B[0] - A[0];
+    return { z1, L, A, B, from: [j ? Math.max(1.6 * dx, (reach(z0 + e, y) - reach(z0 - e, y)) / (2 * e) * L) : 0, 0], end };
+  });
+  return zs.map(z => rows.map(({ z1, L, A, B, from, end }, j) => {
+    if (z >= z1) return at(S, j, z); const t = (z - z0) / L, u = 1 - t;
+    return [...[0, 1].map(k => (1 + 2 * t) * u * u * A[k] + t * u * u * from[k] + t * t * (3 - 2 * t) * B[k] - t * t * u * end[k]), z];
+  })).map(c => { // the narrow band that carries the rivets only takes shape towards the end, so that the front stays one calm surface
+    const t = Math.min(1, (c[1][2] - z0) / (ROOT.to[1] - z0)), k = 1 - t * t * (3 - 2 * t); return c.map((p, j) => j === 2 || j === 3 ? [p[0] + (c[1][0] + (c[4][0] - c[1][0]) * (c[1][1] - p[1]) / (c[1][1] - c[4][1]) - p[0]) * k, p[1], p[2]] : p);
+  });
+}
+
+// A submerged duct in the F40's own manner. Its outline has the S curve of the classic NACA duct, but the lower edge stays level with the crease while the upper one
+// climbs with the sill. The dark floor ramps in from the skin and ends upright, just outside the body; a painted ledge runs in along its foot.
+const DUCT = { from: -0.10, to: 0.50, upper: [0.485, 0.11], lower: [0.53, 0.965], deep: [0.019, 0.092], roll: 0.006, nose: [0.014, 0.0075], throat: 0.055 }; // z range; both edges at the point and at the lip, as parts of the sill's upper face; depth of the floor behind each edge at the lip; rounding of the edges; length and half thickness of the lip; how far the duct runs on under it
+const wide = t => 0.4 * t + 0.6 * t * t * (3 - 2 * t); // 0 at the point, 1 at the lip
+const ramp = t => (Math.hypot(t, 0.1) - 0.1) / (Math.hypot(1, 0.1) - 0.1); // the floor leaves the skin gently and then runs in a straight slope
 
 function sill(far, stance) {
   const row = (p, z) => chamfer(p, 0.010).map(([a, b]) => [a, b, z]), face = leg(stance), out = (x, y, z, r = 0) => { const f = face(z, y) + 0.004; return (x + f + Math.hypot(x - f, r)) / 2; }; // the larger of the two, with a change-over rounded by r. Eight rows; the upper face lies between rows 4 and 5
@@ -49,19 +74,26 @@ function sill(far, stance) {
     const from = S.findIndex(c => c[4][2] > 0.40), z0 = S[from][4][2], z1 = S.at(-1)[4][2], n = Math.round((z1 - z0) / 0.022), fine = Array.from({ length: n + 1 }, (_, i) => column(S, z0 + (z1 - z0) * i / n)); S.splice(from, S.length - from, ...fine);
     for (let k = 0; k < 24; k++) { const old = S.map(c => c.map(p => [...p])); for (let i = from + 1; i + 1 < S.length; i++) S[i] = old[i].map((p, j) => { const [a, b] = [old[i - 1][j], old[i + 1][j]], q = lerp(p, lerp(a, b, (p[2] - a[2]) / (b[2] - a[2])), 0.5); return [Math.max(q[0], p[2] > 0.60 ? face(p[2], q[1]) + 0.003 : 0), q[1], q[2]]; }); }
   }
-  if (far) return { S };
+  const first = root(S, stance, far ? [-0.815, -0.775, -0.72, -0.64, -0.55] : [-0.815, -0.803, -0.79, -0.775, -0.758, -0.74, -0.72, -0.698, -0.674, -0.648, -0.62, -0.59, -0.558, -0.525]); S.splice(0, S.findIndex(c => c[4][2] > -0.50), ...first);
   // Two extra rows run along the edges of the duct, so that cutting out the cells between them leaves its outline.
-  const zs = NACA.map(([t]) => DUCT.from + (DUCT.to - DUCT.from) * t), keep = S.filter(c => zs.every(z => Math.abs(c[4][2] - z) > 0.012)), all = [...keep, ...zs.map(z => column(S, z))].sort((a, b) => a[4][2] - b[4][2]);
-  const half = z => { const t = Math.min(1, Math.max(0, (z - DUCT.from) / (DUCT.to - DUCT.from))), i = Math.min(9, Math.floor(t * 10 + 1e-6)); return DUCT.span * (NACA[i][1] + (NACA[i + 1][1] - NACA[i][1]) * (t * 10 - i)); };
-  const rows = all.map(c => [...c.slice(0, 5), ...[-1, 1].map(s => lerp(c[4], c[5], DUCT.mid + s * half(c[4][2]))), ...c.slice(5)]);
+  const zs = (far ? [0, 0.5, 0.8, 1] : Array.from({ length: 19 }, (_, i) => i / 18)).map(t => DUCT.from + (DUCT.to - DUCT.from) * t), keep = S.filter(c => zs.every(z => Math.abs(c[4][2] - z) > 0.012)), all = [...keep, ...zs.map(z => column(S, z))].sort((a, b) => a[4][2] - b[4][2]);
+  const share = z => Math.min(1, Math.max(0, (z - DUCT.from) / (DUCT.to - DUCT.from))), rows = all.map(c => [...c.slice(0, 5), ...[DUCT.upper, DUCT.lower].map(([a, b]) => lerp(c[4], c[5], a + (b - a) * wide(share(c[4][2])))), ...c.slice(5)]);
   const near = z => rows.reduce((b, c, i) => Math.abs(c[4][2] - z) < Math.abs(rows[b][4][2] - z) ? i : b, 0);
-  return { S: rows, i0: near(DUCT.from), i1: near(DUCT.to) };
+  return { S: rows, i0: near(DUCT.from), i1: near(DUCT.to), share };
 }
-// Dark ramp behind the opening: level with the skin at the point, 34 mm deep at the lip (half that along its upper edge, which lies closest to the body), and on for 50 mm under the skin.
-function duct(S, i0, i1) {
-  const N = gridNormals(S), ring = (c, n, d) => [[5, 0.006], [5, d * 0.55], [6, d], [6, 0.006]].map(([j, k]) => add(c[j], n[j], -k)), out = [];
-  for (let i = i0; i <= i1; i++) out.push(ring(S[i], N[i], 0.008 + (DUCT.depth - 0.008) * (S[i][4][2] - DUCT.from) / (DUCT.to - DUCT.from)));
-  const back = out.at(-1).map(p => add(p, [0.004, 0.006, 0.05])); return [...out, back, back.map((_, j) => back[j < 2 ? 0 : 3])];
+// What fills the cut: painted edges that roll in, painted side walls and lip, a dark floor and a dark throat under the lip.
+function duct({ S, i0, i1, share }, far) {
+  const N = gridNormals(S), U = [], V = [], floor = [], ledge = norm([-1, -0.09, 0]);
+  for (let i = i0; i <= i1; i++) {
+    const [u, v, n] = [S[i][5], S[i][6], norm(N[i][5])], a = norm(sub(v, u)), g = ramp(share(u[2])), wall = (p, along, down, d) => { // skin edge, roll, foot of the wall
+      const r = Math.min(DUCT.roll, d * 0.45), c = add(p, along, r), e = add(c, down, r); return [p, ...(far ? [] : [0.3, 0.6].map(t => lerp(lerp(p, c, t), lerp(c, e, t), t))), ...(far ? [] : [e]), add(c, down, d)];
+    };
+    U.push(wall(u, a, mul(n, -1), DUCT.deep[0] * g)); V.push(wall(v, mul(a, -1), ledge, DUCT.deep[1] * g)); floor.push([U.at(-1).at(-1), V.at(-1).at(-1)]);
+  }
+  const back = p => add(p, [0.002, 0.008, DUCT.throat]), [u, v] = [U.at(-1), V.at(-1)].map(w => w.slice(-2)), mouth = [u[0], u[1], v[1], v[0]], end = mouth.map(back);
+  const [p, q, n] = [S[i1][5], S[i1][6], norm(N[i1][5])], ahead = norm(sub(S[i1 - 1][5], p)), [L, H] = DUCT.nose, turns = far ? [90, 0] : [180, 150, 120, 90, 60, 30, 0];
+  const lip = [[-0.035, -2 * H - 0.003], ...(far ? [[0, -2 * H]] : []), ...turns.map(w => [L * Math.sin(w * RAD), -H * (1 - Math.cos(w * RAD))])].map(([d, h]) => [p, q].map(o => add(add(o, ahead, d), n, h)));
+  return { paint: [...sheet(U), ...sheet(V.map(c => c.toReversed())), ...sheet(lip)], dark: [...sheet(floor), ...sheet([mouth, end]), ...quad(...end.toReversed())] };
 }
 // The inner edge turns up into the floor. The outer edge has a small lip that folds up into a fin ahead of the rear wheel.
 function blade(far) {
@@ -73,17 +105,16 @@ function blade(far) {
 }
 
 function build({ stance = require('../stance.json'), detail = 'near' } = {}) {
-  const far = detail === 'far', { S, i0, i1 } = sill(far, stance), K = blade(far), lo = (i, j) => j ? 0.008 : 0.0035; // row 0 is the edge on the body
+  const far = detail === 'far', cut = sill(far, stance), { S, i0, i1 } = cut, K = blade(far), lo = (i, j) => j ? 0.008 : 0.0035; // row 0 is the edge on the body
   const L = [part('SKIRT_L', 'carbon', slab(K, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }))];
-  // Dark bulkhead across the sill's open rear end, which would show body colour from behind.
-  const end = S.at(-1).slice(1), cap = slab([end.map(p => [1.0, p[1], 0.8465]), end.map(p => [Math.max(1.002, p[0] - 0.0015), p[1], 0.8465])], { hi: 0.001, lo: 0.001, bevel: 0 });
-  if (far) { // the duct is a flat dark patch just above the skin
-    const patch = [0, 0.5, 0.8, 1].map(t => { const c = column(S, DUCT.from + (DUCT.to - DUCT.from) * t), h = DUCT.span * NACA[t * 10][1]; return [-1, 1].map(s => add(lerp(c[4], c[5], DUCT.mid + s * h), [0.003, 0.002, 0])); });
-    L.push(part('SILL_L', 'paint', slab(S, { lo, bevel: 0 })), part('SILL_VENT_L', 'plastic', [...slab(patch, { lo: 0.002, bevel: 0 }), ...cap]));
-  } else {
-    L.push(part('SILL_L', 'paint', slab(S, { lo, hole: (i, j) => j === 5 && i >= i0 && i < i1 })), part('SILL_VENT_L', 'plastic', [...slab(duct(S, i0, i1), { lo: 0.0015, bevel: 0 }), ...cap]));
-    L.push(part('SKIRT_HARDWARE_L', 'metal', along(S.filter(c => c[0][2] < 0.62), 2, 0.45).flatMap(rivet), 56));
-  }
+  // Two dark bulkheads: one across the sill's open rear end, which would show body colour from behind, and one in the corner between sill and fin,
+  // where paint would show past the arch lip. The second stands 12 mm further forward, clear of the lip's rivets.
+  const tail = K.at(-1), fin = tail.slice(far ? 2 : 3), high = fin.at(-1)[1], finX = y => { const i = Math.max(1, fin.findIndex(p => p[1] >= y)), t = (y - fin[i - 1][1]) / (fin[i][1] - fin[i - 1][1]); return fin[i - 1][0] + (fin[i][0] - fin[i - 1][0]) * Math.min(1, Math.max(0, t)); };
+  const wallAt = (z, [x0, x1], list) => slab([x0, x1].map(f => list.map(p => [f(p), p[1], z])), { hi: 0.001, lo: 0.001, bevel: 0 }), end = S.at(-1).slice(1), corner = p => finX(p[1]) - 0.002, inner = () => 1.0, heights = l => l.map(t => [0, FLOOR + (high - FLOOR) * t]);
+  const caps = [...wallAt(0.8465, [inner, p => Math.max(1.002, p[0] - 0.0015)], end), ...wallAt(0.834, [inner, corner], heights([0.94, 0.5, 0.2, 0.08, 0.035, 0.02])), ...wallAt(0.8465, [inner, corner], heights([0.08, 0.05, 0.02]))]; // the last one closes the slit under the arch lip
+  const { paint, dark } = duct(cut, far);
+  L.push(part('SILL_L', 'paint', [...slab(S, { lo, bevel: far ? 0 : 0.0025, hole: (i, j) => j === 5 && i >= i0 && i < i1, walls: false }), ...paint]), part('SILL_VENT_L', 'plastic', [...dark, ...caps], 30));
+  if (!far) L.push(part('SKIRT_HARDWARE_L', 'metal', along(S.filter(c => c[0][2] > -0.60 && c[0][2] < 0.62), 2, 0.45).flatMap(rivet), 56));
   return [...L, ...L.map(p => mirrorPart(p, p.name.replace(/_L$/, '_R')))];
 }
 module.exports = { build };
