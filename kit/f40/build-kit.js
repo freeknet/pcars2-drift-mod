@@ -6,58 +6,34 @@
 'use strict';
 const fs = require('fs'), path = require('path'), { Worker, isMainThread, workerData } = require('worker_threads');
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(ROOT, 'build', 'kit', 'f40'), PREVIEW = path.join(__dirname, 'preview');
-const HULL = path.join(ROOT, 'extracted', 'Ferrari_F40_LM', 'vehicles', 'physics', 'collision', 'ferrari_f40_lm.xml');
-const stance = require('./stance.json'), wheels = require('./parts/wheels.js'), M = require('../../tools/mesh.js'), { render } = require('../../tools/render.js'), { part } = require('./parts/front.js').kit;
-const BODY = ['front', 'skirts', 'flares', 'rear', 'roof'], CORNERS = ['LF', 'RF', 'LR', 'RR'];
+const stance = require('./stance.json'), wheels = require('./parts/wheels.js'), M = require('../../tools/mesh.js'), { render } = require('../../tools/render.js');
+const BODY = ['front', 'skirts', 'flares', 'rear', 'roof', 'wing'], CORNERS = ['LF', 'RF', 'LR', 'RR'];
 
 const centre = id => { const w = id[1] === 'F' ? stance.front : stance.rear; return [id[0] === 'L' ? w.centreX : -w.centreX, w.y, w.z]; };
 const body = detail => BODY.flatMap(n => require(`./parts/${n}.js`).build({ stance, detail }));
 const rolling = detail => wheels.build({ stance, detail }), blur = detail => wheels.buildBlur({ stance, detail });
 
 // ---- preview -----------------------------------------------------------------------------------------------------
+// The car under the kit is standin.js, our own rough drawing of an F40 LM, not the game's model.
 const VIEWS = {
   front34: { eye: [4.35, 1.55, -5.4], target: [0.05, 0.5, -0.25], fov: 27 },
   rear34: { eye: [4.2, 1.75, 5.7], target: [0.05, 0.62, 0.3], fov: 27 },
   side: { eye: [10, 0.95, 0], target: [0, 0.66, 0], fov: 17.5 },
   front: { eye: [0, 0.85, -9], target: [0, 0.68, 0], fov: 15.5 },
   top: { eye: [0.01, 11, -0.04], target: [0, 0, -0.04], fov: 15.5 * 1.35 },
+  low: { eye: [3.05, 0.34, -5.35], target: [0.12, 0.60, -0.35], fov: 29 },
 };
-// Colours close to what the stock materials in materials.json give: champagne rims, mid-grey metal.
-const COLOURS = { paint: [196, 22, 26], carbon: [50, 53, 60], plastic: [24, 24, 26], rim: [170, 157, 126], metal: [112, 114, 119], hull: [134, 135, 138], stockwing: [100, 101, 104], well: [20, 20, 21] };
+// Colours close to what the stock materials in materials.json give: gold wheel centres, polished lips, mid-grey metal.
+const COLOURS = { paint: [196, 20, 24], carbon: [50, 53, 60], plastic: [24, 24, 26], rim: [190, 150, 30], polish: [205, 208, 213], metal: [112, 114, 119], glow: [120, 44, 26] };
 
-const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-// Convex solid from corner points: every plane through three corners that has all others on one side.
-function convex(pts, material = 'hull') {
-  const p = { name: 'HULL', parent: 'body', material, positions: [], normals: [], indices: [] };
-  for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) for (let k = j + 1; k < pts.length; k++) {
-    let n = cross(sub(pts[j], pts[i]), sub(pts[k], pts[i])); const l = Math.hypot(...n); if (l < 1e-7) continue; n = n.map(v => v / l);
-    const d = pts.map(q => dot(n, sub(q, pts[i]))), up = d.some(v => v > 1e-4), down = d.some(v => v < -1e-4); if (up && down) continue; if (up) n = n.map(v => -v);
-    for (const v of up ? [i, k, j] : [i, j, k]) { p.indices.push(p.indices.length); p.positions.push(...pts[v]); p.normals.push(...n); }
-  }
-  return p;
-}
-// Shade the flat facets softly, so the stand-in stays quiet behind the kit.
-const smooth = p => { const tris = []; for (let i = 0; i < p.indices.length; i += 3) tris.push([0, 1, 2].map(k => p.positions.slice(3 * (i + k), 3 * (i + k) + 3))); return part(p.name, p.material, tris, 38); };
-const hullPoints = () => fs.readFileSync(HULL, 'utf8').split('class="ShapeDesc"').slice(1).map(s => [...s.matchAll(/name="Vertex" data="([^"]+)"/g)].map(m => m[1].split(';').map(Number)));
-// The stand-in body. The collision file fills the stock rear wing in as one solid block (second shape); here it is drawn as a thin
-// blade and two side plates through the same corner points, so our wing mounts can be seen.
-function standIn() {
-  const [a, , c, d] = hullPoints(), side = k => convex([[0.871, 0.78, 1.652], [0.849, 0.774, 2.035], [0.706, 1.157, 2.081], [0.706, 1.091, 1.773]].flatMap(([x, y, z]) => [[k * x, y, z], [k * (x - 0.02), y, z]]));
-  const blade = convex([-0.706, 0.706].flatMap(x => [[x, 1.091, 1.773], [x, 1.150, 2.081], [x, 1.112, 1.773], [x, 1.173, 2.040]]), 'stockwing');
-  // Dark rings where the stock wheel openings must be. The collision shape has none, so size and place are assumed (stock tyre plus 30 mm).
-  const well = (x, y, z, r) => { const p = { name: 'WELL', parent: 'body', material: 'well', positions: [], normals: [], indices: [] }; for (let i = 0; i <= 48; i++) for (const q of [0.4 * r, r]) { const t = i / 24 * Math.PI; p.positions.push(x, Math.max(0.09, y + q * Math.cos(t)), z + q * Math.sin(t)); p.normals.push(Math.sign(x), 0, 0); } for (let i = 0; i < 96; i += 2) p.indices.push(i, i + 1, i + 3, i, i + 3, i + 2); return p; };
-  const wells = [1, -1].flatMap(k => [well(k * 0.948, 0.31, -1.2255, 0.34), well(k * 0.955, 0.345, 1.2255, 0.375)]);
-  return [a, c, d].map(p => smooth(convex(p))).concat(blade, smooth(side(1)), smooth(side(-1)), wells);
-}
 function turned(p, deg) { // steer a wheel part about the upright axis through its centre
   const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), rot = a => { const o = a.slice(); for (let i = 0; i < o.length; i += 3) { o[i] = a[i] * c + a[i + 2] * s; o[i + 2] = -a[i] * s + a[i + 2] * c; } return o; };
   return { ...p, positions: rot(p.positions), normals: rot(p.normals) };
 }
-const scene = ({ detail = 'near', steer = 0, hull = true, only } = {}) => [...(hull ? standIn() : []), ...(only ? only.flatMap(n => require(`./parts/${n}.js`).build({ stance, detail })) : body(detail)), ...rolling(detail).map(p => ({ ...p, material: p.look || p.material })).map(p => ({ ...(p.parent.endsWith('F') && steer ? turned(p, steer) : p), offset: centre(p.parent.slice(6)) }))];
+const scene = ({ detail = 'near', steer = 0, hull = true, only } = {}) => [...(hull ? require('./standin.js').build() : []), ...(only ? only.flatMap(n => require(`./parts/${n}.js`).build({ stance, detail })) : body(detail)), ...rolling(detail).map(p => ({ ...p, material: p.finish === 'polish' ? 'polish' : p.look || p.material })).map(p => ({ ...(p.parent.endsWith('F') && steer ? turned(p, steer) : p), offset: centre(p.parent.slice(6)) }))];
 // jobs: [{ file, view, scene }]; each worker draws one picture
 const draw = jobs => Promise.all(jobs.map(job => new Promise((ok, bad) => new Worker(__filename, { workerData: { kitRender: job } }).on('error', bad).on('exit', ok))));
-if (!isMainThread && workerData && workerData.kitRender) { const { file, view, scene: s } = workerData.kitRender; render(scene(s), { width: 1600, height: 900, colours: COLOURS, ...view, file }); }
+if (!isMainThread && workerData && workerData.kitRender) { const { file, view, scene: s } = workerData.kitRender; render(scene(s), { width: 1600, height: 900, colours: { ...require('./standin.js').COLOURS, ...COLOURS }, ...view, file }); }
 
 // ---- meshes ------------------------------------------------------------------------------------------------------
 // Everything is called DRIFT_F40_..., because a file in a stock archive wins over a loose file of the same name.
@@ -97,7 +73,7 @@ function fit() {
   if (bad) throw new Error(`${bad} parts do not fit`);
 }
 
-module.exports = { ROOT, OUT, stance, body, rolling, blur, centre, scene, draw, meshes, write, fit, VIEWS, COLOURS, standIn, hullPoints };
+module.exports = { ROOT, OUT, stance, body, rolling, blur, centre, scene, draw, meshes, write, fit, VIEWS, COLOURS };
 if (isMainThread && require.main === module) (async () => {
   const has = a => process.argv.includes(a);
   if (!has('--render')) { fit(); write(); }

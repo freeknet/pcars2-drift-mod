@@ -22,7 +22,7 @@
       "SteerRatioRange": [6, 0.5, 8],
       "SteerRatioSetting": 3,
       "HandbrakePressRange": [0, 0.05, 40],
-      "HandbrakePressSetting": 15,
+      "HandbrakePressSetting": 20,
       "TCstandard": 0,
       "SCstandard": 0
     },
@@ -65,5 +65,5 @@
     }
   },
   "torqueScale": 1.4,
-  "notes": "Heavy, stable, turbo torque. Torque x1.4 and a 6:5 shorter final drive bring third gear to the push of the Mustang RTR FD at 150 km/h. Yaw inertia 2150 makes the short car rotate more slowly. The stock car has no handbrake pressure at all, so it gets the Radbul value with the Radbul rear brake torque. Traction and stability control are not standard any more."
+  "notes": "Heavy, stable, turbo torque. Torque x1.4 and a 6:5 shorter final drive bring third gear to the push of the Mustang RTR FD at 150 km/h. Yaw inertia 2150 makes the short car rotate more slowly. The stock car has no handbrake pressure at all, so it gets 1.0, in the file and in all garage setups, with the Radbul rear brake torque. Traction and stability control are not standard any more."
 }

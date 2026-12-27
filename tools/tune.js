@@ -5,7 +5,7 @@
 //   node tools/tune.js <car> "spins on entry"         one small change that fits the symptom, with the reason
 //   node tools/tune.js <car> undo                     history      build
 // --build after a change rebuilds that car at once. --specs <dir> and --out <dir> work on copies (used by the tests).
-// Writes cars/<car>.json and cars/history/<car>.jsonl. "build" also updates the files of that car in build/cars.
+// Writes cars/<car>.json and cars/history/<car>.jsonl. "build" also updates the physics files of that car in build/cars.
 'use strict';
 process.removeAllListeners('warning'); // Node announces the experimental part that bff.js uses
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process'), { isDeepStrictEqual: same } = require('util');
@@ -43,7 +43,7 @@ function clutchRating(group) { // the clutch part of a driveline group has its l
 
 // The garage setups of a car (.cgp). Section 0x31 lists where each setup keeps its name. The 0xB0 bytes before it are the
 // settings, each as a percentage of its range. Which byte belongs to which setting was found by matching the stock cars.
-const BYTE = { RearBrake: 4, LeftCaster: 8, RightCaster: 8, FrontToeIn: 9, RearToeIn: 10, FrontAntiSway: 19, RearAntiSway: 20, FinalDrive: 49, Gear: 50, SteerRatio: 62, CGRear: 65, WastegatePercentage: 164,
+const BYTE = { RearBrake: 4, LeftCaster: 8, RightCaster: 8, FrontToeIn: 9, RearToeIn: 10, FrontAntiSway: 19, RearAntiSway: 20, FinalDrive: 49, Gear: 50, SteerRatio: 62, CGRear: 65, HandbrakePress: 96, WastegatePercentage: 164,
   Front: { Pressure: 0, Camber: 11, Spring: 21 }, Rear: { Pressure: 2, Camber: 13, Spring: 23 } };
 let setupArchive;
 const setups = new Map();
@@ -259,23 +259,25 @@ function undo(o, id) {
 
 // ---- rebuild one car ----
 // build-cars.js builds everything in a folder of specs and clears its output first. So one spec goes to a work folder of its own,
-// and only files that differ are copied to build/cars. The car keeps the number that it has in the last full build.
+// and only physics files that differ are copied to build/cars. Pictures, liveries and models stay as the full build left them,
+// because other tools may have added to them. The car keeps the number that it has in the last full build.
 function build(o, id) {
   const full = 'node --no-warnings --experimental-ffi tools/build-cars.js', spec = readSpec(o, id), done = path.join(o.out, 'cars'), work = path.join(o.out, 'tune');
   const crd = path.join(done, 'vehicles', stockCar(spec.donor).folder, id.toLowerCase() + '.crd');
   if (!fs.existsSync(crd)) fail(`${id} is not in ${done} yet. Do a full build first: ${full}`);
   spec.xlastId = +fs.readFileSync(crd, 'latin1').match(/<prop name="XLASTID" data="(\d+)"/)[1];
-  fs.rmSync(work, { recursive: true, force: true }); fs.mkdirSync(path.join(work, 'specs'), { recursive: true });
+  const clear = () => fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); // OneDrive may hold a file for a moment
+  clear(); fs.mkdirSync(path.join(work, 'specs'), { recursive: true });
   try {
     fs.writeFileSync(path.join(work, 'specs', id + '.json'), toText(spec));
     const r = spawnSync(process.execPath, ['--no-warnings', '--experimental-ffi', path.join(__dirname, 'build-cars.js'), '--specs', path.join(work, 'specs'), '--out', work], { encoding: 'utf8' });
     if (r.status !== 0) fail('the build failed, build/cars is unchanged.\n' + (r.stderr || r.error || r.stdout));
-    const root = path.join(work, 'cars'), files = fs.readdirSync(root, { recursive: true }).filter(f => fs.statSync(path.join(root, f)).isFile());
+    const root = path.join(work, 'cars'), files = fs.readdirSync(path.join(root, 'vehicles', 'physics'), { recursive: true }).map(f => path.join('vehicles', 'physics', f)).filter(f => fs.statSync(path.join(root, f)).isFile());
     if (files.some(f => !fs.existsSync(path.join(done, f)))) fail(`the last full build of ${id} has other files. Do a full build: ${full}`);
     const changed = files.filter(f => !fs.readFileSync(path.join(root, f)).equals(fs.readFileSync(path.join(done, f))));
     for (const f of changed) fs.copyFileSync(path.join(root, f), path.join(done, f));
     return changed;
-  } finally { fs.rmSync(work, { recursive: true, force: true }); }
+  } finally { clear(); }
 }
 
 // ---- what you see ----

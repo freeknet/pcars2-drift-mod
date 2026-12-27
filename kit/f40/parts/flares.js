@@ -39,7 +39,7 @@ const SHAPES = {
     ],
     foot: table([[0, 0.04], [1.2, 0.03], [1.7, 0.016], [2.7, 0.012], [3, 0.03], [3.6, 0.05], [4.3, 0.05], [5, 0.04]]), // depth below the skin
     slant: table([[1.3, 0], [1.8, 1.2], [2.7, 1.2], [3.1, 0]]), // the foot runs inboard as it goes down, away from the tyre at full lock
-    rivets: [0.95, 3.9], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
+    rivets: [0.95, 3.35], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
     flange: smooth([[1.4, 0.034], [1.9, 0.046], [2.1, 0.046], [2.6, 0.034]]), rise: smooth([[1.0, 0.005], [1.85, 0.034], [2.05, 0.034], [2.8, 0.005], [3.0, 0.005], [3.65, 0.015], [4.4, 0.005]]), // width, and height of its inner end
     holes: [...slots(5, 2.24, 2.90, 0.09, 0.68)],
   },

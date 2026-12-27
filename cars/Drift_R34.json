@@ -27,7 +27,7 @@
       "SteerRatioRange": [6, 0.5, 8],
       "SteerRatioSetting": 3,
       "HandbrakePressRange": [0, 0.05, 40],
-      "HandbrakePressSetting": 15,
+      "HandbrakePressSetting": 20,
       "TCstandard": 0,
       "SCstandard": 0
     },

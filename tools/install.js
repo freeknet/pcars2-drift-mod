@@ -87,7 +87,7 @@ function archiveHelp(ctx) {
   if (!off.length) return '';
   const dir = path.join(ctx.store, 'archives'), sets = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
   const copies = off.flatMap(a => sets.map(h => path.join(dir, h, path.basename(a))).filter(f => (shaIf(f) || '').startsWith(path.basename(path.dirname(f)))));
-  return `${off.join(' and ')} ${off.length > 1 ? 'are' : 'is'} missing or replaced. ${copies.length ? `Good copies, to put back into Pakfiles by hand:\n  ${copies.join('\n  ')}` : 'There is no copy in the backup folder. Is another mod\'s bootfiles pack installed?'}\nSee "Restore by hand" in docs/install.md.`;
+  return `${off.join(' and ')} ${off.length > 1 ? 'are' : 'is'} missing or replaced. ${copies.length ? `Good copies, to put back into Pakfiles by hand:\n  ${copies.join('\n  ')}` : 'There is no copy in the backup folder. If that folder was deleted, look for it in the Recycle Bin and in the one on the OneDrive website. If not, is another mod\'s bootfiles pack installed?'}\nSee "Restore by hand" in docs/install.md.`;
 }
 
 function walk(root, rel = '') {

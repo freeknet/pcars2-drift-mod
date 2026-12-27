@@ -275,6 +275,7 @@ test('a lost or damaged manifest: the copy takes over, and without both nothing 
   run('install', { stage: 'A1' }); const good = fs.readFileSync(files[0]);
   for (const f of files) fs.writeFileSync(f, '{'); fails(/installed files is damaged[\s\S]*Good copies[\s\S]*BOOTFLOW\.bff[\s\S]*PHYSICSPERSISTENT\.bff/, 'uninstall');
   for (const f of files) fs.rmSync(f); fails(/no list of installed files[\s\S]*Good copies/, 'uninstall'); assert.match(run('status'), /missing or replaced/);
+  fs.renameSync(STORE, STORE + ' gone'); fails(/no copy in the backup folder[\s\S]*Recycle Bin/, 'uninstall'); fs.rmSync(STORE, { recursive: true, force: true }); fs.renameSync(STORE + ' gone', STORE);
   fs.writeFileSync(files[0], good); run('uninstall'); isStock('with the manifest back');
   fs.writeFileSync(path.join(STORE, 'leftovers.json'), '{'); run('install', { stage: 'A1' }); run('uninstall'); isStock('damaged leftovers.json');
 });

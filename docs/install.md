@@ -5,6 +5,7 @@ The installer was tested on a copy of the needed files, not on this game folder.
 ## Quick use
 
 1. Close the game. Pause OneDrive syncing, because the game folder is inside OneDrive.
+   Before the first install, also copy `Pakfiles/BOOTFLOW.bff` and `Pakfiles/PHYSICSPERSISTENT.bff` (26 MB) to a place outside the game folder. The installer makes its own backup, but only inside `_DriftMod`.
 2. Double-click `install.cmd` and choose **1, boot test**. Start the game. The menu must open and list the stock cars.
 3. If that works: `install.cmd` again, option 2 (cars) or 3 (cars and tracks).
 4. To go back to the original game: double-click `uninstall.cmd`.
@@ -77,7 +78,7 @@ Files of your own in folders that we created are kept, and so are those folders.
 
 With `--game` for another copy, all of this is in `backup/other-<code>/`.
 
-**Do not delete `backup/` while the mod is installed.** It holds the only copy of `PHYSICSPERSISTENT.bff`.
+**Do not delete `backup/` while the mod is installed**, also not by cleaning up ignored files with git. It holds the only copy of `PHYSICSPERSISTENT.bff`. If it is gone, look in the Recycle Bin and in the one on the OneDrive website.
 
 ## Restore by hand
 
@@ -94,10 +95,11 @@ If the manifests are lost, `install.cmd status` names the good copies of the arc
 - Files in `build/cars` and `build/tracks` are laid out as in the game folder, for example `build/cars/vehicles/...`. One extra folder per mod is allowed: `build/cars/<mod>/vehicles/...`.
 - `build/lists/` holds files whose names start with `vehiclelist`, `driveline` or `tracklist` and end in `.add.txt`. ASCII text only.
 - The install is refused if a listed file is missing from the build, a list line exists already, a driveline record or car name is used twice, or a driveline file contains `END`.
+- The installer prints a NOTE, but carries on, if a listed car or track lacks one of its archives (it would never finish loading), or if a `.crd` or `.trd` is in the build but in no list (the game will not show it).
 - A build file with the path of a stock file from the two archives replaces that data. The installer reports it as "changes stock data".
 - A picture in `build/menu/cars` or `build/menu/tracks` replaces the one with the same path in `build/cars` or `build/tracks`. `build/menu/preview` is ignored.
 - Stage "cars" leaves out `build/tracks`, its menu pictures and `tracklist`.
 
 ## Tests
 
-`node tools/test-install.js [scratch folder]` builds a small fake game outside this folder and takes 6 to 9 minutes. It covers a fresh install, reinstall, errors and sudden stops at many points, changed files, read-only and held files, damaged archives, backups and manifests, bad builds, saved games, and an uninstall that leaves the tree byte-identical, file times included.
+`node tools/test-install.js [scratch folder] [pattern]` builds a small fake game outside this folder and takes 6 to 9 minutes. Parts, chosen by a pattern of test names, can run side by side with a scratch folder each. It covers a fresh install, reinstall, errors and sudden stops at many points, changed files, read-only and held files, damaged archives, backups and manifests, bad builds, saved games, and an uninstall that leaves the tree byte-identical, file times included.

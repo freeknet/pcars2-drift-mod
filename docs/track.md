@@ -58,7 +58,7 @@ Run `track-build.js` without options to get the full version back.
 
 All props are placed from the drift line and measured on the venue's own collision mesh.
 
-**Long Beach**, 686 m line: START, 150 m run-up, FLICK, turn 9 right (29 m radius), turn 10 left (48 m), turn 11 right hairpin (10 m), FINISH. The cones are 1 m high in the collision data and weigh 50 kg in stock; here they weigh 10 kg, see below. The free road is at least 9 m wide across the drift line (at the hairpin; measured from the mesh, cones and barriers counted). After the finish, follow the circuit round.
+**Long Beach**, 686 m line: START, 150 m run-up, FLICK, turn 9 right (29 m radius), turn 10 left (48 m), turn 11 right hairpin (10 m), FINISH. The cones are 0.8 m high and 0.4 m wide in the collision data. They weigh 50 kg in stock and 10 kg here, see below. The free road is at least 9 m wide across the drift line (at the hairpin; measured from the mesh, cones and barriers counted). After the finish, follow the circuit round.
 
 **Leipzig**, 1974 m line of a 2183 m lap: paddock sweep, long right, link road, half a lap of the skid pad (about 47 m radius), loop, tight right, 10 m hill, long left. Two posts 28 m apart in the middle of the pad are for donuts and figures of eight. The 36 safety pillows (800 to 1200 kg each) and the pad's old cone ring are removed. No cone narrows the narrow parts any more: the LINK gate stands in the wide junction and leaves 8 m, the cones of OZ3, OZ4 and the finish stand on the grass, and the inner cones of the hill leave 7.8 to 8.6 m. What is left is the road itself, 6.0 to 6.8 m between the bends. The nearest barrier is 3.2 m from the drift line.
 
@@ -108,7 +108,7 @@ For the scene the game looks for the track in `TRACKSHAREGROUP.GRP` (0x98F760) a
 
 Left out: 3D grass (`Pakfiles/TRACKS/livegrass/X.bff`); stock tracks such as Sampala have none either. The HUD map is tied to stock names in `hud_maps.xml` inside `IGPHASEHUD.bff`, so expect no HUD map.
 
-Force feedback: `ffb_specialize.rg` in `PHYSICSPERSISTENT.bff` lists some tracks, Long Beach among them, with 0.6 road noise. The new name is not in it, so it should get the default of 1.0 and a rougher wheel. The installer cannot add lines to that file.
+Force feedback: `ffb_specialize.rg` gives some tracks, Long Beach among them, 0.6 road noise instead of 1.0. `build/lists/ffb_specialize.add.txt` adds our Long Beach. Leipzig's donor is not in the file, so Leipzig needs no line. Details are in `docs/menu-assets.md`.
 
 ## Names and numbers
 
@@ -124,7 +124,7 @@ Force feedback: `ffb_specialize.rg` in `PHYSICSPERSISTENT.bff` lists some tracks
 | `Location`, `Country` | country text and flag | stock |
 | `Track Group` | photo, play-time statistics | stock |
 
-- The number of screens is from the code only. Which text really appears where is test 1.
+- All of this is read from the code. Which text really appears where is test 1.
 - No lookup or path that was found uses the fields with spaces: tracks are found by `ScenegraphFile`, pictures by `ScenegraphFile` and `Track Group`. `Name`, `ScenegraphFile`, the folder and all file names keep their underscores.
 - `Track_Location` must not start with `PhotoScene` (0x98F7F5). Telemetry programs get at most 63 letters.
 - Stock tracks have no space in these fields, but their translated texts do, and those take the same way to the screen.

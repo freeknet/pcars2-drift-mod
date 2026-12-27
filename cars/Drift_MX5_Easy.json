@@ -17,7 +17,9 @@
     },
     "[CONTROLS]": {
       "SteerRatioRange": [6, 0.25, 8],
-      "SteerRatioSetting": 2
+      "SteerRatioSetting": 2,
+      "HandbrakePressRange": [0.65, 0.05, 4],
+      "HandbrakePressSetting": 2
     },
     "[Suspension]": {
       "FrontAntiSwayRange": [81000, 3000, 10],

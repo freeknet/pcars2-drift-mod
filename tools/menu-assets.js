@@ -161,7 +161,9 @@ function pngRead(b) {
 // ---- supplied car renders ----
 // Cuts a car out of a render without transparency. The background may change from top to bottom and from left to right (it is
 // read from both ends of every row), but it must be smooth and the car must not touch the sides.
+const NO_ROOM = 'the car touches the edge of the picture, or the background is not smooth. Leave free space all round, or save it with a transparent background';
 function cutOut(im) {
+  smoothEdge(im);
   const { w, h, d } = im, at = (x, y) => (y * w + x) * 4, off = new Float32Array(w * h), bg = (x, y, k) => { const l = d[at(0, y) + k], r = d[at(w - 1, y) + k]; return l + (r - l) * x / (w - 1); };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) off[y * w + x] = Math.hypot(...[0, 1, 2].map(k => d[at(x, y) + k] - bg(x, y, k)));
   const back = new Uint8Array(w * h);
@@ -184,19 +186,29 @@ function cutOut(im) {
   }
   return im;
 }
+function smoothEdge({ w, h, d }) { // once round the picture: a jump in colour means that something other than background is there
+  const xs = [...Array(w).keys()], ys = [...Array(h).keys()], round = [...xs, ...ys.map(y => y * w + w - 1), ...xs.toReversed().map(x => (h - 1) * w + x), ...ys.toReversed().map(y => y * w)];
+  round.forEach((i, n) => { const p = round[n ? n - 1 : 0]; if (Math.hypot(...[0, 1, 2].map(k => d[i * 4 + k] - d[p * 4 + k])) > 12) throw new Error(NO_ROOM); });
+}
 function boxOf(im) { // smallest box around everything visible
   let x0 = im.w, y0 = im.h, x1 = -1, y1 = -1;
   for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) if (im.d[(y * im.w + x) * 4 + 3] > 100) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   return { x0, y0, x1: x1 + 1, y1: y1 + 1 };
 }
+const renders = new Map(); // each file is read and cut out once, not once per livery
+function readRender(file) {
+  const im = pngRead(fs.readFileSync(file));
+  let clear = false; for (let i = 3; i < im.d.length; i += 4) if (im.d[i] < 10) { clear = true; break; }
+  if (!clear) cutOut(im);
+  const b = boxOf(im), share = b.x1 > b.x0 ? (b.x1 - b.x0) * (b.y1 - b.y0) / (im.w * im.h) : 0;
+  if (share < 0.05) throw new Error('found no car in it');
+  if (!clear && (!b.x0 || !b.y0 || b.x1 === im.w || b.y1 === im.h)) throw new Error(NO_ROOM);
+  return { im, b };
+}
 // Puts the render where the stock car stands in the donor's picture: same middle, same ground line, as large as fits its box.
 function placeRender(donor, file) {
-  let im; try { im = pngRead(fs.readFileSync(file)); } catch (e) { throw new Error(`${file}: ${e.message}`); }
-  let clear = 0; for (let i = 3; i < im.d.length; i += 4) if (im.d[i] < 10) clear++;
-  if (!clear) cutOut(im);
-  const to = boxOf(donor), b = boxOf(im), share = b.x1 > b.x0 ? (b.x1 - b.x0) * (b.y1 - b.y0) / (im.w * im.h) : 0;
-  if (share < 0.05) throw new Error(`${file}: found no car in it`);
-  if (!clear && (!b.x0 || !b.y0 || b.x1 === im.w || b.y1 === im.h)) throw new Error(`${file}: the car touches the edge of the picture, or the background is not smooth. Leave free space all round, or save it with a transparent background`);
+  if (!renders.has(file)) try { renders.set(file, readRender(file)); } catch (e) { throw new Error(`${file}: ${e.message}`); }
+  const { im, b } = renders.get(file), to = boxOf(donor);
   const k = Math.min((to.x1 - to.x0) / (b.x1 - b.x0), (to.y1 - to.y0) / (b.y1 - b.y0)), out = blank(donor.w, donor.h), n = Math.max(1, Math.ceil(1.5 / k)); // n x n samples per pixel
   const left = (to.x0 + to.x1) / 2 - (b.x1 - b.x0) / 2 * k, top = to.y1 - (b.y1 - b.y0) * k;
   const get = (x, y, c) => x < 0 || y < 0 || x >= im.w || y >= im.h ? 0 : im.d[(y * im.w + x) * 4 + c];
@@ -362,6 +374,16 @@ function needsOfTrack(spec) {
 // The game looks up the track in hud_maps.xml inside IGPHASEHUD.bff. A loose copy of that file is ignored, so the list with our
 // tracks goes into a patch archive of its own (build/patch, optional). Why and how: docs/menu-assets.md.
 const HUD = 'IGPHASEHUD.bff', HUD_XML = 'gui\\hud\\hud_maps.xml', TIME = new Date(2026, 11, 26); // fixed time, so a rebuild gives the same bytes
+// At start the game registers this archive from TOCFiles/DirPaks.toc, which holds a byte copy of its header and file table. A
+// rebuilt archive needs a rebuilt copy, or files asked for that way are read with the stock table and come out as rubbish.
+const TOC = 'TOCFiles/DirPaks.toc';
+function tocFor(archive) {
+  const toc = fs.readFileSync(path.join(GAME, TOC)), size = b => 0x130 + 42 * b.readUInt32LE(8), old = fs.readFileSync(path.join(GAME, 'Pakfiles', HUD));
+  const at = toc.indexOf(old.subarray(0, size(old)));
+  if (at < 0 || size(old) !== size(archive)) throw new Error(`${TOC} does not fit ${HUD}. Are both stock files?`);
+  archive.copy(toc, at, 0, size(archive));
+  return toc;
+}
 const hudEntries = xml => [...xml.matchAll(/<Map\s+name="([^"]+)"\s+texture="([^"]+)"[^>]*>([\s\S]*?)<\/Map>/g)].map(m => ({
   body: m[0], name: m[1].toLowerCase(), file: 'gui\\' + m[2].toLowerCase().replace(/(\.dds)?$/, '.dds'),
   coords: [...m[3].matchAll(/realx="([^"]+)"\s+realz="([^"]+)"\s+mapx="([^"]+)"\s+mapy="([^"]+)"/g)].map(c => c.slice(1).map(parseFloat)),
@@ -415,12 +437,12 @@ Expected: our tracks show the stock circuit with the drift course as an amber li
 
 ## Plan B: only if plan A shows no map
 
-It replaces a stock file, so make a copy first.
+It replaces two stock files. They belong together: the second holds a copy of the first one's file table. Never swap only one.
 
 1. Undo plan A.
-2. Move \`Pakfiles/${HUD}\` to a safe place outside the game folder.
-3. Copy \`Pakfiles\` and \`GUI\` from \`plan-b\` into the game folder.
-4. To undo: put the stock \`${HUD}\` back and delete \`GUI/Maps/map_drift_*.dds\`.
+2. Move \`Pakfiles/${HUD}\` and \`${TOC}\` to a safe place outside the game folder.
+3. Copy \`Pakfiles\`, \`TOCFiles\` and \`GUI\` from \`plan-b\` into the game folder.
+4. To undo: close the game, put both stock files back and delete the folder \`GUI/Maps\` (the stock game has none).
 
 ## What the result means
 
@@ -430,7 +452,7 @@ It replaces a stock file, so make a copy first.
 | No map with A, map with B | The game does not take this file from a patch archive |
 | No map with A or B | The track name in the list does not match. Note whether stock tracks still have their map |
 | Map, but the car is beside the road | The four \`Coord\` lines are wrong |
-| Crash or hang while loading a track | Undo, and note at which screen |
+| Crash or hang, at start or while loading a track | Undo, and note at which screen |
 | Any change in stock tracks or menus | Undo, and note what |
 `;
 function buildPatch(root, tracks) {
@@ -440,7 +462,9 @@ function buildPatch(root, tracks) {
   const save = (rel, data, write = fs.writeFileSync) => { const f = path.join(out, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); write(f, data); };
   save('Pakfiles/0000/patch.bff', packBff([{ name: HUD_XML, time: TIME, data: list }, ...pictures], { name: 'patch' }), writeArchive);
   const p = pack(HUD); // plan B: the whole stock archive again with the one file changed, in stock order
-  save('plan-b/Pakfiles/' + HUD, packBff(p.entries.map(e => ({ name: e.name, time: TIME, data: e.name === HUD_XML ? list : p.read(e) })), { name: path.parse(HUD).name, compress: 'oodle', keepOrder: true }), writeArchive);
+  const whole = packBff(p.entries.map(e => ({ name: e.name, time: TIME, data: e.name === HUD_XML ? list : p.read(e) })), { name: path.parse(HUD).name, compress: 'oodle', keepOrder: true });
+  save('plan-b/Pakfiles/' + HUD, whole, writeArchive);
+  save('plan-b/' + TOC, tocFor(whole));
   for (const f of pictures) { save('plan-b/GUI/Maps/' + f.name.split('\\').pop(), f.data); preview(ddsRead(f.data), path.join(out, 'preview', f.name.split('\\').pop().replace('.dds', '.png')), 1); }
   save('README.md', PATCH_README(tracks.map(t => t.name).join(' and ')));
   console.log(`made  build/patch: ${tracks.length} maps for the race display, optional`);
@@ -461,6 +485,8 @@ function checkPatch(root, tracks) { // reads both archives back and drives the c
       if (!pic || !pic.equals(fresh[i])) bad.push(`${rel}: picture for ${t.name} missing or out of date, run the build again`);
     });
   }
+  const [archive, toc] = ['Pakfiles/' + HUD, TOC].map(f => path.join(out, 'plan-b', f));
+  if (fs.existsSync(archive) && !(fs.existsSync(toc) && fs.readFileSync(toc).equals(tocFor(fs.readFileSync(archive))))) bad.push(`plan-b/${TOC}: missing, or does not fit plan-b/Pakfiles/${HUD}`);
   tracks.forEach((t, i) => {
     const run = course(t); if (!run) return;
     const im = ddsRead(stock('Dir/GUI.bff', base.donors[i].file)), place = hudPlace(base.donors[i].coords);
@@ -488,12 +514,13 @@ function preview(im, file, k = Math.max(1, Math.ceil(im.w / 512))) { // PNG on g
 
 function build(root, what) {
   const out = path.join(root, 'build/menu'), { cars, tracks, needs } = plan(root, what);
+  const made = needs.map(n => ({ n, data: ddsWrite(n.draw(), n.like) })); // all of it first: a bad picture must not cost the old ones
   for (const d of what ? [what] : ['cars', 'tracks', 'preview']) fs.rmSync(path.join(out, d), { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   const done = new Map(); // folder, format and origin -> file names
-  for (const n of needs) {
-    const im = n.draw(), dest = path.join(out, n.part, n.file), data = ddsWrite(im, n.like);
+  for (const { n, data } of made) {
+    const im = ddsRead(data), dest = path.join(out, n.part, n.file);
     fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, data);
-    preview(ddsRead(data), path.join(out, 'preview', path.basename(path.dirname(n.file)) + '__' + path.basename(n.file).replace('.dds', '.png')));
+    preview(im, path.join(out, 'preview', path.basename(path.dirname(n.file)) + '__' + path.basename(n.file).replace('.dds', '.png')));
     const key = `${path.dirname(n.file)}  ${im.w}x${im.h} ${n.like.dxt5 ? 'DXT5' : 'BGRA'}, ${data.length} bytes each, ${n.how}`;
     done.set(key, [...(done.get(key) || []), path.basename(n.file)]);
   }
@@ -503,8 +530,8 @@ function build(root, what) {
   if (tracks.length) buildPatch(root, tracks);
 }
 
-// Every needed image must exist, have the right size and format, and not share a path with a stock file. Track pictures must
-// show the course as it is now. No other files may be there, because the installer takes all it finds.
+// Every needed image must exist, have the right size and format, show the course and the render as they are now, and not share
+// a path with a stock file. No other files may be there, because the installer takes all it finds.
 function check(root) {
   const { tracks, needs } = plan(root), bad = tracks.length ? checkPatch(root, tracks) : [], wanted = new Set(needs.map(n => `${n.part}/${n.file}`.toLowerCase())), names = new Set(['GUIVEHICLEIMAGES.bff', 'GUITRACKLOGOS.bff', 'GUITRACKMAPS.bff', 'GUITRACKPHOTOS.bff', 'GUIMANUFACTURERLOGOS.bff', 'guiloadingtextures.bff'].flatMap(p => [...pack(p).files.keys()]));
   for (const n of needs) {
@@ -513,7 +540,7 @@ function check(root) {
     if (!fs.existsSync(f)) { bad.push(`${n.file}: missing`); continue; }
     const b = fs.readFileSync(f), { w, h, mips, dxt5 } = n.like;
     if (ddsSize(n.like) !== b.length || !b.subarray(0, 128).equals(ddsHeader(w, h, mips, dxt5))) bad.push(`${n.file}: damaged, or not ${w}x${h} ${dxt5 ? 'DXT5' : 'BGRA'} with ${mips} mip level(s)`);
-    else if (n.part === 'tracks' && !b.equals(ddsWrite(n.draw(), n.like))) bad.push(`${n.file}: out of date, run the build again`);
+    else if (!b.equals(ddsWrite(n.draw(), n.like))) bad.push(`${n.file}: out of date, run the build again`);
   }
   const top = path.join(root, 'build/menu');
   for (const f of ['cars', 'tracks'].flatMap(p => walk(path.join(top, p))).map(f => path.relative(top, f).replace(/\\/g, '/'))) if (!wanted.has(f.toLowerCase())) bad.push(`${f}: belongs to no car or track, run the build again`);
