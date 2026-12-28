@@ -2,7 +2,7 @@
 
 We can make a map from nothing: our own ground, our own scene, our own course. The first one is **Drift Yard**, a parking lot of 640 x 420 m with a cone course for drifting, **Seven Swings**. `tools/lap.js` drives a lap of it by itself. This page says how it works, how to make the next one, and what to look for in the game.
 
-**It works in the game** (27 December 2026): it loads in under 30 seconds the first time and in about 7 after that, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below. The course, the film cameras and the lap script are newer than that test and have **not been in the game yet**.
+**It works in the game** (27 December 2026): it loads in under 30 seconds the first time and in about 7 after that, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below. The course and the lap script were in the game later that evening: two laps, both finished, see "Driving a lap by itself". The film cameras have **not been looked at in the game yet**.
 
 Tags: [game] seen in the game. [ran] checked by running a tool. [data] seen in the stock files. [guess] not proven.
 
@@ -81,19 +81,43 @@ It needs what `tools/test-driver.js` needs: keyboard controls, Shared Memory "Pr
 | `--speed 0.4` to `1.2` | share of the planned speed |
 | `--car auto` | whose numbers to use, for example `F40`. `auto` goes by the name of the car in the game |
 | `--restart 0` | drives on from where the car stands |
+| `--tune off=0.7,edge=9` | other numbers of `COST` for this run, see the last table of this part |
 | `--simple 1` | a plain driver without the model of the car, for finding faults and for cars without numbers. Only with `--style clean --speed 0.6`: at 0.7 it loses the RX-7 in the simulation |
 
 **How it drives.** `tools/map-line.js` works out one point per metre from the map: place, direction, speed and slide angle (`maps/Drift_Yard.line.json`). There are no key times anywhere. The game turns the wheels slowly when a key is held, 0.55 s from the middle to full lock, so a slide can only be held by looking ahead. The driver carries a small model of the car (`tools/map-car.js`), tries about 100 ways of working the keys for the next 1.3 seconds, does the start of the best one, and does that again with every new sample. It also learns while sliding how much the tyres hold.
 
-**The model of the car** has the masses, gears, engine and steering of our own car files, and tyres fitted to the recordings in `runs/`. After up to one second on its own it is off by 2 to 3 km/h, 3 to 6 degrees of slide and 10 to 20 degrees per second of turning. [ran] So it is good enough to plan one second, not to foretell a lap.
+**The model of the car** has the masses, gears, engine and steering of our own car files, and tyres fitted to the recordings in `runs/`. After up to one second on its own it is off by 2 to 3 km/h, 3 to 9 degrees of slide and 10 to 20 degrees per second of turning. [ran] So it is good enough to plan one second, not to foretell a lap. New recordings of `lap.js` make it better: `node tools/map-car.js fit f40` reads them too and prints new numbers for `FITS`.
 
-**Simulated laps** with noise, late data, late keys and wrong grip:
+**First real laps**, with the driver as it was at that time [game]:
 
-SIMTABLE
+| Car | Lap | Cones | Sideways | What went wrong |
+|---|---|---|---|---|
+| RX-7 | 46.46 s | 0 | 23 % | tidy and on the line, but hardly slid in bends 1 and 4 |
+| F40 | 51.25 s | about 9 | 39 % | pushed wide on full lock, nearly stopped in bends 2 and 7 |
+
+The real front tyres hold less than the model thought, and the side force comes later. The model of these two cars was fitted again with the laps, and the driver now counts on that delay. With the new tyres and the old driver the simulation shows the same fault as the game. With the new driver both cars slide about 60 % of the lap there. 
+
+The RX-7 then drove a lap with the new driver: 50.16 s, 33 % sideways, but about 17 cones and up to 8.4 m off the line. [game] So it slides more and is less exact. In that lap the slides reach 25 to 30 degrees and then fall back to zero, while the model holds them: it slides 4 to 9 degrees too far after one second, in both cars. More side grip of the spinning rear tyres was tried as the reason; the fit says no. **The reason is not found**, and the simulated laps below are kinder than the game.
+
+**Simulated laps** of the new driver, with noise, late data, late keys and a grip he does not know about:
+
+| Car, style | Grip against what he expects | Finished | Lap | Cones a lap | Sideways | Turned round |
+|---|---|---|---|---|---|---|
+| F40, drift | 20 % less | 50 of 50 | 54.5 s | 0.02, at most 1 | 37 % | 0 |
+| F40, drift | 20 % more | 50 of 50 | 53.1 s | 1.92, at most 7 | 38 % | 0 |
+| RX7, drift | 20 % less | 25 of 25 | 56.6 s | 0.00, at most 0 | 44 % | 0 |
+| RX7, drift | 20 % more | 25 of 25 | 51.5 s | 2.60, at most 8 | 50 % | 0 |
+| BMW, drift | 20 % more | 10 of 10 | 47.7 s | 0.60, at most 2 | 46 % | 0 |
+| F40, clean | 20 % less | 10 of 10 | 57.5 s | 0.00, at most 0 | 0 % | 0 |
+| RX7, clean | as expected | 10 of 10 | 55.5 s | 0.00, at most 0 | 0 % | 0 |
+
+With the grip he expects, 3 laps each: F40 58 % sideways, RX-7 62 %, no spins.
 
 "Cones" are worked out from the place of the car. The game does not tell.
 
-**If the real car behaves differently**, look at the recording first (`off`, `want`, `angle`), then change `COST` at the planner in `tools/lap.js`:
+**If the real car behaves differently**, look at the recording first (`off`, `want`, `angle`), then try other numbers with `--tune`. What works goes into `COST` in `tools/lap.js`:
+
+For fewer cones start with `--tune off=0.8,edge=10`, then `--speed 0.92`.
 
 | What you see | Change |
 |---|---|

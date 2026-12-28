@@ -49,7 +49,7 @@ Run `tools/livery.js` again when the kit's shape changes, so the menu pictures s
 
 `tools/livery.js check` runs `hidden.js`. It looks at the car from 56 cameras, from front to back in steps of 15 degrees, 2 to 35 degrees up, and a few from high above (one side only, the other is its mirror image), and notes for every place on the sheet how often a kit part hides it.
 
-- **Numbers and words** must lie on one surface and be free from every camera, with 25 mm to spare to any kit part. On the wing flap 8 mm are enough, because flap, blade and metal strip are all our own meshes there, with exact places.
+- **Numbers and words** must lie on one surface and be free from every camera, with 25 mm to spare to any kit part. No exception for the wing flap: a word there was tried and looked cut, because the main blade hides its lower part from about 10 degrees up, which is where the driving camera is.
 - **Stripes and fields** may cross from body to kit. There the test walks along every seam and compares the paint on both sides. At most 3 % of a seam may differ (`STEP`).
 - The output lists the hidden share of every number and word and the worst seam of each livery. It is an error if one fails.
 
@@ -69,14 +69,14 @@ Tested with faults put in on purpose: a door number moved 75 pixels towards the 
 | rear bumper, ends of the ducktail | rear flank, so stripes run round the tail |
 | ducktail, rear face and top | tail bar (`TAIL_BAR`) and rear deck |
 | wing fins outside, inside | `FIN`, `FIN_IN`: in the upper corners of the sheet, which no body panel uses |
-| wing flap underside, top | `FLAP`, `FLAP_TOP`, on the windscreen, where the sheet is empty. The whole span shares the width, so letters are drawn narrow |
+| wing flap underside, top | `FLAP`, `FLAP_TOP`, on the windscreen, where the sheet is empty. Plain, no words |
 | tow straps | `STRAP`, also in the upper corner |
 
 Fenders and body meet within 1.3 cm on the sheet. That is the most a stripe can jump there.
 
 ## Rules for every design
 
-- **Numbers and words** go where there is room: door, rear flank, bonnet, tail bar, wing flap, windscreen strip. Then let the check decide.
+- **Numbers and words** go where there is room: door, rear flank, bonnet, tail bar, windscreen strip. Not the wing flap. Then let the check decide.
 - **A stripe or field** crosses from panel to panel or ends in a shape of its own. It never stops at a kit edge.
 - **The middle of the engine cover** (`KIT_SQUARE`, u 0.385 to 0.615, v 0.660 to 0.830) stays one plain colour. A kit part without a place of its own would take its colour there. No part does at the moment.
 - **The stock wing posts are black in every livery** (`POSTS` in `sheet.js`), and no design paints there. They stand 45 to 107 mm beside our wing fins; in the same colour each pair looks like a double leg. `check` tests this.
@@ -117,7 +117,7 @@ The map was read by eye from the seven stock sheets. As a test, a stock livery w
 Settled: our numbers show up and load as loose files. To look at with this version:
 
 1. The stripes meet at door and front fender, door and sill, door and rear fender, and rear fender and tail. The stand-in body can be a few centimetres off, so a small step is possible. The tables at the top of `place.js` move the kit's side of each seam.
-2. Tail bar number, wing fins and the word under the wing flap: right way round, sharp enough, not stretched.
+2. The word on the tail bar and the wing fins: right way round, sharp enough, not stretched.
 3. A game that still has the stock livery 51 saved shows "Drift Classic #48". The menu shows our six and "Custom Livery", each with its own picture.
 4. The black car has a matt body with a shiny roof and shiny lime. If only the black car is white, invisible or has no texture, the shared material was not found: take the three `REPLACE MATERIAL` lines out of `Drift_F40.rcf` and `Drift_F40_hr.rcf` in the game folder. It is then shiny, but complete.
 5. The inner side of the stock wing posts: black, or still in the body colour?

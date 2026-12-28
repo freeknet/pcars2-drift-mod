@@ -13,8 +13,8 @@ const KEYS = { steer: 1.8, throttle: 4.4, brake: 4.4, handOn: 9.4, handOff: 3.9,
 const FIT = { front: 1.15, rear: 1.15, build: 14, frontBuild: 14, drop: 0.1, inertia: 1.2, drag: 0.0008, roll: 0.05, lag: 0.3 };
 // The same for each car, from `node tools/map-car.js fit` on 27 December 2026.
 const FITS = {
-  F40: {front: 1.094, rear: 1.15, build: 29.875, frontBuild: 24.5, drop: 0.106, inertia: 1.681, drag: 0.001, roll: 0, lag: 0.01},
-  RX7: {front: 1.094, rear: 1.15, build: 4.438, frontBuild: 40, drop: 0, inertia: 1.181, drag: 0, roll: 0, lag: 0.475},
+  F40: {front: 0.957, rear: 1.219, build: 30.625, frontBuild: 40, drop: 0.084, inertia: 1.906, drag: 0.003, roll: 0.025, lag: 0.86}, // these two with their first real laps, which count double
+  RX7: {front: 0.906, rear: 1.075, build: 40, frontBuild: 28, drop: 0, inertia: 1.481, drag: 0, roll: 0, lag: 1.275},
   BMW: {front: 1.031, rear: 1.175, build: 40, frontBuild: 23.375, drop: 0, inertia: 1.194, drag: 0.002, roll: 0, lag: 0.035},
   GT86: {front: 1.187, rear: 1.2, build: 4.625, frontBuild: 40, drop: 0, inertia: 1.919, drag: 0, roll: 0, lag: 0.035},
   R34: {front: 0.962, rear: 1.206, build: 40, frontBuild: 27.688, drop: 0, inertia: 1.319, drag: 0.002, roll: 0, lag: 1.037},
@@ -88,9 +88,9 @@ function recordings(id) { // [{ rows }] pieces of 1 s that start in a slide or a
   const names = { f40: /F40/, rx7: /RX-7/, bmw: /BMW 1 Series M Drift/, gt86: /GT-86/, r34: /R34/, escort: /Escort/, mustang: /Mustang 2\+2/, mx5: /MX-5/ }, out = [];
   for (const f of fs.readdirSync(path.join(MOD, 'runs')).filter(f => f.endsWith('.csv') && !SKIP.test(f))) {
     let car = ''; try { car = JSON.parse(fs.readFileSync(path.join(MOD, 'runs', f.replace('.csv', '.json')), 'utf8')).car || ''; } catch { continue; } if (!names[id].test(car)) continue;
-    const [h, ...L] = fs.readFileSync(path.join(MOD, 'runs', f), 'utf8').trim().split(/\r?\n/), cols = h.split(','); if (cols[0] !== 'test') continue; let run = [], key = '';
-    const cut = () => { for (let i = 0; i + 145 < run.length; i += 90) { const w = run.slice(i, i + 145), s = w[0]; if (s.speed > 8 && w.every((q, k) => !k || q.t - w[k - 1].t < 0.03) && w.some(q => Math.abs(q.vx) > 0.1 * q.speed) && w.every(q => q.speed > 6) && !w.some(q => q.crash > 0) && !w.some((q, k) => k && Math.abs(q.speed - w[k - 1].speed) > 1.2)) out.push(w); } run = []; };
-    for (const l of L) { const v = l.split(','), s = Object.fromEntries(cols.map((c, i) => [c, c === 'test' ? v[i] : +v[i]])), k = s.test + s.run; if (k !== key) { cut(); key = k; } run.push(s); } cut();
+    const [h, ...L] = fs.readFileSync(path.join(MOD, 'runs', f), 'utf8').trim().split(/\r?\n/), cols = h.split(','); const lap = cols.includes('lineS'); if (cols[0] !== 'test' && !lap) continue; /* files of test-driver.js and of lap.js */ let run = [], key = '';
+    const cut = () => { for (let i = 0; i + 145 < run.length; i += 90) { const w = run.slice(i, i + 145), s = w[0]; if (s.speed > 8 && w.every((q, k) => !k || q.t - w[k - 1].t < 0.03) && w.some(q => Math.abs(q.vx) > 0.1 * q.speed) && w.every(q => q.speed > 6) && !w.some(q => q.crash > 0) && !w.some((q, k) => k && Math.abs(q.speed - w[k - 1].speed) > 1.2)) { w.lap = lap; out.push(w); } } run = []; };
+    for (const l of L) { const v = l.split(','), s = Object.fromEntries(cols.map((c, i) => [c, c === 'test' ? v[i] : +v[i]])), k = lap ? 'lap' : s.test + s.run; if (k !== key) { cut(); key = k; } run.push(s); } cut();
   }
   return out;
 }

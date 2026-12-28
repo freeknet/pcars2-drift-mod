@@ -13,15 +13,18 @@ const noise = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), t = v =
 // A look: d colour, s mirror colour, g sharpness, e light when lit.
 const look = name => { const [d, s, g] = L.PLAIN[name]; return { d, s, g }; }, blend = (a, b, t) => ({ d: mix(a.d, b.d, t), s: mix(a.s, b.s, t), g: a.g + (b.g - a.g) * t, e: a.e || b.e ? mix(a.e || [0, 0, 0], b.e || [0, 0, 0], t) : undefined });
 const tint = (l, k) => ({ ...l, d: l.d.map(v => v * k) }), box = (x, y, w, h, r) => { const a = Math.abs(x) - w + r, b = Math.abs(y) - h + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; }; // distance to a rounded box, negative inside
+// Small digits for the instruments, five rows of three dots. (x, y) from the middle of the word, y up (or down with way = -1), h: height. Gives 0 to 1.
+const FONT = { 0: 'xxxx.xx.xx.xxxx', 1: '.x.xx..x..x.xxx', 2: 'xxx..xxxxx..xxx', 4: 'x.xx.xxxx..x..x', 6: 'xxxx..xxxx.xxxx', 8: 'xxxx.xxxxx.xxxx' };
+const digits = (word, x, y, h, way = 1) => { const d = h / 5, W = word.length * 4 - 1, c = x / d + W / 2, r = 2.5 - way * y / d, i = Math.floor(c / 4), m = Math.floor(c - 4 * i); return r < 0 || r >= 5 || i < 0 || i >= word.length || m > 2 ? 0 : FONT[word[i]][Math.floor(r) * 3 + m] === 'x' ? 1 : 0; };
 // Ribbed glass: `n` ribs across, colour, light. Every cell is a small lens, brighter in its middle.
 const ribs = (s, t, n, d, e, m = 1) => { const f = 0.5 + 0.5 * Math.cos(s * n * TAU), g = m > 1 ? 0.5 + 0.5 * Math.cos(t * m * TAU) : 1, k = 0.72 + 0.28 * f * g; return { d: d.map(v => v * k), s: [70, 68, 66], g: 240, e: e.map(v => v * (0.55 + 0.45 * f * g)) }; };
 const GLASS = { clear: [[206, 208, 212], [0, 0, 0]], red: [[176, 14, 20], [255, 34, 14]], amber: [[226, 112, 12], [255, 128, 14]] };
 
 // ---- the drawn areas of the parts sheet: (s, t) from 0 to 1, t = 0 on top. px is one pixel -------------------------------------
 const DRAW = {
-  headlamp(s, t) { // one square sealed lamp: polished bowl behind a glass with upright flutes and a flat field in the middle
-    const x = 2 * s - 1, y = 2 * t - 1, core = Math.exp(-(x * x * 3.4 + y * y * 5)), rim = Math.max(Math.abs(x) ** 6, Math.abs(y) ** 6), part = Math.abs(y) < 0.36 ? 15 : 9, f = 0.5 + 0.5 * Math.cos(s * TAU * part), step = Math.exp(-(((Math.abs(y) - 0.36) / 0.03) ** 2)), road = Math.exp(-(((y - 0.50) / 0.26) ** 2));
-    const k = (0.62 + 0.24 * f + 0.22 * core - 0.30 * road - 0.18 * step) * (1 - 0.40 * rim); return { d: [160, 164, 170].map(v => v * k), s: [204, 206, 210].map(v => v * (0.72 + 0.28 * f)), g: 248, e: [255, 246, 226].map(v => v * clamp(0.55 + 0.20 * f + 0.45 * core) * (1 - 0.25 * rim)) };
+  headlamp(s, t) { // one square sealed lamp: polished bowl with a dark shelf above and below, seen through glass with fine upright ribs and three fields
+    const x = 2 * s - 1, y = 2 * t - 1, fine = 0.5 + 0.5 * Math.cos(s * TAU * 26), wide = 0.5 + 0.5 * Math.cos(s * TAU * 9), low = soft(0.20, 0.24, y), high = soft(-0.30, -0.34, y), mid = 1 - low - high, line = Math.exp(-(((y - 0.22) / 0.018) ** 2)) + Math.exp(-(((y + 0.32) / 0.018) ** 2)), core = Math.exp(-(x * x * 5 + (y - 0.05) ** 2 * 7)), shelf = soft(0.74, 0.90, Math.abs(y)), rim = soft(0.90, 1, Math.max(Math.abs(x), Math.abs(y))), glint = low * soft(0.35, 0.95, wide) * Math.exp(-(((y - 0.47) / 0.17) ** 2)) * (0.45 + 0.55 * Math.cos(x * 2.4));
+    const k = (0.60 + mid * (0.10 * fine + 0.24 * core) + high * (0.05 + 0.13 * fine) + low * (0.02 + 0.10 * fine) + 0.42 * glint - 0.16 * line) * (1 - 0.42 * shelf) * (1 - 0.45 * rim); return { d: [168, 172, 178].map(v => v * k), s: [150, 153, 158].map(v => v * (0.55 + 0.45 * k)), g: 190, e: [255, 246, 226].map(v => v * clamp(0.50 + 0.18 * fine + 0.55 * core + 0.2 * glint) * (1 - 0.35 * rim)) };
   },
   tailLamp(s, t, px) { // black frame with six by three ribbed windows; the outer edge of the frame is cut by the part itself
     const { x: X, y: Y, columns, rows } = L.TAIL_LAMP, x = X[0] + s * (X[1] - X[0]), y = Y[0] - t * (Y[0] - Y[1]), m = (X[1] - X[0]) * px * 1.2; let l = { ...look('glossBlack'), e: [0, 0, 0] };
@@ -29,20 +32,39 @@ const DRAW = {
     return l;
   },
   turnLens: (s, t) => ribs(s, t, 16, ...GLASS.amber), markerFront: (s, t) => ribs(s, t, 20, ...GLASS.amber, 2), markerRear: (s, t) => ribs(s, t, 20, ...GLASS.red, 2), plateLight: (s, t) => ribs(s, t, 10, [226, 224, 216], [255, 244, 214]),
-  plateRear(s, t, px) { const x = (s - 0.5) * 4, y = t - 0.5, m = 4 * px, on = d => 1 - soft(-m, m, d); let l = blend(look('black'), look('cream'), on(box(x, y, 1.97, 0.47, 0.06))); l = blend(l, look('teal'), on(Math.abs(box(x, y, 1.88, 0.38, 0.05)) - 0.018)); for (const q of [-1.7, 1.7]) l = blend(l, look('steel'), on(Math.hypot(x - q, y + 0.30) - 0.035)); return l; }, // our own plate, still without writing
-  grille(s, t) { const v = t * 11, y = v % 1, lip = Math.exp(-(((y - 0.16) / 0.10) ** 2)), gap = soft(0.62, 0.74, y) * (1 - soft(0.94, 1, y)); return blend(tint(look('black'), 0.9 + 1.1 * lip), look('dark'), gap); }, // black slats lying one over the other, eleven of them
+  plateRear(s, t, px) { const x = (s - 0.5) * 4, y = t - 0.5, m = 4 * px, on = d => 1 - soft(-m, m, d); let l = blend(look('black'), look('white'), on(box(x, y, 1.97, 0.47, 0.06))); l = blend(l, look('black'), on(Math.abs(box(x, y, 1.88, 0.38, 0.05)) - 0.014)); for (const q of [-1.7, 1.7]) l = blend(l, look('steel'), on(Math.hypot(x - q, y + 0.30) - 0.035)); return l; }, // a plate without writing
+  grille(s, t, px) { const wire = (v, n) => { const f = Math.abs(((v * n) % 1 + 1) % 1 - 0.5) * 2; return soft(0.58, 0.80, f); }, w = Math.max(wire(s, 42), wire(t, 21 / 2.45)); void px; return blend(look('dark'), tint(look('grille'), 1.9), w); }, // wire mesh of the air inlet below the front bumper
   bandRear(s, t) { return tint(look('black'), 1 + 0.06 * noise(s * 300, t * 90, 4)); },
   louvre(s, t) { return tint(look('black'), 1 + 0.10 * noise(s * 200, t * 100, 9)); },
-  gauges(s, t, px) { let l = look('dark'); for (const [cx, cy, R, a] of [[0.14, 0.60, 0.085, 0.6], [0.34, 0.50, 0.15, -2.2], [0.62, 0.50, 0.15, -2.6], [0.84, 0.32, 0.07, 1.2], [0.84, 0.74, 0.07, -0.5]]) { const x = (s - cx) / R, y = (t - cy) / (2 * R), r = Math.hypot(x, y), w = px / R; if (r > 1.1) continue; const an = Math.atan2(y, x), tick = r > 0.76 && r < 0.90 && Math.abs(((an / TAU * 24) % 1 + 1) % 1 - 0.5) > 0.40;
-    l = blend(l, look('alu'), 1 - soft(1.0, 1.0 + 2 * w, r)); l = blend(l, { ...look('black'), e: [0, 0, 0] }, 1 - soft(0.94, 0.94 + 2 * w, r)); if (tick) l = { ...look('number'), e: [120, 130, 120] }; const along = x * Math.cos(a) + y * Math.sin(a), side = Math.abs(y * Math.cos(a) - x * Math.sin(a)); if (along > -0.12 && along < 0.78 && side < 0.035) l = { ...look('amber'), e: [150, 60, 10] }; } return l; },
-  centreDash(s, t, px) { const x = s * 512, y = t * 384; let l = tint(look('trim'), 0.8); const on = (name, d, k = 1) => { l = blend(l, look(name), k * (1 - soft(-1, 1, d))); }; void px; for (const c of [138, 374]) { on('dark', box(x - c, y - 56, 104, 38, 8)); if (Math.abs(x - c) < 98 && Math.abs(y - 56) < 32) on('trim', Math.abs((y + 4) % 12 - 6) - 2); }
-    on('black', box(x - 256, y - 160, 220, 46, 6)); on('screen', box(x - 230, y - 160, 120, 26, 3)); for (const c of [78, 420, 452]) on('alu', Math.hypot(x - c, y - 160) - 12); for (let i = 0; i < 3; i++) { on('dark', box(x - 256, y - 250 - i * 26, 190, 3, 2)); on('alu', box(x - 130 - i * 90, y - 250 - i * 26, 8, 9, 2)); } on('black', box(x - 256, y - 346, 210, 18, 5)); return l; },
-  leather(s, t) { const v = (t * 7) % 1, seam = Math.exp(-(((Math.min(v, 1 - v)) / 0.05) ** 2)), k = (0.92 + 0.22 * Math.sin(Math.PI * v)) * (1 - 0.45 * seam) * (1 + 0.05 * noise(s * 120, t * 120, 3)); return tint(look('leather'), k); }, // pleats
+  gauges(s, t) { // black face of the instrument pod, in millimetres: two big dials, two small ones at each end, warning lamps between them
+    const x = (s - 0.5) * 414, y = (0.5 - t) * 118, on = (d, w = 0.45) => 1 - soft(-w, w, d); let l = { ...tint(look('black'), 0.75), e: [0, 0, 0] }; const lay = (name, k, e = [0, 0, 0]) => { if (k > 0) l = blend(l, { ...look(name), e }, k); }, W = [120, 128, 118];
+    for (const [cx, cy, R, from, to, n, labels, value] of [[-56, 0, 50, 225, -45, 16, ['0', '20', '40', '60', '80'], 0.02], [57, 0, 50, 225, -45, 16, ['0', '2', '4', '6', '8'], 0.12], [-154, 27, 25, 210, -30, 4, [], 0.55], [-154, -28, 25, 210, -30, 4, [], 0.45], [155, 27, 25, 210, -30, 4, [], 0.70], [155, -28, 25, 210, -30, 4, [], 0.35]]) {
+      const u = x - cx, v = y - cy, r = Math.hypot(u, v), big = R > 30; if (r > R + 2) continue; lay('alu', 0.55 * on(Math.abs(r - R) - 0.6)); lay('dark', on(r - R + 0.9));
+      for (let i = 0; i <= n; i++) { const a = (from + (to - from) * i / n) * Math.PI / 180, c = Math.cos(a), q = Math.sin(a), f = u * c + v * q, g = Math.abs(v * c - u * q), main = i % (n / 4) === 0, len = big ? main ? 9 : 5.5 : main ? 6 : 4; lay(big && cx > 0 && i > 12 ? 'red' : 'number', on(Math.max(g - (main ? 0.85 : 0.5), Math.abs(f - (R - 4 - len / 2)) - len / 2)), big && cx > 0 && i > 12 ? [130, 10, 6] : W); }
+      labels.forEach((w, i) => { const a = (from + (to - from) * i / (labels.length - 1)) * Math.PI / 180; lay('number', digits(w, u - (R - 20) * Math.cos(a), v - (R - 20) * Math.sin(a), 8.5), W); });
+      const a = (from + (to - from) * value) * Math.PI / 180, f = u * Math.cos(a) + v * Math.sin(a), g = Math.abs(v * Math.cos(a) - u * Math.sin(a)); lay('amber', on(Math.max(g - (big ? 1.1 : 0.9), Math.abs(f - R * 0.33) - R * 0.47)), [170, 62, 10]); lay('black', on(r - (big ? 7 : 4.5)));
+    }
+    for (let i = 0; i < 6; i++) { const u = Math.abs(x) - 118, v = y - 40 + i * 16; lay(['red', 'amber', 'glossBlack', 'teal', 'glossBlack', 'amber'][i], 0.45 * on(box(u, v, 4, 3, 1))); }
+    return l;
+  },
+  centreDash(s, t) { // black panel of the centre stack, in millimetres (192 x 262): air vents, radio with cassette slot, three rotary knobs. The knobs and vents stand on it as solid pieces
+    const x = (s - 0.5) * 192, y = t * 262, on = (d, w = 0.4) => 1 - soft(-w, w, d); let l = { ...tint(look('black'), 1 + 0.05 * noise(s * 220, t * 300, 6)), e: [0, 0, 0] }; const lay = (name, d, k = 1, e = [0, 0, 0]) => { const a = k * on(d); if (a > 0) l = blend(l, { ...look(name), e }, a); };
+    for (const c of [-46, 46]) lay('dark', box(x - c, y - 30, 38, 20, 5)); lay('trim', Math.abs(box(x, y - 30, 88, 27, 6)) - 0.35, 0.6);
+    lay('glossBlack', box(x, y - 101, 90, 25, 3)); lay('alu', Math.abs(box(x, y - 101, 90, 25, 3)) - 0.5, 0.8); lay('screen', box(x, y - 89, 40, 6.5, 1.5)); lay('number', 1 - digits('88', x - 9, y - 89, 7, -1), 0.8, [120, 170, 140]); lay('number', 1 - digits('10', x + 3, y - 89, 7, -1), 0.8, [120, 170, 140]);
+    lay('dark', box(x, y - 104, 50, 5, 1)); lay('alu', Math.abs(box(x, y - 104, 50, 5, 1)) - 0.3, 0.7); for (let i = 0; i < 6; i++) lay('alu', box(x + 42.5 - i * 17, y - 118, 7, 3, 1), 0.75);
+    for (const [cx, cy] of [[-52, 181], [52, 181], [0, 219]]) { const r = Math.hypot(x - cx, y - cy), a = Math.atan2(x - cx, cy - y), k = Math.abs(a) / 2.3; if (k < 1) { const step = Math.abs(((a / 0.46) % 1 + 1.5) % 1 - 0.5) * 0.46 * 27; lay(cx < 0 ? a < 0 ? 'teal' : 'red' : 'number', Math.max(step - 0.7, Math.abs(r - 27) - 1.8), 0.9, [90, 96, 90]); } }
+    lay('trim', box(x, y - 142, 88, 0.4, 0.2), 0.7); lay('trim', box(x, y - 60, 88, 0.4, 0.2), 0.7); return l;
+  },
+  leather(s, t) { // a seat laid flat: s across it, the cushion in the upper half, the back in the lower one. Seams at the same places as the grooves in parts/interior.js
+    const a = Math.abs(2 * s - 1), v = t % 0.5 * 2, back = t > 0.5, end = back ? 1 - soft(0.55, 0.60, v) : 1, line = (p, w) => Math.exp(-(((a - p) / w) ** 2)) * end, groove = Math.max(line(0.145, 0.010), line(0.495, 0.011));
+    const thread = [0.120, 0.170, 0.470, 0.520].reduce((m, p) => Math.max(m, Math.exp(-(((a - p) / 0.0035) ** 2))), 0) * end * ((t * 150) % 1 < 0.62 ? 1 : 0), fold = a > 0.15 && a < 0.49 ? soft(0.15, 0.24, a) * soft(0.49, 0.38, a) * end : 0;
+    const k = (1 + 0.035 * hash(Math.floor(s * 512), Math.floor(t * 512), 3) + 0.05 * noise(s * 14, t * 14, 5) + 0.10 * fold * noise(s * 7, t * 74, 12)) * (1 - 0.42 * groove); return blend(tint(look('leather'), 1.06 * k), tint(look('number'), 0.62), 0.55 * thread);
+  },
   carpet(s, t) { return tint(look('carpet'), 1 + 0.35 * hash(Math.floor(s * 512), Math.floor(t * 512), 2)); },
   steer(s, t) { const r = Math.hypot(2 * s - 1, 2 * t - 1); return blend(look('black'), look('trim'), soft(0.80, 0.84, r) - soft(0.92, 0.96, r)); },
   mouth(s, t) { // mouth of the bonnet scoop: chrome bars that follow an arch, dark between them. t = 0 on top, the arch stands on t = 1
     const r = Math.hypot((s - 0.5) * 2, (1 - t) * 0.98), f = (r * 5) % 1, bar = soft(0.30, 0.38, f) * (1 - soft(0.80, 0.88, f)), k = 0.75 + 0.25 * Math.sin(Math.PI * clamp((f - 0.3) / 0.58)); return r > 1 ? look('teal') : blend(look('dark'), tint(look('chrome'), k), bar); },
-  heat(s, t) { const c = [[92, 66, 42], [84, 58, 38], [70, 50, 40], [62, 50, 48], [58, 52, 54], [66, 56, 46]], u = clamp(s) * 4.999, i = Math.floor(u); return { d: mix(c[i], c[i + 1], u - i).map(v => v * 0.8), s: mix(c[i], c[i + 1], u - i).map(v => v * 1.9), g: 120 - 40 * t }; }, // hot steel pipe: straw, brown, blue
+  heat(s, t) { const c = [[74, 70, 64], [70, 63, 55], [62, 54, 48], [55, 51, 51], [50, 50, 53], [48, 46, 45]], u = clamp(s) * 4.999, i = Math.floor(u); return { d: mix(c[i], c[i + 1], u - i).map(v => v * 0.8), s: mix(c[i], c[i + 1], u - i).map(v => v * 1.9), g: 120 - 40 * t }; }, // steel pipe tinted by the heat: bright at the end, then a breath of straw, brown and blue, then sooty
   discFace(s, t) { const x = 2 * s - 1, y = 1 - 2 * t, r = Math.hypot(x, y), fine = hash(Math.floor(r * 420), 5, 2), k = 0.94 + 0.08 * fine + 0.08 * noise(r * 26, 1.5, 7), way = soft(0.58, 0.62, r) * (1 - soft(0.96, 0.99, r)); return blend(look('iron'), tint(look('steel'), k), way); }, // plain solid disc, as this car has it
 };
 
@@ -60,11 +82,12 @@ function partsSheet() {
   return { diff, spec, glow };
 }
 function wheelSheet() {
-  const [W, H] = L.WHEEL.size, k = Object.fromEntries(['diff', 'spec', 'nmp', 'blurDiff', 'blurSpec'].map(n => [n, blank(W, H)])), line = (r, s) => 0.6 * noise(r / 1.3, 0.5, s) + 0.4 * noise(r / 5, 0.5, s + 1), C = look('chrome'), CREAM = look('cream');
+  const [W, H] = L.WHEEL.size, k = Object.fromEntries(['diff', 'spec', 'nmp', 'blurDiff', 'blurSpec'].map(n => [n, blank(W, H)])), line = (r, s) => 0.6 * noise(r / 1.3, 0.5, s) + 0.4 * noise(r / 5, 0.5, s + 1), C = look('chrome'), HUB = look('black'); // HUB: colour of the steel wheel, same as PAINT in parts/wheels.js
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     let l, a = 255; put(k.nmp, x, y, [128, 128, 0]);
     if (x < H) { const dx = (x + 0.5 - 512) / 505, dy = (y + 0.5 - 512) / 505, r = Math.hypot(dx, dy), g = line(r * 505, 11), star = Math.abs(Math.sin(Math.atan2(dy, dx) * 2)); l = { d: C.d.map(v => v * (1 + 0.10 * g)), s: C.s.map(v => v * (0.94 + 0.05 * g)), g: C.g - 30 }; // spun metal: fine rings round the middle
-      const haze = blend(l, CREAM, soft(0.55, 0.60, r)); a = 255 * (0.62 + 0.20 * soft(0.55, 0.6, r) + 0.10 * star); put(k.diff, x, y, l.d); put(k.spec, x, y, l.s, l.g); put(k.blurDiff, x, y, haze.d, a); put(k.blurSpec, x, y, haze.s.map(v => v * 0.8), 130); continue; }
+      const out = blend(l, HUB, soft(0.55, 0.60, r)), slot = soft(0.685, 0.705, r) * (1 - soft(0.800, 0.820, r)), dim = tint(out, 1 - 0.35 * slot); a = 255 * (1 - slot * (0.30 - 0.06 * star)); // outside the cap: painted steel. See-through only where the slots run past
+      put(k.diff, x, y, out.d); put(k.spec, x, y, out.s, out.g); put(k.blurDiff, x, y, dim.d, a); put(k.blurSpec, x, y, dim.s.map(v => v * (1 - 0.3 * slot)), 130); continue; }
     if (y < H / 2) { const i = y >> 7, g = line(y % 128 + i * 300, 21); l = look(L.WHEEL.bands[i]); l = { d: l.d.map(v => v * (1 + 0.04 * g)), s: l.s.map(v => v * (1 + 0.03 * g)), g: l.g }; } else l = look(L.WHEEL.squares[(x - H >> 8) + 4 * (y - H / 2 >> 8)]);
     for (const [p, q] of [['diff', 'spec'], ['blurDiff', 'blurSpec']]) { put(k[p], x, y, l.d); put(k[q], x, y, l.s, l.g); }
   }

@@ -40,6 +40,10 @@
   },
   "liveries": [{ "name": "Efini #10 Lime" }],
   "farSpots": { "wheel": "cage", "tyre": "rubber", "tread": "rubber" },
+  "swaps": [
+    { "stock": "vehicles\\mazda_mx5_radbul\\maz_mx5_radbul_paint", "ours": "vehicles\\_generic_materials\\livery_generic_effects.mtx" },
+    { "stock": "vehicles\\mazda_mx5_radbul\\maz_mx5_radbul_paint_cpit", "ours": "vehicles\\_generic_materials\\livery_generic_effects_autocpit.mtx" }
+  ],
   "textures": {
     "note": "stock picture (folder vehicles/textures) : our picture. Ours are searched in kit/rx7/paint and kit/rx7/textures/dds; a name with 'stock:' in front is another stock picture. The builder writes these swaps into every livery of the car.",
     "common_paint": "drift_rx7_paint", "common_paint_spec": "drift_rx7_paint_spec?",

@@ -1,6 +1,6 @@
 # DMC-12: numbers and details
 
-The base is the real DMC-12 road car (1981 to 1983). On it go the parts of the film car as it looks in Back to the Future Part III (repair of 1955). The last part lists them, see also `PARTS.md`.
+The base is the real DMC-12 road car (1981 to 1983), and that is what we build, on whitewalls. Dressings of our own are extras, see `PARTS.md`.
 
 Metres. x: left +, right -. y: up from the ground. z: nose negative, 0 halfway between the axles. All numbers are for the left side; the car is the same on the right unless it says so.
 
@@ -148,9 +148,26 @@ The bare steel is the game's own metal, not grey paint.
 
 Read from stock files and built without errors. **Not seen in the game yet.**
 
-## Film parts
+## Jet-age parts ("Nightjar 55")
 
-To be written by builder C (`parts/film.js`): every part with place, size, material, colour, each marked measured, sourced or guessed.
+`parts/jetage.js`. Our own design in the style of 1955 show cars. It is **not** the film car: no part of that car was built, and no film pictures were used. All places and sizes are chosen by us (G); everything stands on the skin of `shape/surface.js`.
+
+| Part | Place | Size | Material, colour |
+|---|---|---|---|
+| Turbine nacelle | over the louvres, axis y 1.200 at z 1.02, 4 degrees down to the rear | 0.98 long, 0.28 across | teal, chrome lip and rings, bare ribs, 14 copper petals, fan with 15 blades |
+| Glow ring in the nozzle | z 1.83 | 0.05 to 0.09 radius | lamp_amber, lamp `glow` |
+| Pylon, four struts | z 1.16 to 1.86 | foot 6 mm under the skin | cream, chrome |
+| Oil drum, copper lines | x -0.355, z 1.16 to 1.50 (right side only) | 0.12 across | cream, chrome straps, brass cap |
+| Tail fins | x 0.57 to 0.65, z 1.28 to 2.11 | up to 0.18 high | teal, chrome edge, three cream blades |
+| Bullet lamps | on the fins, z 2.09 to 2.18 | 0.06 across | lamp_red, lamp `brake` |
+| Sun visor | over the top edge of the windscreen | 0.97 wide, 0.20 deep | teal, chrome edges |
+| Three marker lamps | on the visor | 0.04 across | lamp_amber, lamp `side` |
+| Side spear and flash | z -1.80 to 1.95, y 0.67 to 0.77 | spear 21 mm, flash up to 54 mm high | chrome, teal; cut at the front door joint |
+| Copper side pipes | z -0.80 to 0.80, y 0.262, x to 0.975 | pipe 0.06, stubs 0.033 | copper, chrome shield with 15 slots |
+| Portholes | three, front fender, y 0.64 | 0.045 across | chrome, dark |
+| Bonnet spear and dart | middle, z -1.86 to -0.86 | dart 0.27 long | chrome |
+| Bonnet blisters | x 0.34, z -1.50 to -0.90 | 0.18 wide, 0.05 high | teal, chrome ring and bars |
+| Radio, compass | shelf at z 0.78; dashboard at z -0.56 | 0.40 x 0.17; 0.07 | teal, brass, cream; dial lamp `glow` |
 
 ## Sources
 

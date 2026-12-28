@@ -1,7 +1,7 @@
 // Good-looking pictures of the DeLorean for judging it: our own textures on every part, clear windows, sun shadows, soft shade in corners and mirrored sky.
 // preview.js is quicker and lays the drawing on the photos; this one shows what lamps, wheels, brakes and cabin really look like.
 //   node --no-warnings kit/delorean/studio.js --view hero,wheel,scoop --out folder        views: see LOOK below, and all of preview.js
-//   more: --parts wheels,trim (only these modules)  --skin (the plain outline as body)  --bare (without glass)  --size 1600x900  --style clay (grey)  --lit (lamps on)  --detail near|mid|far  --quick (no soft shade)
+//   more: --parts wheels,trim (only these modules)  --option dressing (with an extra from options/)  --skin (the plain outline as body)  --bare (without glass)  --size 1600x900  --style clay (grey)  --lit (lamps on)  --detail near|mid|far  --quick (no soft shade)
 //   --eye x,y,z --target x,y,z --angle degrees --name file      one free view
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { png } = require('../../tools/render.js');
@@ -9,7 +9,7 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ?
 const LOOK = { // eye, target, opening angle across the picture
   hero: [[5.2, 1.25, -5.6], [0.05, 0.50, -0.05], 32], herorear: [[-4.6, 1.45, 6.0], [-0.02, 0.50, 0.15], 32], side: [[9, 0.85, 0.02], [0, 0.55, 0.02], 28], high: [[6.6, 4.4, -7.4], [0, 0.45, 0], 25], low: [[4.6, 0.55, -6.4], [0, 0.5, -0.2], 34],
   wheel: [[2.5, 0.52, -1.55], [0.86, 0.300, -1.204], 23], wheelrear: [[2.5, 0.50, 0.95], [0.86, 0.325, 1.204], 23], cap: [[1.75, 0.42, -1.42], [0.86, 0.30, -1.204], 24], inner: [[-0.4, 0.35, -0.5], [0.72, 0.30, -1.204], 36],
-  scoop: [[1.25, 1.35, -2.75], [0.0, 0.80, -1.25], 24], mouth: [[0.35, 0.98, -2.55], [0, 0.80, -1.45], 20], scooprear: [[1.3, 1.5, 0.1], [0, 0.82, -1.2], 28], pipe: [[2.6, 0.55, -0.5], [0.86, 0.26, -0.05], 38], pipeend: [[1.9, 0.42, 1.25], [0.87, 0.26, 0.62], 24], pipefront: [[1.9, 0.42, -0.95], [0.87, 0.26, -0.55], 24], badge: [[1.9, 0.85, -0.85], [0.88, 0.66, -0.62], 14],
+  scoop: [[1.25, 1.35, -2.75], [0.0, 0.80, -1.25], 24], mouth: [[0.35, 0.98, -2.55], [0, 0.80, -1.45], 20], scooprear: [[1.3, 1.5, 0.1], [0, 0.82, -1.2], 28], pipe: [[2.6, 0.55, -0.5], [0.86, 0.26, -0.05], 38], pipeend: [[1.9, 0.42, 1.25], [0.87, 0.26, 0.62], 24], pipefront: [[1.9, 0.42, -0.95], [0.87, 0.26, -0.55], 24], badge: [[1.9, 0.85, -0.95], [0.88, 0.700, -0.735], 12],
   louvre: [[-1.4, 2.3, 3.4], [0, 0.98, 1.45], 30], louvrelow: [[-1.0, 1.45, 4.2], [-0.05, 0.95, 1.5], 24], deck: [[0.7, 1.65, 2.9], [0.25, 0.92, 1.85], 20], quarter: [[2.3, 1.25, 2.4], [0.70, 0.92, 1.35], 26], slot: [[2.0, 1.15, 1.2], [0.68, 0.95, 0.85], 15], mirror: [[2.0, 1.10, -1.35], [0.90, 0.85, -0.38], 18], mirrorrear: [[1.7, 1.05, 0.55], [0.90, 0.85, -0.38], 18], wipers: [[0.9, 1.5, -1.9], [0.10, 0.85, -0.68], 34],
   handle: [[1.9, 0.75, 0.75], [0.90, 0.56, 0.42], 14], tail: [[-1.5, 0.95, 4.5], [-0.12, 0.55, 1.7], 27], plate: [[0.5, 0.85, 3.2], [0, 0.76, 2.0], 20], exhaust: [[1.15, 0.50, 3.2], [0.45, 0.37, 2.0], 19],
   cabin: [[2.2, 1.45, -0.9], [0.0, 0.72, 0.15], 34], screen: [[0.5, 1.55, -2.2], [0.05, 0.80, -0.1], 34], seats: [[1.5, 1.5, -0.35], [0.0, 0.60, 0.25], 40], driver: [[0.337, 0.942, 0.02], [0.20, 0.66, -0.8], 80],
@@ -17,15 +17,17 @@ const LOOK = { // eye, target, opening angle across the picture
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
 // ---- textures: drawn once by textures/make-textures.js and kept in the scratch folder until its sources change ----
+const OPTION = process.argv.includes('--option') ? process.argv[process.argv.indexOf('--option') + 1] : ''; // an extra dressing from options/
 function sheets(kit) {
-  const has = f => fs.existsSync(f), files = ['textures/make-textures.js', 'textures/sheet.js', 'paint/make.js', 'paint/dressing.js', 'shape/lines.js', 'sheet.json'].map(f => path.join(kit, f)).filter(has), out = {};
+  const has = f => fs.existsSync(f), files = ['textures/make-textures.js', 'textures/sheet.js', 'paint/make.js', 'paint/dressing.js', 'options/dressing-paint.js', 'shape/lines.js', 'sheet.json'].map(f => path.join(kit, f)).filter(has), out = {};
   const keep = (name, sources, make) => { // one group of pictures, drawn again only when one of its sources changed
-    const dir = path.join(os.tmpdir(), 'delorean-sheets-' + name + '-' + sources.map(f => fs.statSync(f).mtimeMs | 0).join('-')); if (has(path.join(dir, 'done'))) return dir; const all = make(); fs.mkdirSync(dir, { recursive: true });
-    for (const [k, im] of Object.entries(all)) { const h = Buffer.alloc(8); h.writeUInt32LE(im.w, 0); h.writeUInt32LE(im.h, 4); fs.writeFileSync(path.join(dir, k), Buffer.concat([h, im.px])); } fs.writeFileSync(path.join(dir, 'done'), ''); return dir; };
+    const dir = path.join(os.tmpdir(), 'delorean-sheets-' + name + '-' + sources.map(f => fs.statSync(f).mtimeMs | 0).join('-')); if (has(path.join(dir, 'done'))) return dir; const all = make(), tmp = dir + '.' + process.pid; fs.mkdirSync(tmp, { recursive: true });
+    for (const [k, im] of Object.entries(all)) { const h = Buffer.alloc(8); h.writeUInt32LE(im.w, 0); h.writeUInt32LE(im.h, 4); fs.writeFileSync(path.join(tmp, k), Buffer.concat([h, im.px])); } fs.writeFileSync(path.join(tmp, 'done'), '');
+    try { fs.renameSync(tmp, dir); return dir; } catch { return has(path.join(dir, 'done')) ? dir : tmp; } }; // several runs at once: the first one to finish gives the folder its name
   const read = dir => Object.fromEntries(fs.readdirSync(dir).filter(f => f !== 'done').map(f => { const b = fs.readFileSync(path.join(dir, f)); return [f, { w: b.readUInt32LE(0), h: b.readUInt32LE(4), n: 4, d: b.subarray(8) }]; })), { MAKE } = require(path.join(kit, 'textures/make-textures.js'));
   for (const k of Object.keys(MAKE)) out[k] = read(keep(k, files.slice(0, 2), MAKE[k]));
   // The paint sheet: colour with the metal picture in its alpha, mirror colour with the sharpness in its alpha.
-  out.paint = read(keep('paint', files.slice(2), () => { const im = require(path.join(kit, 'paint/make.js')).make(), N = 4096, d = Buffer.alloc(N * N * 4), s = Buffer.alloc(N * N * 4); for (let i = 0; i < N * N; i++) { for (let k = 0; k < 3; k++) { d[4 * i + k] = im.d[3 * i + k]; s[4 * i + k] = im.s[3 * i + k]; } d[4 * i + 3] = im.metal[i]; s[4 * i + 3] = im.g[i]; } return { diff: { w: N, h: N, px: d }, spec: { w: N, h: N, px: s } }; }));
+  out.paint = read(keep(OPTION ? 'paint-' + OPTION : 'paint', files.slice(2), () => { const im = require(path.join(kit, 'paint/make.js')).make(); const more = path.join(kit, 'options', OPTION + '-paint.js'); if (OPTION && fs.existsSync(more)) require(more).draw(im); const N = 4096, d = Buffer.alloc(N * N * 4), s = Buffer.alloc(N * N * 4); for (let i = 0; i < N * N; i++) { for (let k = 0; k < 3; k++) { d[4 * i + k] = im.d[3 * i + k]; s[4 * i + k] = im.s[3 * i + k]; } d[4 * i + 3] = im.metal[i]; s[4 * i + 3] = im.g[i]; } return { diff: { w: N, h: N, px: d }, spec: { w: N, h: N, px: s } }; }));
   return out;
 }
 // Colour at (u, v), smoothed between four pixels. The result goes into `o`.
@@ -108,10 +110,12 @@ function picture(parts, tex, { eye, target, angle, roll = 0, width = 1600, heigh
 }
 function load(kit, detail, names) { // all parts, or those of some modules; wheels at their places, brakes too
   const stance = JSON.parse(fs.readFileSync(path.join(kit, 'stance.json'))), dir = path.join(kit, 'parts'), at = { LF: ['front', 1], RF: ['front', -1], LR: ['rear', 1], RR: ['rear', -1] }, out = [];
-  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js') && (!names || names.includes(f.slice(0, -3))))) { let m; try { m = require(path.join(dir, f)); } catch (e) { console.error(f + ': ' + e.message); continue; }
-    for (const b of has('blur') ? ['build', 'buildBlur', 'buildBrakes'] : ['build', 'buildBrakes']) if (m[b]) for (const p of m[b]({ stance, detail })) { if (has('blur') && /^WHEEL_..$/.test(p.slot || '')) continue; const w = /^wheel_(..)$/.exec(p.parent || ''), s = w && at[w[1]]; out.push({ ...p, clear: p.material === 'glass', two: false, ...(w ? { offset: [stance[s[0]].centreX * s[1], stance[s[0]].y, stance[s[0]].z] } : {}) }); } }
+  for (const f of [...fs.readdirSync(dir).filter(f => f.endsWith('.js') && (!names || names.includes(f.slice(0, -3)))), ...(OPTION ? [`../options/${OPTION}.js`] : [])]) { let m; try { m = require(path.join(dir, f)); } catch (e) { console.error(f + ': ' + e.message); continue; }
+    for (const b of has('blur') ? ['build', 'buildBlur', 'buildBrakes'] : ['build', 'buildBrakes']) if (m[b]) for (const p of m[b]({ stance, detail })) { if (has('blur') && /^WHEEL_..$/.test(p.slot || '')) continue; if (/^STEER_/.test(p.name) && m.WHEEL) hang(p, m.WHEEL); const w = /^wheel_(..)$/.exec(p.parent || ''), s = w && at[w[1]]; out.push({ ...p, clear: p.material === 'glass', two: false, ...(w ? { offset: [stance[s[0]].centreX * s[1], stance[s[0]].y, stance[s[0]].z] } : {}) }); } }
   return out;
 }
+// The steering wheel is drawn at the tilt where build-body.js looks for it. Here it is hung up the way the builder does it.
+function hang(p, { at, drawn, hung }) { const { turn } = require('./textures/shapes.js'), r = turn('x', hung - drawn); for (let i = 0; i < p.positions.length; i += 3) { const q = r([0, 1, 2].map(k => p.positions[i + k] - at[k])), n = r(p.normals.slice(i, i + 3)); for (let k = 0; k < 3; k++) { p.positions[i + k] = q[k] + at[k]; p.normals[i + k] = n[k]; } } }
 module.exports = { picture, load, sheets, LOOK };
 if (require.main === module) {
   const kit = __dirname, PRE = require('./preview.js'), detail = arg('detail', 'near'), names = arg('parts') && arg('parts').split(','), body = has('skin') ? PRE.skin(detail, false).map(p => ({ ...p, clear: p.material === 'glass' })) : [], tex = sheets(kit), out = arg('out', path.join(os.tmpdir(), 'delorean-studio')), [width, height] = arg('size', '1600x900').split('x').map(Number); fs.mkdirSync(out, { recursive: true });

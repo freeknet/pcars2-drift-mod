@@ -7,7 +7,7 @@ Our own bodywork, wheels and tyres for `Drift_F40`. The kit works in the game: c
 ## The design (version 4)
 Wild on purpose, but still an F40: the wedge, the light covers, the four round tail lights and the flat flanks stay visible, and each area has one bold piece.
 
-- **Wing:** the F40's own wing hoop at the width of the new body. Two painted fins grow out of the rear fenders, sweep back and carry both wing tiers, ours above the stock one. They are what changes the car's outline most. The two struts in the middle are carbon. The upper flap is painted and carries a word on its underside, which the driving camera sees. A bolted strip of bare metal is its trailing edge.
+- **Wing:** the F40's own wing hoop at the width of the new body. Two painted fins grow out of the rear fenders, sweep back and carry both wing tiers, ours above the stock one. They are what changes the car's outline most. The two struts in the middle are carbon. The upper flap is painted. A bolted strip of bare metal is its trailing edge.
 - **Fenders:** round, high humps with louvres on top and a riveted carbon lip at an even gap. The front ones rise about 9 cm above version 2 (y 0.83), the rear ones 4 cm (y 0.88). The front fender has a vent behind the wheel, the rear one an intake in front. Behind the wheel the rear fender is cut open: its lip leaves the arch, runs down to the bumper and shows the wide tyre from behind. Fender, bumper and ducktail are one surface there, with a thin rubber joint between fender and bumper and three quarter-turn fasteners beside it (near version only). The front edge of the rear fender on the door is a straight line.
 - **Front:** a wedge nose. Two painted fangs run from the bumper down onto one large splitter that folds up at its ends into the fenders. One canard per side.
 - **Sides:** the sill grows out of the front fender's flank, climbs into the rear one and has a sunk duct with a dark floor. A carbon blade under it starts as a point. The sill covers the F40's low side intake.
@@ -96,7 +96,7 @@ Seen in the game on 27 December (`docs/game-results.md`): 1 works, the kit is co
 1. Whether it loads car meshes whose positions are stored plainly, as ours are, and loads them from loose files.
 2. How the kit meets the real body: gaps, stock panels poking through, the stock splitter and wing, visible lights. First places to look: fender edge beside the headlight and door, sill edge along the door, ducktail flange on the deck, wing feet, scoop mouth, tail light frame. Also how the wing fins pass the stock wing's ends, and whether the black covers lie on the real skin or show red beside them. New in version 4: the open rear corner, where the stock flank and bumper must stay behind the black cover.
 3. Whether the tyres show, turn and flatten properly with our bones.
-4. Paint, carbon and gold wheels in game light. New: whether stripes meet where the body goes over into the kit, and the word under the wing flap. See `livery/README.md`.
+4. Paint, carbon and gold wheels in game light. New: whether stripes meet where the body goes over into the kit, and the word on the tail. See `livery/README.md`.
 5. Rubbing at full lock and full bump, including against the stock inner arches, which we cannot see here. Look also for the tyre cutting through the black cover and the front lining inside the arch, see Clearance.
 6. Whether brakes and calipers move out with the wheels.
 7. How far away the near version switches to the far one, and the frame rate.

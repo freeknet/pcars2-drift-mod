@@ -40,7 +40,7 @@ const KIT_SQUARE = [.385, .660, .615, .830].map(v => v * SIZE); // the engine co
 const FIN = [8, 8, 300, 186], FIN_IN = [8, 262, 104, 330], STRAP = [8, 362, 72, 426];
 const fin = (k, z, y) => { const x = FIN[0] + 6 + (z - 1.30) * 276, v = FIN[3] - 6 - (y - .83) * 238; return [k > 0 ? x : SIZE - x, v]; };
 // FLAP: underside of the wing's flap, on the windscreen, where the sheet is empty. t runs from the flap's nose (0) to its tail (1), 125 mm. The whole
-// 2.1 m of span share its width, 224 pixels per metre, so letters are drawn narrow here. FLAP_TOP: its upper side, one plain row.
+// 2.1 m of span share its width, 224 pixels per metre. No words here, the main blade hides part of them. FLAP_TOP: its upper side, one plain row.
 const FLAP = [784, 738, 1264, 828], FLAP_TOP = 822;
 const flap = (x, t) => [MID - 224 * x, 816 - t * 74];
 const TAIL_BAR = [500, 1800, 1548, 1889]; // between the black light panel (to 1795) and the black foot of the wing post (from 1892 at this width)
@@ -95,4 +95,7 @@ function finder(points) {
     return [MID - k * 495 * K * arc(a, y, z), along(z)];
   };
 }
-module.exports = { FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };
+// The air scoop in the door: from its tip backwards the skin steps inward, and whatever is painted across it shows a gap. Seen in the game on
+// 27 December 2026 with numbers at z -0.20; our stand-in body has no scoop. The place was read from that picture, good to about 2 cm.
+const SCOOP = [[-.385, .645], [-.24, .60], [.42, .54], [.42, .73], [-.24, .675], [-.385, .66]].map(([z, y]) => maps.door(1, z, y));
+module.exports = { SCOOP, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };

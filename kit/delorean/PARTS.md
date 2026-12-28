@@ -4,11 +4,9 @@ Read first: `kit/CONTRACT.md` (part format), `REFERENCE.md` (numbers, details), 
 
 ## What the car is
 
-**Decided by the owner, 27 December, 19:45. This replaces the plan of an "own 1950s dressing" and everything the report of step 1 says about it.**
+**Final, 27 December, 19:55.** A faithful DMC-12 road car: bare brushed steel, black trim, and as the only change whitewall tyres on plain 1950s steel wheels with chrome caps. Accuracy counts: compare with photos of the **real DMC-12**. The time machine of the film is not built, neither whole nor in parts.
 
-The DeLorean time machine as it looks in Back to the Future Part III after the repair in 1955: a real DMC-12 with whitewall tyres on 1950s wheels, the open box with vacuum tubes on the bonnet, and the film car's bands, cables, coils, vents and reactor. It is a private fan model. All shapes and pictures are made by us, from what photos show.
-
-So: no scoop, no copper side pipes, no teal and cream, no jukebox front. The steel stays bare. A third builder, C, makes the film parts in `parts/film.js`. **Builder B: leave `dressing.js` and `paint/dressing.js` out** (if they exist already, they will not be used) and give the time to wheels, trim and cabin.
+Dressings of our own are extras. They lie in `options/`, not in `parts/` (the builder loads every file in `parts/`), and the owner picks one later or none: `options/jetage.js` (nacelle, fins, side pipes) and `options/dressing.js` (scoop, side pipes).
 
 ## Who owns which file
 
@@ -16,7 +14,7 @@ Two builders at the same time. Each changes only the own files. Wishes for share
 
 | | Builder A: body | Builder B: dressing, wheels, cabin |
 |---|---|---|
-| Modules in `parts/` | `body.js`, `glass.js`, `lights.js` | `wheels.js`, `trim.js`, `interior.js`. Builder C: `film.js` |
+| Modules in `parts/` | `body.js`, `glass.js`, `lights.js` | `wheels.js`, `trim.js`, `interior.js` |
 | Pictures | in `textures/make-textures.js`: headlamp, tailLamp, turnLens, marker*, plateLight, bandRear, grille | in the same file: gauges, centreDash, leather, carpet, steer, mouth, heat, discFace, louvre, plateRear, wheel and tyre sheets; and `paint/dressing.js` |
 | Boxes on the paint sheet | plainSteel, plainFascia | scoop, stripes, plainTeal, plainCream, plainCopper |
 
@@ -38,7 +36,6 @@ A piece goes by its `slot`. Without one: steel, paint and glass go to BODY, lamp
 | wheels | rims, tyres, blur, discs | WHEEL_xx, TIRE_xx, WHEEL_xx_BLUR, DISC_xx |
 | trim | louvres, slats of the quarter window, ribs of the slot, mirrors, wipers, handles, locks, exhausts, rear plate | none. plastic, chrome, metal |
 | interior | dashboard, tunnel, seats, belts, door skins inside, steering wheel | INTERIOR; the wheel is found and hung up by the builder |
-| film (builder C) | tube box on the bonnet with frame, straps and wiring; bands round the body with brackets; cables, coils, vents, reactor, roof parts; cabin: flux capacitor on the back wall, time displays, switches | none; cabin pieces INTERIOR. metal, chrome, plastic; lamp materials for what glows |
 
 Words that must not be in the name of an extra node are listed in `docs/own-body.md`. Piece names inside a module are free, but must be the **same at near, mid and far**.
 
@@ -62,8 +59,6 @@ Rules the builder checks:
 - **Lamp fields** are holes in NOSE and TAIL, all A.
 - **Arches.** Edges in `shape/arches.js`. At full lock the inner wheel stands at 51 degrees, with 5 cm bump and 6 cm droop (`stance.json`). The liner must stay clear of that; the tyre reaches in to x 0.48.
 - **Cabin.** A ends at the lining behind pillars and roof and at a dark wall under the windscreen (z about -0.70). B stays inside: dashboard top not above y 0.80, nothing outside x 0.70 below the belt line.
-- **Tube box.** On the bonnet, which stays whole under it. Its feet follow `top(x, z)`. The driver's eye is at y 0.942: do not hide the road ahead completely.
-- **Film parts at the doors.** The gull-wing doors stay shut in the game, so bands and cables may cross the door joints. Louvres and rear glass: B builds the plain ones; C says in the report which pieces of B the film car does not have.
 
 ## Pictures
 

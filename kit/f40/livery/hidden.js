@@ -91,7 +91,8 @@ function judge(map, im) {
     const all = cells(rings), row = { name, kind, cells: all.length }, surfaces = Object.entries(map.places);
     if (kind === 'word') { // the surface that shows most of it. 3 of 100 cells may fall between two pixels of the cameras
       const best = surfaces.map(([s, o]) => ({ s, seen: all.filter(i => o[0][i]).length, free: all.filter(i => free(o, i)).length })).sort((a, b) => b.free - a.free)[0];
-      row.on = best.s; row.hidden = all.length ? (best.seen - best.free + Math.max(0, all.length * .97 - best.seen)) / all.length : 1; row.ok = row.hidden <= .01;
+      row.on = best.s; const scoop = best.s === 'body' ? all.filter(i => { const x = (i % G + .5) * CELL, y = ((i / G | 0) + .5) * CELL; return inside(S.SCOOP, Math.min(x, S.SIZE - x), y); }).length / (all.length || 1) : 0; // the step in the door
+      row.hidden = scoop + (all.length ? (best.seen - best.free + Math.max(0, all.length * .97 - best.seen)) / all.length : 1); row.ok = row.hidden <= .01;
     } else { // for the list only: the part of the visible sheet under it that no surface shows freely. The seams decide.
       const seen = all.filter(i => surfaces.some(([, o]) => o[0][i])); row.on = surfaces.filter(([, o]) => seen.filter(i => o[0][i] > o[1][i]).length > seen.length * .02).map(([s]) => s).join('+'); row.hidden = seen.length ? seen.filter(i => !surfaces.some(([, o]) => o[0][i] > o[1][i] + o[2][i])).length / seen.length : 0; row.ok = true;
     }

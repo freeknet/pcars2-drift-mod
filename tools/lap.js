@@ -1,6 +1,6 @@
 // Drives a lap of the drift course by itself, with the game's keyboard keys. For the promo video and for comparing cars on a whole lap.
 //   node --no-warnings --experimental-ffi tools/lap.js [--laps 1] [--style drift|clean] [--car auto] [--speed 1.0] [--countdown 5]
-//        [--map Drift_Yard] [--label lap] [--restart 0] (drive on from where the car stands) [--simple 1] (driver without the model of the car)
+//        [--map Drift_Yard] [--label lap] [--restart 0] (drive on from where the car stands) [--simple 1] (driver without the model of the car) [--tune off=0.7,edge=9]
 //   node tools/lap.js --sim 50 [--car f40] [--grip 0.8]     no game needed: drives the model in tools/map-car.js and counts laps and cones
 // What to drive comes from maps/<map>.line.json (made by tools/map-line.js): place, speed and slide angle for every metre. Keys, front-window
 // guard and key release are those of tools/test-driver.js, and so are the needs: keyboard controls, shared memory, a session on the map.
@@ -102,14 +102,14 @@ class Planner {
   // Rolls the car on from state q with a plan. Returns the cost, or with `time` the state after that time. Everything + to the right.
   roll(q, p, time) {
     const { c, f, L, a, b, g, w: W } = this, DT = PLAN.step, m = c.m, Nf0 = 1 - c.rear, lim = c.limiter, N = c.gears[Math.max(0, q.gear - 1)], J0 = 3.4, J1 = J0 + c.engine * N * N, end = time || PLAN.ahead, per = this.t.per;
-    let { u, v, r, w, n, th, br, ha, sl, st, off, e, s, az, shift } = q, cost = 0, ln = n, open = 0;
+    let { u, v, r, w, n, th, br, ha, sl, st, off, e, s, az, shift, Yf, Yr } = q, cost = 0, ln = n, open = 0;
     for (let t = 0; t < end - 1e-9; t += DT) {
       const want = t < PLAN.times[0] ? p[0] : t < PLAN.times[1] ? p[1] : p[2], push = t < PLAN.pedal ? p[3] : p[4], pull = t < p[5];
       n += clamp(want - n, -1.8 * DT, 1.8 * DT); th += clamp((pull ? 0 : push) - th, -4.4 * DT, 4.4 * DT); br += clamp((p[6] || 0) - br, -4.4 * DT, 4.4 * DT); ha = clamp(ha + (pull ? 9.4 : -3.9) * DT, 0, 1);
       const V = Math.sqrt(u * u + v * v), slide = Math.atan2(-v, Math.max(u, 0.5)); sl += (slide - sl) * 0.2;
       const A = clamp(1 - 0.95 * (1 - c.atMax / c.lock) * (V > c.v0 ? (V - c.v0) / (V + 0.4 * c.v0) : 0), 0, 1), B = Math.min(1, A + 0.675 * Math.abs(sl)), away = sl > 0 ? -1 : 1, x = n * away; st += clamp(away * clamp(x * (x > 0 ? A : B) + B - A, -A, B) * c.lock - st, -12 * DT, 12 * DT);
       const cs = Math.cos(st), sn = Math.sin(st), pitch = 0.3 / c.wb * clamp(az, -9, 9) / G, nf = m * G * clamp(Nf0 - pitch, 0.2, 0.8), nr = m * G * clamp(c.rear + pitch, 0.2, 0.8), vf = v + a * r, sf = (vf * cs - u * sn) / Math.max(1.5, Math.abs(u * cs + vf * sn)), asf = Math.abs(sf);
-      const yf = -g * f.front * nf * (1 - f.drop + (asf > 0.14 ? f.drop * Math.exp(-3 * (asf - 0.14)) : f.drop)) * Math.tanh(f.frontBuild * asf) * Math.sign(sf); let xr = 0, yr = 0;
+      const yf = -g * f.front * nf * (1 - f.drop + (asf > 0.14 ? f.drop * Math.exp(-3 * (asf - 0.14)) : f.drop)) * Math.tanh(f.frontBuild * asf) * Math.sign(sf), soft = Math.min(1, DT * Math.max(V, 3) / Math.max(0.01, f.lag || 0)); let xr = 0, yr = 0; Yf = Yf === undefined ? yf : Yf + (yf - Yf) * soft; // the side force comes after the wheel has rolled a bit
       if (shift > 0) shift -= DT;
       for (let i = 0; i < 4; i++) { // the rear wheels are quicker than the rest of the car
         const ws = w, base = Math.max(1.5, ws, Math.abs(u)), sx = (ws - u) / base, sy = (v - b * r) / base, S = Math.sqrt(sx * sx + sy * sy) + 1e-6, k = g * f.rear * nr * (1 - f.drop + (S > 0.14 ? f.drop * Math.exp(-3 * (S - 0.14)) : f.drop)) * Math.tanh(f.build * S) / S; xr += k * sx / 4; yr -= k * sy / 4;
@@ -117,14 +117,14 @@ class Planner {
         if (clutch) drive = N * (rpm > lim ? this.braking[lim / 100 | 0] : th * (this.torque[j] * (1 - h) + this.torque[j + 1] * h) + (1 - th) * (rpm < 1000 ? 0 : this.braking[j]));
         const J = clutch ? J1 : J0, free = w + DT / 4 * (drive - k * sx * c.R) / J * c.R, stop = DT / 4 * (ha * c.hand + br * f.rear * nr * c.R * 0.45) / J * c.R, crossed = (ws - u) * (free - u) < 0 && Math.abs(drive) < k * Math.abs(sx) * c.R; w = Math.max(0, (crossed ? u : free) - stop);
       }
-      const bf = br * f.front * nf * 0.75, Fx = -yf * sn + xr - bf * cs - f.drag * m * V * u, Fy = yf * cs + yr - bf * sn - f.drag * m * V * v; az = Fx / m; const du = az - v * -r, dv = Fy / m - u * r; // turning right moves the way of travel to the left of the car
-      u += (du) * DT; v += dv * DT; r += (a * yf * cs - b * yr) / (c.Iz * f.inertia) * DT;
+      Yr = Yr === undefined ? yr : Yr + (yr - Yr) * soft; const bf = br * f.front * nf * 0.75, Fx = -Yf * sn + xr - bf * cs - f.drag * m * V * u, Fy = Yf * cs + Yr - bf * sn - f.drag * m * V * v; az = Fx / m; const du = az - v * -r, dv = Fy / m - u * r; // turning right moves the way of travel to the left of the car
+      u += (du) * DT; v += dv * DT; r += (a * Yf * cs - b * Yr) / (c.Iz * f.inertia) * DT;
       const I = ((s * per) % L.n + L.n) % L.n | 0, K = L.k[I], ce = Math.cos(e), se = Math.sin(e), fwd = u * ce - v * se, right = u * se + v * ce, ds = fwd / Math.max(0.3, 1 - K * off) * DT; s += ds; off += right * DT; e += r * DT - K * ds;
       if (time) continue;
       const way = Math.atan2(right, fwd), now = Math.atan2(-v, Math.max(u, 0.5)), plan = L.a[I], aim = plan === 0 ? 0 : plan - Math.sign(plan) * clamp(Math.sign(plan) * off * 0.05, -0.2, 0.2) * Math.min(1, Math.abs(plan) / 0.3), goal = L.v[I] * this.speed, late = t > end - 0.3 ? 2 : 1; // outside the line: more slide, inside: less
       cost += DT * late * (W.off * off * off + (Math.abs(off) > 2.5 ? W.edge * (Math.abs(off) - 2.5) ** 2 : 0) + W.way * way * way + W.slide * (now - aim) ** 2 + (V > goal ? W.fast : W.slow) * Math.min(36, (V - goal) ** 2) + W.turn * (r - K * V) ** 2 + (Math.abs(now) > 0.78 ? W.over * (Math.abs(now) - 0.78) : 0)); if (u < 0) return cost + 500;
     }
-    if (time) return { u, v, r, w, n, th, br, ha, sl, st, off, e, s, az, shift, gear: q.gear };
+    if (time) return { u, v, r, w, n, th, br, ha, sl, st, off, e, s, az, shift, Yf, Yr, gear: q.gear };
     const o = this.last || p; return cost + W.move * ((p[0] - ln) ** 2 * 0.3 + (p[1] - p[0]) ** 2 + (p[2] - p[1]) ** 2) * 0.3 + W.shake * ((p[0] - o[0]) ** 2 + 0.5 * (p[3] - o[3]) ** 2) + W.hand * p[5] * 2 + (p[6] || 0) * 0.3;
   }
   decide(s, here, dt) {
@@ -183,7 +183,7 @@ function simulate(line, cones, { car = 'F40', style = 'drift', laps = 1, seed = 
 }
 function simMain(o) {
   const line = loadLine(o.map), cones = conesOf(o.map), n = o.sim, cars = o.car === 'auto' ? ['F40', 'RX7', 'BMW'] : o.car.split(',');
-  for (const car of cars) { const all = []; for (let i = 1; i <= n; i++) all.push(simulate(line, cones, { car, style: o.style, laps: o.laps, seed: i, grip: o.grip * (1 + 0.04 * Math.sin(i * 1.7)), speed: o.speed })); const ok = all.filter(r => r.finished), mean = f => ok.reduce((s, r) => s + f(r), 0) / (ok.length || 1);
+  for (const car of cars) { const all = []; for (let i = 1; i <= n; i++) all.push(simulate(line, cones, { car, style: o.style, laps: o.laps, seed: i, grip: o.grip * (1 + 0.04 * Math.sin(i * 1.7)), speed: o.speed, tune: o.tune ? { cost: weights(o.tune) } : undefined })); const ok = all.filter(r => r.finished), mean = f => ok.reduce((s, r) => s + f(r), 0) / (ok.length || 1);
     console.log(`${car} ${o.style}, grip x ${o.grip}: ${ok.length} of ${n} finished. Lap ${mean(r => r.laps[0]).toFixed(1)} s (${Math.min(...ok.map(r => r.laps[0])).toFixed(1)} to ${Math.max(...ok.map(r => r.laps[0])).toFixed(1)}), cones ${mean(r => r.cones).toFixed(2)} a lap (most ${Math.max(...all.map(r => r.cones))}, none in ${ok.filter(r => !r.cones).length}), turned round ${all.filter(r => r.spins).length} times, sideways ${mean(r => r.sideways).toFixed(0)} %, slide ${mean(r => r.meanAngle).toFixed(0)} degrees, off the line ${mean(r => r.meanOff).toFixed(1)} m, at most ${Math.max(...ok.map(r => Math.abs(r.farthest))).toFixed(1)}`); }
 }
 
@@ -191,7 +191,7 @@ function simMain(o) {
 const NEAR = 0.045; // the keys stop this close to the wanted steering position
 // Drives until the laps are done. io: next() gives a sample, keys(c, s) works the keys, check() throws when it has to stop. Fills run as it goes, so nothing is lost when it is cut off.
 async function play(io, line, cones, o, run) {
-  const driver = run.driver = new Driver(line, { style: o.style, speed: o.speed, car: o.facts || {}, simple: !!o.simple }), lap = run.lap = new Lap(line.length, cones), all = run.all; let s = await io.next(), last, moved, mark; if (!s) throw new Error('the game gives no data');
+  const driver = run.driver = new Driver(line, { style: o.style, speed: o.speed, car: o.facts || {}, simple: !!o.simple, tune: o.tune ? { cost: weights(o.tune) } : {} }), lap = run.lap = new Lap(line.length, cones), all = run.all; let s = await io.next(), last, moved, mark; if (!s) throw new Error('the game gives no data');
   const at = driver.track.find(s.x, s.z, true); if (Math.abs(at.off) > 25) throw new Error(`the car is ${Math.abs(at.off).toFixed(0)} m away from the course: is this ${o.map}?`); if (Math.abs(wrap(s.heading + Math.PI - driver.track.point(at.s).h)) > 1.2) throw new Error('the car does not point along the course: restart the session');
   last = s.t; moved = s.t; mark = { x: s.x, z: s.z }; const begin = s.t, limit = 120 + 100 * (o.laps - 1); let steer = 0;
   while (true) {
@@ -212,10 +212,12 @@ function save(run, o, about) {
   fs.writeFileSync(base + '.csv', ['t,' + COLUMNS.map(c => c[0]).join(',') + ',' + extra.join(','), ...run.all.map(s => [cell(s.t - run.all[0].t), ...COLUMNS.map(c => cell(s[c[0]] ?? 0)), ...extra.map(k => cell(s[k]))].join(','))].join('\n') + '\n');
   fs.writeFileSync(base + '.json', JSON.stringify(about, null, 2)); console.log(`Saved ${path.relative(process.cwd(), base)}.csv`); return base + '.csv';
 }
-const OPTIONS = { laps: v => Number.isInteger(v) && v > 0 && v < 100, style: v => ['drift', 'clean'].includes(v), car: v => /^[\w-]+(,[\w-]+)*$/.test(v), speed: v => v >= 0.4 && v <= 1.2, countdown: v => v >= 0 && v <= 60, map: v => /^\w+$/.test(v), label: v => v !== undefined, sim: v => Number.isInteger(v) && v > 0, grip: v => v >= 0.5 && v <= 1.5, simple: v => v === 0 || v === 1, restart: v => v === 0 || v === 1 };
+const OPTIONS = { laps: v => Number.isInteger(v) && v > 0 && v < 100, style: v => ['drift', 'clean'].includes(v), car: v => /^[\w-]+(,[\w-]+)*$/.test(v), speed: v => v >= 0.4 && v <= 1.2, countdown: v => v >= 0 && v <= 60, map: v => /^\w+$/.test(v), label: v => v !== undefined, sim: v => Number.isInteger(v) && v > 0, grip: v => v >= 0.5 && v <= 1.5, simple: v => v === 0 || v === 1, restart: v => v === 0 || v === 1, tune: v => { try { return !!weights(v); } catch { return false; } } };
+// "off=0.7,edge=9" changes numbers of COST for one run
+const weights = v => Object.fromEntries(String(v).split(',').map(x => { const [k, n] = x.split('='); if (!(k in COST) || !(+n >= 0) || n === '') throw new Error('unknown ' + x); return [k, +n]; }));
 function options(a) {
   const o = { laps: 1, style: 'drift', car: 'auto', speed: 1, countdown: 5, map: 'Drift_Yard', label: 'lap', grip: 1, simple: 0, restart: 1 };
-  for (let i = 0; i < a.length; i += 2) { const k = a[i].replace(/^--/, ''), v = a[i + 1]; o[k] = v === undefined || v === '' || isNaN(v) ? v : +v; if (!a[i].startsWith('--') || !OPTIONS[k] || !OPTIONS[k](['car', 'map', 'label'].includes(k) && v !== undefined ? (o[k] = String(v)) : o[k])) throw new Error(`${a[i]} ${v ?? ''}: options are --laps 1 --style drift|clean --car auto --speed 0.4 to 1.2 --countdown 5 --map Drift_Yard --label lap --restart 0|1 --simple 0|1, and without the game --sim 50 --grip 0.8`); } return o;
+  for (let i = 0; i < a.length; i += 2) { const k = a[i].replace(/^--/, ''), v = a[i + 1]; o[k] = v === undefined || v === '' || isNaN(v) ? v : +v; if (!a[i].startsWith('--') || !OPTIONS[k] || !OPTIONS[k](['car', 'map', 'label'].includes(k) && v !== undefined ? (o[k] = String(v)) : o[k])) throw new Error(`${a[i]} ${v ?? ''}: options are --laps 1 --style drift|clean --car auto --speed 0.4 to 1.2 --countdown 5 --map Drift_Yard --label lap --restart 0|1 --simple 0|1 --tune off=0.7,edge=9 (names in COST), and without the game --sim 50 --grip 0.8`); } return o;
 }
 async function main() {
   const o = options(process.argv.slice(2)); if (o.sim) return simMain(o);
