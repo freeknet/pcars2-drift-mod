@@ -66,6 +66,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 ## Still open
 
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
+- **88 mph effect** [game] Works in the chase camera, by day and at night, also a second time in one run. Open: shared memory is off in the owner's settings, the lightning shows only three pictures, it sits beside the car in a slide, and the glow of the tail lamps is misplaced. [Results](game-results.md#the-delorean-at-88-mph-28-december-2026)
 - Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way.
 - F40: the black covers behind the rear wheel of the white car were not looked at in the game yet.
 - RX-7: a hard bump at full lock. By calculation the front tyre is free up to 42 mm above its drawn place, and touches the fender by up to 4 mm at 50 mm. The wheel probably never gets there.

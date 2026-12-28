@@ -9,6 +9,33 @@ Everything on this page was seen or measured in the real game, version 7.1.0.1.1
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
 
+## The DeLorean at 88 mph, 28 December 2026
+
+Codex's time travel effect and the new lights and cabin parts, driven by a script and filmed from the screen at 2560x1440. Places: Monza by day, Fuji at 21:00, Drift Yard by day and at night. What the effect is: [PARTS.md](../kit/delorean/PARTS.md#time-travel-at-88-mph).
+
+**Works**
+
+- The effect came at 88.0 to 88.2 mph in every run, by day and at night, after 130 to 210 m from a standstill. On Drift Yard 140 m are enough, straight on from the start.
+- A second jump in the same run: braked to 73 mph, faster again, fired again 3.5 s after the first. Speed that wobbles round 88 (down to 85.4) does not fire twice.
+- `PCARS2 Drift 88.cmd` starts the game and the effect, and nothing stays open after the game closes. Driven past 88 this way once, with shared memory on.
+- Seen from the chase camera the lightning, flash, sparks and fire sit on the car when it drives straight.
+- Head, tail and brake lamps, blue light strips, time display and switches light up at night.
+- Handling is as before: handbrake to 30 degrees 0.66 s, to 60 degrees 0.92 s, full throttle to 15 degrees 0.70 s. A lap of Seven Swings 44.8 s, no cone, 54 % sideways. The held slide lasted 6.7 s and ended in a spin (one run, no older one to compare).
+
+**Faults**
+
+| Fault | What one sees | Cause |
+|---|---|---|
+| Shared memory is off in the owner's settings | No effect at all. The hint stands in a small window behind the game | Option in the game, Options, System |
+| Lightning stands still | Half a second shows only 3 different pictures, the first 0.1 to 0.2 s late. The game itself runs smoothly | Drawing one picture takes 160 to 180 ms, nearly all of it for the soft glow |
+| Effect beside the car in a slide | The car moves one way on the screen, the effect a little the other way, and it does not follow | Sign in `Jump.cs`, and the angle is sent only once |
+| Red glow of the tail lamps in the wrong place | 14 cm too far out and 5 cm too low, so it lies on the bumper and beside the car | `glows()` in `build-body.js` takes the middle of all parts marked `tail`, and the side markers on the wings are marked so too [code] |
+| Bumper camera and driver's view | Lightning round a car that is not there, fire on the dashboard | Made for the chase camera only, as PARTS.md says |
+| Pause during the effect | It is gone and does not go on | Made so |
+| Speed display, needles | Stay at 00 and at rest, also at 87 mph | Fixed parts, as PARTS.md says |
+
+Not tried: other screen sizes (calculated: too wide on screens that are not 16:9), Alt+Tab during the effect, a pad, reversing lamps.
+
 ## Tyre smoke and tyre marks, 28 December 2026
 
 F40 on Drift Yard at 16:00, a donut and a held slide, driven by `tools/test-driver.js`. How it is made: [visuals/fx](../visuals/fx/README.md).
