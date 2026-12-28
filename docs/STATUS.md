@@ -1,6 +1,18 @@
 # Status, 27 December 2026
 
-**The mod is installed and runs in the game.** Eight cars and four tracks load and drive. The two faults we found are fixed. What was measured, with all numbers: [game-results.md](game-results.md).
+**The mod is installed and runs in the game.** Nine cars and four tracks load and drive. The two faults we found are fixed. What was measured, with all numbers: [game-results.md](game-results.md).
+
+## New this evening
+
+| What | Now |
+|---|---|
+| **DeLorean DMC-12** | A whole body of our own, with a time-machine kit of our own design. Loads, looks right from outside, drives laps |
+| **Cone course "Seven Swings"** on Drift Yard | 937 m, seven linked bends, about 48 s |
+| **A script drives the lap** (`tools/lap.js`) | Finished every lap in the game so far. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
+| **F40 liveries** | Six new ones for the wide body. Numbers and words are whole, stripes run on over the kit. All six seen in the game |
+| **RX-7 and F40** | More detail: lamps, trim, paint, body kit |
+| **Better picture** | ReShade with a look for driving and one for photos. 144 frames per second with and without the driving look |
+| **Direct start** (`tools/go.js`) | Any car on any track in about 25 seconds, without clicking through menus |
 
 ## Fixed and tested again today
 
@@ -16,14 +28,16 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 | Part | Seen |
 |---|---|
-| Cars | All eight are in the class Drift with name, picture and livery, and drive |
+| Cars | All nine are in the class Drift with name, picture and livery, and drive |
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |
-| F40 | Wide body, three liveries, our own gold wheels with twelve arms |
+| F40 | Wide body, our own liveries, our own gold wheels with twelve arms. All six liveries were seen in the game |
 | Handbrake | Locks the rear wheels in 0.2 to 0.4 seconds in all eight cars |
 | Traction control | Off by default, also with the game's aid on High |
 | Drift Yard | Our own map. Loads in under 30 seconds the first time, then in about 7. About 140 frames per second, solid outer wall, tyre smoke |
+| Rain | Drift Yard gets wet, with drops on the windows. The F40 did its donut there |
+| Engines | F40 647 hp and R34 768 hp measured in one long pull each |
 | Drift Lot | Loads and drives, about 143 frames per second |
 | Drift Silverstone, Drift Long Beach | Load, start on the road 50 m before START. Cones stand and fall |
 | Desktop icon | Alt+Tab three times while driving, no black window |
@@ -41,10 +55,11 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
 - Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way. To the right only the BMW was driven.
-- F40 and R34: whether the engines make their full power. The recordings show less so far, but no long pull at full throttle was driven ([handling.md](handling.md), section 9).
 - F40: the thin red strip inside the front arch is closed. In a replay picture the arch was dark; not yet looked at up close.
-- F40: the stock liveries were drawn for the narrow body, so the wide kit cuts some of their numbers and words. New liveries for the kit are being made.
-- Drift Yard at night, in rain and in the replay.
+- F40: whoever had chosen the stock red "Team France #40" should get "Drift Classic #48". Read from the files, not tried.
+- Drift Yard: the twelve film cameras in the replay.
+- DeLorean: the cockpit view, the wheels at speed, and how much of the view the copper ring takes away.
+- The lap script slides only about a third of the lap. In our simulation it is more than half. We do not know yet why.
 - Drift Long Beach: the hairpin and FINISH.
 - Drift Lot: the lap time, and cones after a restart.
 - F40: the cockpit. Look also behind the rear wheel of the white car: the arches must be black there.
@@ -53,6 +68,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Tests that pass today
 
-Tuning 7,958 checks. Installer 26. Drift Yard 22. Menu pictures 149. Meshes and tracks: all. Guided session: all groups.
+Tuning 9,015 checks. Installer 26. Liveries 472. Menu pictures 147. Drift Yard, meshes, archives and tracks: all. Guided session: all groups.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

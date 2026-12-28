@@ -5,7 +5,7 @@ Installed? If not: [README](../README.md#install). Start the game with the deskt
 ## Before you drive
 
 - **Quick Play → Private Testing**, no other cars. Clear weather, a fixed time of day.
-- Car class **Drift**. It holds our eight cars and the two drift cars of the game itself.
+- Car class **Drift**. It holds our nine cars and the two drift cars of the game itself.
 - For the start: **MX-5 Drift Easy** or **RX-7 Drift**, on **Drift Yard**.
 - Use the car's own garage setup. A setup you saved earlier can bring old values back.
 - Know where your handbrake is. On a keyboard with the game's own layout it is the right Shift key, and you drive with the arrow keys. On a pad look it up in the control options.
@@ -29,48 +29,46 @@ A parking lot of 640 x 420 m. You stand in front of the white START line. On thi
 
 ![Drift Yard from above](../maps/Drift_Yard-top.png)
 
-| Name on the ground | Where, seen from the start | What it is |
+| Name | Where | What it is |
 |---|---|---|
-| START, 50, 100 | Straight ahead | Start line between two green cones, then marks at 50 and 100 m |
-| SWEEP | Ahead, after the 100 mark | A long left-hander, half a circle, 70 m radius. Green cones inside, red cones outside, 24 m between them |
-| BOX | On the right. The lane begins a little behind you | A lane of green cones, 100 m long and 8 m wide, then a striped box of 40 x 36 m |
-| DONUT | Behind you | Three pairs of yellow rings: small, middle, large |
-| SLALOM | Behind you, on the right | Eleven cones in a row, 18 m apart |
-| EIGHT | Behind you, on the left | Two circles that touch, a green cone group in the middle of each |
+| START | In front of you | Start line of the lap, then 170 m straight to a gate of green and red cones |
+| Bends 1 to 7 | Follow the white arrows. A yellow number on the ground names the next bend | **Seven Swings**, a closed lap of 937 m. Each bend hands the car over to the next one, which goes the other way |
+| DONUT | West of the lap | Two painted circles |
+| SKID PAD | West of the lap | Open tarmac with one large circle |
 
-The dashed circle in the middle of the lot is just empty space. Use it for your first tries: there is nothing to hit. Cones fall over and do no harm. **The wall round the lot is solid, also at full speed.**
+**Green cones are the inside:** the nose goes close to them. **Red cones are the outer edge**, and the striped yellow field in front of them is for the tail. Cones fall over and do no harm. **The wall round the lot is solid, also at full speed.**
 
 ### 1. Donuts, to feel the throttle
 
-1. Drive to the largest ring at DONUT. Go slowly, first gear.
+1. Drive to the circles at DONUT. Go slowly, first gear.
 2. Full steering to one side, then full throttle.
 3. The rear comes round, after about 1.3 seconds in the RX-7 and the BMW.
-4. Now play with the throttle. Less, and the car grips. More, and it turns faster. Try to stay between the two rings.
+4. Now play with the throttle. Less, and the car grips. More, and it turns faster. Try to stay on the circle.
 
-### 2. Handbrake turn, in the BOX
+### 2. Handbrake turn, on the SKID PAD
 
-1. Drive down the lane between the green cones, second gear, 60 to 70 km/h.
-2. At the white line steer fully to one side and pull the handbrake.
+1. Drive towards the big circle, second gear, 60 to 70 km/h.
+2. Steer fully to one side and pull the handbrake.
 3. Let go after about a third of a second and steer the other way.
-4. Stop inside the striped box, sideways. Do it to the left and to the right.
+4. Stop inside the circle, sideways. Do it to the left and to the right.
 
 If you hold the handbrake longer, the car goes on turning until it looks backwards.
 
 ### 3. Hold a slide
 
-1. Go back to the empty middle. 60 to 70 km/h, second gear, turn in, short handbrake.
+1. Still on the SKID PAD. 60 to 70 km/h, second gear, turn in, short handbrake.
 2. As the rear comes out, steer into the slide and give throttle. About half is a good start in the MX-5 (calculated, not measured).
 3. The angle grows: less throttle. The car straightens: more throttle, and sooner next time.
 4. Look where you want to go, not at the bonnet.
 
-### 4. The SWEEP
+### 4. The lap, one bend after the other
 
-1. From the start line drive past the 100 mark in second or third.
-2. Move to the left, so that you enter between the green and the red cones.
-3. Handbrake at the first cones, then hold the slide round the bend. The dashed yellow line is the middle of the lane.
-4. First try to get to the half of the bend, then all the way round.
+1. Drive one slow lap without sliding, to learn the way.
+2. **Bend 1** is the easiest: a long left-hander with 50 m radius. Handbrake at its beginning, at 70 to 80 km/h, then hold the slide.
+3. Stay in grip for the other bends. Next lap add bend 2, then bend 3. Bend 3 is the slowest, 50 to 60 km/h.
+4. Then link them: let the car swing from one bend straight into the slide of the next.
 
-After that: the EIGHT, where you change direction in the middle.
+Our script needs about 48 to 54 seconds for a lap, sideways for about a third of it. To watch it: [own-map.md](own-map.md#driving-a-lap-by-itself).
 
 The distances come from the map file and the times from our test driver. Nobody has gone through this lesson as a pupil yet.
 

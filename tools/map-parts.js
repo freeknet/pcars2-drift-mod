@@ -155,14 +155,14 @@ class Shapes {
   }
 }
 
-function dashes(points, on, off) { // cuts a way into pieces
+function dashes(points, on, off) { // cuts a way into pieces. Points closer than 5 cm are left out: on a bend they turn a triangle over
   const out = []; let run = [points[0]], left = on, draw = true;
   for (let i = 1; i < points.length; i++) {
     let [a, b] = [points[i - 1], points[i]], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     while (len > left) { const t = left / len; a = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; if (draw) { run.push(a); out.push(run); } len -= left; draw = !draw; run = [a]; left = draw ? on : off; }
     left -= len; if (draw) run.push(b);
   }
-  if (draw && run.length > 1) out.push(run); return out.filter(r => r.slice(1).every((p, i) => Math.hypot(p[0] - r[i][0], p[1] - r[i][1]) > 1e-4) || r.length > 2).map(r => r.filter((p, i) => !i || Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) > 1e-4)).filter(r => r.length > 1);
+  if (draw && run.length > 1) out.push(run); return out.filter(r => r.slice(1).every((p, i) => Math.hypot(p[0] - r[i][0], p[1] - r[i][1]) > 0.05) || r.length > 2).map(r => r.filter((p, i) => !i || Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) > 0.05)).filter(r => r.length > 1);
 }
 
 module.exports = { Shapes, SURFACE, random, noise, heading, place, arc, dashes, FONT };

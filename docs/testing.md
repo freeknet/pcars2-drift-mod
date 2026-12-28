@@ -167,7 +167,7 @@ You can close the window at any time and open `test.cmd` again. If you closed it
 
 ## When something does not load
 
-All eight cars and all four tracks have loaded in the game (`docs/game-results.md`). The tables below are for new cars, new tracks and other PCs.
+All nine cars and all four tracks have loaded in the game (`docs/game-results.md`). The tables below are for new cars, new tracks and other PCs.
 
 **Before each try**
 1. Close the game completely. It can keep physics files in memory between sessions.

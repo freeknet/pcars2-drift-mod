@@ -33,28 +33,37 @@ const inFront = () => { const b = Buffer.alloc(4), h = user.GetForegroundWindow(
 function send(name, down) {
   const [scan, e] = KEY[name], b = Buffer.alloc(40);
   b.writeUInt32LE(1, 0); b.writeUInt16LE(scan, 10); b.writeUInt32LE(8 | (e ? 1 : 0) | (down ? 0 : 2), 12); // 8 = scan code, 2 = key up
-  user.SendInput(1, b, 40);
+  inject(b);
 }
+function inject(b) { if (user.SendInput(1, b, 40) !== 1) throw new Error('Windows did not take a key'); } // 0 = refused, for example while the PC is locked
 // Mouse movement in steps, with a mouse button held if wanted (photo mode turns its camera that way).
 async function drag(dx, dy, button = '') {
-  const put = (x, y, flags) => { const b = Buffer.alloc(40); b.writeInt32LE(x, 8); b.writeInt32LE(y, 12); b.writeUInt32LE(flags, 20); user.SendInput(1, b, 40); }, B = { right: [8, 16], left: [2, 4], middle: [32, 64] }[button];
-  if (!inFront()) throw new Error('the game is not in front, stopped');
-  if (B) { put(0, 0, B[0]); await sleep(80); }
-  const n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 8) || 1; for (let i = 0; i < n; i++) { put(Math.round(dx * (i + 1) / n) - Math.round(dx * i / n), Math.round(dy * (i + 1) / n) - Math.round(dy * i / n), 1); await sleep(12); }
-  if (B) { await sleep(80); put(0, 0, B[1]); }
+  const put = (x, y, flags) => { const b = Buffer.alloc(40); b.writeInt32LE(x, 8); b.writeInt32LE(y, 12); b.writeUInt32LE(flags, 20); inject(b); }, B = { right: [8, 16], left: [2, 4], middle: [32, 64] }[button];
+  if (![dx, dy].every(v => Math.abs(v) < 20000)) throw new Error('look: two numbers of pixels are needed');
+  checkFront();
+  if (B) { mouseUp = () => put(0, 0, B[1]); put(0, 0, B[0]); await sleep(80); }
+  const n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 8) || 1; for (let i = 0; i < n; i++) { checkFront(); put(Math.round(dx * (i + 1) / n) - Math.round(dx * i / n), Math.round(dy * (i + 1) / n) - Math.round(dy * i / n), 1); await sleep(12); }
+  await sleep(80); releaseMouse();
 }
+let mouseUp = null; // set while a mouse button is held
+function releaseMouse() { const up = mouseUp; mouseUp = null; if (up) up(); }
+function checkFront() { if (cancelled) throw new Error('Ctrl+C'); if (!inFront()) throw new Error('the game is not in front, stopped'); }
 function press(name, on) { if (on === held.has(name)) return; if (on && cancelled) throw new Error('Ctrl+C'); if (on && !inFront()) throw new Error('the game is not in front, stopped'); send(name, on); on ? held.add(name) : held.delete(name); }
-const releaseAll = () => { for (const k of [...held]) { send(k, false); held.delete(k); } };
+// Tries every key, also when one fails. A key that could not be let go stays on the list for the next try.
+const releaseAll = () => { try { releaseMouse(); } catch {} for (const k of [...held]) try { send(k, false); held.delete(k); } catch (e) { console.error(`could not let go of ${k}: ${e.message}`); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function tap(name, ms = 90) { press(name, true); await sleep(ms); press(name, false); }
+async function tap(name, ms = 90) { // looks 20 times a second whether the game is still in front
+  press(name, true); const end = performance.now() + ms;
+  try { for (let left; (left = end - performance.now()) > 0;) { await sleep(Math.min(50, left)); checkFront(); } } finally { press(name, false); }
+}
 
 // The game moves its steering and pedals slowly while a key is held. So the keys are used like a servo:
 // hold the key until the game's own value has reached the wanted one.
-function apply({ steer = 0, throttle = 0, brake = 0, hb = 0 }, s) {
-  const d = steer - s.steerInput, near = 0.06;
-  press('right', steer >= 0.97 || d > near); press('left', steer <= -0.97 || d < -near && steer < 0.97);
-  press('up', throttle > 0.97 || s.throttle < throttle - 0.05); press('down', brake > 0.97 || s.brake < brake - 0.05); press('hb', hb > 0.5);
+function wanted({ steer = 0, throttle = 0, brake = 0, hb = 0 }, s, near = 0.06) { // which keys should be down now
+  const d = steer - s.steerInput;
+  return { right: steer >= 0.97 || d > near, left: steer <= -0.97 || d < -near && steer < 0.97, up: throttle > 0.97 || s.throttle < throttle - 0.05, down: brake > 0.97 || s.brake < brake - 0.05, hb: hb > 0.5 };
 }
+function apply(c, s, near) { const w = Object.entries(wanted(c, s, near)); for (const [k, on] of w) if (!on) press(k, false); for (const [k, on] of w) if (on) press(k, true); } // let go first, so left and right are never down together
 
 // ---------- reading ----------
 class Car {
@@ -68,7 +77,7 @@ class Car {
     }
     return null;
   }
-  state() { this.map.copy(this.buf); return get(this.buf, 'mGameState'); }
+  state() { const { k } = T.windows(); for (let i = 0; i < 50 && T.readFrame(this.map, this.buf, -1) !== 'ok'; i++) k.Sleep(1); return get(this.buf, 'mGameState'); } // reads again if the game was writing
 }
 async function until(car, ok, ms, what) { const end = Date.now() + ms; while (Date.now() < end) { if (ok(car.state())) return; await sleep(100); } throw new Error('waited too long for ' + what + ', state ' + T.GAME_STATE[car.state()]); }
 
@@ -79,6 +88,7 @@ async function restart(car) {
   for (let i = 0; i < 6 && car.state() !== DRIVING; i++) { await tap('enter'); await sleep(1500); }
   await until(car, st => st === DRIVING, 4000, 'driving');
   let still = 0; for (let i = 0; i < 900 && still < 60; i++) { const s = await car.next(); if (!s) throw new Error('no data'); still = s.speed < 0.15 ? still + 1 : 0; }
+  if (still < 60) throw new Error('the car does not stand still after the restart');
 }
 
 // ---------- driving ----------
@@ -139,12 +149,12 @@ async function drive(car, test, o, run) {
     let c; if (s.kmh > best + 1) { best = s.kmh; bestAt = s.t; }
     if (t0 === null && s.kmh < goal && s.t - bestAt > STUCK) throw slow(`no faster for ${STUCK} seconds`);
     if (t0 === null && s.kmh < goal) c = { throttle: rear(s) > s.speed + 4 || Math.abs(s.angle) > 6 && s.kmh > 15 ? 0.3 : 1, steer: keepLine(s, m) }; // spinning rear wheels or a slide on the run-up: less throttle
-    else { if (t0 === null) { t0 = s.t; m.h1 = s.heading; m.start = { kmh: s.kmh, gear: s.gear, x: s.x, z: s.z }; } s.dt = s.t - t0; c = test.move(s, m, s.dt); if (!c) break; rows.push(s); }
+    else { if (t0 === null) { t0 = s.t; m.h1 = s.heading; m.start = { kmh: s.kmh, gear: s.gear, x: s.x, z: s.z }; } s.dt = s.t - t0; c = test.move(s, m, s.dt); rows.push(s); if (!c) { all.push(s); break; } }
     all.push(s); apply(c, s);
   }
   if (t0 === null) { releaseAll(); throw slow(`not in ${RUNUP} seconds`); }
   Object.assign(run, { rows, m, res: test.result(new Result(rows, m)), crash: rows.some(r => r.crash > 0), start: m.start, jolts: jolts(all) }); // done: from here on nothing can take it away
-  for (let i = 0; i < 240 && s && s.speed > 1; i++) { apply(stopCar(s), s); s = await car.next(); }
+  for (let i = 0; i < 240 && s && s.speed > 1; i++) { checkFront(); apply(stopCar(s), s); s = await car.next(); }
   releaseAll();
 }
 // Where the car lost more than 1.2 m/s between two samples, and more than 2.4 g, off the brakes. Tyres cannot do that, so it is a wall,
@@ -191,8 +201,9 @@ async function main() {
     if (!inFront()) throw new Error('bring the game to the front first');
     if (names[0] === 'keys') { for (const n of names.slice(1)) { const [k, ms, dy] = n.split(':'); if (k === 'look') { await drag(+ms, +dy || 0, 'right'); await sleep(250); continue; } if (k === 'wait') { await sleep(+ms); continue; } if (!KEY[k]) throw new Error('unknown key ' + k); await tap(k, +ms || 90); await sleep(ms ? 200 : 500); } return console.log('state', T.GAME_STATE[car.state()]); }
     if (names[0] === 'restart') { await restart(car); return console.log('ready, state', T.GAME_STATE[car.state()]); }
-    const bad = names.filter(n => !TESTS[n]); if (bad.length || !names.length) throw new Error('tests: ' + Object.keys(TESTS).join(' '));
-    const name = T.text(car.buf, 'mCarName') || (car.state(), T.text(car.buf, 'mCarName')), base = path.join(T.RUNS, `${T.stamp(new Date())}-${T.tidy(String(o.label))}`), sum = { car: name, track: T.text(car.buf, 'mTrackLocation'), options: o, started: new Date().toISOString(), tests: {} };
+    const bad = names.filter(n => !TESTS[n]); if (bad.length || !names.length) throw new Error('tests: ' + Object.keys(TESTS).join(' ')); if (new Set(names).size < names.length) throw new Error('each test once, use --runs for more');
+    const name = T.text(car.buf, 'mCarName') || (car.state(), T.text(car.buf, 'mCarName')), root = path.join(T.RUNS, `${T.stamp(new Date())}-${T.tidy(String(o.label))}`), sum = { car: name, track: T.text(car.buf, 'mTrackLocation'), options: o, started: new Date().toISOString(), tests: {} };
+    let base = root; for (let i = 2; fs.existsSync(base + '.csv'); i++) base = `${root}~${i}`;
     fs.mkdirSync(T.RUNS, { recursive: true }); const lines = ['test,run,' + 't,' + COLUMNS.map(c => c[0]).join(',') + ',angle,roll,dt'];
     console.log(`${name} on ${sum.track}, ${o.runs} runs each`);
     try {
@@ -213,7 +224,9 @@ async function main() {
       fs.writeFileSync(base + '.csv', lines.join('\n') + '\n'); fs.writeFileSync(base + '.json', JSON.stringify(sum, null, 2)); console.log(`\nSaved ${path.relative(process.cwd(), base)}.csv`); }
   } finally { releaseAll(); }
 }
-module.exports = { TESTS, Result, keepLine, holdSlide, jolts };
+module.exports = { TESTS, Result, keepLine, holdSlide, jolts, open, Car, restart, wanted, apply, tap, sleep, releaseAll, inFront, DRIVING, stopped: () => cancelled }; // the second half is for tools/lap.js
 // Ctrl+C or a closed window: keys up at once, then the run ends with an error and is saved. A second Ctrl+C ends the program on the spot.
 const cancel = () => { releaseAll(); if (cancelled) process.exit(1); cancelled = true; };
-if (require.main === module) { for (const s of ['SIGINT', 'SIGBREAK', 'SIGHUP']) process.on(s, cancel); process.on('exit', () => { try { releaseAll(); } catch {} }); main().catch(e => { try { releaseAll(); } catch {} console.log('Stopped: ' + e.message); process.exitCode = 1; }); }
+const guard = () => { for (const s of ['SIGINT', 'SIGBREAK', 'SIGHUP']) process.on(s, cancel); process.on('exit', () => { try { releaseAll(); } catch {} }); };
+module.exports.guard = guard;
+if (require.main === module) { guard(); main().catch(e => { try { releaseAll(); } catch {} console.log('Stopped: ' + e.message); process.exitCode = 1; }); }

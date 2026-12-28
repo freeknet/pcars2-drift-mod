@@ -1,6 +1,6 @@
 # Project CARS 2 Drift
 
-Eight drift cars, four places to throw them around, and handling made for long slides, also on a gamepad.
+Nine drift cars, four places to throw them around, and handling made for long slides, also on a gamepad.
 A private mod for Project CARS 2 on Windows. Single player, offline, and one double-click takes it out again.
 
 ![Project CARS 2 Drift](docs/images/hero.jpg)
@@ -15,7 +15,8 @@ All of them are rear-wheel drive with a locked rear axle, a lot of steering angl
 |---|---|---|
 | <img src="docs/images/car-mx5.jpg" width="300" alt="Mazda MX-5 Drift Easy"> | **Mazda MX-5 Drift Easy**<br>380 hp, 1,310 kg | **Start here.** Made for learning: the power fades when the wheels spin too fast, so a slide does not run away from you. Full throttle brings it round slowly, so you have time to think. |
 | <img src="docs/images/car-rx7.jpg" width="300" alt="Mazda RX-7 FD3S Drift"> | **Mazda RX-7 FD3S**<br>450 hp, 1,180 kg | The whole body is our own, from the bonnet to the seats. Once it is sideways, it stays there. |
-| <img src="docs/images/car-f40.jpg" width="300" alt="Ferrari F40 Widebody Drift"> | **Ferrari F40 Widebody**<br>695 hp, 1,160 kg | The wild one. Our own wide body, big wing, gold wheels and three liveries. The engine is in the middle, so it comes round fast. |
+| <img src="docs/images/car-f40.jpg" width="300" alt="Ferrari F40 Widebody Drift"> | **Ferrari F40 Widebody**<br>695 hp, 1,160 kg | The wild one. Our own wide body, big wing, gold wheels, and six liveries whose stripes run on over the wide body. The engine is in the middle, so it comes round fast. |
+| <img src="docs/images/car-delorean.jpg" width="300" alt="DeLorean DMC-12 Drift"> | **DeLorean DMC-12**<br>about 570 hp, 1,290 kg | The whole body is our own: brushed steel, black louvres, whitewall tyres. On top sits a time-machine kit of our own design, with a big copper ring on the rear deck. It is not a copy of the film car. |
 | <img src="docs/images/car-bmw1m.jpg" width="300" alt="BMW 1M Drift"> | **BMW 1M**<br>644 hp, 1,555 kg | The heaviest car here, with a lot of turbo torque. It holds a long slide without fuss. |
 | <img src="docs/images/car-gt86.jpg" width="300" alt="Toyota GT-86 Rocket Bunny Drift"> | **Toyota GT-86 Rocket Bunny**<br>714 hp, 1,373 kg | The most power of them all, and most of it high up. It wants a careful right foot. |
 | <img src="docs/images/car-r34.jpg" width="300" alt="Nissan Skyline R34 Drift"> | **Nissan Skyline R34**<br>703 hp, 1,455 kg (estimate) | Four-wheel drive taken out. The strongest push of all in third gear. |
@@ -24,13 +25,13 @@ All of them are rear-wheel drive with a locked rear axle, a lot of steering angl
 
 **What the mod changes:** a script drove the game's own BMW 1M and then ours, with the same keys. Handbrake and full steering: the game's car never got sideways. Ours was at 60 degrees after one second. In the next test it held a slide for 9 seconds, until the test was over.
 
-Power is worked out from the engine files, weight comes from the physics files. The game's menu can show slightly different numbers. The RX-7 has no crash damage, and its pop-up lights are always up.
+Power is worked out from the engine files, weight comes from the physics files. The game's menu can show slightly different numbers. The RX-7 and the DeLorean have no crash damage. The pop-up lights of the RX-7 are always up.
 
 ## The tracks
 
 | | Track | What to do there |
 |---|---|---|
-| <img src="docs/images/track-yard.jpg" width="300" alt="Drift Yard"> | **Drift Yard** | **Best place to learn.** Our own map: an empty parking lot of 640 x 420 m with cones and painted rings for donuts, a figure of eight, a slalom, a handbrake box and one big long corner. Around it is a solid wall. |
+| <img src="docs/images/track-yard.jpg" width="300" alt="Drift Yard"> | **Drift Yard** | **Best place to learn.** Our own map: an empty parking lot of 640 x 420 m. On it is **Seven Swings**, a closed cone course of 937 m with seven linked bends, plus painted circles for donuts and an open skid pad. Around it is a solid wall. |
 | <img src="docs/images/track-lot.jpg" width="300" alt="Drift Lot"> | **Drift Lot** | The open tarmac behind the grandstand at Zhuhai. Smaller, with a handbrake turn, a long corner, donuts, an eight and a slalom. |
 | <img src="docs/images/track-silverstone.jpg" width="300" alt="Drift Silverstone"> | **Drift Silverstone** | Becketts on the old Silverstone. Fast, wide and flat, with no barrier near the road. |
 | <img src="docs/images/track-long-beach.jpg" width="300" alt="Drift Long Beach"> | **Drift Long Beach** | Turns 9 to 11 of the street circuit, between walls, with a tight hairpin at the end. For later. |
@@ -72,6 +73,14 @@ If you keep the handbrake pulled, the car is at 30 degrees after about 0.8 secon
 - **Traction control is off in these cars**, whatever the game's menu says. You do not have to change anything. [How to get it back](docs/play.md#traction-control)
 
 The first lesson, step by step, with a map: **[docs/play.md](docs/play.md)**
+
+## Let the script drive
+
+`tools/lap.js` drives a lap of Seven Swings by itself, sliding or clean, and records it. Good for a video. How: [docs/own-map.md](docs/own-map.md#driving-a-lap-by-itself).
+
+## A better picture
+
+ReShade adds contact shadows and sharper edges for driving, and ray traced light on the finished picture for photos and video. **Ctrl+F7** is the look for driving, **Ctrl+F8** the look for photos, **Ctrl+F9** turns it on and off. Putting it in and taking it out: [visuals/README.md](visuals/README.md).
 
 ## Tune
 

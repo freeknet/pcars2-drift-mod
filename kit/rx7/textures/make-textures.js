@@ -33,10 +33,11 @@ const lampRed = (s, t) => { // one round tail lamp: red glass, a wide warm heart
   l.e = mix([190, 16, 3], [255, 205, 62], clamp(core * (0.93 + 0.07 * ring))).map(v => v * (1 - 0.35 * soft(0.90, 1, r))); return l;
 };
 const DRAW = {
-  headlamp(s, t) { // square lamp: a smooth clear lens over a polished bowl, a bright bulb in the middle. No ribs, as in the photos
+  headlamp(s, t) { // square lamp: the polished bowl with soft upright flutes; it mirrors the dark road in its lower half
     const x = 2 * s - 1, y = 2 * t - 1, bowl = Math.exp(-(x * x * 0.8 + y * y * 1.1)), r = Math.hypot(x, y * 0.7), core = Math.exp(-r * r * 7), edge = Math.max(Math.abs(x) ** 4, Math.abs(y) ** 4), sky = 0.5 - 0.5 * y;
-    let l = { d: [176, 180, 186].map(v => v * (0.70 + 0.20 * bowl + 0.10 * sky) * (1 - 0.22 * edge)), s: [150, 152, 156].map(v => v * (0.86 + 0.14 * bowl)), g: 246, e: [255, 248, 230].map(v => v * (0.62 + 0.22 * bowl + 0.26 * core) * (1 - 0.18 * edge)) };
-    return blend(l, { d: [212, 214, 218], s: [200, 202, 206], g: 250, e: [255, 252, 242] }, 0.7 * (1 - soft(0.10, 0.20, r)));
+    const flute = 0.5 + 0.5 * Math.cos(x * TAU * 9), road = Math.exp(-(((y - 0.30 - 0.25 * x * x) / 0.20) ** 2)), top = Math.exp(-(((y + 0.78) / 0.22) ** 2)), k = 0.66 + 0.16 * flute + 0.16 * sky - 0.40 * road - 0.26 * top;
+    let l = { d: [150, 154, 161].map(v => v * k * (1 - 0.30 * edge)), s: [206, 208, 212].map(v => v * (0.80 + 0.20 * bowl)), g: 246, e: [255, 248, 230].map(v => v * (0.62 + 0.22 * bowl + 0.26 * core) * (1 - 0.18 * edge)) };
+    return blend(l, { d: [212, 214, 218], s: [200, 202, 206], g: 250, e: [255, 252, 242] }, 0.25 * (1 - soft(0.10, 0.20, r)));
   },
   headlampUp: (s, t, px) => DRAW.headlamp(1 - s, t, px),
   tailOut: (s, t, px) => lampRed(s, t),
@@ -47,8 +48,8 @@ const DRAW = {
   fogLens(s, t) { const k = 0.75 + 0.25 * Math.sin(clamp(s) * Math.PI); return { d: [226 * k, 206 * k, 168 * k], s: [90, 88, 84], g: 200, e: [255 * k, 206 * k, 120 * k] }; }, // the warm strips over the rear plate
   plateFront: (s, t, px) => plateArt(s, t, px, true), plateRear: (s, t, px) => plateArt(s, t, px, false),
   centreBrake(s, t) { const n = (s * 3) % 1, seg = Math.min(n, 1 - n), led = Math.exp(-((n - 0.5) ** 2) * 9) * (0.75 + 0.25 * Math.exp(-((t - 0.5) ** 2) * 9)); const l = { d: mix([96, 6, 8], [214, 44, 24], led), s: [60, 40, 40], g: 238, e: mix([176, 12, 3], [255, 150, 36], led) }; return blend({ ...look('smoke'), e: [40, 2, 0] }, l, soft(0.01, 0.05, seg)); },
-  reverse(s, t) { return { d: [218, 218, 219], s: [70, 70, 72], g: 236, e: [0, 0, 0] }; }, // a plain white field
-  reflector(s, t) { const a = Math.sin((s * 40 + t * 20) * TAU / 2), b = Math.sin((s * 40 - t * 20) * TAU / 2), k = 0.94 + 0.06 * Math.abs(a * b); return { d: [176 * k, 12 * k, 18 * k], s: [80, 38, 38], g: 238, e: [70 * k, 2, 2] }; },
+  reverse(s, t) { const f = Math.abs(((s * 16) % 1) - 0.5) * 2, k = (0.80 + 0.20 * f) * (0.88 + 0.12 * Math.cos((t - 0.35) * 3)); return { d: [222 * k, 224 * k, 227 * k], s: [90, 90, 92], g: 244, e: [0, 0, 0] }; }, // clear lens with upright ribs
+  reflector(s, t) { const u = s * 44, v = t * 9, p = Math.abs(((u + (Math.floor(v) % 2) / 2) % 1) - 0.5) * 2, q = Math.abs((v % 1) - 0.5) * 2, k = 0.70 + 0.34 * (1 - Math.max(p, q)) + 0.10 * (1 - t); return { d: [178 * k, 13 * k, 18 * k], s: [84, 42, 42], g: 244, e: [70 * k, 2, 2] }; }, // small prisms
   carbon(s, t) { const u = s * 32, v = t * 32, i = Math.floor(u), j = Math.floor(v), over = ((i + j) % 4 + 4) % 4 < 2, a = over ? u - i : v - j, k = 0.35 + 0.65 * Math.sin(Math.PI * a), n = over ? 1 : 0.62; return { d: [30, 31, 34].map(c => c * (0.55 + 0.6 * k * n)), s: [70, 72, 76].map(c => c * (0.4 + 0.9 * k * n)), g: 170 }; },
   cloth(s, t) { const a = Math.sin(s * 512 * 0.9) * Math.sin(t * 512 * 0.9), n = hash(Math.floor(s * 512), Math.floor(t * 512), 3); return { d: [30, 30, 33].map(c => c * (1 + 0.28 * a + 0.12 * n)), s: [12, 12, 12], g: 10 }; },
   gauges(s, t, px) { // five dials side by side behind one dark glass, the big rev counter in the middle
@@ -63,11 +64,14 @@ const DRAW = {
     put('black', rr(x - 256, y - 160, 216, 56, 8)); put('screen', rr(x - 256, y - 160, 204, 46, 4)); if (Math.abs(x - 256) < 196 && Math.abs(y - 160) < 40) { const bar = Math.floor((x - 60) / 14), h = 18 + 14 * Math.abs(Math.sin(bar * 1.7)) + 6 * Math.abs(Math.sin(bar * 4.1)); if ((x - 60) % 14 < 9 && y > 194 - h) l = { d: [84, 180, 34], s: [40, 40, 40], g: 200 }; l = blend(l, look('white'), 0.9 * text('rx7', (x - 330) / 100, (y - 126) / 30)); }
     for (let i = 0; i < 6; i++) for (const r of [246, 276]) put('button', rr(x - 86 - i * 68, y - r, 27, 10, 4), 0.55); for (const c of [128, 256, 384]) { put('black', Math.hypot(x - c, y - 338) - 31); put('alu', Math.hypot(x - c, y - 338) - 22, 0.7); put('white', rr(x - c, y - 326, 2, 9, 1)); } return l;
   },
-  grille(s, t) { const y = (t * 22) % 1, x = (s * 22 + (Math.floor(t * 22) % 2) / 2) % 1, h = Math.max(Math.abs(y - 0.5), Math.abs(x - 0.5) * 0.9); return blend(look('dark'), look('black'), 0.75 * soft(0.38, 0.46, h)); }, // hardly more than black, as in the photos
+  grille(s, t) { // the cooler behind the mesh: flat tubes with fine fins between them, dim, because it stands in the shade
+    const v = t * 13, y = v % 1, tube = 1 - soft(0.10, 0.16, Math.abs(y - 0.5)), fin = 0.5 + 0.5 * Math.cos(s * TAU * 74 + (Math.floor(v) % 2) * Math.PI), k = 0.75 + 0.25 * noise(s * 14, t * 9, 6); return blend({ d: [17, 17, 18].map(c => c * (0.5 + 0.8 * fin) * k), s: [26, 26, 27].map(c => c * (0.4 + 0.8 * fin)), g: 50 }, { d: [52, 53, 55].map(c => c * k), s: [92, 93, 95], g: 90 }, tube); },
   heat(s, t) { const c = [[92, 66, 42], [84, 58, 38], [70, 50, 40], [62, 50, 48], [58, 52, 54], [66, 56, 46]], u = clamp(s) * 4.999, i = Math.floor(u), k = 1 - 0.55 * soft(0.45, 1, t); return { d: mix(c[i], c[i + 1], u - i).map(v => v * 0.80 * k), s: mix(c[i], c[i + 1], u - i).map(v => v * 1.05 * k), g: 120 }; }, // burnt dark bronze, darker towards the pipe
-  discFace(s, t) { // brake disc: nearly black, as in the photos, where only the slots glint behind the spokes
-    const x = 2 * s - 1, y = 1 - 2 * t, r = Math.hypot(x, y), a = Math.atan2(y, x), k = 0.9 + 0.1 * hash(Math.floor(r * 256), 5, 2); let l = { d: [13 * k, 13 * k, 14 * k], s: [26 * k, 26 * k, 28 * k], g: 120 };
-    const n = 12, m = ((a / TAU * n) % 1 + 1) % 1 - 0.5, u = m * TAU / n * 0.79, v = r - 0.79, c = Math.cos(0.55), q = Math.sin(0.55), d = rr(u * c + v * q, v * c - u * q, 0.088, 0.017, 0.017); l = blend(l, { d: [150, 151, 154], s: [226, 227, 230], g: 235 }, 1 - soft(-0.004, 0.006, d)); return blend(l, look('dark'), 1 - soft(0.585, 0.60, r)); },
+  discFace(s, t) { // brake disc: ground iron with fine rings, eight curved slots and rows of drilled holes; heat has darkened the two edges of the path
+    const x = 2 * s - 1, y = 1 - 2 * t, r = Math.hypot(x, y), a = Math.atan2(y, x), fine = hash(Math.floor(r * 420), 5, 2), wide = noise(r * 26, 1.5, 7), k = 0.92 + 0.07 * fine + 0.10 * wide, path = soft(0.60, 0.66, r) * (1 - soft(0.95, 0.985, r)); let l = { d: mix([34, 33, 33], [66, 66, 68], path).map(v => v * k), s: mix([54, 52, 50], [138, 138, 141], path).map(v => v * k), g: 120 + 40 * path };
+    const turn = (n, off) => { const m = ((a / TAU * n + off) % 1 + 1) % 1 - 0.5; return m * TAU / n * r; }, u = turn(8, 0.9 * r), slot = rr(r - 0.785, u, 0.140, 0.0085, 0.0085); l = blend(l, look('dark'), 1 - soft(-0.004, 0.004, slot));
+    for (const [q, off] of [[0.68, 0], [0.745, 0.17], [0.81, 0.34], [0.875, 0.51], [0.935, 0.68]]) for (const e of [0.30, 0.70]) { const d = Math.hypot(r - q, turn(8, 0.9 * r + e)) - 0.0145; void off; l = blend(l, look('steel'), 0.5 * (1 - soft(0.002, 0.008, Math.abs(d)))); l = blend(l, look('dark'), 1 - soft(-0.004, 0.004, d)); }
+    return blend(l, look('dark'), 1 - soft(0.585, 0.60, r)); },
   badge(s, t, px) { return blend(look('chrome'), look('black'), text('rx7', s * 1.5 - 0.05, t * 1.3 - 0.15)); },
   sideLamp(s, t) { const r = Math.hypot(2 * s - 1, 2 * t - 1), k = 1 - 0.25 * soft(0.6, 1, r); return { d: [225 * k, 60 * k, 20 * k], s: [84, 60, 52], g: 242, e: [190 * k, 46 * k, 4] }; }, // smooth, deep orange
   pedals(s, t) { const x = (s * 6) % 1 - 0.5, y = (t * 4) % 1 - 0.5; return blend(look('alu'), look('rubber'), 1 - soft(0.24, 0.30, Math.hypot(x, y))); },
@@ -89,7 +93,7 @@ function partsSheet() {
 // Polished aluminium: bright in itself as well, so that the spokes stay light where they mirror something dark. Squares: the order is SQUARE in parts/wheels.js.
 const POLISH = { d: [112, 113, 116], s: [236, 237, 239], g: 244 }, SQUARES = [[[96, 97, 99], [200, 201, 204], 160], [[84, 85, 88], [206, 207, 210], 215], [[5, 5, 5], [14, 14, 14], 20], [[14, 14, 14], [26, 26, 26], 20], [[90, 91, 93], [170, 171, 173], 90], [[9, 9, 10], [56, 56, 60], 235], [[60, 61, 64], [160, 161, 166], 210], [[104, 105, 108], [234, 235, 237], 250]];
 // The four bands of the rim, 128 lines each: bright lip, dark wall behind it, bright inner ring, black barrel (photos 01, 02, 04 and 05 all show it so).
-const BANDS = [POLISH, { d: [7, 7, 8], s: [38, 39, 42], g: 240 }, POLISH, { d: [6, 6, 7], s: [14, 14, 15], g: 50 }];
+const BANDS = [POLISH, { d: [16, 16, 18], s: [96, 98, 102], g: 240 }, POLISH, { d: [20, 20, 22], s: [52, 53, 56], g: 120 }];
 function wheelSheet() {
   const W = 2048, H = 1024, k = Object.fromEntries(['diff', 'spec', 'nmp', 'blurDiff', 'blurSpec'].map(n => [n, blank(W, H)])), fans = blurTexture(H), line = (r, t, s) => 0.6 * noise(r / 1.3, t * 9, s) + 0.4 * noise(r / 5, t * 5, s + 1), flat = [128, 128, 0];
   for (let y = 0; y < H; y++) for (let x = 0; x < H; x++) { // the star: brushed along the spokes a little, bright flat faces, darker towards the hub hollows

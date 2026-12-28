@@ -1,18 +1,19 @@
 # F40 LM drift widebody
 
-Our own bodywork, wheels and tyres for `Drift_F40`. The kit works in the game: complete, on the body, in all three liveries (`docs/game-results.md`). The wheel houses and the new twelve-arm wheels came later and have not been checked there one by one. See "Only the game can settle".
+Our own bodywork, wheels and tyres for `Drift_F40`. The kit works in the game: complete, on the body, following the livery (`docs/game-results.md`). The twelve-arm wheels and the wheel houses have been seen there too and are right. The strip of red inside the front arch is closed in the model, but that has not been seen in the game yet. The same goes for the painted wing flap, the panel joints at the tail and the kit's own places on the livery sheet. See "Only the game can settle".
 
 **The body in the pictures is not the game's model.** `standin.js` is our own drawing of an F40 LM, made from the game's menu picture, the header boxes and the collision shape. Expect it to be a few centimetres off anywhere, and the tail and engine deck are guesses. It is never shipped. Colours are close guesses too, not the game's materials.
 
 ## The design (version 4)
 Wild on purpose, but still an F40: the wedge, the light covers, the four round tail lights and the flat flanks stay visible, and each area has one bold piece.
 
-- **Wing:** the F40's own wing hoop at the width of the new body. Two painted fins grow out of the rear fenders, sweep back and carry both wing tiers, ours above the stock one. They are what changes the car's outline most. The two struts in the middle are carbon.
-- **Fenders:** round, high humps with louvres on top and a riveted carbon lip at an even gap. The front ones rise about 9 cm above version 2 (y 0.83), the rear ones 4 cm (y 0.88). The front fender has a vent behind the wheel, the rear one an intake in front. Behind the wheel the rear fender is cut open: its lip leaves the arch, runs down to the bumper and shows the wide tyre from behind. Fender, bumper and ducktail are one surface there. The front edge of the rear fender on the door is a straight line.
+- **Wing:** the F40's own wing hoop at the width of the new body. Two painted fins grow out of the rear fenders, sweep back and carry both wing tiers, ours above the stock one. They are what changes the car's outline most. The two struts in the middle are carbon. The upper flap is painted. A bolted strip of bare metal is its trailing edge.
+- **Fenders:** round, high humps with louvres on top and a riveted carbon lip at an even gap. The front ones rise about 9 cm above version 2 (y 0.83), the rear ones 4 cm (y 0.88). The front fender has a vent behind the wheel, the rear one an intake in front. Behind the wheel the rear fender is cut open: its lip leaves the arch, runs down to the bumper and shows the wide tyre from behind. Fender, bumper and ducktail are one surface there, with a thin rubber joint between fender and bumper and three quarter-turn fasteners beside it (near version only). The front edge of the rear fender on the door is a straight line.
 - **Front:** a wedge nose. Two painted fangs run from the bumper down onto one large splitter that folds up at its ends into the fenders. One canard per side.
 - **Sides:** the sill grows out of the front fender's flank, climbs into the rear one and has a sunk duct with a dark floor. A carbon blade under it starts as a point. The sill covers the F40's low side intake.
 - **Rear:** a painted frame around the stock tail lights with four slots, a carbon lip along its lower edge, three polished exhaust pipes in one carbon surround, and a diffuser with hanging fins. Below the lip everything is dark.
-- **Inside the arches:** a black cover on the stock skin, so that no body colour shows behind the wheels, also at full lock. At the rear it runs on to the bumper, behind the open corner. In the game the real skin stood further out than our stand-in and showed red above the tyres, so a second black part, the wheel house (`FLARE_LF_HOUSE`, `FLARE_LR_HOUSE` and their twins), goes from the carbon lip to close above the tyre. In front it cannot close everything, see Clearance.
+- **Inside the arches:** a black cover on the stock skin, so that no body colour shows behind the wheels, also at full lock. At the rear it runs on to the bumper, behind the open corner. In the game the real skin stood further out than our stand-in and showed red above the tyres, so a second black part, the wheel house (`FLARE_LF_HOUSE`, `FLARE_LR_HOUSE` and their twins), goes from the carbon lip to close above the tyre. In front a strip of red still showed between wheel house and tyre, so a third black part, the lining (`FLARE_LF_LINING` and its twin), closes that window. It has not been seen in the game yet.
+- **Paint:** every painted part has its own place on the livery sheet, the same as the body beside it, so graphics run on across the kit (`livery/place.js`).
 - **Wheels:** three-piece mesh in gold with a deep polished lip, see `wheels-notes.md`.
 
 ## Build
@@ -35,18 +36,18 @@ It stops with an error if a part is malformed, a wheel touches where it may not,
 | `sweep/` | the clearance test with the car's own suspension links |
 | `parts.json` | written by the build: one entry per node to add |
 | `standin.js` | the stand-in body for pictures |
-| `livery/` | our three liveries, with their own README |
+| `livery/` | our six liveries, the kit's places on the sheet and the test for cut off graphics, with their own README |
 | `preview/final-*.png` | current pictures: `front34`, `rear34`, `side`, `front`, `top`, `low`, `behind`. In `rear34` and `behind` the car is turned round so that the light falls on its tail. All others show single parts while they were made: `v2-` is the second version, the rest the first |
-| `../../build/kit/f40/*.meb` | 28 meshes: 14 nodes, near (`LODA`) and far (`LODB`) |
+| `../../build/kit/f40/*.meb` | 30 meshes: 15 nodes, near (`LODA`) and far (`LODB`) |
 
 Overall size with the kit: 2.28 m wide, 4.87 m long, 1.52 m high. Lowest points: diffuser fins 56 mm, splitter 64 mm off the ground.
 
-After a change to the kit, also run `tools/livery.js`, copy its three menu pictures, then `build-kit.js --menu`, `tools/build-cars.js` (it stops if the meshes and `parts.json` do not match) and `tools/menu-assets.js cars`. The exact order is in `docs/README.md`, "Build everything".
+After a change to the kit, also run `tools/livery.js`, copy its menu pictures (`menu_*.png`), then `build-kit.js --menu`, `tools/build-cars.js` (it stops if the meshes and `parts.json` do not match) and `tools/menu-assets.js cars`. The exact order is in `docs/README.md`, "Build everything".
 
 ## Adding it to the car
 `tools/build-cars.js` does all of this, see `docs/car-cloning.md`. Each entry in `parts.json` is one `LOD` node in `ferrari_f40_lm.vhf`.
 1. **Wheels, tyres, blur wheels (12 nodes).** `replaces` names the stock node. Keep its matrix id, set the matrix `Offset` to `matrix.offset`, and point the node at our two files. Replace the stock `LODC` child by a copy of our `LODB` under a new name: with only two levels a wheel would probably vanish at 12.5 m and a body part at 30 m. Stock blur nodes have one level, so use only our `LODA` there to stay closest to stock.
-2. **Body (`KIT_FRONT`, `KIT_REAR`).** New nodes with new matrices, ids 30 and 31. Raise `matrices` and `subobjects` on the root `HIERARCHY` node by two.
+2. **Body (`KIT_FRONT`, `KIT_REAR`, `KIT_FLARES`).** New nodes with new matrices, ids from 30 on. Raise `matrices` and `subobjects` on the root `HIERARCHY` node by three.
 3. **Brakes.** Move the disc and caliper matrices (7, 8, 23 to 28) out with the wheels. The rims clear the stock disc and caliper boxes by 8 mm only if they move together.
 4. Copy the `.meb` files to the folder in `folder`.
 
@@ -80,21 +81,22 @@ Checked against the real tyre and rim shape, steering 60 degrees each way, 50 mm
 | **Front, real suspension solved** (`sweep.js`, limit 5 mm) | 7.1 mm, wheel house | 6.8 mm, wheel house |
 | **Rear, real suspension solved** | 7.2 mm, wheel house | 6.6 mm, wheel house |
 
-- **One exception: the black covers inside the arches** (`FLARE_LF_LINER`, `FLARE_LR_LINER` and their twins). They lie on the stock skin, and the new tyres run through that skin: by up to 78 mm in front and 76 mm at the rear at full bump, measured on the stand-in body. We cannot move it. The cover goes at most about 5 mm deeper, so both checks leave out the cover points that lie within 8 mm of the skin. `sweep.js` lists them in brackets. The clash is there with or without the cover. Without it the same spots would be body colour.
+- **First exception: the black covers inside the arches** (`FLARE_LF_LINER`, `FLARE_LR_LINER` and their twins). They lie on the stock skin, and the new tyres run through that skin: by up to 78 mm in front and 76 mm at the rear at full bump, measured on the stand-in body. We cannot move it. The cover goes at most about 5 mm deeper, so both checks leave out the cover points that lie within 8 mm of the skin. `sweep.js` lists them in brackets. The clash is there with or without the cover. Without it the same spots would be body colour.
   - The rear cover also closes the open corner behind the wheel. That part (behind z 1.6) keeps 30 mm or more from the tyre.
   - It happens in normal driving, not only at full bump. At ride height the front tyre touches the cover from about 5 degrees of steering and goes 22 to 50 mm through it between 10 and 60 degrees. At full bump the cover itself is cut by up to 81 mm in front (89 mm about the ball joints) and 57 mm at the rear. In our pictures this is black on black and hard to see.
-- **The wheel house has no exception:** both checks count all of it. Its shape is the free space round the moving tyre plus about 7 mm (table `HOUSE` in `parts/flares.js`), so a change of `stance.json` or of the tyre needs new numbers there. In front the turned tyre sweeps through the window at the top of the arch, so a strip of body colour can stay visible there, mostly from low or slanting angles. Covering it would need a part in the tyre's path.
+- **The wheel house has no exception:** both checks count all of it. Its shape is the free space round the moving tyre plus about 7 mm (table `HOUSE` in `parts/flares.js`), so a change of `stance.json` or of the tyre needs new numbers there. In front the turned tyre needs all the room inside the house, so the house alone leaves a window through which the stock skin shows.
+- **Second exception: the front lining** (`FLARE_LF_LINING`, `FLARE_RF_LINING`), a flat black sheet at x 0.960 across that window, just outside the stock skin. Anything that closes the window is in the tyre's path, like the skin behind it, so the tyre cuts through the sheet when it steers or springs: by up to 69 mm at full bump. That is black on black. `check.js` excuses only this part and only between x 0.924 and 0.961. Its numbers are in `HOUSE.front.lining` in `parts/flares.js`. If red still shows in the game, move `x` out in small steps together with the limit in `check.js`.
 - The ball joint rows matter. The joints stay where they are when the wheel moves out, so the tyre swings fore and aft as it steers. Which rows are right depends on the finished suspension.
 - The arch follows the tyre's rounded shoulder. A square-edged cylinder of the full rim width would overlap the front lip by 8 mm.
 - At 50 mm front bump with the rear unmoved, the splitter's edge would dip about 12 mm into the road. It only looks wrong: the car's collision shape is unchanged. If it shows, raise `FLOOR` in `parts/front.js`.
 
 ## Only the game can settle
-Seen in the game on 27 December (`docs/game-results.md`): 1 works, the kit is complete and sits on the body (2), the gold wheels and all three liveries look right (4). The other points were not checked one by one.
+Seen in the game on 27 December (`docs/game-results.md`): 1 works, the kit is complete and sits on the body (2), the gold wheels and the first version of our liveries look right (4), and so do the twelve-arm wheels and the wheel houses. The other points were not checked one by one.
 
 1. Whether it loads car meshes whose positions are stored plainly, as ours are, and loads them from loose files.
 2. How the kit meets the real body: gaps, stock panels poking through, the stock splitter and wing, visible lights. First places to look: fender edge beside the headlight and door, sill edge along the door, ducktail flange on the deck, wing feet, scoop mouth, tail light frame. Also how the wing fins pass the stock wing's ends, and whether the black covers lie on the real skin or show red beside them. New in version 4: the open rear corner, where the stock flank and bumper must stay behind the black cover.
 3. Whether the tyres show, turn and flatten properly with our bones.
-4. Paint, carbon and gold wheels in game light, and whether the kit follows each livery.
-5. Rubbing at full lock and full bump, including against the stock inner arches, which we cannot see here. Look also for the tyre cutting through the black cover inside the arch, see Clearance.
+4. Paint, carbon and gold wheels in game light. New: whether stripes meet where the body goes over into the kit, and the word on the tail. See `livery/README.md`.
+5. Rubbing at full lock and full bump, including against the stock inner arches, which we cannot see here. Look also for the tyre cutting through the black cover and the front lining inside the arch, see Clearance.
 6. Whether brakes and calipers move out with the wheels.
 7. How far away the near version switches to the far one, and the frame rate.

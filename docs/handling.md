@@ -1,6 +1,6 @@
 # Drift handling
 
-Numbers below are read from the stock files, from the game program, or calculated from them, unless a line says "measured". All eight cars have been driven in the game with the tuning on this page, by a script on keys (`docs/game-results.md`). Long drifts by a person on a pad or wheel are still open for all of them.
+Numbers below are read from the stock files, from the game program, or calculated from them, unless a line says "measured". The eight older cars have been driven in the game with the tuning on this page, by a script on keys (`docs/game-results.md`). Long drifts by a person on a pad or wheel are still open for all of them.
 
 Playing with a gamepad? Section 3 is the one to read. Steering lock and tie rods: "The steering dead point" in section 5. Specs: `cars/*.json`. The F40 has its own page, `docs/f40-handling.md`. To change a car, see `docs/tuning.md`. Values are quoted with the car's first garage preset applied, because that preset replaces many chassis settings (see "Presets").
 
@@ -361,7 +361,7 @@ A second check from the built files, with separate code, gave the same speeds, p
 3. **Does the easy MX-5 hold a slide longer** when the script does not lift? It lifts at 8 km/h above the start speed, and that ended the last slide.
 4. **The handbrake at higher speed:** rear `rps` must reach 0 at 100 and 140 km/h too, also in third gear.
 5. **The steering share at other speeds:** stick fully over at 50 and 100 km/h should show about 0.49 and 0.28 in the column `steer`.
-6. Whether the F40 and the R34 make their full power. The most over 0.3 s was 575 hp of 695 and 555 of 703. Both have big turbos, and no recording has a long pull at full throttle in a high gear. Compare column `torque` with `node tools/tune.js <car> show`.
+6. ~~Whether the F40 and the R34 make their full power.~~ **They do.** One long pull each on Drift Long Beach, 27 December: F40 647 hp at 7,700 rpm (695 worked out), R34 768 hp at 6,900 rpm (703 worked out, but this was in cold, wet weather, and dense air gives a turbo engine more). The earlier runs showed less because the turbos need a long pull in a high gear.
 7. Tyre grip under power and tyre heat in long slides. The recording in section 8 covers braked and rolling tyres only.
 8. Whether front wheels clip the arches at 60 degrees on the R34, BMW, Escort and Mustang.
 9. Feel on a steering wheel.

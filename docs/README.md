@@ -18,7 +18,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 | Page | What is in it |
 |---|---|
 | [car-cloning.md](car-cloning.md) | How a new car is made from one of the game's cars |
-| [own-body.md](own-body.md) | A car with a complete body of our own: the RX-7 |
+| [own-body.md](own-body.md) | A car with a complete body of our own: the RX-7, and the DeLorean made the same way ([its parts](../kit/delorean/PARTS.md)) |
 | [handling.md](handling.md) | Why the cars drive as they do: power, handbrake, traction control, steering |
 | [f40-handling.md](f40-handling.md) | The same for the F40 |
 | [F40 body kit](../kit/f40/README.md) | Wide body, wheels, room around the tyres |
@@ -29,7 +29,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 | Page | What is in it |
 |---|---|
 | [track.md](track.md) | A cone course on one of the game's tracks: Lot, Silverstone, Long Beach |
-| [own-map.md](own-map.md) | A map from nothing: Drift Yard |
+| [own-map.md](own-map.md) | A map from nothing: Drift Yard, its cone course, and the script that drives a lap |
 | [menu-assets.md](menu-assets.md) | Pictures in the menu, map in the race display |
 
 ## Test
@@ -42,6 +42,8 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 
 | Page | What is in it |
 |---|---|
+| [visuals.md](visuals.md) | How good the picture can get: ReShade, NVIDIA, hidden settings. Steps in [visuals/README.md](../visuals/README.md) |
+| [game-hook.md](game-hook.md) | Starting a chosen car and track with one command |
 | [engine.md](engine.md) | Boot files, file formats, shared memory |
 | [loader-notes.md](loader-notes.md) | Where the game looks for its files |
 | [archive-writer.md](archive-writer.md) | The archive format and our packer |
@@ -72,7 +74,7 @@ Do this with the original game files. While the mod is installed, `BOOTFLOW.bff`
 The order matters.
 
 1. **F40 body:** `node kit/f40/build-kit.js`, then `node kit/f40/sweep/sweep.js`. It must say "room OK".
-2. **F40 liveries:** `node --no-warnings --experimental-ffi tools/livery.js`. Copy `menu_1.png` to `menu_3.png` from `kit/f40/livery/preview/` to `cars/Drift_F40/`. Then `node kit/f40/build-kit.js --menu`.
+2. **F40 liveries:** `node --no-warnings --experimental-ffi tools/livery.js`. Copy the six `menu_<number>.png` (1, 2, 3, 51, 52, 53) from `kit/f40/livery/preview/` to `cars/Drift_F40/`. Then `node kit/f40/build-kit.js --menu`.
 3. **RX-7 body:** the four `kit/rx7` commands in [own-body.md](own-body.md#build-it). Without them the car builder leaves the RX-7 out.
 4. **Cars, tracks, map and pictures:**
 

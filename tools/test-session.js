@@ -109,18 +109,19 @@ const calls = () => { const f = path.join(MOD, 'calls.txt'), t = fs.existsSync(f
 
 // ---- what must be on the disk for a question, worked out here from the files alone ----
 // The made-up game has the three tracks of track-build.js. Drift Yard comes from map-build.js and is not in it, so the check says 3 tracks here and 4 in the real folder.
-const OURS = ['Drift_BMW_1M', 'Drift_Escort', 'Drift_F40', 'Drift_GT86', 'Drift_MX5_Easy', 'Drift_Mustang66', 'Drift_R34', 'Drift_RX7'], TRACKS = ['Drift_Long_Beach', 'Drift_Lot', 'Drift_Silverstone'];
+const OURS = ['Drift_BMW_1M', 'Drift_Escort', 'Drift_F40', 'Drift_GT86', 'Drift_MX5_Easy', 'Drift_Mustang66', 'Drift_R34', 'Drift_RX7', 'Drift_DeLorean'], TRACKS = ['Drift_Long_Beach', 'Drift_Lot', 'Drift_Silverstone'];
+const ALL = OURS.length; // cars of the whole mod
 function verify(want, what) {
   const there = rel => fs.existsSync(at(rel)), lines = rel => read(rel).split('\r\n').filter(Boolean), ok = (v, t) => assert.ok(v, `${what}: ${t} (wanted ${JSON.stringify(want)})`);
   if (want.stage === 'none') return same(START, snapshot(GAME), what + ', stock game');
   const splash = hash(at(SPLASH)), stock = f => START[f].split(' ')[2];
   ok(hash(at(BOOT)) === (want.boot === 'stock' ? stock(BOOT) : splash), 'BOOTFLOW'); ok(want.phys === 'gone' ? !there(PHYS) : hash(at(PHYS)) === (want.phys === 'small' ? splash : stock(PHYS)), 'PHYSICSPERSISTENT');
-  const cars = lines('vehicles/vehiclelist.lst'), ours = cars.filter(l => /Drift_/.test(l)).length, mine = want.stage === 'A1' ? 0 : want.cars === 'plain-car' ? 1 : 8;
+  const cars = lines('vehicles/vehiclelist.lst'), ours = cars.filter(l => /Drift_/.test(l)).length, mine = want.stage === 'A1' ? 0 : want.cars === 'plain-car' ? 1 : ALL;
   ok(ours === mine, `${ours} cars listed`); ok(cars.some(l => /Agajanian/.test(l)) === !want.list, 'the old car'); ok(cars.length === 3 + mine - (want.list ? 1 : 0), 'list length');
-  for (const id of OURS) ok(there(`Vehicles/${id}/${id}.crd`) === (mine === 8 || mine === 1 && id === 'Drift_MX5_Easy'), 'files of ' + id);
+  for (const id of OURS) ok(there(`Vehicles/${id}/${id}.crd`) === (mine === ALL || mine === 1 && id === 'Drift_MX5_Easy'), 'files of ' + id);
   const f40 = { normal: 'normal', 'f40-1': '1', 'f40-1-stock': '1 --stock-handling', 'f40-2': '2', 'f40-2-packed': '2 --packed', 'f40-3': '3', 'f40-3-packed': '3 --packed', 'f40-4-packed': '4 --packed', 'gold-1': '--gold 1', 'gold-2': '--gold 2', 'gold-1-packed': '--gold 1 --packed', 'gold-2-packed': '--gold 2 --packed' }[want.cars];
-  if (mine === 8) ok(read('vehicles/Drift_F40/Drift_F40.crd') === 'Drift_F40 ' + f40, 'F40 version'); if (mine === 1) ok(read('vehicles/Drift_MX5_Easy/Drift_MX5_Easy.crd').endsWith(' plain'), 'plain car');
-  if (mine === 8) for (const id of ['Drift_F40', 'Drift_MX5_Easy']) { const n = want.tune.filter(k => k.includes(id === 'Drift_F40' ? '-f40-' : '-mx5-')).reduce((n, k) => { const t = state().tune[k]; return n + (!t || !t.changed ? 0 : k.startsWith('undo') ? -1 : 1); }, 0); ok(read(`vehicles/${id}/${id}.phys`) === 'tweak ' + n, 'tuning of ' + id); }
+  if (mine === ALL) ok(read('vehicles/Drift_F40/Drift_F40.crd') === 'Drift_F40 ' + f40, 'F40 version'); if (mine === 1) ok(read('vehicles/Drift_MX5_Easy/Drift_MX5_Easy.crd').endsWith(' plain'), 'plain car');
+  if (mine === ALL) for (const id of ['Drift_F40', 'Drift_MX5_Easy']) { const n = want.tune.filter(k => k.includes(id === 'Drift_F40' ? '-f40-' : '-mx5-')).reduce((n, k) => { const t = state().tune[k]; return n + (!t || !t.changed ? 0 : k.startsWith('undo') ? -1 : 1); }, 0); ok(read(`vehicles/${id}/${id}.phys`) === 'tweak ' + n, 'tuning of ' + id); }
   const listed = lines('tracks/_data/tracklist.lst').filter(l => /Drift_/.test(l)).map(l => /@(.+)\.trd/.exec(l)[1]), wanted = want.stage !== 'all' || want.tracks === 'skid-pad' ? [] : want.tracks.startsWith('only-') ? [want.tracks.slice(5)] : TRACKS;
   assert.deepEqual(listed.sort(), wanted, what + ': tracks');
   for (const t of wanted) ok(read(`tracks/${t}/${t}.trd`) === `${t} ${want.tracks === 'plain' ? '--plain' : 'normal'}`, 'track version');
@@ -215,7 +216,7 @@ const tests = {
       for (const id of [...Object.keys(S.QUESTIONS), 'feel-f40-1', 'better-f40-1']) { const q = S.question(id, { tune: {}, answers: {} }), text = JSON.stringify(q); assert.ok(q.do && q.ask && q.part, id); assert.ok(!/undefined|\[object/.test(text), id); assert.ok(!q.picture || fs.existsSync(path.join(HERE, q.picture)), 'picture of ' + id); }
       const text = (id, k) => S.question(id, { tune: {}, answers: {} })[k], specs = dir => fs.readdirSync(path.join(HERE, dir)).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(HERE, dir, f), 'utf8')));
       for (const c of specs('cars')) { assert.ok(text('cars-listed', 'see').includes(c.vehicleName), 'cars-listed names ' + c.id); assert.ok(['mx5', 'f40', 'other-cars'].some(id => text(id, 'do').includes(c.vehicleName)), 'a question about ' + c.id); }
-      for (const t of [...specs('tracks'), ...specs('maps')]) assert.ok(text('tracks-listed', 'see').includes(`"${t.trd.TrackName}"`), 'tracks-listed names ' + t.name);
+      for (const t of [...specs('tracks'), ...specs('maps')].filter(t => t.trd)) assert.ok(text('tracks-listed', 'see').includes(`"${t.trd.TrackName}"`), 'tracks-listed names ' + t.name);
     });
   },
 
@@ -288,7 +289,7 @@ const tests = {
     await test('close at any question, go on later; B goes back; R brings the normal game back', async () => {
       await guide('\n\nY'); assert.deepEqual(Object.keys(state().answers), ['stock-menu']); let t = await guide('YQ'); assert.match(t, /Welcome back/);
       await guide('B' + 'N' + 'Q'); assert.equal(state().answers['shared-memory'].value, 'no'); assert.equal(state().old.length, 1);
-      t = await guide('YQ'); assert.match(t, /eight cars and four tracks/); assert.ok(!state().answers['stock-record'], 'no recording without shared memory');
+      t = await guide('YQ'); assert.match(t, /nine cars and four tracks/); assert.ok(!state().answers['stock-record'], 'no recording without shared memory');
       await guide('\nYQ'); verify({ ...S.STOCK, stage: 'all' }, 'installed'); t = await guide('R' + 'B' + 'R' + '\n' + 'Q'); assert.match(t, /normal game is back. Its two start files are the same as the safe copies/); same(START, snapshot(GAME), 'R');
       t = await guide('\nQ'); verify({ ...S.STOCK, stage: 'all' }, 'in again'); assert.equal(pending().question, 'cars-listed');
     });
@@ -369,7 +370,7 @@ const tests = {
     });
     await test('a new session after one that ended with test versions in build/', async () => {
       const end = await play({ 'long-beach': 'no', silverstone: 'no', 'tracks-plain': 'no', 'f40-kit': 'no', 'f40-2': 'no', 'f40-2-packed': 'no' }); assert.equal(end.end, 'done'); await run('stock'); calls();
-      await run('new'); await run('do check'); assert.match(out, /The mod is complete: 8 cars, 3 tracks/); assert.match(calls(), /track-build\.js/); assert.equal(pending().question, 'stock-menu'); const r = await play({}); assert.deepEqual(r.steps, ['everything']); await stockAgain('second session');
+      await run('new'); await run('do check'); assert.match(out, /The mod is complete: 9 cars, 3 tracks/); assert.match(calls(), /track-build\.js/); assert.equal(pending().question, 'stock-menu'); const r = await play({}); assert.deepEqual(r.steps, ['everything']); await stockAgain('second session');
     });
     await test('gold wheels that somebody built by hand do not get into the main test', async () => {
       const file = path.join(MOD, 'build/cars/vehicles/textures/drift_f40_wheel_diff.dds'); write(file, 'gold'); calls(); await run('do check'); assert.match(out, /I build the normal one again/); assert.match(calls(), /build-cars\.js \n/); assert.ok(!fs.existsSync(file)); const r = await play({}); assert.deepEqual(r.steps, ['everything']); await stockAgain('by hand');

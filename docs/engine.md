@@ -36,7 +36,7 @@ The recipe comes from the AMS2 community ([AMS2CM](https://raw.githubusercontent
 - `build.dat` is compared with the program at start (0x39F575). Leave it alone. [read]
 
 **Other ways in**
-- `Pakfiles/0000/patch.bff`: one extra archive that wins over stock files. By the code it works, not tried in the game. Only one can be there at a time. We use it for the optional [maps in the race display](menu-assets.md#map-in-the-race-display). Format: [archive writer](archive-writer.md).
+- `Pakfiles/0000/patch.bff`: one extra archive that wins over stock files. It works: `tools/go.js` puts its script in this way (seen in the game, 27 December 2026). The game reads one `patch.bff` in each numbered folder from 0015 to 0000. In use: 0000 maps in the race display, 0003 colours, 0004 reflections, 0009 `go.js`. We use it for the optional [maps in the race display](menu-assets.md#map-in-the-race-display). Format: [archive writer](archive-writer.md).
 - Changing a stock archive in place: do not. Data is packed, encrypted, covered by a CRC and stored in more than one archive.
 
 ## Tools for the files

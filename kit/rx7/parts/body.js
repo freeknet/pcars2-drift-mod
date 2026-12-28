@@ -15,6 +15,7 @@ const PANELS = {
   APRON: { chart: 'tail', h: 0.022, deep: 0.006, ridges: RIDGES.apron, rows: true, legs: () => [[L.apronSeam, 'gap'], [L.archApron, 'arch'], [L.apronFoot, 'lip'], [L.apronShelf, 'seam'], [L.apronEnd, 'lip'], [back(L.bellyCrease), 'seam'], [back(L.tailCrease), 'seam']] },
   HATCH: { chart: 'top', h: 0.024, legs: () => [[L.lidFrontEdge, 'gap'], [L.lidRearEdge, 'gap'], [over(L.lidRearEdge.at(-1), L.glassRear.at(-1)), 'mid'], [back(L.glassRear), 'gap'], [over(L.glassRear[0], L.lidFrontEdge[0]), 'mid']] },
   TAIL_PANEL: { chart: 'lamps', h: 0.026, far: (x, y, z) => S.field(x, y, z) + 0.026 * step(0.60, 0.625, y) * step(0.772, 0.755, y) * step(0.76, 0.72, x), // from far away the lamps are coarse, so the skin behind them steps back
+    holes: (rim, detail) => detail === 'far' ? [] : [[[require('./lights.js').WINDOW(), 'seam']]], // for the lamp housings
     legs: () => [[L.lidRearEdge, 'gap'], [behind(L.lidRearEdge.at(-1), L.shelf[0]), 'mid'], [L.shelf, 'seam'], [back(L.tailCorner), 'gap'], [back(L.tailSeam), 'gap']] },
   BUMPER_REAR: { chart: 'tail', h: 0.022, ridges: RIDGES.bumper, legs: () => [[L.shelf, 'seam'], [L.tailCrease, 'seam'], [L.bellyCrease, 'seam'], [L.bumperFoot, 'lip'], [behind(L.bumperFoot.at(-1), L.shelf[0]), 'mid']] },
   BUMPER_FRONT: { chart: 'nose', h: 0.018, ridges: RIDGES.nose, rows: true, legs: rim => [[L.bonnetNose, 'gap'], [back(L.lidFront), 'gap'], [L.bumperFender, 'gap'], [L.fenderFoot, 'gap'], [back(L.archBumper), 'arch'], [back(L.lipFoot), 'lip'], [ahead(L.lipFoot[0], L.mouth.at(-1)), 'mid'], [back(L.mouth), 'seam', rim], [ahead(L.mouth[0], L.bonnetNose[0]), 'mid']], holes: rim => [[[L.scoop, 'seam', rim]]] },
@@ -45,14 +46,14 @@ function shell(detail) {
   const { k, line, rim, edge } = LEVEL[detail], out = [];
   for (const [name, p] of Object.entries(PANELS)) {
     const bends = p.ridges || [], ridges = detail === 'near' ? bends : detail === 'mid' ? [...bends, ...(name === 'SHELL' ? RIDGES.skirt : [])] : name === 'BUMPER_FRONT' ? [bends[3], bends[8], bends[10]] : name === 'SHELL' ? [RIDGES.skirt[0], RIDGES.skirt[2]] : name === 'APRON' ? [bends[0], bends[6]] : [];
-    const make = holes => panel({ name, chart: p.chart, h: p.h * k, line, edge, field: detail === 'far' && p.far || p.field, ridges, rows: p.rows, deep: p.deep, ridgeStep: { near: p.h * 0.62, mid: p.h, far: 0.07 }[detail], round: detail === 'far' ? 0.012 : 0.0015, legs: p.legs(rim), holes }), holes = p.holes ? p.holes(rim) : [];
-    if (name === 'SHELL' && detail !== 'far') out.push(make([[[L.fuelFlap, 'gap']]]).export(1), make([]).export(-1), panel({ name: 'FUEL_FLAP', chart: 'flank', h: 0.03 * k, line: line * 0.8, edge, legs: [[L.fuelFlap, 'gap']] }).export(1), backing(U.dark('GAPS_FLAP', 'beltGreen'), L.fuelFlap, { h: 0.02 * k }).export(1)); // the flap is on the left only
+    const make = holes => panel({ name, chart: p.chart, h: p.h * k, line, edge, field: detail === 'far' && p.far || p.field, ridges, rows: p.rows, deep: p.deep, ridgeStep: { near: p.h * 0.62, mid: p.h, far: 0.07 }[detail], round: detail === 'far' ? 0.012 : 0.0015, legs: p.legs(rim), holes }), holes = p.holes ? p.holes(rim, detail) : [];
+    if (name === 'SHELL' && detail !== 'far') out.push(make([[[L.fuelFlap, 'gap']]]).export(1), make([]).export(-1), panel({ name: 'FUEL_FLAP', chart: 'flank', h: 0.03 * k, line: line * 0.8, edge, legs: [[L.fuelFlap, 'gap']] }).export(1), backing(U.dark('GAPS_FLAP'), L.fuelFlap, { h: 0.02 * k }).export(1)); // the flap is on the left only
     else out.push(...make(holes).both());
   }
   out.push(U.shelf('left', detail).export(1), U.shelf('right', detail).export(-1));
   if (detail !== 'far') { // dark strips behind the gaps, and the piece of body behind the slot
-    const gaps = U.dark('GAPS', 'beltGreen'); for (const l of [L.bonnetNose, L.lidInner, L.lidOuter, L.lidFront, L.bonnetSide, L.bumperFender, L.fenderFoot, L.pillarSeam, L.doorUpper, L.doorLower, L.doorFoot, L.skirtSeam, L.lidFrontEdge, L.lidRearEdge, L.tailSeam, L.tailCorner, L.apronSeam, L.windowTop, L.windowFoot]) backing(gaps, l, { h: detail === 'near' ? 0.03 : 0.07 });
-    backing(gaps, L.doorSlot, { field: S.closed }); out.push(...gaps.both());
+    const gaps = U.dark('GAPS'); for (const l of [L.bonnetNose, L.bonnetSide, L.bumperFender, L.fenderFoot, L.pillarSeam, L.doorUpper, L.doorLower, L.doorFoot, L.skirtSeam, L.lidFrontEdge, L.lidRearEdge, L.tailSeam, L.tailCorner, L.apronSeam, L.windowTop, L.windowFoot]) backing(gaps, l, { h: detail === 'near' ? 0.03 : 0.07 });
+    const open = U.dark('GAPS_LAMP'); backing(open, L.doorSlot, { field: S.closed }); for (const l of [L.lidInner, L.lidOuter, L.lidFront]) backing(open, l, { h: detail === 'near' ? 0.02 : 0.07 }); out.push(...gaps.both(), ...open.both()); // black round the open headlights
   }
   out.push(...slot(detail === 'far' ? 0.06 : 0.018)); const arches = U.arches(detail).both(); out.push(...arches, ...U.floor(L, detail).both(), ...U.apronFloor(L, detail).flatMap(p => p.both()));
   if (detail !== 'far') out.push(...arches.map(p => reversed(p, p.name.replace('LINER', 'BACK'), 0.002)), ...lining(detail === 'near' ? 1 : 2));
@@ -69,6 +70,9 @@ function slot(h) {
     rows.push([P.add(skin(z1 + 0.002, y, -0.012), [0, 0, 1]), P.add(skin(z1 + 0.002, y, -0.003), unitOf(N(z1), [0, 0, 1])), P.add(skin(z1, y, 0), N(z1)), P.add(skin(z0, y, 0), N(z0)), P.add(skin(z0 - 0.002, y, -0.003), unitOf(N(z0), [0, 0, -1])), P.add(skin(z0 - 0.002, y, -0.020), [0, 0, -1])]);
     black.push([B.add(skin(z0 + 0.004, y, -0.014), [1, 0, 0]), B.add(skin(edge(y) - 0.045, y, -0.014), [1, 0, 0])]); });
   for (let i = 1; i < rows.length; i++) { P.strip(rows[i - 1], rows[i]); B.strip(black[i - 1], black[i]); }
+  if (h < 0.03) { const F = U.dark('SLOT_FINS', 'black'), ys = door.map(p => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), at = y => { let b = door[0]; for (const p of door) if (Math.abs(p[1] - y) < Math.abs(b[1] - y)) b = p; return Math.min(b[2] - 0.0045 - 0.004, edge(y) + 0.014); }; // slanting fins across the opening
+    for (let y = y0 + 0.022; y < y1 - 0.016; y += 0.021) { const a = edge(y) - 0.012, b = at(y) + 0.002, row = (dy, d, n) => [a, (a + b) / 2, b].map(z => F.add(skin(z, y + dy, d), n)); F.strip(row(-0.0014, -0.0040, [1, 0, 0]), row(0.0014, -0.0036, [1, 0, 0])); F.strip(row(0.0014, -0.0036, [0.5, 0.8660254, 0]), row(0.0085, -0.0136, [0.5, 0.8660254, 0])); }
+    return [...P.both(), ...B.both(), ...F.both()]; }
   return [...P.both(), ...B.both()];
 }
 const unitOf = (a, b) => { const c = add(a, b), l = Math.hypot(...c); return c.map(v => v / l); };

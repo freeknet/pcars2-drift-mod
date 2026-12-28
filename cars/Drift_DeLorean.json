@@ -1,0 +1,88 @@
+{
+  "id": "Drift_DeLorean",
+  "vehicleName": "DeLorean DMC-12 Drift",
+  "shortName": "DMC-12 Drift",
+  "model": "DeLorean DMC-12 Drift",
+  "donor": "Ferrari_288_GTO",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_H-PATTERN_SYNCHRO_MEDIUM_MEDIUM",
+    "dl:minhz": 3000
+  },
+  "crd": {
+    "Vehicle Year": "1982",
+    "Shadow Width": "4.8",
+    "Shadow Length": "7.3",
+    "Engine Heat Position 1": "0.0;0.86;1.62",
+    "Blown Engine Smoke Position": "0.0;0.86;1.62",
+    "Left Mirror Pos": "0.96;0.86;-0.33",
+    "Right Mirror Pos": "-0.96;0.86;-0.33",
+    "AABBMin": "-1.0;0.0;-2.13",
+    "AABBMax": "1.0;1.15;2.12"
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "Mass": 1290,
+      "inertia": [1300, 1750, 380],
+      "CGRearRange": [0.54, 0.01, 4],
+      "CGRearSetting": 2,
+      "YawDampening": 0.03,
+      "Undertray00": [0.75, 0, -1.204],
+      "Undertray01": [-0.75, 0, -1.204],
+      "Undertray02": [0.75, 0, 1.204],
+      "Undertray03": [-0.75, 0, 1.204]
+    },
+    "[CONTROLS]": {
+      "SteerLockRange": [48, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 5.5,
+      "SteerRatioRange": [6, 0.5, 16],
+      "SteerRatioSetting": 4,
+      "HandbrakePressRange": [1.2, 0.05, 20],
+      "HandbrakePressSetting": 10,
+      "TCstandard": 0,
+      "SCstandard": 0,
+      "TractionControlSlipRange": [0.1, 0.4, 40],
+      "TractionControlSlipSetting": 4,
+      "TractionControlSlipBase": 6,
+      "TractionControlFallOffSpeed": 56
+    },
+    "[driveline]": {
+      "ClutchTorque": 1000,
+      "BaulkTorque": 1100,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0
+    }
+  },
+  "torqueScale": 1.42,
+  "wheels": {
+    "front": {
+      "centreX": 0.785,
+      "y": 0.3,
+      "z": -1.204,
+      "width": 0.215,
+      "radius": 0.3
+    },
+    "rear": {
+      "centreX": 0.785,
+      "y": 0.325,
+      "z": 1.204,
+      "width": 0.245,
+      "radius": 0.325
+    }
+  },
+  "kit": {
+    "parts": "build/kit/delorean/parts.json",
+    "optional": true
+  },
+  "gearbox": {
+    "[FINAL_DRIVE]": {
+      "bevel": [3, 4]
+    }
+  },
+  "notes": "A DMC-12 body of our own (kit/delorean) on the chassis of the Ferrari 288 GTO: rear drive, left-hand drive, H-pattern gearbox, nearly the same wheelbase and tyre widths. The axles move 21.5 mm inwards each, to the 2.408 m of the real car. The real car carries 62 percent of its weight on the rear axle and lets go like a pendulum, so this one starts at 56 percent (garage 54 to 58) with more yaw inertia than the donor. Lock 48 degrees; the inner front wheel then stands at 51, which is what the arches are built for (stance.json). Torque x1.42 gives about 570 hp, and a third shorter final drive lets third gear nearly hold wheelspin. The locked rear axle, handbrake and traction control settings are those of the other drift cars. All handling values are calculated start values: the lap script drove a clean lap on Drift Yard with torque x1.3 on 27 December 2026 (47.7 s, no cone, 32 percent of it sideways). The bare steel needs two material swaps in the livery list, which kit/delorean/build-body.js writes into parts.json. Builds only after: node kit/delorean/build-body.js. See kit/delorean/REFERENCE.md and docs/own-body.md."
+}

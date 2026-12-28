@@ -40,13 +40,13 @@ function fins(stance) { // the middle plane of the left fin: x at (z, y)
 
 function build({ stance = require('../stance.json'), detail = 'near' } = {}) {
   const near = detail !== 'far', K = kit(), soft = near ? 0.003 : 0, fin = fins(stance);
-  const wing = (s, n, x0, open) => K.add('REAR_WING', 'carbon', loft([() => x0, (z, y) => fin.x(z, y) + 0.002].map(x => s.loop(n).map(([z, y]) => [x(z, y), y, z])), { openStart: open }), { mirror: true, crease: 40 });
+  const wing = (s, n, x0, open, name = 'REAR_WING', material = 'carbon') => K.add(name, material, loft([() => x0, (z, y) => fin.x(z, y) + 0.002].map(x => s.loop(n).map(([z, y]) => [x(z, y), y, z])), { openStart: open }), { mirror: true, crease: 40 });
   const sheet = (name, material, outline, x, t, holes = []) => K.add(name, material, mapped(plate(outline, { holes, t, bevel: soft, back: soft }), upright(x)), { mirror: true });
 
   // Upper tier: main blade, flap, and a gurney standing on the flap's tail.
   wing(MAIN, near ? 14 : 6, 0, true);
-  wing(FLAP, near ? 10 : 4, 0, true);
-  const [gz, gy] = FLAP.at(1), a = rad(30), lip = [[-0.004, -0.006], [0.0005, -0.006], [0.0005, 0.022], [-0.004, 0.022]].map(([p, q]) => [gz + p * Math.cos(a) - q * Math.sin(a), gy + p * Math.sin(a) + q * Math.cos(a)]);
+  wing(FLAP, near ? 10 : 4, 0, true, 'REAR_WING_FLAP', 'paint'); // painted: its underside faces the driving camera and carries the livery's word
+  const [gz, gy] = FLAP.at(1), a = rad(30), stand = (p, q) => [gz + p * Math.cos(a) - q * Math.sin(a), gy + p * Math.sin(a) + q * Math.cos(a)], lip = [[-0.004, -0.006], [0.0005, -0.006], [0.0005, 0.022], [-0.004, 0.022]].map(([p, q]) => [gz + p * Math.cos(a) - q * Math.sin(a), gy + p * Math.sin(a) + q * Math.cos(a)]);
   K.add('REAR_WING', 'carbon', loft([() => 0, (z, y) => fin.x(z, y) + 0.002].map(x => lip.map(([z, y]) => [x(z, y), y, z])), { openStart: true }), { mirror: true });
 
   // Lower tier: carries the line of the stock blade, which ends at x 0.706, out to the end plates. A clamp block hides the joint and its cap.
@@ -97,6 +97,9 @@ function build({ stance = require('../stance.json'), detail = 'near' } = {}) {
     metal(plate(corners([[1.785, 1.086], [2.075, 1.132], [2.075, 1.166], [1.785, 1.120]], 0.008, 3), { t: 0.004, bevel: 0.001 }), upright(0.7262), 'dark');
     K.put('REAR_WING_FASTENERS', 'metal', screws([1.805, 1.880, 1.980, 2.055].map(z => ({ p: [0.7302, 1.103 + (z - 1.785) * 0.1586, z], n: [1, 0, 0] })), { kind: 'cap', size: 0.85 }), { mirror: true });
     K.put('REAR_WING_FASTENERS', 'metal', screws(spots(Array.from({ length: 8 }, (_, i) => [0.065 + 0.135 * i, 0.80]), (u, v, w) => { const [z, y] = FLAP.at(v, w); return [u, y, z]; }, 0), { size: 0.62 }), { mirror: true }); // through the gurney's foot
+    // Bare metal strip on the gurney's rear face, the edge that is nearest to the driving camera, with a bolt every 12 cm.
+    metal(mapped(plate([[0, 0.0035], [0.997, 0.0035], [0.997, 0.0205], [0, 0.0205]], { t: 0.0022, bevel: 0.0005, open: lib.seam }), (u, v, w) => { const [z, y] = stand(0.0003 + w, v); return [u, y, z]; }), (u, v, w) => [u, v, w], 'steel');
+    K.put('REAR_WING_FASTENERS', 'metal', screws(Array.from({ length: 8 }, (_, i) => { const [z, y] = stand(0.0025, 0.012); return { p: [0.075 + 0.12 * i, y, z], n: [0, Math.sin(a), Math.cos(a)] }; }), { kind: 'cap', size: 0.55 }), { mirror: true });
   }
   return near ? bake(K.parts()) : K.parts();
 }

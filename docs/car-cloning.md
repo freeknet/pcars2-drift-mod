@@ -2,7 +2,7 @@
 
 `tools/build-cars.js` turns each `cars/<id>.json` into a complete extra car: whole copies of the donor's three archives under the new name, plus 17 to 51 small new files (97 each for the F40 with its kit and the RX-7 with its own body). No stock file is replaced. This is the layout of the stock car `ferrari_488_challenge_apac`.
 
-**The recipe works in the game:** all eight cars load and drive (`docs/game-results.md`). "Checked" below means checked on files. "Static" means read from `pCARS2AVX.exe`.
+**The recipe works in the game:** all nine cars load and drive (`docs/game-results.md`). "Checked" below means checked on files. "Static" means read from `pCARS2AVX.exe`.
 
 ```
 node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose] [--gold <1|2>]
@@ -106,7 +106,7 @@ Livery archives are registered at start, for every car in the list without a `DL
 | Audio links, liveries | `<N>.csdbin`, `<N>.rcf`, `<N>_hr.rcf` | car, vehiclespersistent |
 | Animation | `anims/<N>_chassis.bas`, `anims/<N>_cockpit.bas` | car, cockpit |
 | Menu images | `gui/vehicleimages/vehicleimages_<N>/<N>_livery_##.dds` | GUIVEHICLEIMAGES |
-| Our liveries (F40) | `vehicles/textures/liveries/<N>_livery0#*.dds`, three more menu images, and three more entries in `<N>.rcf`, `<N>_hr.rcf` | `build/livery` |
+| Our liveries (F40) | `vehicles/textures/liveries/<N>_livery0#*.dds`, six menu images, and six entries in `<N>.rcf`, `<N>_hr.rcf` in the place of the donor's seven. Of the donor's only 99, the custom livery, stays | `build/livery` |
 | Body kit, if any | `vehicles/<F>/<N>.vhf` and the kit's `.meb` files | the donor's `.vhf`, and `kit/` |
 | Own gold wheels, with `"gold"` or `--gold` | `vehicles/textures/drift_f40_wheel_*.dds`, and with way 2 `vehicles/<F>/drift_f40_wheel*.bmt` | `kit/f40/wheel-material/` |
 

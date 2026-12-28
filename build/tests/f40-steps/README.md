@@ -7,7 +7,7 @@ Each step adds one thing to the car. If something breaks, you know which part di
 | 1 | stock looks, our handling | does the copied car load and drive |
 | 2 | step 1 plus the front of the body kit: bumper, front arches, side skirts | **does the game show our own car parts at all** |
 | 3 | step 2 plus our wheels and tyres, wide stance | do new wheels turn, steer and follow the physics |
-| 4 | everything: rear, wing, exhausts and our three liveries too | the finished car |
+| 4 | everything: rear, wing, exhausts and our six liveries too | the finished car |
 
 Step 2 is the important one. If it fails, stop there: the later steps cannot work either.
 
@@ -99,7 +99,7 @@ Write down what you see. Go on to step 4 only if all wheels are there.
 **Good:** front, rear and wheels fit together, and the car drives like in step 3.
 
 - Look for gaps, flickering surfaces and stock parts poking through the kit. Behind the rear wheels the bodywork is cut away on purpose: there the tyre and a black cover show, never the painted body.
-- Try our liveries: Drift Red #32, Drift White #73, Drift Black #06. The kit is red on the red car, white on the white car and lime green on the black car, whose body is matt. If only the liveries are wrong, the kit is still fine.
+- Try our liveries: Drift Red #32, Drift White #73, Drift Black #06, Drift Classic #48, Drift Retro #15, Drift Violet #9. Stripes run on from the body to the kit, and no number or word is cut off. The black car is matt. Steps 1 to 3 still show the stock liveries, step 4 does not. If only the liveries are wrong, the kit is still fine.
 - Lift off at high revs in the dark: flames, if there are any, come out of the new exhaust tips. Missing flames are expected, the installer leaves two flame materials out.
 - Compare the frame rate from close outside with step 1, on the same spot. Without a frame rate display, note whether it stutters.
 - Load the car five times. All five must work.

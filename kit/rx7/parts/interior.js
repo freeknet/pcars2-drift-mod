@@ -63,18 +63,18 @@ function seat(b, x, far) {
   // Raised cushions, holes for the belts, rails on the floor.
   const pad = (i0, i1, w, up, colour) => { const g = range(i1 - i0 + 1, k => { const i = i0 + k, e = k === 0 || k === i1 - i0 ? 0 : 1; return [-1, -0.86, 0, 0.86, 1].map((u, j) => { const p = point(i, u * w * (rows[i][2] > 0.2 ? 1 : 0.9), 0.012), [nz, ny] = dir(i), q = up * e * (j % 4 ? 1 : 0); return [p[0], p[1] + ny * q, p[2] + nz * q]; }); }); const s = loft(g, { closed: false }).facing(p => [0, 0.80 - p[1], 0.02 - p[2]]); b.put('interior', colour, s.map(put)); };
   pad(0, 4, 0.60, 0.020, 'trim'); pad(5, 9, 0.58, 0.020, 'trim'); pad(11, 13, 0.62, 0.016, 'trim');
-  for (const s of [-1, 1]) { const q = move(s * 0.082, 0.786, 0.3465); b.put('interior', 'dark', plate(roundRect(0.070, 0.030, 0.012, 3), 0.002, { place: chain(p => [p[0], p[1], -p[2]], turn('x', -12), q, put) })); b.put('interior', 'stitch', tube(range(4, k => point(5 + k + (k ? 0 : 0), s * 0.62, 0.075, -0.004)), 0.0022, { seg: 4 }).map(put)); }
+  for (const s of [-1, 1]) { const q = move(s * 0.082, 0.786, 0.3465); b.put('interior', 'dark', plate(roundRect(0.070, 0.030, 0.012, 3), 0.002, { place: chain(p => [p[0], p[1], -p[2]], turn('x', -12), q, put) })); b.put('interior', 'stitch', tube(curve(range(n, i => point(i, s, 1, -0.0015)), 3), 0.0028, { seg: 6 }).map(put)); } // piping along the edge of the shell
   b.put('interior', 'iron', [-1, 1].map(s => box(0.030, 0.060, 0.40, { place: move(s * 0.19 + x, FLOOR + 0.030, 0.03) })));
 }
 function belts(b, x) { // two shoulder straps, two lap straps, a round buckle
   const put = p => [p[0] + x, p[1], p[2]], red = [];
-  for (const s of [-1, 1]) red.push(strap(curve([[s * 0.075, 0.800, 0.50], [s * 0.080, 0.802, 0.40], [s * 0.081, 0.786, 0.338], [s * 0.078, 0.720, 0.302], [s * 0.066, 0.600, 0.246], [s * 0.044, 0.480, 0.196], [s * 0.018, 0.408, 0.160]], 2), 0.050, [0, 0.45, -0.9]), strap(curve([[s * 0.236, 0.440, 0.215], [s * 0.190, 0.392, 0.170], [s * 0.110, 0.386, 0.120], [s * 0.022, 0.396, 0.128]], 2), 0.046, [0, 0.8, -0.6]));
+  for (const s of [-1, 1]) red.push(strap(curve([[s * 0.062, 0.782, 0.7095], [s * 0.062, 0.812, 0.7110], [s * 0.063, 0.8215, 0.6920], [s * 0.068, 0.815, 0.60], [s * 0.076, 0.806, 0.46], [s * 0.080, 0.802, 0.40], [s * 0.081, 0.786, 0.338], [s * 0.078, 0.720, 0.302], [s * 0.066, 0.600, 0.246], [s * 0.044, 0.480, 0.196], [s * 0.018, 0.408, 0.160]], 2), 0.050, [0, 0.45, -0.9]), strap(curve([[s * 0.236, 0.440, 0.215], [s * 0.190, 0.392, 0.170], [s * 0.110, 0.386, 0.120], [s * 0.022, 0.396, 0.128]], 2), 0.046, [0, 0.8, -0.6]));
   b.put('interior', 'beltGreen', red.map(q => q.map(put))); b.put('interior', 'alu', lathe([[0, 0.028], [0.012, 0.026], [0.014, 0.020], [0.014, 0]], 12).map(chain(turn('z', 90), turn('x', -55), move(0, 0.398, 0.138), put)), [-1, 1].map(s => box(0.058, 0.026, 0.008, { bevel: 0.002, place: chain(turn('x', -20), move(s * 0.070, 0.640, 0.256), put) })));
 }
 
 // ---- roll cage --------------------------------------------------------------------------------------------------------------------
 function cage(b, far) {
-  const r = 0.0195, seg = far ? 3 : 8, n = far ? 1 : 4, pipe = pts => tube(pts.length > 2 ? curve(pts, n) : pts, r, { seg, caps: [false, false] }), both = p => [pipe(p), pipe(p.map(mirror))], Z = 0.690;
+  const r = 0.0195, seg = far ? 3 : 16, n = far ? 1 : 7, pipe = pts => tube(pts.length > 2 ? curve(pts, n) : pts, r, { seg, caps: [false, false] }), both = p => [pipe(p), pipe(p.map(mirror))], Z = 0.690;
   const hoop = [[0.640, FLOOR, Z], [0.655, 0.55, Z], [0.640, 0.74, Z + 0.004], [0.575, 0.930, Z + 0.006], [0.495, 1.035, Z + 0.006], [0.380, 1.073, Z + 0.006], [0.2, 1.083, Z + 0.006]];
   const list = [pipe([...hoop, ...hoop.slice().reverse().map(mirror)]), pipe([[0.648, 0.800, Z], [-0.648, 0.800, Z]]), pipe([[0.520, 0.995, Z + 0.004], [-0.625, FLOOR + 0.10, Z]]), pipe([[0.440, 1.062, 0.075], [-0.440, 1.062, 0.075]])];
   list.push(...both([[0.500, 1.032, Z], [0.485, 1.058, 0.40], [0.462, 1.062, 0.10], [0.500, 1.000, -0.04], [0.600, 0.800, -0.40], [0.655, 0.650, -0.60]]), ...both([[0.655, 0.650, -0.60], [0.660, FLOOR, -0.62]]), ...both([[0.500, 1.030, Z + 0.02], [0.500, 0.800, 1.22], [0.480, 0.600, 1.52]]), ...both([[0.672, 0.520, Z], [0.682, 0.340, -0.60]]), ...both([[0.672, 0.300, Z], [0.682, 0.500, -0.60]]), pipe([[0.490, 1.010, Z + 0.05], [-0.480, 0.630, 1.48]]));
@@ -92,8 +92,8 @@ function tub(b, far) {
   b.put('interior', 'carpet', loft(zs.map(z => (far ? [-1, -0.9, 0.9, 1] : [-1, -0.9, 0, 0.9, 1]).map(u => [u * half(z), 0.592 + (Math.abs(u) === 1 ? 0.09 : 0) - 0.01 * smooth(1.4, 1.7, z), z])), { closed: false }).facing([0, 1, 0]));
   if (far) return;
   b.put('interior', 'trim', [-1, 1].map(s => box(0.36, 0.016, 0.24, { bevel: 0.006, place: move(s * 0.235, 0.600, 1.000) })), box(0.86, 0.010, 0.36, { bevel: 0.004, place: move(0, 0.594, 1.36) }));
-  b.put('interior', 'cage', tube([[-0.46, 0.700, 1.225], [0.46, 0.700, 1.225]], 0.016, { seg: 8 }), [-1, 1].map(s => lathe([[0, 0.085], [0.012, 0.080], [0.014, 0]], 14).map(chain(turn('z', 90), move(s * 0.50, 0.690, 1.225))))); // strut bar
-  b.put('interior', 'carpet', [-1, 1].map(s => lathe([[-0.11, 0.125], [0, 0.105], [0, 0]], 14).map(chain(turn('z', 90), move(s * 0.50, 0.690, 1.225)))));
+  b.put('interior', 'cage', tube([[-0.46, 0.700, 1.225], [0.46, 0.700, 1.225]], 0.016, { seg: 16 }), [-1, 1].map(s => lathe([[0, 0.085], [0.010, 0.084], [0.012, 0.080], [0.014, 0.030], [0.022, 0.026], [0.022, 0]], 28).map(chain(turn('z', 90), move(s * 0.50, 0.690, 1.225))))); // strut bar
+  b.put('interior', 'carpet', [-1, 1].map(s => lathe([[-0.11, 0.125], [0, 0.105], [0, 0]], 28).map(chain(turn('z', 90), move(s * 0.50, 0.690, 1.225)))));
 }
 const foot = z => { if (z < -0.373) { const p = K.hitSide(z, 0.768).p; return [p[0] - 0.018, p[1]]; } const l = L.windowFoot; let i = 1; while (i < l.length - 1 && l[i][2] < z) i++; return S.mix(l[i - 1], l[i], S.clamp((z - l[i - 1][2]) / (l[i][2] - l[i - 1][2] || 1), 0, 1)); }; // lower edge of the side window
 function doors(b, far) {

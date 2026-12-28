@@ -5,7 +5,8 @@ const path = require('path'), sheet = require('./sheet.js'), { COLOURS } = requi
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-function car() { // body parts in car space
+let made; const car = () => made ||= build();
+function build() { // body parts in car space
   const kit = require('../build-kit.js'), stand = require('../standin.js'), wheels = p => ({ ...p, offset: kit.centre(p.parent.replace('wheel_', '')), material: /_CENTRE$/.test(p.name) ? '_gold' : p.material });
   const body = kit.body('near'), wing = body.some(p => /WING/.test(p.name)) ? [] : require('../parts/wing.js').build({ stance: kit.stance, detail: 'near' }); // build-kit.js may not know the wing yet
   return { body: stand.build(), kit: [...body, ...wing, ...kit.rolling('near').map(wheels)], colours: { ...COLOURS, ...kit.COLOURS, ...stand.COLOURS, _gold: [186, 146, 62] } };
@@ -13,7 +14,7 @@ function car() { // body parts in car space
 // Which part, place and direction each pixel shows. shift = [x, y] moves the picture in pixels, zoom scales it.
 function scan(parts, { eye, target, fov, width, height, shift = [0, 0], zoom = 1 }, ss) {
   const W = width * ss, H = height * ss, f = norm(sub(target, eye)), r = norm(cross([0, 1, 0], f)), u = cross(f, r), s = H / 2 / Math.tan(fov * Math.PI / 360) * zoom, X = W / 2 + shift[0] * ss, Y = H / 2 + shift[1] * ss;
-  const depth = new Float32Array(W * H).fill(Infinity), id = new Int16Array(W * H).fill(-1), pos = new Float32Array(W * H * 3), nrm = new Float32Array(W * H * 3);
+  const depth = new Float32Array(W * H).fill(Infinity), id = new Int16Array(W * H).fill(-1), pos = new Float32Array(W * H * 3), nrm = new Float32Array(W * H * 3), own = new Float32Array(W * H * 2).fill(-1); // own: place on the sheet, for kit parts that carry one
   parts.forEach((p, pi) => {
     const o = p.offset || [0, 0, 0], n = p.positions.length / 3, P = new Float64Array(n * 3), Q = new Float64Array(n * 3);
     for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) P[3 * i + k] = p.positions[3 * i + k] + o[k]; const d = [P[3 * i] - eye[0], P[3 * i + 1] - eye[1], P[3 * i + 2] - eye[2]], z = dot(d, f); Q[3 * i] = X + dot(d, r) / z * s; Q[3 * i + 1] = Y - dot(d, u) / z * s; Q[3 * i + 2] = z; }
@@ -25,10 +26,11 @@ function scan(parts, { eye, target, fov, width, height, shift = [0, 0], zoom = 1
         const px = x + .5, py = y + .5, w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area, w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area, w2 = 1 - w0 - w1; if (w0 < 0 || w1 < 0 || w2 < 0) continue;
         const z = 1 / (w0 / za + w1 / zb + w2 / zc), i = y * W + x; if (z >= depth[i]) continue; depth[i] = z; id[i] = pi; const k0 = w0 / za * z, k1 = w1 / zb * z, k2 = w2 / zc * z;
         for (let k = 0; k < 3; k++) { pos[3 * i + k] = k0 * P[a + k] + k1 * P[b + k] + k2 * P[c + k]; nrm[3 * i + k] = k0 * p.normals[a + k] + k1 * p.normals[b + k] + k2 * p.normals[c + k]; }
+        if (p.sheet) for (let k = 0; k < 2; k++) own[2 * i + k] = k0 * p.sheet[a / 3 * 2 + k] + k1 * p.sheet[b / 3 * 2 + k] + k2 * p.sheet[c / 3 * 2 + k]; else own[2 * i] = -1;
       }
     }
   });
-  return { W, H, id, pos, nrm, eye, ray: i => [0, 1, 2].map(k => f[k] + r[k] * (i % W + .5 - X) / s - u[k] * ((i / W | 0) + .5 - Y) / s) };
+  return { W, H, id, pos, nrm, own, depth, eye, ray: i => [0, 1, 2].map(k => f[k] + r[k] * (i % W + .5 - X) / s - u[k] * ((i / W | 0) + .5 - Y) / s) };
 }
 const L1 = norm([.5, .9, -.45]), L2 = norm([-.7, .3, .6]);
 // How bright the floor is at x, z: the car's shadow along L1 and the darkness under it, both blurred.
@@ -54,8 +56,8 @@ function scene(view, { ss = 2, ground = true, kit = true } = {}) {
     if (g.id[i] < 0) continue; const m = mat[g.id[i]], own = g.id[i] < c.body.length;
     const at = [g.pos[3 * i], g.pos[3 * i + 1], g.pos[3 * i + 2]], way = norm([g.nrm[3 * i], g.nrm[3 * i + 1], g.nrm[3 * i + 2]]);
     if (own && m === 'paint_body') { const p = find(at, way); uv.set(bucket(p) ? BASE : p, 2 * i); }
-    else if (!own && m === 'paint') uv.set(plain, 2 * i);
-    else if (own && m === 'inside') uv.set([660, 280], 2 * i); // the bucket under the headlight cover
+    else if (!own && m === 'paint') uv.set(g.own[2 * i] < 0 ? plain : [g.own[2 * i], g.own[2 * i + 1]], 2 * i);
+    else if (own && m === 'inside') uv.set(at[2] < 0 ? [660, 280] : find(at, [0, 0, 1]), 2 * i); // the bucket under the headlight cover; at the tail the walls of the sunk light panel
     else if (own && m === 'trim' && at[1] > .95 && at[2] < .3) uv.set(find(at, [0, 1, 0]), 2 * i); // strip across the windscreen
   }
   return { ...g, uv, mat, view, ss, colours: c.colours, floor: ground && floor(parts) };
@@ -90,4 +92,4 @@ const VIEWS = {
 };
 // Same direction as the game's own menu pictures, a little smaller because our wing is taller.
 const MENU = { ...require('../standin.js').MENU_VIEW, width: 1024, height: 320, zoom: .72, shift: [0, 26] };
-module.exports = { scene, paint, VIEWS, MENU };
+module.exports = { scene, paint, scan, car, VIEWS, MENU };

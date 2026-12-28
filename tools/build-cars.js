@@ -368,7 +368,7 @@ function bodyFiles(body, s, donor, dir, has, log) {
   const settings = donor.ref('Cockpit properties'), h = vdfm.parseHrdf(read(dir + settings)), d = h.sections[0].data, all = lc(d.toString('latin1')), name = (all.match(/[\w ]+\.vhf\0/) || bodyFail(`${settings} names no .vhf`))[0], at = all.indexOf(name), to = s.id + '_Cockpit.vhf';
   if (all.indexOf('.vhf', at + name.length) >= 0 || to.length >= name.length) bodyFail(`cannot write ${to} into ${settings}: there is room for ${name.length - 1} letters`);
   d.fill(0, at, at + name.length); d.write(to, at, 'latin1'); log('cockpit model', name.slice(0, -1), to);
-  const stockModel = dir + name.slice(0, -1), made = swapNodes(renameCar(read(stockModel), name.slice(0, -5), s.id + '_Cockpit'), { ours: body.cockpit.nodes, keep: body.cockpit.keep, folder: body.folder, tail: /_CPIT$/, needed: ['BODY', 'STEERINGWHEEL', 'INTERIOR'] }, has, log);
+  const stockModel = dir + name.slice(0, -1), made = swapNodes(renameCar(read(stockModel), name.slice(0, -5), s.id + '_Cockpit'), { ours: body.cockpit.nodes, keep: body.cockpit.keep, folder: body.folder, tail: /_CPIT$/, needed: body.cockpit.needed || ['BODY', 'STEERINGWHEEL', 'INTERIOR'] }, has, log);
   return { files: [...files, [dir + lc(to), made.vhf], ...made.meshes], from: dir + settings, settings: vdfm.buildHrdf(h) };
 }
 
@@ -380,7 +380,7 @@ function bodyLiveries(body, buf) {
   once(/(<INPUT NAME="LIVERY" OPTIONS=")\d+"/, (_, a) => `${a}${ids.length}"`);
   once(/(<NAMES INPUT\s*=\s*"LIVERY">)([\s\S]*?)(\r?\n[ \t]*<\/NAMES>)/, (_, a, old, z) => a + [...body.liveries.map((l, i) => [ids[i], l.name.replace(/[<>&"]/g, '')]), ...(old.includes(`"${CUSTOM}"`) ? [[CUSTOM, 'Custom Livery']] : [])].map(([n, name]) => `${nl}\t\t<NAME LIVERY="${n}" NAME="${name}" />`).join('') + z);
   const at = list.search(blocks); if (at < 0) bodyFail('the livery list has no livery blocks');
-  const swaps = l => body.textures.map(t => `\t\t<REPLACE TEXTURE="${t.stock}" NEWTEXTURE="${l.paint && /\\common_paint\.dds$/i.test(t.stock) ? `vehicles\\textures\\${l.paint}.dds` : t.ours}" />${nl}`).join('');
+  const swaps = l => (body.materials || []).map(m => `\t\t<REPLACE MATERIAL="${m.stock}" NEWMATERIAL="${m.ours}" />${nl}`).join('') + body.textures.map(t => `\t\t<REPLACE TEXTURE="${t.stock}" NEWTEXTURE="${l.paint && /\\common_paint\.dds$/i.test(t.stock) ? `vehicles\\textures\\${l.paint}.dds` : t.ours}" />${nl}`).join('');
   const block = (n, l) => `\t<CONDITION LIVERY="${n}">${nl}${swaps(l)}\t</CONDITION>${nl}${nl}`;
   return Buffer.from(list.slice(0, at) + body.liveries.map((l, i) => block(ids[i], l)).join('') + block(CUSTOM, body.liveries[0]) + list.slice(at).replace(blocks, ''), 'latin1');
 }
@@ -591,7 +591,7 @@ function prepare(s, xlastId, packed) {
   } else if (s.ownModel) put(`${dir}${model}.vhf`, `${dir}${id}.vhf`, b => renameCar(b, model, id));
   const images = `gui\\vehicleimages\\vehicleimages_${N}\\${N}_livery_`, found = [...stock.keys()].filter(p => p.startsWith(images));
   if (!found.length) log.warn('no menu images found');
-  const shown = body && bodyNumbers(body, text(`${dir}${N}.rcf`));
+  const shown = body ? bodyNumbers(body, text(`${dir}${N}.rcf`)) : own?.numbers; // our own liveries bring their own pictures
   for (const p of found) if (!shown || shown.includes((p.match(/_livery_(\d+)/) || [])[1])) put(p, p.replaceAll(N, lc(id)));
 
   // For --loose: the donor's files under their own paths, so references inside meshes and materials still work.

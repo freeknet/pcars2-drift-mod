@@ -28,7 +28,7 @@ function meshes(name, donor, plan, out) {
   const objects = [], count = {};
   for (const shapes of [plan.near, plan.far]) for (const p of shapes.sheets()) {
     const id = `${p.kind[0].toUpperCase() + p.kind.slice(1)}_${String(count[p.kind] = (count[p.kind] || 0) + 1).padStart(2, '0')}`, recipe = donor.materials[p.kind], n = p.positions.length / 3;
-    const colour = new Uint8Array(4 * n).fill(255); p.grey.forEach((g, i) => colour.fill(g, 4 * i, 4 * i + 3));
+    const colour = new Uint8Array(4 * n).fill(255), tint = p.kind === 'tarmac' && plan.map.ground.tint || [1, 1, 1]; p.grey.forEach((g, i) => { for (const k of [0, 1, 2]) colour[4 * i + k] = Math.min(255, Math.round(g * tint[2 - k])); }); // stored blue first
     const extra = Object.fromEntries(recipe.streams.filter(s => /^uv[1-9]$/.test(s)).map(s => [s, p.uv[s] || p.uv.uv0]));
     for (const look of looks(donor, p.kind)) {
       const mesh = id + (look.when ? '_' + look.when[0].toLowerCase() : ''), rel = `Tracks/${name}/${mesh}.meb`;
@@ -64,15 +64,22 @@ function liveTrack(donor, from, to, [w, l]) {
   h.sections[0].data = d; return restamp(buildHrdf(h), from, to);
 }
 
-// Nine cameras for replays, one over each ninth of the lot. Dimensions are HALF sizes. The game looks for the point where the lap leaves
+// Cameras for replays: the film cameras of the map (plan.cams), or else nine plain ones, one over each ninth of the lot. Dimensions are HALF sizes. The game looks for the point where the lap leaves
 // an area and hangs while loading if the whole lap lies inside one (seen 27 December 2026, call 0x4C43F0 for ever). The donor's first camera gives all other settings.
-function cameras(xml, [w, l]) {
-  const eol = xml.includes('\r\n') ? '\r\n' : '\n', block = k => { const a = xml.indexOf(`<data class="${k}"`), b = xml.indexOf('</data>', a) + 7; return xml.slice(a, b); }, cam = block('CTrackingCamData'), area = block('COBBArea'), put = (s, k, v) => s.replace(new RegExp(`(name="${k}" data=")[^"]*`), (_, a) => a + v), list = [], areas = [];
-  for (let i = 0; i < 9; i++) {
-    const x = (i % 3 - 1) * w / 3, z = (Math.floor(i / 3) - 1) * l / 3, ex = x + (x < 0 ? -1 : 1) * w / 7, ez = z + (z < 0 ? -1 : 1) * l / 7, a = Math.atan2(x - ex, z - ez), id = k => `id="0x${(0x20000000 + k * 0x1000 + i * 0x100).toString(16).toUpperCase()}"`;
-    let c = cam.replace(/id="[^"]*"/, id(1)); c = put(put(put(c, 'Name', `TrackingCam00${i + 1}`), 'Pos', `${+ex.toFixed(2)};6;${+ez.toFixed(2)}`), 'QuatOri', `0;${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)}`);
+function cameras(xml, [w, l], films) {
+  const eol = xml.includes('\r\n') ? '\r\n' : '\n', block = k => { const a = xml.indexOf(`<data class="${k}"`), b = xml.indexOf('</data>', a) + 7; return xml.slice(a, b); }, cam = block('CTrackingCamData'), area = block('COBBArea'), put = (s, k, v) => s.replace(new RegExp(`(name="${k}" data=")[^"]*`), (_, a) => a + v), list = [], areas = [], id = (k, i) => `id="0x${(0x20000000 + k * 0x1000 + i * 0x100).toString(16).toUpperCase()}"`, n4 = v => +v.toFixed(4);
+  for (const [i, c] of (films || []).entries()) {
+    const a = c.look, set = { Name: `TrackingCam${String(i + 1).padStart(3, '0')}`, Pos: c.pos.map(n4).join(';'), QuatOri: `0;${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)}`, FOV: n4(c.fov), FOVMin: n4(c.zoom ? c.zoom[0] : c.fov), FOVMax: n4(c.zoom ? c.zoom[1] : c.fov), ZoomSpeed: 0.6, FOVDelay: 0, NearZ: c.near || 0.5, FarZ: 2500, ShakeMagnitude: c.shake ?? 0.1,
+      bAutoZoom: !!c.zoom, bStaticDirection: false }; // static: true is for fixed cameras (all VR cameras of the game), false for those that turn with the car (880 of about 1000)
+    let x = cam.replace(/id="[^"]*"/, id(1, i)); for (const [k, v] of Object.entries(set)) x = put(x, k, v);
+    const numbers = c.zones.map((z, k) => { const s = Math.sin(z.h), q = Math.cos(z.h); areas.push(put(put(put(area.replace(/id="[^"]*"/, id(4, areas.length)), 'Name', `CamZone${String(i + 1).padStart(3, '0')}${'abcdefghi'[k]}`), 'XForm', [n4(q), 0, n4(-s), 0, 0, 1, 0, 0, n4(s), 0, n4(q), 0, ...z.pos.map(n4), 1].join(';')), 'Dimensions', z.half.map(n4).join(';'))); return `areaIndex${k + 1}="${areas.length - 1}"`; });
+    list.push(x.replace(/<prop name="ActiveAreas"[^]*?<\/prop>/, s => s.replace(/elements="\d+"/, `elements="${numbers.length}"`).replace(/<funcpropdata[^>]*>/, `<funcpropdata ${numbers.join(' ')} />`)));
+  }
+  for (let i = 0; i < 9 && !films; i++) {
+    const x = (i % 3 - 1) * w / 3, z = (Math.floor(i / 3) - 1) * l / 3, ex = x + (x < 0 ? -1 : 1) * w / 7, ez = z + (z < 0 ? -1 : 1) * l / 7, a = Math.atan2(x - ex, z - ez);
+    let c = cam.replace(/id="[^"]*"/, id(1, i)); c = put(put(put(c, 'Name', `TrackingCam00${i + 1}`), 'Pos', `${+ex.toFixed(2)};6;${+ez.toFixed(2)}`), 'QuatOri', `0;${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)}`);
     list.push(c.replace(/<prop name="ActiveAreas"[^]*?<\/prop>/, s => s.replace(/elements="\d+"/, 'elements="1"').replace(/<funcpropdata[^>]*>/, `<funcpropdata areaIndex1="${i}" />`)));
-    areas.push(put(put(put(area.replace(/id="[^"]*"/, id(2)), 'Name', `Lot_${i + 1}`), 'XForm', `1;0;0;0;0;1;0;0;0;0;1;0;${+x.toFixed(2)};5;${+z.toFixed(2)};1`), 'Dimensions', `${+(w / 6).toFixed(2)};30;${+(l / 6).toFixed(2)}`));
+    areas.push(put(put(put(area.replace(/id="[^"]*"/, id(2, i)), 'Name', `Lot_${i + 1}`), 'XForm', `1;0;0;0;0;1;0;0;0;0;1;0;${+x.toFixed(2)};5;${+z.toFixed(2)};1`), 'Dimensions', `${+(w / 6).toFixed(2)};30;${+(l / 6).toFixed(2)}`));
   }
   const fill = (s, name, items) => { const a = s.indexOf(`<prop name="${name}" elements="`), first = s.indexOf('<data class', a), last = s.lastIndexOf('</data>', name === 'Areas' ? s.lastIndexOf('</data>') - 1 : s.indexOf('<prop name="Splines" elements=', a)) + 7; if (a < 0 || first < a || last < first) throw new Error('unexpected camera file'); return (s.slice(0, first) + items.join(eol + ' '.repeat(16)) + s.slice(last)).replace(new RegExp(`(name="${name}" elements=")\\d+`), (_, q) => q + items.length); };
   return fill(fill(xml, 'Areas', areas), 'Trackside Cams', list);
@@ -107,7 +114,7 @@ function build(name, stage, keep = []) {
     const main = S.read(low(`${l}/${l}.sgb64`)), lights = S.read(low(`${l}/${l}_lights.sgb64`)), ours = meshes(name, donor, plan, out), { objects, lamps } = props(donor, main, lights, plan);
     put(`Tracks/${name}/${name}.sgb64`, S.write(S.arrange([...ours, ...objects])));
     put(`Tracks/${name}/${name}_lights.sgb64`, S.write(S.arrange(lamps.length ? lamps : [S.move(lights.objects[0], { pos: [0, 30, 0] })]))); // a light file is never empty in stock
-    put(`Cameras/${name}.xml`, latin(cameras(text(`Cameras/${name}.xml`), map.size)));
+    put(`Cameras/${name}.xml`, latin(cameras(text(`Cameras/${name}.xml`), map.size, plan.cams)));
     put(`Tracks/_Data/Audio/${name}.lsd`, latin(text(`Tracks/_Data/Audio/${name}.lsd`).replace(/(<prop name="SoundName" data="[^"]*(?:crowd|tannoy)[^"]*" \/>(?:(?!name="Volume")[^])*name="Volume" data=")[^"]*/g, (_, a) => a + '0'))); // nobody is here
   }
   const cones = [...plan.cones]; if (!cones.length) for (const x of [-1, 1]) cones.push({ model: donor.cones.green, at: [8, 0, -100 + 20 * x], turn: 0 }); // at least a gate at the start line

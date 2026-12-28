@@ -3,11 +3,36 @@
 Everything on this page was seen or measured in the real game, version 7.1.0.1.1108 (AVX). There were three rounds on the same day. All were driven with the keyboard, by the assistant and by a script. What is still open is in the last section.
 
 ## In short
-- All eight cars have been driven in the game with the tuning they have now.
+- All nine cars load in the game. The eight older ones have been driven in all tests, the DeLorean in the donut test and in laps.
 - All four drift tracks load and can be driven: Drift Lot, Drift Yard, Drift Long Beach, Drift Silverstone.
 - Alt+Tab works when the game is started with the "PCARS2 Drift" icon.
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
+
+## Laps on Seven Swings
+
+The cone course on Drift Yard, 937 m, driven by `tools/lap.js` with the game's driving keys. Dry, one lap per line, from a standing start. The script times the lap itself. Cones are worked out from the place of the car, because the game does not tell. Nobody spun or got stuck.
+
+| Car | Style | Lap | Cones touched | Sideways | Mean angle | Farthest off the line |
+|---|---|---|---|---|---|---|
+| RX-7 | clean | 52.6 s | 0 | 0 % | | 1.0 m |
+| F40 | clean | 54.0 s | 0 | 0 % | | 0.9 m |
+| DeLorean, torque x1.3, without the kit | sliding | 47.7 s | 0 | 32 % | 28 degrees | 4.7 m |
+| DeLorean, as it is now | sliding | 48.0 s | 0 | 30 % | 31 degrees | 5.5 m |
+| RX-7 | sliding | 53.8 s | 6 | 35 % | 30 degrees | 11.1 m |
+| F40, two laps | sliding | 54.8 and 53.3 s | 4 and 5 | 28 and 37 % | 28 and 27 degrees | 4.8 m |
+| Escort | sliding | 50.9 s | 7 | 40 % | 29 degrees | 6.0 m |
+| RX-7, `--speed 0.92 --tune off=1.2,edge=15` | sliding | 58.4 s | 14 | 22 % | 29 degrees | 8.6 m |
+| F40, same options | sliding | 65.1 s | 9 | 24 % | 30 degrees | 11.7 m |
+
+- **For a video without touched cones:** any car clean, or the DeLorean sliding.
+- **Slower is worse.** With less speed the slides collapse, the car straightens and runs wide.
+- An earlier version of the driver took the RX-7 round in 46.5 s with no cone, but only 23 % sideways. The same version touched 9 cones with the F40.
+- The cones at x 208, z -83 and at x 199, z -10 were touched most often, by three cars.
+
+## Loading, evening round
+
+All nine cars were started with `tools/go.js` and stood on the track after 19 to 28 seconds: eight on Drift Yard or on one of the other three drift tracks one after another, and the F40 once with each of its six liveries.
 
 ## Rounds 2 and 3, afternoon and evening: the tuned cars and two new tracks
 
@@ -116,7 +141,7 @@ Loads, has the right menu page, and body, green livery, wheels and lights look r
 
 | Track | Seen in the game |
 |---|---|
-| **Drift Yard**, our own map | Loads in under 30 seconds the first time and in about 7 after that. All eight cars were driven here. The outer wall is solid at full speed. About 140 frames per second. Tyre smoke works, tyre marks are faint. The race display has no lap map. Not tested: night, rain, replay |
+| **Drift Yard**, our own map | Loads in under 30 seconds the first time and in about 7 after that. All nine cars were driven here. The outer wall is solid at full speed. About 140 frames per second. Tyre smoke works, tyre marks are faint. The race display has no lap map. Not tested: night, rain, replay |
 | **Drift Lot** | Loads and drives, about 143 frames per second. The grandstand and the trucks have no collision: the car drives into them. About 12 m behind the grandstand is a solid wall that is part of the stock track |
 
 The Yard first loaded for ever. The replay cameras store half sizes for their zones, we had written full ones, and one zone then held the whole lap. Fixed, and `tools/map-check.js` now looks for it (`docs/own-map.md`).

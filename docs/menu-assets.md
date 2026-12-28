@@ -2,7 +2,7 @@
 
 What the menus and the race display show for a car or track, which file feeds it, and `tools/menu-assets.js`, which makes the images.
 
-**In the game** (27 December 2026) all eight cars show their name, picture, logo and liveries, and all four tracks are in the list and load. The rest of this page was worked out without the game. Every claim has a label:
+**In the game** (27 December 2026) all nine cars show their name, picture, logo and liveries, and all four tracks are in the list and load. The rest of this page was worked out without the game. Every claim has a label:
 
 | Label | Meaning |
 |---|---|
@@ -21,7 +21,7 @@ How the game searches archives and loose files is in `docs/loader-notes.md`.
 - A new track needs its own `.trd`, a logo and a tilted map, both named after the `ScenegraphFile` in the `.trd`. The photo comes from the `Track Group` and can be borrowed. [code]
 - `Drift` is a stock class. A car joins it through one field in its `.crd`; no member list has to be edited. [code]
 - No text database has to be edited: a name without an entry is shown as it is written. [code]
-- `build/menu/` holds 149 images for the eight cars and four tracks, and the installer picks them up. [ran]
+- `build/menu/` holds 147 images for the nine cars and four tracks, and the installer picks them up. [ran]
 - New tracks have no map on screen while driving. `build/patch/` fixes that with one extra file. It is optional and not part of the main install. [code, test 4]
 - One command makes the car pictures use a render of the new body: save it as `cars/<id>/menu.png` and run the tool. [ran]
 
@@ -63,7 +63,7 @@ node --no-warnings --experimental-ffi tools/menu-assets.js check    is everythin
 - A picture without a car, a car cut off at any side, a missing or damaged file, or a wrong PNG kind stops the run with a message. [ran] On a transparent picture a cut-off car is not noticed.
 - A small picture is enlarged without a warning and looks blurred. [ran: 200 pixels wide]
 - `MENU_VIEW` in `kit/f40/standin.js` is the matching camera. `node kit/f40/build-kit.js --menu` uses it, opened up to `fov: 23` for version 3 of the kit, and writes `cars/Drift_F40/menu.png`. [ran]
-- **The three F40 liveries** from `kit/f40/livery/` have their own renders, `preview/menu_1.png` to `menu_3.png`. Copies of them lie in `cars/Drift_F40/`, where the tool finds them. Tried in a scratch folder with its livery list and renders: 11 F40 pictures, 1 to 3 with the kit, the eight stock liveries still with the donor's body. [ran]
+- **The six F40 liveries** from `kit/f40/livery/` have their own renders, `preview/menu_<number>.png` with the numbers 1, 2, 3, 51, 52 and 53. Copies of them lie in `cars/Drift_F40/`, where the tool finds them. Tried in a scratch folder: 7 F40 pictures, the six with their own render and 99, the custom livery, with `menu.png`. The stock liveries are no longer in this car's list. [ran]
 
 Other optional keys in a spec: `"menu": { "accent": [r, g, b], "tint": [r, g, b], "strength": 0.5 }`. `accent` colours the badge, logo and map. `tint` recolours the donor's picture and does nothing to a render. `tools/build-cars.js` accepts the `menu` key and ignores it. [code of the tool]
 
@@ -105,6 +105,7 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 - Spaces are taken out of names in paths. [code] Upper and lower case do not matter. [data: stock mixes them]
 - **One listed stock picture is missing:** Ford Capri Group 5, livery 72 "Turbolio Racing #82". The other 4,358 are there. [data] This is a free way to see what the game does (test 1).
 - Livery 99, "Custom Livery", is in every stock list. [data]
+- **The game remembers a livery by its number,** not by its place in the list or its name. It looks for the number in the names of the `.rcf` (0x63EE30). If it is not there, it takes the last entry (0x1E0E91, 0x642BBF), which is 99. So a car that loses a livery shows the plain custom one to a player who had chosen it. Give a new livery the old number to avoid that. [code]
 - `XLASTID` is different for every stock car, up to 234. The 8 new cars use free numbers. [data]
 - No stock file exists for `IconManufacturerLogos/` and `ManufacturerLogo_big/`, which the exe can also ask for. [data] The sheets `GUI/tracklogos.bspr` and `GUI/manufacturerlogos.bspr` lack many stock tracks and makers, so new ones cannot depend on them. [guess]
 
@@ -192,7 +193,7 @@ Entries `drift_long_beach`, `drift_silverstone` and `drift_lot` with the four `C
 - Both plans are in `build/patch/` with install and undo steps in its `README.md`. The installer does not touch that folder.
 - Stock entries stay word for word the same, and the list keeps its stock length (some leading spaces are dropped to make room). [ran]
 - With a patch in place the game also looks for per-car and per-track patches in `Pakfiles/0000`. Missing ones are skipped. [code, 0x999B80, 0x990A40]
-- `build/tests/patch-test` uses the same folder. Only one `patch.bff` can be there at a time.
+- `build/tests/patch-test` uses the same folder. Only one `patch.bff` fits into each numbered folder.
 - If `tracks/<Track>/hud_map.meb` exists, the game loads it as an old kind of 3D map. Only 5 Azure Coast tracks have one, and it needs the entry too. [code, data]
 
 ## Steering feel: road noise

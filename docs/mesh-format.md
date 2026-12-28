@@ -73,7 +73,7 @@ One mesh has one layout for all its materials. Mixing paint, carbon, plastic, me
 ## Material table
 | Contract | Stock material | UVs | Livery |
 |---|---|---|---|
-| paint | F40LM_PAINT | flat square of the livery sheet | follows the livery's main colour |
+| paint | F40LM_PAINT | own places on the livery sheet, given by `kit/f40/livery/place.js`. Parts without a place use a flat square | stripes and colour fields run on from the body; the square follows the main colour |
 | carbon | F40LM_CARBON_EXT | tiled, 20 per metre | none |
 | plastic | F40LM_PAINT_PLASTIC | any, texture is flat black | none |
 | metal | F40LM_MISC | small grey spot of the parts sheet | none |
@@ -82,7 +82,7 @@ One mesh has one layout for all its materials. Mixing paint, carbon, plastic, me
 | tread | COMMON_TREAD | made from the shape, u 0 to 8 | none; follows the tyre choice |
 | glow | F40LM_LIGHTS | orange-red lamp spot | none |
 
-- **Livery paint.** The `.rcf` swaps `common_paint.dds` for the chosen sheet, which is unwrapped for the stock panels. Kit parts with their own UVs would show random stickers, so they all use one square that is exactly the body colour on all seven sheets, 1K and 2K. A custom livery paints the kit by painting that square.
+- **Livery paint.** The `.rcf` swaps `common_paint.dds` for the chosen sheet, which is unwrapped for the stock panels. Kit parts with UVs of their own would show random stickers. So `kit/f40/livery/place.js` gives each painted part a place of its own on our six sheets, and the stripes run on over the kit. A part without a place uses one square that is exactly the body colour.
 - Kit rims come out dark grey, not the gold of the previews, and metal is mid-grey. Gold or polished needs textures of our own. The F40 has them now: `kit/f40/wheel-material/README.md`.
 - **Tyre picture.** The third UV value is 0 on tread and +1 or -1 on the two walls. The tyre materials have `axialRotation` and `textureRepeat` (8 on tread, and stock tread u runs 0 to 8). So the shader seems to turn the picture and the mesh probably stands still.
 - **Lights.** uv4 holds a light number and strength. Stock uses 1 and 2 at the front, 7 to 10 on the tail lights, 13 on brake discs, and 0 with strength 1 everywhere else.
