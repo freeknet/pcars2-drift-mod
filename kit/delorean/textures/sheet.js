@@ -18,6 +18,7 @@ const PLAIN = {
 const NAMES = Object.keys(PLAIN), cell = name => { const i = NAMES.indexOf(name); if (i < 0) throw new Error(`no colour called ${name}`); return [i % 16 * CELL, Math.floor(i / 16) * CELL]; };
 // Drawn areas: [x, y, width, height] in pixels. Free for more: y from 1536 down.
 const AREA = {
+  timekit: [512, 1536, 1536, 512],
   headlamp: [0, 256, 512, 384], tailLamp: [512, 256, 1024, 384], turnLens: [1536, 256, 256, 128], markerFront: [1792, 256, 256, 128], markerRear: [1792, 384, 256, 128], plateLight: [1536, 384, 256, 128],
   plateRear: [1536, 512, 512, 128], grille: [0, 640, 512, 256], bandRear: [512, 640, 1024, 256], louvre: [1536, 640, 512, 256], gauges: [0, 896, 512, 256], centreDash: [512, 896, 512, 384], leather: [1024, 896, 512, 512], carpet: [1536, 896, 512, 512],
   steer: [0, 1152, 256, 256], mouth: [256, 1152, 256, 256], heat: [512, 1280, 512, 128], discFace: [0, 1408, 512, 512],

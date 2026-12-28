@@ -22,6 +22,7 @@ const GLASS = { clear: [[206, 208, 212], [0, 0, 0]], red: [[176, 14, 20], [255, 
 
 // ---- the drawn areas of the parts sheet: (s, t) from 0 to 1, t = 0 on top. px is one pixel -------------------------------------
 const DRAW = {
+  timekit: (s, t) => require('../parts/timekit.js').draw(s, t),
   headlamp(s, t) { // one square sealed lamp: polished bowl with a dark shelf above and below, seen through glass with fine upright ribs and three fields
     const x = 2 * s - 1, y = 2 * t - 1, fine = 0.5 + 0.5 * Math.cos(s * TAU * 26), wide = 0.5 + 0.5 * Math.cos(s * TAU * 9), low = soft(0.20, 0.24, y), high = soft(-0.30, -0.34, y), mid = 1 - low - high, line = Math.exp(-(((y - 0.22) / 0.018) ** 2)) + Math.exp(-(((y + 0.32) / 0.018) ** 2)), core = Math.exp(-(x * x * 5 + (y - 0.05) ** 2 * 7)), shelf = soft(0.74, 0.90, Math.abs(y)), rim = soft(0.90, 1, Math.max(Math.abs(x), Math.abs(y))), glint = low * soft(0.35, 0.95, wide) * Math.exp(-(((y - 0.47) / 0.17) ** 2)) * (0.45 + 0.55 * Math.cos(x * 2.4));
     const k = (0.60 + mid * (0.10 * fine + 0.24 * core) + high * (0.05 + 0.13 * fine) + low * (0.02 + 0.10 * fine) + 0.42 * glint - 0.16 * line) * (1 - 0.42 * shelf) * (1 - 0.45 * rim); return { d: [168, 172, 178].map(v => v * k), s: [150, 153, 158].map(v => v * (0.55 + 0.45 * k)), g: 190, e: [255, 246, 226].map(v => v * clamp(0.50 + 0.18 * fine + 0.55 * core + 0.2 * glint) * (1 - 0.35 * rim)) };

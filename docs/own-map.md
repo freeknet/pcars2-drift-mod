@@ -97,11 +97,17 @@ It needs what `tools/test-driver.js` needs: keyboard controls, Shared Memory "Pr
 
 The real front tyres hold less than the model thought, and the side force comes later. The model of these two cars was fitted again with the laps, and the driver now counts on that delay. With the new tyres and the old driver the simulation shows the same fault as the game. With the new driver both cars slide about 60 % of the lap there. 
 
-The RX-7 then drove a lap with the new driver: 50.16 s, 33 % sideways, but about 17 cones and up to 8.4 m off the line. [game] So it slides more and is less exact. After that lap staying on the line was made twice as important (`off` 0.4 to 0.8, `edge` 5 to 10); that is not driven in the game yet. In that lap the slides reach 25 to 30 degrees and then fall back to zero, while the model holds them: it slides 4 to 9 degrees too far after one second, in both cars. More side grip of the spinning rear tyres was tried as the reason; the fit says no. **The reason is not found**, and the simulated laps below are kinder than the game.
+The RX-7 then drove a lap with the new driver: 50.16 s, 33 % sideways, but about 17 cones and up to 8.4 m off the line. [game] So it slides more and is less exact. After that lap staying on the line was made twice as important (`off` 0.4 to 0.8, `edge` 5 to 10). With that the DeLorean drove 47.67 s, 0 cones, 32 % sideways, at most 4.7 m off. [game] The F40 and the RX-7 have not driven with it yet. In that lap the slides reach 25 to 30 degrees and then fall back to zero, while the model holds them: it slides 4 to 9 degrees too far after one second, in both cars. More side grip of the spinning rear tyres was tried as the reason; the fit says no. **The reason is not found**, and the simulated laps below are kinder than the game.
 
 **Simulated laps** of the new driver, with noise, late data, late keys and a grip he does not know about:
 
-SIMTABLE
+| Car, style | Grip against what he expects | Finished | Lap | Cones a lap | Sideways | Turned round |
+|---|---|---|---|---|---|---|
+| F40, drift | 20 % less | 50 of 50 | 54.3 s | 0.00, at most 0 | 29 % | 0 |
+| F40, drift | as expected | 8 of 8 | 49.9 s | 0.25, at most 2 | 56 % | 0 |
+| F40, drift | 20 % more | 50 of 50 | 53.1 s | 0.56, at most 5 | 36 % | 0 |
+| RX7, drift | 20 % more | 50 of 50 | 51.5 s | 0.72, at most 5 | 49 % | 0 |
+| F40, clean | 20 % more | 8 of 8 | 55.8 s | 0.00, at most 0 | 0 % | 1 |
 
 "Cones" are worked out from the place of the car. The game does not tell.
 

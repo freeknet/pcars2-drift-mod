@@ -21,8 +21,8 @@ const BOOT = 'Pakfiles/BOOTFLOW.bff', PHYS = 'Pakfiles/PHYSICSPERSISTENT.bff', S
 const PATCHES = 'Pakfiles/0000', PATCH = PATCHES + '/patch.bff', CARLIST = 'vehicles/vehiclelist.lst';
 const TMP = '.driftmod-tmp'; // the installer's name for half-written files, so that its clean-up finds ours too
 const LB = 'Drift_Long_Beach', SV = 'Drift_Silverstone'; // the two cone courses. Drift Lot is built together with them, Drift Yard on its own by map-build.js with a list file of its own
-const CARS = { mx5: 'Drift_MX5_Easy', f40: 'Drift_F40', gt86: 'Drift_GT86', r34: 'Drift_R34', bmw: 'Drift_BMW_1M', escort: 'Drift_Escort', mustang66: 'Drift_Mustang66', rx7: 'Drift_RX7' };
-const OTHERS = ['rx7', 'gt86', 'r34', 'bmw', 'escort', 'mustang66']; // asked about together, all but the easy Mazda and the F40
+const CARS = { mx5: 'Drift_MX5_Easy', f40: 'Drift_F40', gt86: 'Drift_GT86', r34: 'Drift_R34', bmw: 'Drift_BMW_1M', escort: 'Drift_Escort', mustang66: 'Drift_Mustang66', rx7: 'Drift_RX7', delorean: 'Drift_DeLorean' };
+const OTHERS = ['rx7', 'delorean', 'gt86', 'r34', 'bmw', 'escort', 'mustang66']; // asked about together, all but the easy Mazda and the F40
 const HOURS = 36e5, VERSIONS = 'build/test-version.json'; // which version build/ holds
 
 // ---- files ----
@@ -136,7 +136,7 @@ function logScan(c, s, mark) {
 const listFiles = kind => list(path.join(MOD, 'build/lists')).filter(n => n.toLowerCase().startsWith(kind) && /\.add\.txt$/i.test(n)).map(n => path.join(MOD, 'build/lists', n)); // the installer merges all of them
 const listText = kind => listFiles(kind).map(f => { try { return fs.readFileSync(f, 'latin1'); } catch { return ''; } }).join('\n');
 const count = kind => listText(kind).split('\n').filter(l => l.trim()).length;
-const specs = dir => list(path.join(MOD, dir)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
+const specs = dir => list(path.join(MOD, dir)).filter(f => f.endsWith('.json') && !f.endsWith('.line.json')).map(f => f.slice(0, -5));
 // What a dry run says about parts that are missing in build/. A build can also break or change after the safety check, so this runs before every install.
 function gaps(text, want) {
   const cars = want.cars === 'plain-car' ? [CARS.mx5] : Object.values(CARS), tracks = want.stage !== 'all' || want.tracks === 'skid-pad' ? [] : /^only-/.test(want.tracks) ? [want.tracks.slice(5)] : [...specs('tracks'), ...specs('maps')];
@@ -532,8 +532,8 @@ const QUESTIONS = {
   'stock-drive': () => ({ part: 1, do: `In "Quick Play", choose "Private Testing". There you are alone on the track.\nTake the car ${RTR} and a short track, for example Oschersleben, "C Course". Set the weather to clear. Then drive off.\nIf you do not have that car, any other will do. Remember the track, we use the same one again later.`, see: 'The track loads and the car drives as always.', ask: 'Does it load and drive?', say: LOADS }),
   'stock-record': () => ({ part: 1, record: 'stock-rtr', do: 'Now I measure how the car moves, to compare the drift cars with it later. When measuring has started, drive for two minutes and slide around a bit. Please also turn one slow circle with the steering all the way to the left, and one to the right.', ask: 'Does that fit what you just drove?', say: { yes: 'yes, about right', no: 'no, that is wrong' } }),
 
-  menu: () => ({ part: 2, step: ['everything', 'Now I put the whole mod into the game: eight cars and four tracks. This takes a minute or two.'], do: 'Start the game.', see: 'The main menu, the same as before.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
-  'cars-listed': () => ({ part: 2, do: 'Open the car selection and choose the class "Drift".', see: 'Ten cars. These eight are new:\n' + Object.values(CARS).map(id => '  ' + nameOf(id)).join('\n'), ask: 'Are the eight new cars there?', say: { yes: 'all eight', no: 'none of them', partly: 'some are missing', hang: 'the game hangs or crashes' } }),
+  menu: () => ({ part: 2, step: ['everything', 'Now I put the whole mod into the game: nine cars and four tracks. This takes a minute or two.'], do: 'Start the game.', see: 'The main menu, the same as before.', ask: 'Does the main menu open?', say: { yes: 'it opens', no: 'it does not', hang: 'the game hangs or crashes' } }),
+  'cars-listed': () => ({ part: 2, do: 'Open the car selection and choose the class "Drift".', see: 'Eleven cars. These nine are new:\n' + Object.values(CARS).map(id => '  ' + nameOf(id)).join('\n'), ask: 'Are the nine new cars there?', say: { yes: 'all nine', no: 'none of them', partly: 'some are missing', hang: 'the game hangs or crashes' } }),
   'tracks-listed': () => ({ part: 2, do: 'Open the track selection and look under D.', see: 'Four new tracks: "Drift Long Beach", "Drift Lot", "Drift Silverstone" and "Drift Yard".', ask: 'Are all four there?', say: { yes: 'all four', no: 'none of them', partly: 'some are missing, or a name looks odd', hang: 'the game hangs or crashes' } }),
   mx5: () => ({ part: 2, do: `Choose the car "${nameOf(CARS.mx5)}" and the same track as before. Drive a little. It is the easiest car for drifting.`, see: `The track loads, the car stands on the road and drives. ${SLOW}`, ask: 'Does it load and drive?', say: LOADS }),
   f40: () => ({ part: 2, do: `Same track, now with the car "${nameOf(CARS.f40)}".\nChoose the paint "Drift Red #32" (the game calls paints liveries).`, see: 'The track loads. The front wheels turn much further than on a normal car.', ask: 'Does it load and drive?', say: LOADS }),
@@ -542,8 +542,8 @@ const QUESTIONS = {
   'f40-liveries': () => ({ part: 2, do: 'Go back to the car selection. Look at the F40 in our six paints:\n  Drift Red #32, Drift White #73, Drift Black #06,\n  Drift Classic #48, Drift Retro #15, Drift Violet #9', see: 'Six different designs. The stripes run on from the car to the body kit, and no number or word is cut off.\nOnly the big 3D car counts, not the small pictures.', ask: 'Are all six right?', say: { yes: 'all six', no: 'none of them', partly: 'some are right, some are not' } }),
   'long-beach': () => ({ part: 2, picture: 'tracks/Drift_Long_Beach.svg', do: 'Choose the track "Drift Long Beach", with any car that worked. Drive through the cones.', see: `The streets of Long Beach with rows of cones. The car stands on the road, a short way before two green cones. The cones stand on the road and fall over when you hit them. ${SLOW}`, ask: 'Does it load, and can you drift there?', say: LOADS }),
   silverstone: () => ({ part: 2, picture: 'tracks/Drift_Silverstone.svg', do: 'Choose the track "Drift Silverstone", with any car that worked. Drive through the cones.', see: `The old airfield circuit. The car stands on the road, a short way before two green cones. After them comes a wide area of tarmac with rows of cones. ${SLOW}`, ask: 'Does it load, and can you drift there?', say: LOADS }),
-  'other-cars': () => ({ part: 2, do: 'Now have fun with the other six cars, on any track:\n' + OTHERS.map(k => '  ' + nameOf(CARS[k])).join('\n'), see: 'Each one loads and drives. The pop-up lights of the RX-7 always stay up. That is normal.', ask: 'Are all six cars fine?', say: { yes: 'all six', no: 'at least one is not' } }),
-  rx7: () => single('rx7'), gt86: () => single('gt86'), r34: () => single('r34'), bmw: () => single('bmw'), escort: () => single('escort'), mustang66: () => single('mustang66'),
+  'other-cars': () => ({ part: 2, do: 'Now have fun with the other seven cars, on any track:\n' + OTHERS.map(k => '  ' + nameOf(CARS[k])).join('\n'), see: 'Each one loads and drives. The pop-up lights of the RX-7 always stay up. That is normal.', ask: 'Are all seven cars fine?', say: { yes: 'all seven', no: 'at least one is not' } }),
+  rx7: () => single('rx7'), delorean: () => single('delorean'), gt86: () => single('gt86'), r34: () => single('r34'), bmw: () => single('bmw'), escort: () => single('escort'), mustang66: () => single('mustang66'),
 
   // Only when something fails
   boot: () => ({ part: 2, step: ['boot-files', 'I take the cars and tracks out again. Only the two exchanged start files of the game stay in. That shows where to look.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
@@ -551,7 +551,7 @@ const QUESTIONS = {
   'boot-first': () => ({ part: 2, step: ['boot-first', 'I exchange only the first of the two start files.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
   'boot-second': () => ({ part: 2, step: ['boot-second', 'I exchange only the second start file. This is the last try of this kind.'], do: base, see: 'Menu and car work as in the normal game.', ask: 'Does all of that work?', say: LOADS }),
   'menu-small': () => ({ ...QUESTIONS.menu(), step: ['everything', 'That way works. I put the whole mod on top of it.'] }),
-  'menu-cars': () => ({ ...QUESTIONS.menu(), step: ['cars-only', 'I add the eight cars, but not the tracks.'] }),
+  'menu-cars': () => ({ ...QUESTIONS.menu(), step: ['cars-only', 'I add the nine cars, but not the tracks.'] }),
   'menu-long-beach': () => ({ ...QUESTIONS.menu(), step: ['one-track', 'The cars are fine. Now the tracks in smaller pieces: Drift Long Beach, without Drift Silverstone and Drift Lot.'] }),
   'menu-silverstone': () => ({ ...QUESTIONS.menu(), step: ['other-track', 'I try Drift Silverstone instead of Drift Long Beach.'] }),
   'plain-car': () => ({ part: 2, step: ['plain-car', 'I leave only one drift car in: an exact copy of the normal Mazda, without our changes.'], do: `Start the game. In the class "Drift", choose the car "${nameOf(CARS.mx5)}" and your usual track.`, see: 'It looks and drives like the normal Radbul Mazda.', ask: 'Does it load and drive?', say: LOADS }),

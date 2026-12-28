@@ -73,8 +73,8 @@ function markers(d) {
   const section = d === 'near' ? B.SECTION : B.SECTION.filter((_, i) => [0, 3, 5, 8].includes(i)), one = (name, material, area, lamp, a, b) => { const P = new Part(name, material, { uvOf: p => place(area, clamp((p[2] - a) / (b - a), 0, 1), clamp((stripTop(p[2]) - p[1] + 0.0005) / (stripHeight(p[2]) + 0.001), 0, 1)), lamp }); return B.strip(P, a, b, { h: pick(d, 0.03, 0.12, 0.3), section, out: 0.92 }).both(); };
   return [...one('MARKER_FRONT', 'lamp_amber', 'markerFront', 'side', -1.7925, -1.5805), ...one('MARKER_REAR', 'lamp_red', 'markerRear', 'tail', 1.6660, 1.8845)];
 }
-function inlet(d) { // wire mesh 3 cm behind the opening in the spoiler, with black walls to it
-  const z = x => skinZ(x, 0.30) + 0.032, nx = pick(d, 8, 4, 2), mesh = T.sheet([0.255, 0.357].map(y => range(nx + 1, i => { const x = lerp(0, 0.508, i / nx); return [x, y, z(x)]; })), { out: [0, 0, -1] }), out = both('INLET_MESH', 'plastic', mesh, { uv: picture('grille', p => [Math.abs(p[0]) / 0.508, (0.357 - p[1]) / 0.102]) });
+function inlet(d) { // wire mesh 3 cm behind the opening in the spoiler, with black walls to it; far away a larger mesh close behind it and no walls
+  const z = x => skinZ(x, 0.30) + (d === 'far' ? 0.010 : 0.032), nx = pick(d, 8, 4, 2), o = d === 'far' ? 0.03 : 0, mesh = T.sheet([0.255 - o / 2, 0.357 + o / 2].map(y => range(nx + 1, i => { const x = lerp(0, 0.508 + o, i / nx); return [x, y, z(x)]; })), { out: [0, 0, -1] }), out = both('INLET_MESH', 'plastic', mesh, { uv: picture('grille', p => [Math.min(1, Math.abs(p[0]) / 0.508), clamp((0.357 - p[1]) / 0.102, 0, 1)]) });
   if (d === 'far') return out; const P = new Part('INLET_WALL', 'plastic', { uvOf: spot('black') }), l = evenly(B.mouthC, 0.03, false), inward = inside(l, [0.2, 0.306, -1.89]), a = l.map((p, i) => inward(p, i)(0.0008, 0.0036)); U.wall(P, a, a.map(p => [p[0], p[1], z(p[0]) + 0.001]), p => [0.2 - p[0], 0.306 - p[1], 0]); return [...out, ...P.both()];
 }
 
