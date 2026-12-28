@@ -55,8 +55,19 @@ const MAKERS = {
   // Text and arrow for the driver, read on the way.
   sign: (m, { sign, words, size = 4, stretch = 2.2, paint = 'white', width }) => { const p = spot(m, sign); m.near.text(paint, words, [p.x, p.z], p.h * 180 / Math.PI, size, width, stretch); },
   way: (m, { way, length = 6, paint = 'white', width = 0.3 }) => { const p = spot(m, way); m.near.arrow(paint, [p.x, p.z], p.h * 180 / Math.PI, length, width); },
-  // Tyre marks along the line, as the tail of a sliding car leaves them.
-  slides: (m, { slides: [a, b], off = 1 }) => { const p = spot(m, a), q = spot(m, b), side = -(Math.sign(Way.at(m.line, (p.s + q.s) / 2).k) || 1); for (const o of [off, off + 1.5]) band(m, p.s, q.s, side * o, 'patch', 0.24, undefined, m.donor.materials.patch.above + 0.001); },
+  // Tyre marks of `drifts` laps, all different: each lap runs up to `wide` metres beside the line and slides a little more or less, earlier
+  // or later than the line asks for. The rear wheels write only where the car slides, some laps leave a bend out, and old laps are pale.
+  drifts: (m, { drifts, wide = 2, seed = 1 }) => {
+    const r = random(seed), n = Math.round(m.line.length / 1.5), step = m.line.length / n;
+    for (let lap = 0; lap < drifts; lap++) {
+      const off = noise(seed * 100 + lap), more = 0.75 + 0.6 * r(), old = 0.16 + 0.5 * r() ** 1.6, stop = 10 + 5 * r(), skip = noise(seed * 100 + lap + 50), track = 0.72 + 0.1 * r(), late = 16 * (r() - 0.5);
+      for (const side of [-1, 1]) {
+        const P = []; for (let i = 0; i < n; i++) { const p = Way.at(m.line, i * step, wide * 1.6 * off(i * step, 0, 45)), slide = Way.at(m.line, i * step + late).a * more, b = p.h + slide * Way.RAD, c = Math.cos(b), s = Math.sin(b); P.push([p.x - 1.3 * s + side * track * c, p.z - 1.3 * c - side * track * s, old * Way.clamp((Math.abs(slide) - stop) / 9, 0, 1) * Way.clamp(1.1 + 3 * skip(i * step, 0, 70), 0, 1) * (0.8 + 0.6 * off(i * step, 90, 5)), 0.3 * (0.6 + 0.52 * (1 - Math.abs(Math.sin(slide * Way.RAD))))]); }
+        // Cut into pieces where nothing is written. The lap has no start, so the search begins at such a place.
+        const zero = Math.max(0, P.findIndex(p => p[2] < 0.02)); let run = []; for (let i = 0; i <= n; i++) { const p = P[(zero + i) % n]; run.push(p); if (p[2] < 0.02 || i === n) { if (run.length > 4) tyre(m, run, r); run = [p]; } }
+      }
+    }
+  },
 
   // Old tarmac: long joints between the paving strips, random cracks and tar patches, and faint tyre marks.
   worn: (m, { worn: { cracks = 0, patches = 0, joints, seed = 1 } }) => {
@@ -65,7 +76,20 @@ const MAKERS = {
     for (let k = 0; k < cracks; k++) { let [x, z] = at(), a = r() * 360; const P = [[x, z]], n = 4 + Math.floor(r() * 14); for (let s = 0; s < n; s++) { a += (r() - 0.5) * 70; const [dx, dz] = heading(a), d = 0.8 + 1.6 * r(); x += dx * d; z += dz * d; if (Math.abs(x) > w / 2 - 2 || Math.abs(z) > l / 2 - 2) break; P.push([x, z]); } if (P.length > 2) m.near.line('crack', P, 0.06 + 0.08 * r()); }
     for (let k = 0; k < patches; k++) { const [x, z] = at(), [dx, dz] = heading(r() < 0.7 ? 90 * Math.round(r()) : r() * 180), d = 1 + 5 * r(); m.near.line('patch', [[x - dx * d, z - dz * d], [x + dx * d, z + dz * d]], 0.5 + 1.1 * r()); }
   },
-  marks: (m, i) => { for (const off of [-0.75, 0.75]) m.near.line('patch', i.r ? arc(i.marks, i.r + off, i.from, i.to, 1) : i.marks.map(([x, z]) => [x, z + off]), 0.24, { y: m.donor.materials.patch.above + 0.001 }); },
+  // Donuts round a place: n turns of the car, the middle of each up to `loose` metres away, radius from r[0] to r[1], `by` degrees long.
+  donuts: (m, { donuts: [x, z], r: [r0, r1], n, by = [200, 560], loose = 1.2, seed = 1 }) => {
+    const r = random(seed); for (let k = 0; k < n; k++) {
+      const a = r() * 360, len = by[0] + (by[1] - by[0]) * r(), [dx, dz] = heading(r() * 360), l = loose * r(), R = r0 + (r1 - r0) * r(), way = r() < 0.5 ? 1 : -1, grow = 1.5 * (r() - 0.5), dark = 0.2 + 0.5 * r() ** 1.4, off = noise(seed * 100 + k), c = Math.max(6, Math.round(len / 360 * 2 * Math.PI * R / 1.1));
+      for (const side of [-0.6, 0.6]) tyre(m, Array.from({ length: c + 1 }, (_, i) => { const t = i / c, [s, o] = heading(a + way * len * t), q = R + side + grow * t + 0.5 * off(i, 0, 14); return [x + dx * l + s * q, z + dz * l + o * q, dark * (0.8 + 0.6 * off(i, 90, 4)) * Math.min(1, 8 * t, 8 * (1 - t)), 0.23]; }), r);
+    }
+  },
+  // Burnouts from standing at `burnouts`, looking along turn: short black pairs that wander a little.
+  burnouts: (m, { burnouts, turn = 0, n, length = [3, 15], spread = [5, 0.7], seed = 1 }) => {
+    const r = random(seed); for (let k = 0; k < n; k++) {
+      const put = place(burnouts, turn + 3 * (r() - 0.5)), x = 2 * spread[1] * (r() - 0.5), z = 2 * spread[0] * (r() - 0.5), len = length[0] + (length[1] - length[0]) * r() ** 1.5, dark = 0.35 + 0.4 * r(), sway = 0.25 * r(), turnAt = 6 * r(), c = Math.max(5, Math.round(len));
+      for (const side of [-0.78, 0.78]) tyre(m, Array.from({ length: c + 1 }, (_, i) => { const t = i / c; return [...put([x + side + sway * t * Math.sin(turnAt + 5 * t), z + len * t]), dark * Math.min(1, 6 * t, 2.5 * (1 - t)), 0.3]; }), r);
+    }
+  },
   // Trees round the lot, between `trees`[0] and [1] metres outside its edge.
   trees: (m, { trees: [from, to], n, kinds, seed = 1 }) => {
     const r = random(seed), [w, l] = m.map.size.map(v => v / 2), names = Object.entries(kinds).flatMap(([k, share]) => Array(share).fill(k)), stand = [];
@@ -79,6 +103,19 @@ const MAKERS = {
 
 const spot = (m, [i, share = 0.5, off = 0]) => { if (!m.line) throw new Error('this item needs "drift" in the map'); const q = Way.piece(m.line, i), s = q.from + q.len * share; return { ...Way.at(m.line, s, off), s }; };
 const band = (m, a, b, off, paint, width, dash, y) => { const n = Math.max(1, Math.round((b - a) / 2)); m.near.line(paint, Array.from({ length: n + 1 }, (_, i) => { const p = Way.at(m.line, a + (b - a) * i / n, off); return [p.x, p.z]; }), width, { dash, y }); };
+// One old tyre mark. P: [x, z, strength 0 to 1, width] for each metre or so. Two of three have soft edges (the picture of the tar patches),
+// the third is ragged (the picture of the joints, only its middle half is seen). Each lies a hair higher than the one before, so that they do not flicker
+// where they cross, but all of them lie under the paint, which starts at 12 mm.
+function tyre(m, P, r) {
+  const n = m.tyres = (m.tyres || 0) + 1, ragged = n % 3 === 0, width = P.reduce((s, p) => s + p[3], 0) / P.length, alpha = P.map(p => 255 * Way.clamp(p[2] * (ragged ? 1.15 : 1), 0, 0.85)); alpha[0] = alpha[P.length - 1] = 0;
+  m.near.line(ragged ? 'crack' : 'patch', P.map(([x, z]) => [x, z]), ragged ? 2 * width : width, { y: 0.0102 + 0.0016 * (n % 500) / 500, grey: 110, alpha, from: r(), long: ragged ? 24 : 11 });
+  for (let i = 1; i < P.length; i++) m.rubber.add(P[i][0], P[i][1], P[i][2] * P[i][3] * Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+}
+// Rubber dust: where many marks lie the tarmac between them is darker too. add(x, z, square metres), at(x, z) = share of the ground that is covered.
+function dust(w, l, cell) {
+  const W = Math.round(2 * w / cell) + 1, H = Math.round(2 * l / cell) + 1, f = new Float32Array(W * H);
+  return { add(x, z, much) { const a = (x + w) / cell, b = (z + l) / cell; for (let j = Math.max(0, Math.ceil(b - 3)); j <= Math.min(H - 1, b + 3); j++) for (let i = Math.max(0, Math.ceil(a - 3)); i <= Math.min(W - 1, a + 3); i++) f[j * W + i] += much * Math.exp(-((i - a) ** 2 + (j - b) ** 2) / 1.4) / (1.4 * Math.PI * cell * cell); }, at: (x, z) => f[Math.round((z + l) / cell) * W + Math.round((x + w) / cell)] };
+}
 const stroke = (m, a, x, b, y, paint, width) => { const p = Way.at(m.line, a, x), q = Way.at(m.line, b, y); m.near.line(paint, [[p.x, p.z], [q.x, q.z]], width); };
 // A cone of the drift course. It stays away if it would stand on another part of the lap, on a start place or on top of another cone.
 function cone(m, { x, z }, colour) {
@@ -98,15 +135,16 @@ function lay(map, donor, stage = 'C') {
   const [w, l] = map.size.map(v => v / 2), near = new Shapes(kinds, 120), far = new Shapes(donor.materials, 1500), wide = noise(map.seed || 1);
   // Flat near the lot, then low hills, so that nobody sees where the world ends.
   const land = map.land, high = (x, z) => { const d = Math.hypot(Math.max(0, Math.abs(x) - w), Math.max(0, Math.abs(z) - l)), t = Math.min(1, Math.max(0, (d - land.flat) / (land.size - land.flat) * 1.6)); return t * t * (3 - 2 * t) * (land.hills + 0.5 * land.hills * wide(x, z, 500)); };
-  const line = Way.courseLine(map), begin = start(map, line), m = { near, far, props: [], cones: [], map, donor, high, line, places: begin.places };
-  const dark = map.ground.brightness, spread = map.ground.spread, grey = (x, z) => dark + spread * (0.6 * wide(x, z, 70) + 0.4 * wide(x + 900, z, 17));
-  near.ground('tarmac', [-w, -l, w, l], 0, 5, grey); near.floor(SURFACE[map.ground.surface], [-w, -l, w, l], 0, 20);
+  const line = Way.courseLine(map), begin = start(map, line), fine = 2.5, rubber = dust(w, l, fine), m = { near, far, props: [], cones: [], map, donor, high, line, places: begin.places, rubber };
+  const dark = map.ground.brightness, spread = map.ground.spread, grey = (x, z) => (dark + spread * (0.6 * wide(x, z, 70) + 0.4 * wide(x + 900, z, 17))) * (1 - 0.42 * (1 - Math.exp(-2.5 * rubber.at(x, z))));
+  near.floor(SURFACE[map.ground.surface], [-w, -l, w, l], 0, 20);
   // Fine squares close to the lot, coarse ones further out.
   const S = land.size, G = land.grass, inner = [[-w - G, l, w + G, l + G], [-w - G, -l - G, w + G, -l], [-w - G, -l, -w, l], [w, -l, w + G, l]], W = w + G, L = l + G;
   for (const b of inner) { far.ground('grass', b, high, 20); near.floor(SURFACE.GRASS, b, 0, 20); }
   for (const b of [[-S, L, S, S], [-S, -S, S, -L], [-S, -L, -W, L], [W, -L, S, L]]) far.ground('grass', b, high, 60);
   const items = [...(stage >= 'B' ? map.scene : []), ...(stage >= 'C' ? map.course : [])];
   for (const i of items) { const kind = Object.keys(MAKERS).find(k => k in i) || (i.ring || i.row ? 'cones' : null); if (!kind) throw new Error('nothing known in ' + JSON.stringify(i)); for (const c of copies(i)) MAKERS[kind](m, c); }
+  near.ground('tarmac', [-w, -l, w, l], 0, fine, grey); // last, because the marks darken it
   return { ...m, stage, ...begin, cams: line && map.cameras ? films(m) : null };
 }
 
@@ -130,7 +168,7 @@ function films({ map, line }) {
 }
 
 // "repeat": { "n": 9, "step": [54, 0] } puts the item up n times, each one step further.
-const SPOTS = new Set(['at', 'bays', 'island', 'container', 'arrow', 'arc', 'ring', 'marks']), PATHS = new Set(['line', 'wall', 'cones', 'row']);
+const SPOTS = new Set(['at', 'bays', 'island', 'container', 'arrow', 'arc', 'ring', 'donuts', 'burnouts']), PATHS = new Set(['line', 'wall', 'cones', 'row']);
 function copies(i) {
   if (!i.repeat) return [i]; const { n, step } = i.repeat, go = (p, k) => [p[0] + step[0] * k, p[1] + step[1] * k];
   return Array.from({ length: n }, (_, k) => Object.fromEntries(Object.entries(i).map(([key, v]) => [key, key === 'number' ? v + k * i.n : key === 'hatch' ? [...go(v, k), ...go(v.slice(2), k)] : SPOTS.has(key) && !Array.isArray(v[0]) ? go(v, k) : PATHS.has(key) || SPOTS.has(key) ? v.map(p => go(p, k)) : v])));

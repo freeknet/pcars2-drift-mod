@@ -31,15 +31,15 @@ O:00,40,46,06,00 P:00,06,46,43,03 Q:00,40,46,06,00;22,40 R:00,06,46,43,03;13,40 
 class Shapes {
   constructor(kinds, square = 120) { Object.assign(this, { kinds, square, parts: new Map(), solids: [] }); }
 
-  // A piece of mesh. uv: { uv0: [...], uv1: [...] }, grey: brightness of each vertex, 0 to 255.
-  add(kind, positions, normals, uv, indices, grey) {
+  // A piece of mesh. uv: { uv0: [...], uv1: [...] }, grey: brightness of each vertex, 0 to 255. alpha: how much it covers, also 0 to 255.
+  add(kind, positions, normals, uv, indices, grey, alpha) {
     if (!this.kinds[kind]) throw new Error('no material called ' + kind);
     let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; for (let i = 0; i < positions.length; i += 3) for (const k of [0, 1]) { const v = positions[i + 2 * k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
     const [a, b] = [0, 1].map(k => Math.floor((lo[k] + hi[k]) / 2 / this.square)); let n = 0, key;
     do key = `${kind} ${a} ${b} ${n++}`; while (this.parts.get(key)?.positions.length / 3 + positions.length / 3 > 60000);
-    if (!this.parts.has(key)) this.parts.set(key, { kind, positions: [], normals: [], uv: {}, grey: [], indices: [] });
+    if (!this.parts.has(key)) this.parts.set(key, { kind, positions: [], normals: [], uv: {}, grey: [], alpha: [], indices: [] });
     const p = this.parts.get(key), first = p.positions.length / 3; const into = (to, from) => { for (const v of from) to.push(v); };
-    into(p.positions, positions); into(p.normals, normals); into(p.indices, indices.map(i => i + first)); into(p.grey, grey || new Array(positions.length / 3).fill(255));
+    into(p.positions, positions); into(p.normals, normals); into(p.indices, indices.map(i => i + first)); into(p.grey, grey || new Array(positions.length / 3).fill(255)); into(p.alpha, alpha || new Array(positions.length / 3).fill(255));
     for (const [k, v] of Object.entries(uv)) into(p.uv[k] ||= [], v);
   }
   sheets() { return [...this.parts.values()]; }
@@ -75,19 +75,19 @@ class Shapes {
 
   // A painted line `width` metres wide along [x, z] points. The picture is a whole line with frayed edges, so the strip is
   // wider than the paint. dash: [painted, gap] in metres.
-  line(kind, points, width, { y, dash, closed } = {}) {
-    const k = this.kinds[kind], [u0, u1, seen, metres] = k.strip; y = y ?? k.above;
+  line(kind, points, width, { y, dash, closed, grey, alpha, from = 0, long } = {}) { // grey: one brightness. alpha: one number for each point. from, long: where in the picture it begins, metres for each picture
+    const k = this.kinds[kind], [u0, u1, seen] = k.strip, metres = long || k.strip[3]; y = y ?? k.above;
     if (closed && (points[0][0] !== points.at(-1)[0] || points[0][1] !== points.at(-1)[1])) points = [...points, points[0]];
     if (dash) { for (const run of dashes(points, ...dash)) this.line(kind, run, width, { y }); return; }
     const half = width / seen / 2, n = points.length, dir = i => { const [a, b] = [points[i], points[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-    const at = [], uv = [], faces = []; let far = 0;
+    const at = [], uv = [], faces = []; let far = from * metres;
     for (let i = 0; i < n; i++) {
       const ring = closed && (i === 0 || i === n - 1), a = ring ? dir(n - 2) : i ? dir(i - 1) : dir(0), b = ring ? dir(0) : i < n - 1 ? dir(i) : a, m = [a[0] + b[0], a[1] + b[1]], l = Math.hypot(...m) || 1, right = [m[1] / l, -m[0] / l], wide = half / Math.max(0.5, right[0] * a[1] - right[1] * a[0]);
       if (i) far += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
       at.push(points[i][0] - right[0] * wide, y, points[i][1] - right[1] * wide, points[i][0] + right[0] * wide, y, points[i][1] + right[1] * wide); uv.push(u0, far / metres, u1, far / metres);
       if (i) { const p = 2 * i - 2; faces.push(p, p + 2, p + 3, p, p + 3, p + 1); }
     }
-    this.add(kind, at, Array.from(at, (_, i) => i % 3 === 1 ? 1 : 0), { uv0: uv, uv1: k.blend ? uv.map((v, i) => i % 2 ? v * k.blend : (v - u0) / (u1 - u0)) : uv }, faces);
+    this.add(kind, at, Array.from(at, (_, i) => i % 3 === 1 ? 1 : 0), { uv0: uv, uv1: k.blend ? uv.map((v, i) => i % 2 ? v * k.blend : (v - u0) / (u1 - u0)) : uv }, faces, grey && new Array(2 * n).fill(grey), alpha && alpha.flatMap(a => [a, a]));
   }
   // A painted area with straight edges: corners clockwise, no dents. Uses the solid middle of the line picture.
   area(kind, points, { y } = {}) {

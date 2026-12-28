@@ -57,7 +57,7 @@ The course is written in `maps/Drift_Yard.json` in two places:
 - **`drift` is the way itself**, which nobody sees: `start`, the straights and bends under `path` (`{"go": 170}`, `{"left": 50, "by": 190}`), and `close`, the two straights whose length the tool may change so that the lap closes. The lap of the game and the line for `tools/lap.js` come from here. After a change run `tools/map-line.js`.
 - **`course` is what stands and is painted along it**: cones, fields, numbers, arrows, tyre marks, also DONUT and SKID PAD.
 
-Most items in `course` hang on pieces of the way, not on map positions: `{ "clip": [1, 0.52] }` is a clipping point in piece 1 at 52 percent of its length. So a bend can be moved and they move with it. Pieces count from 0, straights included; `tools/map-line.js Drift_Yard --dry` lists them. Items with map positions stay where they are: `cones`, `line`, `text`, `arc`, `ring`, `marks`.
+Most items in `course` hang on pieces of the way, not on map positions: `{ "clip": [1, 0.52] }` is a clipping point in piece 1 at 52 percent of its length. So a bend can be moved and they move with it. Pieces count from 0, straights included; `tools/map-line.js Drift_Yard --dry` lists them. Items with map positions stay where they are: `cones`, `line`, `text`, `arc`, `ring`, `donuts`, `burnouts`.
 
 | Item on the course | Example |
 |---|---|
@@ -68,7 +68,7 @@ Most items in `course` hang on pieces of the way, not on map positions: `{ "clip
 | Striped field for the tail, here from 0.8 m inside the line to 3 m outside | `{ "zone": [[3, 0.404], [3, 0.553]], "off": [-0.8, 3] }` |
 | Line beside the way | `{ "beside": [[0, 0.02], [13, 1]], "side": 9.6, "dash": [3, 3] }` |
 | Number or word, arrow | `{ "sign": [4, 0.6], "words": "3", "size": 6 }`, `{ "way": [3, 0.86] }` |
-| Tyre marks | `{ "slides": [[3, 0.05], [3, 0.9]] }` |
+| Old tyre marks of many laps, one item for the whole way | `{ "drifts": 26, "wide": 2, "seed": 21 }` |
 | Checkered band: rows of dashes, every second row begins one square later | `{ "line": [[9.3, -109], [9.3, -91]], "width": 1.8, "dash": [1.5, 1.5] }` |
 
 Put a field beside its clipping point, from 9 m before the tip of the cones to 5 m behind it, because the tail is up to 3 m behind the nose. Always write `off`: without it the field lies 4.2 to 7 m outside the line, 9.2 m from the cones, and a sliding car is only 4 to 4.7 m wide.
@@ -166,7 +166,8 @@ All numbers are metres. x points right (east), z up the page (north), 0,0 is the
 | Concrete wall with fence | `{ "wall": [[...]], "fence": 0.8 }` round the lot, or open with `"closed": false` |
 | Container, stock prop | `{ "container": [282,-195], "turn": 0 }`, `{ "prop": "van red", "at": [246,188] }` |
 | Cones | `{ "cones": [[8,-121],[8,-79]], "colour": "green" }`, `{ "row": [[-250,-165],[-70,-165]], "n": 11 }`, `{ "ring": [205,15], "r": 58, "n": 17, "from": 180, "to": -10 }` |
-| Tyre marks | `{ "marks": [-220,-100], "r": 13, "from": 0, "to": 330 }` |
+| Old donuts: `n` of them, radius from, to | `{ "donuts": [-250,-100], "r": [9.5, 14.5], "n": 11, "loose": 2.6 }` |
+| Old burnouts, looking along `turn` | `{ "burnouts": [2,-100], "turn": 90, "n": 16 }` |
 | Old tarmac | `{ "worn": { "cracks": 190, "patches": 34, "joints": 35 } }` |
 | Trees outside | `{ "trees": [8,190], "n": 420, "kinds": { "elm": 4 } }` |
 | Any of these several times | `"repeat": { "n": 9, "step": [54,0] }` |
@@ -199,6 +200,8 @@ Parts: `FLAT` box tree, `SUMM` objects, `STR1` texts, `OCCL`, `END`, `STR2`. Sto
 
 ### Paint and tarmac
 Paint is a strip 12 mm above the road, as in stock. The brightness of tarmac is the vertex colour: stock roads use 44 to 110, we use 74 plus or minus 26. Two more settings in `"ground"` change its look: `tile` = how often the stock picture repeats per metre (0.3 as in stock looks like gravel from the chase camera, we use 0.6), `tint` = red, green, blue factors on the brightness. `[0.9, 1, 1.14]` takes the brown out. [game] The picture sizes were measured on stock meshes and are written down in the donor file.
+
+Old tyre marks are strips of the same tar pictures, dark and see-through: the alpha of a vertex says how much the strip covers there. Stock tracks fade their painted skid marks the same way. [code] The tarmac between many marks gets up to 42 percent darker, so the squares of the ground are 2.5 m.
 
 ### Replay cameras, `Cameras/<N>.xml`
 Each camera works while the car is in its zone, a box. `Dimensions` are **half** sizes. While loading, the game follows the lap to find where it leaves each zone. If the whole lap lies inside one zone it searches for ever: the picture is there, the loading bar stops at a quarter, and the game stops responding. That happened to Drift Yard at its first start, because full sizes were written. With half sizes it loads. [game] `map-check.js` now tests it.
