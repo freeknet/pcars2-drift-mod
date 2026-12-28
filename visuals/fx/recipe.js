@@ -8,8 +8,8 @@ const cloud = t => t
   .set('MAXPARTICLES', { Min: '480', Max: '480', MaxSortable: '500' })
   .set('GEOM', { Radius: '0.22' })
   .set('TRANSFORM', { Position: '0.0 0.2 0.85' }) // low and behind the tyre: closer in, the F40 fills with smoke and it shows through the open tail
-  .set('EMITFREQ', { Min: '12', Max: '12' })
-  .set('FLAGS', { MaxParticleSpacing: '0.38', ApplyEmitterVelocity: '0.22' }, 0, 'PARTICLEPARAMS')
+  .set('EMITFREQ', { Min: '24', Max: '24' }) // puffs a second for a burnout on the spot; the game's particle density setting takes up to 5 of 6 away. When the car moves, the spacing counts
+  .set('FLAGS', { MaxParticleSpacing: '0.38', ApplyEmitterVelocity: '0.22', LimitFill: 'false' }, 0, 'PARTICLEPARAMS') // LimitFill hides puffs that overlap by 65 %, so thick smoke went thin right behind the car
   .set('LIFE', { Min: '4.5', Max: '8.5', ParamScaler: 'SlipScalesLife' }, 0, 'PARTICLEPARAMS')
   .set('GRAVITY', { Value: '-0.012' })
   .set('DRAG', { Quadratic: '0.15', Linear: '1.1', Constant: '0.0' })
@@ -42,6 +42,9 @@ const local = t => t
 const light = { strings: { 'Effects\\Particles\\Textures\\polished\\tyre_smoke_stat_n.dds': 'Effects\\Particles\\Textures\\drift_smoke_n.dds' } };
 
 module.exports = {
+  // When a tyre smokes and marks. spin: wheelspin in m/s at 20 m/s and faster. angle: slide of the car in degrees, and side: sideways slip in m/s, both needed.
+  // Stock 20, 20, 15: at 73 km/h only a slide of more than 48 degrees smoked, below 54 km/h none at all.
+  slip: { spin: 8, angle: 10, side: 4 },
   systems: { tyre_smoke_cloud: cloud, tyre_smoke_local: local },
   // The smoke picture takes the place of the game's own by name. The picture for its light lies in another archive, so the materials point to ours.
   materials: { tyresmokefadetopoint: light, tyresmokefadetopoint_small: light },

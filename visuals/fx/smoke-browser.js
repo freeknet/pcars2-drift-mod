@@ -19,7 +19,7 @@ async function open(scripts, onData) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-browser-'));
   const child = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--mute-audio', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-background-networking', '--disable-component-update',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--enable-unsafe-webgpu', 'about:blank'], { stdio: 'ignore', windowsHide: true });
-  const stop = () => { try { child.kill(); } catch {} }; process.on('exit', stop);
+  const stop = () => { try { child.kill(); } catch {} }, gone = new Promise(r => child.once('exit', r)); process.on('exit', stop);
   let port; for (let i = 0; i < 300 && !port; i++) { await new Promise(r => setTimeout(r, 50)); try { port = fs.readFileSync(path.join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {} } if (!port) throw new Error('the browser did not start');
   const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json(), ws = new WebSocket(list.find(t => t.type === 'page').webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
   let id = 0, loaded; const wait = new Map(), load = new Promise(r => loaded = r);
@@ -29,7 +29,9 @@ async function open(scripts, onData) {
   await send('Runtime.enable'); await send('Page.enable'); await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` }); await load;
   return {
     run: async code => { const r = await send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
-    close: async () => { try { await Promise.race([send('Browser.close'), new Promise(r => setTimeout(r, 2000))]); } catch {} stop(); server.closeAllConnections(); server.close(); await new Promise(r => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); } catch {} },
+    close: async () => { try { await Promise.race([send('Browser.close'), new Promise(r => setTimeout(r, 2000))]); } catch {} await Promise.race([gone, new Promise(r => setTimeout(r, 4000))]); stop(); server.closeAllConnections(); server.close();
+      // The browser's helpers hold their files a moment longer than the browser itself, so its own new folder may need several tries.
+      for (let i = 0; i < 20 && fs.existsSync(dir); i++) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch { await new Promise(r => setTimeout(r, 250)); } } },
   };
 }
 module.exports = { open };

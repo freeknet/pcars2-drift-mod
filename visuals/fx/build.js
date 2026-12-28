@@ -10,11 +10,17 @@ const { open } = require('../../tools/bff.js'), { pack, writeArchive } = require
 const bmt = require('../../kit/f40/wheel-material/bmt.js'), dds = require('../../kit/f40/wheel-material/dds.js');
 const X = require('./psx.js'), RECIPE = require('./recipe.js');
 const MOD = path.join(__dirname, '..', '..'), ART = path.join(MOD, 'build', 'fx'), OUT = path.join(MOD, 'visuals', 'out', 'smoke', 'Pakfiles', '0005', 'patch.bff');
-const STOCK = 'Pakfiles/IGPHASEFX.bff', ROOT = 'effects\\particles\\';
+const STOCK = 'Pakfiles/IGPHASEFX.bff', LIMITS = 'Pakfiles/HRDFPERSISTENT.bff', ROOT = 'effects\\particles\\';
 
-function stockReader() {
-  const a = open(STOCK), byName = new Map(a.entries.map(e => [e.name.toLowerCase(), e]));
-  return { read: n => { const e = byName.get((ROOT + n).toLowerCase()); if (!e) throw new Error(`${n} is not in ${STOCK}`); return Buffer.from(a.read(e)); }, close: () => a.close() };
+function stockReader(from = STOCK) {
+  const a = open(from), byName = new Map(a.entries.map(e => [e.name.toLowerCase(), e]));
+  return { read: n => { const e = byName.get((ROOT + n).toLowerCase()); if (!e) throw new Error(`${n} is not in ${from}`); return Buffer.from(a.read(e)); }, close: () => a.close() };
+}
+// From which slip on a tyre smokes and marks: three numbers at 0x20 of a small file. They count for every car on every track.
+function limits({ spin, angle, side }) {
+  const from = stockReader(LIMITS); let data; try { data = from.read('effectstweaking.bin'); } finally { from.close(); }
+  const was = [0x20, 0x24, 0x28].map(o => data.readFloatLE(o)); if (data.length !== 48 || was.join() !== '20,20,15') throw new Error(`effectstweaking.bin is not the file we know: ${data.length} bytes, ${was}`);
+  [spin, angle, side].forEach((v, i) => { if (!(v > 0 && v <= 20)) throw new Error(`slip limit ${v} makes no sense`); data.writeFloatLE(v, 0x20 + 4 * i); }); return data;
 }
 const art = f => { const p = path.join(ART, f); if (!fs.existsSync(p)) throw new Error(`build/fx/${f} is missing. Run the picture makers first: visuals/fx/README.md`); return fs.readFileSync(p); };
 const plain = (w, h, c) => { const px = Buffer.alloc(w * h * 4); for (let i = 0; i < px.length; i++) px[i] = c[i & 3]; return { w, h, px }; };
@@ -29,6 +35,7 @@ function files(probe) {
       return out;
     }
     for (const [name, change] of Object.entries(RECIPE.systems)) add(`systems\\${name}.psx`, X.edit(stock.read(`systems\\${name}.psx`), change));
+    if (RECIPE.slip) add('effectstweaking.bin', limits(RECIPE.slip));
     if (RECIPE.definitions) add('effectdefinitions.edx', X.edit(stock.read('effectdefinitions.edx'), RECIPE.definitions));
     for (const [name, change] of Object.entries(RECIPE.materials)) {
       const data = bmt.edit(stock.read(`materials\\${name}.bmt`), change), was = bmt.view(bmt.parse(stock.read(`materials\\${name}.bmt`))), now = bmt.view(bmt.parse(data));

@@ -20,7 +20,12 @@ F40 on Drift Yard at 16:00, a donut and a held slide, driven by `tools/test-driv
 | 2 | smoke starts behind the tyre, new marks | car stays clear, dark rings on the ground, dark cracks in the smoke near the wheel | 143 / 119 |
 | 3 | our own smoke picture as well | soft billows without cracks | 133 / 144 |
 
-One run each, so small differences in the last column mean nothing. The low number of the probe was not looked into. Only the F40 by day was tried: not at night, not in the rain, not with a full grid.
+One run each, so small differences in the last column mean nothing. The low number of the probe was not looked into.
+
+- **Night**, Mustang 1966 at 22:00: the smoke is dark where no light falls and pale in the headlights.
+- **Drift laps on Seven Swings**, F40. With the game's own slip limits: 44.7 s, 0 cones, and no smoke in the bends at 40 to 55 mph. With ours: 44.5 s, 1 cone probably touched, and smoke all through the same bends.
+- The old rubber painted on the course shows as wanted. No flicker was seen in the stills.
+- Not tried: rain, a full grid, stock cars in fast bends (they could smoke too easily now).
 
 ## Laps on Seven Swings
 
