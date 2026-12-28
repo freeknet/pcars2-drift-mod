@@ -103,7 +103,7 @@ function picture(parts, tex, { eye, target, angle, roll = 0, width = 1600, heigh
 }
 function load(kit, detail) { // all parts of a kit folder, wheels at their places, brakes too
   const stance = JSON.parse(fs.readFileSync(path.join(kit, 'stance.json'))), dir = path.join(kit, 'parts'), at = { LF: ['front', 1], RF: ['front', -1], LR: ['rear', 1], RR: ['rear', -1] }, out = [];
-  for (const f of [...fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => path.join(dir, f)), path.join(kit, 'paint/banner.js')]) { const m = require(f); for (const b of ['build', 'buildBrakes']) if (m[b]) for (const p of m[b]({ stance, detail })) { const w = /^wheel_(..)$/.exec(p.parent || ''), s = w && at[w[1]]; out.push({ ...p, clear: p.material === 'glass', two: false, ...(w ? { offset: [stance[s[0]].centreX * s[1], stance[s[0]].y, stance[s[0]].z] } : {}) }); } }
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => path.join(dir, f))) { const m = require(f); for (const b of ['build', 'buildBrakes']) if (m[b]) for (const p of m[b]({ stance, detail })) { const w = /^wheel_(..)$/.exec(p.parent || ''), s = w && at[w[1]]; out.push({ ...p, clear: p.material === 'glass', two: false, ...(w ? { offset: [stance[s[0]].centreX * s[1], stance[s[0]].y, stance[s[0]].z] } : {}) }); } }
   return out;
 }
 module.exports = { picture, load, sheets, LOOK };

@@ -128,4 +128,25 @@ const besideRoll = u => [Math.min(u + 146, 512), 738]; // the place on the door 
 // The side walls of the small vent in the nose have a place of their own too, left half [x0, y0, x1, y1], and showed the red base in the black spear of #32. Read
 // on 28 December 2026 with test sheets, squares of 32 pixels in a colour code, so it is good to one square. No kit part shows this area. How: README.md.
 const VENT = [700, 220, 740, 292], BESIDE_VENT = 30; // paint of the bonnet this many pixels from the middle
-module.exports = { VENT, BESIDE_VENT, AIR, EDGES, SCOOP_IN, ROLL, ROLL_SEEN, besideRoll, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };
+// The big opening in front of the bonnet lid has two more: RIB, the small upright rib in its middle, and WALL, its two end walls. Read on 28 December 2026 with
+// the same test sheets, good to one square of 32 pixels; the boxes are that much with 8 to 12 pixels round it. Both lie where the designs paint the front fender,
+// so the rib was red in the black spear of #32 and the wall of #73 had a gold bar. [like]: the place on the bonnet beside them whose paint they take.
+const RIB = { box: [414, 504, 492, 616], like: [MID - 14, 496] }, WALL = { box: [120, 344, 204, 488], like: [755, 470] };
+// The mirrors lie right beside the rib, at 288 to 416 across and 544 to 640 down, read the same way. The stripes on the front fender run through there, so #48 had
+// a loose white line across its mirrors and #32 a white cap. They take the plain base colour. No kit part shows this area.
+const MIRROR = [276, 532, 414, 640];
+// Ends of the strip across the windscreen, half its width in metres at the lower and the upper edge. The glass gets narrower towards the roof. A strip with square
+// ends came out on the pillars beside it as a small wedge (#48, #06, #15). These ends run along the middle of the black window frame. It is about 11 pixels wide on
+// the sheet and was measured on photos of the test sheets, good to 3 pixels. Further in, the base colour would show in the corner of the glass, further out the wedge.
+const STRIP_ENDS = [.577, .48];
+// Our own front fender used the same two places: with the strip above the tyre and with its low foot in front of the wheel. Both are in sight, so they moved to
+// the empty upper corner of the sheet, beside and below the fin, and draw() copies their paint there. The fender looks as before.
+//   below, from, to   the piece of the fender: heights below `below`, from `from` to `to` along the car (metres)
+//   shift             sheet pixels it moves by, squeeze: rows are pressed together round `row`. box: what is painted at the new place
+const MOVED = [
+  { name: 'strip above the tyre', below: .697, from: -1.4505, to: -1.0535, shift: [-421, -480], row: 0, squeeze: 1, box: [0, 0, 90, 154] },
+  { name: 'foot in front of the wheel', below: .187, from: -9, to: -1.44, shift: [-122, -137], row: 336, squeeze: .5, box: [0, 188, 126, 261] },
+];
+const moved = ({ shift, row, squeeze }, [x, y]) => [x + shift[0], row + (y - row) * squeeze + shift[1]]; // left half, from the old place to the new one
+const unmoved = ({ shift, row, squeeze }, [x, y]) => [x - shift[0], row + (y - shift[1] - row) / squeeze];
+module.exports = { RIB, WALL, MIRROR, STRIP_ENDS, MOVED, moved, unmoved, VENT, BESIDE_VENT, AIR, EDGES, SCOOP_IN, ROLL, ROLL_SEEN, besideRoll, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };

@@ -2,6 +2,7 @@
 // surface it shows, whether a kit part stands in front of it, and which places of the sheet meet where body and kit touch.
 //   survey()            the map, the same for every livery: { places, seams }
 //   judge(map, im)      one line per graphic of a drawn livery (im.marks, from designs.js), and jumps(map, im) one line per seam
+//                       and per small stock spot with a place of its own (spots): rib and end walls of the bonnet opening, mirrors
 // A kit part counts as MARGIN metres larger than it is, because the stand-in body and the panel map are only good to a few centimetres.
 //   Do not make an exception for the wing flap: from 10 degrees up the main blade hides the lower half of it, but those views are flatter than LOOK
 //   and do not count, so only the margin catches it. A word there reads as cut off from the driving camera.
@@ -83,11 +84,35 @@ function jumping(im, [, ax, ay, bx, by]) {
   const like = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 90, found = (c, x, y) => { for (let v = -8; v <= 8; v += 2) for (let u = -13; u <= 13; u++) if (like(c, at(x + u, y + v))) return true; return false; };
   return !found(at(ax, ay), bx, by) || !found(at(bx, by), ax, ay);
 }
+// Small stock parts that take their paint from the middle of the wheel arch on the sheet: the rib and the end walls of the bonnet opening, and the mirrors. Each must
+// have the one colour it should have, and no kit part may use the place, near or far. Otherwise the whole spot counts as a step. The same shape as jumps().
+let taken; const boxes = { rib: S.RIB.box, 'end wall': S.WALL.box, mirror: S.MIRROR };
+// The new places of the two fender pieces that made room (MOVED): only the front fender may use them, and each of its triangles there must lie inside as a whole,
+// because the paint is copied into the box and not beside it. A thin lip that stuck out was black on #06 instead of lime.
+const homes = Object.fromEntries(S.MOVED.map(m => [m.name, m.box])), whole = (p, T, [x0, y0, x1, y1]) => /^FLARE_[LR]F$/.test(p.name) && T.every(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+const users = () => taken ||= Object.fromEntries(Object.entries({ ...boxes, ...homes }).map(([name, box]) => [name, [...new Set(['near', 'far'].flatMap(detail => require('../build-kit.js').body(detail)).filter(paintPart).filter(p => {
+  const [x0, y0, x1, y1] = box;
+  for (let t = 0; t < p.indices.length; t += 3) { // does a triangle reach into the box, on either half of the sheet? Cut it to the box, side by side
+    let T = [0, 1, 2].map(k => { const i = p.indices[t + k]; return [p.sheet[2 * i], p.sheet[2 * i + 1]]; }); if (T.some(q => q[0] > S.MID + 1)) T = T.map(([x, y]) => [S.SIZE - x, y]);
+    if (homes[name] && whole(p, T, box)) continue;
+    for (const d of [q => q[0] - x0, q => x1 - q[0], q => q[1] - y0, q => y1 - q[1]]) T = T.flatMap((a, k) => { const b = T[(k + 1) % T.length], u = d(a), v = d(b); return [...(u > 0 ? [a] : []), ...(u > 0 !== v > 0 ? [a.map((q, i) => q + (b[i] - q) * u / (u - v))] : [])]; });
+    if (T.length > 2) return true;
+  }
+  return false;
+}).map(p => p.name))]]));
+function spots(im) {
+  const room = Object.keys(homes).map(name => ({ name: `${name}${users()[name].length ? ', in the way: ' + users()[name].join(' and ') : ''}`, share: users()[name].length ? 1 : 0, all: 1, bad: users()[name].map(p => [p]) }));
+  return [...room, ...Object.entries(boxes).flatMap(([name, [x0, y0, x1, y1]]) => ['left', 'right'].map(side => {
+    const at = (x, y) => y * im.w + (side === 'left' ? x : S.SIZE - 1 - x), like = { rib: S.RIB, 'end wall': S.WALL }[name]?.like, i = like && at(...like), want = like ? [...im.rgb.slice(3 * i, 3 * i + 3), im.gloss[i]] : [...im.base.colour, im.base.gloss], bad = [], by = users()[name]; let all = 0;
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const j = at(x, y); all++; if (by.length || [0, 1, 2].some(k => Math.abs(im.rgb[3 * j + k] - want[k]) > 2) || Math.abs(im.gloss[j] - want[3]) > 2) bad.push([name, x, y]); }
+    return { name: `${name}, ${side}${by.length ? ', used by ' + by.join(' and ') : ''}`, share: bad.length / all, all, bad };
+  }))];
+}
 // Both sides of the car, one line per kit part: how much of its seam with the body jumps, and where.
 function jumps(map, im) {
   const out = {};
   for (const r of map.seams) for (const side of ['left', 'right']) { const o = out[r[0].replace(/_[LR]([FR]?)$/, '_$1').replace(/_$/, '') + ', ' + side] ||= { all: 0, bad: [] }, q = side === 'left' ? r : [r[0], S.SIZE - 1 - r[1], r[2], S.SIZE - 1 - r[3], r[4]]; o.all++; if (jumping(im, q)) o.bad.push(r); }
-  return Object.entries(out).map(([name, { all, bad }]) => ({ name, share: bad.length / all, all, bad }));
+  return [...Object.entries(out).map(([name, { all, bad }]) => ({ name, share: bad.length / all, all, bad })), ...spots(im)];
 }
 // How near a word comes to the edges of the real car: { air: metres, to: name of the edge, door }. {} on a panel without such edges.
 function edges(rings) {
@@ -120,4 +145,4 @@ function judge(map, im) {
     return row;
   });
 }
-module.exports = { survey, judge, jumps, free, STEP, MARGIN, ROOM, G, CELL };
+module.exports = { survey, judge, jumps, spots, free, STEP, MARGIN, ROOM, G, CELL };

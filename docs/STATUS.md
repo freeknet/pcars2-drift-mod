@@ -21,7 +21,8 @@ Took something over, or finished? Change this table in the same commit.
 | **A script drives the lap** (`tools/lap.js`) | New driver: all nine cars, about 45 s, sideways for about half of the lap, nearly always without touching a cone. The replay films it with the map's own cameras. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
 | **The promo film** ([film/](../film/README.md)) | 80 seconds from real replays, with our own graphics, music and the engine sound of the game. Made by scripts, so it can be made again. The film itself is not in git. Nobody has listened to it yet, the sound was only measured |
 | **F40 liveries** | Six new ones for the wide body. Numbers and words are whole on doors and bonnet, stripes run on over the kit. All six seen in the game |
-| **RX-7 and F40** | More detail, and the faults from an independent check repaired: headlights, fangs and exhaust of the F40, rear end, lamps and tyre sizes of the RX-7. Seen in the game by day and in the dark |
+| **RX-7 and F40** | More detail, and the faults from an independent check repaired: headlights, fangs and exhaust of the F40, rear end, lamps and tyre sizes of the RX-7. Seen in the game by day and in the dark. On 28 December also the nose of the F40 (red rib, black corner, mirrors) and the windscreen and front arches of the RX-7 |
+| **Tyre smoke and tyre marks** ([visuals/fx](../visuals/fx/README.md)) | Our own pictures and numbers. Every drift smokes now, a clean lap does not. Old rubber lies on the course of Drift Yard. Seen in the game by day and in the dark |
 | **Better picture** | ReShade with a look for driving and one for photos. 144 frames per second with and without the driving look |
 | **Traction control switch** (`traction-control.cmd`) | Double-click, on or off for all cars. Seen in the game with the F40: on, the rear wheels hardly spin, off, it goes sideways. It is off |
 | **Direct start** (`tools/go.js`) | Any car on any track in about 25 seconds, without clicking through menus |
@@ -67,7 +68,9 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
 - Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way.
-- F40: the thin red strip inside the front arch is closed. Seen from close up in the replay. Not yet looked at: the black covers behind the rear wheel of the white car, and the black walls of the nose vent on #32.
+- F40: the black covers behind the rear wheel of the white car were not looked at in the game yet.
+- RX-7: a hard bump at full lock. By calculation the front tyre is free up to 42 mm above its drawn place, and touches the fender by up to 4 mm at 50 mm. The wheel probably never gets there.
+- Tyre smoke: rain, a full grid, and stock cars in fast bends. The new slip limits count for every car.
 - F40: whoever had chosen the stock red "Team France #40" should get "Drift Classic #48". Read from the files, not tried.
 - The lap script is not perfect: the GT86 touched 12 cones in one lap, the F40 one cone in two of ten.
 - Drift Long Beach: the hairpin and FINISH.
@@ -75,6 +78,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Tests that pass today
 
-Tuning 9,015 checks. Installer 26. Liveries 496. Menu pictures 147. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
+Tuning 9,015 checks. Installer 26. Liveries 544. Menu pictures 147. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

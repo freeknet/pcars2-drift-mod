@@ -38,14 +38,17 @@ const solve = (m1, m2, n, a, b) => { // vector in the tangent plane that lies a 
 };
 // Inside the edge of a wheel opening the fender goes on: low down in front of and behind the wheel first 4 cm inwards, in paint (photos 01, 03 and 04),
 // then outwards behind the skin to the liner. The rear side of the front opening has no such inner wall: a steered wheel would touch it.
+// Over the wheel the lip is rolled flat, as drifters do it: 3 mm thick instead of 8. That is room for a steered tyre, and nobody sees it.
+const aroundWheel = p => { const { at: [cz, cy] } = K.ARCH[p[2] < 0 ? 'front' : 'rear']; return Math.atan2(p[2] - cz, p[1] - cy) * 180 / Math.PI; }, full = p => step(38, 55, Math.abs(aroundWheel(p))); // full: 0 over the wheel, 1 where the lip has its full thickness
 function underArch(e, w) {
-  const which = e[2] < 0 ? 'front' : 'rear', { at: [cz, cy], room } = K.ARCH[which], dz = e[2] - cz, dy = e[1] - cy, l = Math.hypot(dz, dy), a = Math.atan2(dz, dy) * 180 / Math.PI, wall = which === 'front' && a > 0 ? 0 : step(48, 80, Math.abs(a)), deep = 0.005 + 0.038 * wall, d = unit([0, dy / l * step(0.09, 0.24, e[1]), dz / l]), more = Math.max(0.010, room(a) + 0.004 - l), IN = [-1, 0, 0], p = add(e, IN, deep), out = [[p, w], [p, IN]];
+  const which = e[2] < 0 ? 'front' : 'rear', { at: [cz, cy], room } = K.ARCH[which], dz = e[2] - cz, dy = e[1] - cy, l = Math.hypot(dz, dy), a = aroundWheel(e), wall = which === 'front' && a > 0 ? 0 : step(48, 80, Math.abs(a)), deep = 0.001 + 0.004 * full(e) + 0.038 * wall, d = unit([0, dy / l * step(0.09, 0.24, e[1]), dz / l]), more = Math.max(0.010, room(a) + 0.004 - l), IN = [-1, 0, 0], p = add(e, IN, deep), out = [[p, w], [p, IN]];
   for (const t of [0.35, 0.7, 1]) { const q = add(p, d, more * t), skin = S.side(q[2], q[1]); out.push([[Math.min(p[0], skin ? skin[0] - 0.007 : p[0]) - (t === 1 ? 0.024 * (1 - wall) : 0), q[1], q[2]], IN]); }
   return out;
 }
 
-// Edge settings of the detail levels: half a gap, radius of its round edge, radius of a free edge, depth of the flange, steps round the edge.
-const EDGE = { near: { gap: 0.0019, r: 0.0023, free: 0.0032, deep: 0.016, steps: 2 }, mid: { gap: 0.0019, r: 0.0026, free: 0.0035, deep: 0.014, steps: 1 }, far: null };
+// Edge settings of the detail levels: half a gap, radius of its round edge, radius of a free edge and of the rolled edge over a wheel, depth of the
+// flange, steps round the edge.
+const EDGE = { near: { gap: 0.0019, r: 0.0023, free: 0.0032, arch: 0.0020, deep: 0.016, steps: 2 }, mid: { gap: 0.0019, r: 0.0026, free: 0.0035, arch: 0.0020, deep: 0.014, steps: 1 }, far: null };
 // Points along a ridge at fixed places of the chart, so that neighbouring ridges get their points in step and no dent comes between them.
 function inRows(l, step, shift = 0) {
   if (l[0][0] > l.at(-1)[0]) l = l.slice().reverse();
@@ -70,13 +73,14 @@ function panel({ name, material = 'paint', chart, legs, holes = [], h = 0.024, l
     const flat = pts.map(C.to), n = pts.length; let area = 0; flat.forEach((p, i) => { const q = flat[(i + 1) % n]; area += p[0] * q[1] - q[0] * p[1]; }); if ((area > 0) === (li > 0)) { pts.reverse(); kind.reverse(); kind.push(kind.shift()); }
     const N = pts.map(p => S.normal(...p, 0.0015, f)), t = pts.map((p, i) => unit(sub(pts[(i + 1) % n], p))); let vote = 0; const map = pts.map(C.to);
     pts.forEach((p, i) => { if (i % 5) return; const m = cross(N[i], t[i]), a = C.to(add(p, m, 0.002)), d = [a[0] - map[i][0], a[1] - map[i][1]], q = map[(i + 1) % n], e = [q[0] - map[i][0], q[1] - map[i][1]]; vote += Math.sign(e[0] * d[1] - e[1] * d[0]); });
-    const way = vote > 0 ? 1 : -1, wide = k => edge && k === 'gap' ? edge.gap + edge.r : edge && (k === 'lip' || k === 'arch') ? edge.free : 0, has = k => +(wide(k) > 0), rim = [];
+    const way = vote > 0 ? 1 : -1, rim = [];
     for (let i = 0; i < n; i++) { // where the flat part of the panel ends
+      const free = edge && edge.arch + (edge.free - edge.arch) * full(pts[i]), wide = k => !edge ? 0 : k === 'gap' ? edge.gap + edge.r : k === 'arch' ? free : k === 'lip' ? edge.free : 0, has = k => +(wide(k) > 0);
       const j = (i + n - 1) % n, k1 = kind[j], k2 = kind[i], m1 = unit(cross(N[i], t[j])).map(v => v * way), m2 = unit(cross(N[i], t[i])).map(v => v * way), move = wide(k1) || wide(k2);
       // Where a gap meets the middle of the car the corner goes straight along the middle.
       const corner = of => { const a = of(k1), b = of(k2); if (Math.abs(pts[i][0]) < 1e-5 && (k1 === 'mid') !== (k2 === 'mid')) { const m = k1 === 'mid' ? m2 : m1, u = unit([0, m[1], m[2]]); return u.map(v => v * (a + b) / dot(m, u)); } return solve(m1, m2, N[i], a, b); };
       const q = project(move ? add(pts[i], corner(wide)) : pts[i], f), out = move ? corner(has).map(v => -v) : null;
-      const m = S.normal(...q, round, f); if (q[0] === 0) m[0] = 0; rim.push({ q, n: m, out, kind: k2, before: k1, id: P.add(q, m) });
+      const m = S.normal(...q, round, f); if (q[0] === 0) m[0] = 0; rim.push({ q, n: m, out, kind: k2, before: k1, free, id: P.add(q, m) });
     }
     loops.push(rim.map(r => C.to(r.q))); rims.push(rim);
   }
@@ -101,7 +105,7 @@ function panel({ name, material = 'paint', chart, legs, holes = [], h = 0.024, l
   for (const [a, b, c] of T) P.facing(ids[a], ids[b], ids[c]);
   // ---- round edges and flanges ----
   if (edge) for (const rim of rims) {
-    const rows = (r, kind) => { const key = kind + r.id; if (place.has(key)) return place.get(key); const { q, n, out } = r, w = unit(out), list = [r.id], R = kind === 'gap' ? edge.r : edge.free, c = add(q, n, -R);
+    const rows = (r, kind) => { const key = kind + r.id; if (place.has(key)) return place.get(key); const { q, n, out } = r, w = unit(out), list = [r.id], R = kind === 'gap' ? edge.r : kind === 'arch' ? r.free : edge.free, c = add(q, n, -R);
       for (let s = 1; s <= edge.steps; s++) { const a = s / edge.steps * Math.PI / 2, m = add(n.map(v => v * Math.cos(a)), w, Math.sin(a)), mm = m; list.push(P.add(add(add(c, n, R * Math.cos(a)), out, R * Math.sin(a)), unit(mm))); }
       const e = add(c, out, R); if (r.stop) { place.set(key, list); return list; }
       if (kind === 'arch') for (const [p, m] of underArch(e, w)) list.push(P.add(p, m));

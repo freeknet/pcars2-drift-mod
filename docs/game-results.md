@@ -28,6 +28,20 @@ One run each, so small differences in the last column mean nothing. The low numb
 - **Clean lap on Seven Swings**, GT86, no drifting, 28 to 47 mph in the four stills: 55.5 s, 0 cones, no smoke in any of them. So the lower limits do not make normal driving smoke there.
 - Not tried: rain, a full grid, stock cars in fast bends (they could smoke too easily now).
 
+## F40 nose and RX-7 windscreen, 28 December 2026
+
+Looked at in the game's own opening shots (front, side, rear from close up) at 16:00 on Drift Yard, and for the RX-7 also in the replay of a drift lap.
+
+| What | Seen |
+|---|---|
+| F40, bonnet opening, all six liveries | Rib and end walls have the colour of the bonnet beside them. No red rib on #32 any more. The light spot on the rib is the sky in the paint |
+| F40, front corners, all six | No black triangle, no dark wedge on the splitter. The black seal meets the bumper |
+| F40, mirrors and windscreen strip, all six | Mirrors in one colour from the front, no wedges on the pillars |
+| RX-7, windscreen | No line of light beside the white strip. A thin black rubber line runs round the glass |
+| RX-7, front tyres | One drift lap, 44.2 s, 0 cones. In the stills of the replay the steered tyre stays under the fender |
+
+Not looked at: the mirrors of the F40 from behind, the lower corners of the RX-7's windscreen from close up, a kerb or a hard bump at full lock.
+
 ## Laps on Seven Swings
 
 **Night of 28 December 2026, new driver:** 12 laps with six cars, no cone touched. Sliding laps take 43 to 45 s and are 38 to 68 % sideways, clean laps take 56 s. The table is in [own-map.md](own-map.md#driving-a-lap-by-itself). The replay of these laps, filmed by the map's own cameras, shows the car on the whole lap.

@@ -52,12 +52,13 @@ Run `tools/livery.js` again when the kit's shape changes, so the menu pictures s
 - **Numbers and words on doors and bonnet** must also stay 40 mm (`AIR`) away from the edges of the real car: door scoop, door gaps, sill gap, side window, the opening in front of the bonnet lid, windscreen, nose vent, badge and lamps. Our stand-in body has none of them, so they are lines of their own, `EDGES` in `sheet.js`, measured in game photos with the corners of our own numbers as the scale. On the doors the same 40 mm count for the fenders and sills of the kit, measured along the skin. From flat angles in front the fender stands out and hides more, and there the 25 mm below are the limit.
 - **No paint of another colour within 30 mm** (`ROOM`) of a number or word. The white 48 and the white line beside it ran together from a distance.
 - **The inside of the door scoop** (`SCOOP_IN`) has the colour and gloss of the door. `draw()` paints it last, `check` compares it.
+- **The small stock parts with a place of their own**, the rib and the end walls of the bonnet opening and the mirrors, must have one plain colour, and no kit part may use their places. The two pieces of our front fender that made room must lie wholly inside their new boxes. `spots()` in `hidden.js` tests it, see [below](#small-parts-in-the-wheel-arch).
 - **The rolled-in front edge of the door** must have the paint of the door behind it, see [below](#the-front-edge-of-the-door). `check` reads it from the finished texture, on both sides.
 - **Numbers and words** must lie on one surface and be free from every camera, with 25 mm to spare to any kit part. No exception for the wing flap: a word there was tried and looked cut, because the main blade hides its lower part from about 10 degrees up, which is where the driving camera is.
 - **Stripes and fields** may cross from body to kit. There the test walks along every seam and compares the paint on both sides. At most 3 % of a seam may differ (`STEP`).
 - The output lists the hidden share of every number and word, its distance to the nearest edge, and the worst seam of each livery. It is an error if one fails.
 
-Tested with faults put in on purpose: a door number moved 75 pixels towards the sill, 60 up, or too far forward or back is reported, and a kit in one plain colour, as it was before, gives 100 % stepped seams. All earlier places of the door numbers, of the bonnet numbers and of the plates of #15 fail as well. The rule for the front edge of the door was run on older sheets: it reports the three that showed the fault in a photo (white on #32, lime on #06, blue on #48) and passes #73, which was clean.
+Tested with faults put in on purpose: a door number moved 75 pixels towards the sill, 60 up, or too far forward or back is reported, and a kit in one plain colour, as it was before, gives 100 % stepped seams. All earlier places of the door numbers, of the bonnet numbers and of the plates of #15 fail as well. The rule for the front edge of the door was run on older sheets: it reports the three that showed the fault in a photo (white on #32, lime on #06, blue on #48) and passes #73, which was clean. The rule for the small parts was run with the fender in its old place, and with a box that was too short for the fender's foot: it reports both.
 
 **Its limit:** the body is our stand-in, not the game's mesh. The 25 mm are there for that. The kit itself is exact. The lines in `EDGES` are good to 1 to 2 cm, the 40 mm are there for that. An edge that nobody has measured is not in the test: before a number goes to a new place, look at that place in a game photo.
 
@@ -65,7 +66,7 @@ Tested with faults put in on purpose: a door number moved 75 pixels towards the 
 
 | Kit part | Place on the sheet |
 |---|---|
-| front fenders | door area, going over into the bonnet area at the crest |
+| front fenders | door area, going over into the bonnet area at the crest. Two pieces lie in the upper corners instead (`MOVED`): the strip above the tyre and the foot in front of the wheel |
 | rear fenders | the same in front; behind the wheel the rear flank |
 | sills | door area |
 | air dam | front bumper |
@@ -100,13 +101,29 @@ When something on the car has a colour that nobody painted there, and no map tel
 3. Read the two colours. They name the square. Enter the area in `sheet.js` (like `VENT`), paint it like the panel round it, and give `check` a rule for it.
 4. Build the real liveries again and install. No test sheet may stay in `build/`.
 
-It is good to one square, 6 cm across the car and 10 cm along it. One spot was left as it is: the small rib in the opening in front of the bonnet lid shows the red base colour in #32.
+It is good to one square, 6 cm across the car and 10 cm along it. With four sheets instead of two (three bits of the square's number in each, as red, green and blue) a photo also shows where a square ends, and a place can be read to a few pixels.
+
+### Small parts in the wheel arch
+
+The sheet is empty where the wheel arch is open, and there the game keeps the paint of small parts from elsewhere on the car. Our stripes run across that spot. Three such parts were read from four test sheets on 28 December 2026:
+
+| Part | Place on the left half | Fault it had | Paint now |
+|---|---|---|---|
+| `RIB`, the small upright rib in the middle of the bonnet opening | 416 to 480 across, 512 to 608 down | red in the black spear of #32, and the fender's colour in the others | the bonnet right beside it |
+| `WALL`, the two end walls of that opening | 128 to 192, 352 to 480 | a gold and red bar on #73. By its place it was lime on #06, that one was not seen | the bonnet right beside it |
+| `MIRROR`, the mirrors | 288 to 416, 544 to 640 | a loose white line on #48, a white cap on #32 | base colour |
+
+Our own front fender used the places of rib and wall too, with two pieces that are in sight. They moved to the free upper corners of the sheet, and `draw()` copies their paint there, so the fender looks as before. The foot in front of the wheel is pressed to half its height there: its stripe on #73 gets soft a little earlier from far away.
+
+The strip across the windscreen had square ends, and they showed on the pillars as a small wedge (#48, #06, #15). The ends now lean with the window frame and lie under it (`STRIP_ENDS`). The frame is about 11 pixels wide on the sheet, measured to 3 pixels.
+
+Two things that look like wrong lines are none. White dashes on the front edge of the door, in a few pictures only, are the sun between the black louvres: the one-coloured #9 has them too. And short steps in a stripe at the front edge of the rear fender are the same stripe on a stock panel that is rolled in there.
 
 ## The sheet
 
 The car seen from above, nose at the top, sides folded out. The car's left side is the left half. Across the car one metre is about 530 pixels of 2048, along it about 335, so art is drawn in metres and `sheet.js` converts it.
 
-The map was read by eye from the seven stock sheets. As a test, a stock livery was put on the stand-in body and compared with the game's menu picture of it: logos, number and stripes were within a few centimetres. A second check with stock liveries 51 and 54 showed the same. Bonnet, roof, doors and rear flanks are good. The inside of the door scoop is not part of the door area: it lies beside the roof, `SCOOP_IN`, 550 to 700 across and 715 to 1060 down. Found on 27 December 2026 from the corners of two roof fields that showed inside the scoop. Less certain: tail, wing blade, front bumper sides, mirrors and other small parts. The designs keep those plain.
+The map was read by eye from the seven stock sheets. As a test, a stock livery was put on the stand-in body and compared with the game's menu picture of it: logos, number and stripes were within a few centimetres. A second check with stock liveries 51 and 54 showed the same. Bonnet, roof, doors and rear flanks are good. The inside of the door scoop is not part of the door area: it lies beside the roof, `SCOOP_IN`, 550 to 700 across and 715 to 1060 down. Found on 27 December 2026 from the corners of two roof fields that showed inside the scoop. Less certain: tail, wing blade, front bumper sides, the back of the mirrors and other small parts. The designs keep those plain.
 
 **The inner side of a wing post is a guess.** The outer side is well known, because stock liveries 51, 53 and 55 have lettering on it. For the inner side there is only this: stock liveries 54 and 55 have a green strip with a white line at 424 to 704 across and 1662 to 1706 down (of 2048), and the game's menu pictures show just that on the back edge of the post's inner side. That the area goes on from there to the post's front edge is assumed. If it is wrong:
 
@@ -150,3 +167,4 @@ Settled: our numbers show up and load as loose files. To look at with this versi
 7. The inner side of the stock wing posts: black, or still in the body colour?
 8. The strip across the windscreen reads correctly from outside and is mirrored from the driver's seat.
 9. The same with normal and with high texture detail.
+10. The bonnet opening from the front in all six: rib and end walls in the colour of the bonnet beside them? The mirrors in one colour, also from behind? No wedge of the strip's colour on the pillars, and on #32 no red in the upper corners of the windscreen?

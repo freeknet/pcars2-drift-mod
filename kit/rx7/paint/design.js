@@ -123,12 +123,15 @@ function draw() {
   // ---- free boxes ----------------------------------------------------------------------------------------------------------------------------
   banner(); fill(over, [[[0, 3994], [120, 3994], [120, 4096], [0, 4096]]], [172, 175, 178]); // corner: colour of the donor's roll cage, the same silver as our own
   free('plainWhite', WHITE, GLOSS.sticker); // for the writing on the rear glass
-  function free(name, colour, gloss = GLOSS.paint) { const [x, y, w, h] = S.FREE[name]; fill(over, [[[x, y], [x + w, y], [x + w, y + h], [x, y + h]]], colour, { gloss }); }
+  function free(name, colour, gloss = GLOSS.paint, [l, t, r, b] = [0, 0, 0, 0]) { const [x, y, w, h] = S.FREE[name]; fill(over, [[[x - l, y - t], [x + w + r, y - t], [x + w + r, y + h + b], [x - l, y + h + b]]], colour, { gloss }); }
   function inBox(name, x, y, k) { const [bx, by] = S.FREE[name]; return (rings, colour, o) => fill(over, rings.map(r => r.map(([a, b]) => [bx + x + a * k, by + y - b * k])), colour, { gloss: GLOSS.sticker, clip: [bx, by, bx + S.FREE[name][2], by + S.FREE[name][3]], ...o }); }
   function banner() { // strip across the windscreen, read from the front: ink mountain with a red sun, the brush writing, the maker's name
+    // The colour goes on round the two boxes, by so many pixels to the left, above, to the right and below. The strip reaches 3 pixels over its box, and from
+    // far off or from the side the game takes one point out of 8 by 8 pixels: with the green of the sheet beside it, the strip got a light green rim.
+    const PAD = { banner: [12, 12, 12, 8], bannerInside: [12, 8, 12, 12] };
     for (const box of ['banner', 'bannerInside']) { // the second is what the driver sees of it: the same, darker. From behind it reads backwards by itself
       const dim = c => box === 'banner' ? c : c.map(v => v * .34 + 6), [, , w, h] = S.FREE[box], at = (x, y) => { const f = inBox(box, w / 2 + x * S.BANNER_SCALE, h / 2 - y * S.BANNER_SCALE, S.BANNER_SCALE); return (r, c, o) => f(r, dim(c), o); };
-      free(box, dim([240, 241, 243]), GLOSS.sticker); const m = at(-.33, 0);
+      free(box, dim([240, 241, 243]), GLOSS.sticker, PAD[box]); const m = at(-.33, 0);
       m(K.outline([[-.1, -.03, 1], [-.055, -.008], [-.014, .036, 1], [.014, .036, 1], [.05, -.004], [.09, -.026, 1], [.02, -.02], [-.04, -.026]]), [120, 122, 130], { alpha: .35 }); // wash
       for (const [list, a] of [[[[-.016, .034, .01], [-.034, .012, .012], [-.066, -.012, .006], [-.1, -.028, 0]], .75], [[[-.004, .037, .016], [-.01, .016, .014], [-.028, -.008, .006], [-.04, -.024, 0]], .9], [[[.006, .037, .018], [.014, .014, .022], [.02, -.01, .016], [.016, -.034, 0]], 1], [[[.016, .035, .012], [.034, .014, .014], [.058, -.01, .01], [.088, -.027, 0]], 1], [[[-.02, .008, .004], [-.03, -.014, .005], [-.05, -.026, 0]], .5]]) m(K.same(K.blade(list, { step: .003 })), INK, { alpha: a });
       at(-.25, .001)(K.disc(.0255), RED); at(.02, .004)(K.brush(.425), INK); at(.377, 0)(K.logo(.236, .04), INK);

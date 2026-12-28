@@ -1,7 +1,8 @@
 // Glass of the RX-7: windscreen, side windows with the black corner behind them, rear glass in the tail lid; each with its printed black border,
-// the black cowl under the windscreen and the seal along the foot of the side windows. It lies in the openings that body.js leaves.
+// the black cowl under the windscreen, the seal along the foot of the side windows and the one round the windscreen. It lies in the openings that
+// body.js leaves. The top of the windscreen, where the white strip is, comes from here too: strip() gives those triangles to ../paint/banner.js.
 'use strict';
-const S = require('../shape/surface.js'), { panel, CHART, project } = require('../shape/panels.js'), { L, back } = require('../shape/lines.js'), { LEVEL } = require('./body.js'), { Part, evenly } = require('../shape/mesh.js'), { sub, add, cross, unit, step } = require('../shape/maths.js'), { spot } = require('../textures/sheet.js');
+const S = require('../shape/surface.js'), { panel, CHART, project } = require('../shape/panels.js'), { L, back } = require('../shape/lines.js'), { LEVEL } = require('./body.js'), { Part, evenly } = require('../shape/mesh.js'), { sub, add, cross, unit, step } = require('../shape/maths.js'), { spot } = require('../textures/sheet.js'), { above, cut, bends, turned, upper } = require('../shape/windscreen.js');
 const DEEP = -0.0030; // the glass lies this much under the skin
 
 // The line that runs `wide` metres (a number, or a function of the place) inside an open row of legs [[line, wide], ...] from the middle of the car back to the middle.
@@ -18,33 +19,40 @@ function soften(l) {
   for (let k = 0; k < 40; k++) p = p.map((q, i) => i === 0 || i === p.length - 1 ? q : q.map((v, a) => (p[i - 1][a] + 2 * v + p[i + 1][a]) / 4));
   return p.map((q, i) => i === 0 || i === p.length - 1 ? q : project(q, S.field));
 }
-// An open line as legs for panel(). Where it bends its points lie close together, or a round corner would show its few straight pieces.
-function bends(l, wide, tight) {
-  const p = evenly(l, 0.003, false), n = p.length, at = (i, d) => p[Math.max(0, Math.min(n - 1, i + d))], close = p.map((q, i) => { const a = unit(sub(q, at(i, -3))), b = unit(sub(at(i, 3), q)); return i > 0 && i < n - 1 && Math.hypot(...sub(b, a)) > 0.075; }); // rounder than 12 cm
-  const near = close.map((_, i) => close.slice(Math.max(0, i - 2), i + 3).some(Boolean)), legs = []; let from = 0;
-  for (let i = 1; i < n; i++) if (i === n - 1 || near[i] !== near[i - 1]) { if (i - from > 1 || i === n - 1) { legs.push([p.slice(from, i + 1), 'seam', near[i - 1] ? tight : wide]); from = i; } }
-  return legs;
-}
 const line = (a, b) => { const n = 24, out = []; for (let i = 0; i <= n; i++) out.push(i === 0 ? a : i === n ? b : project(add(a, sub(b, a), i / n), S.field)); return out.map(p => [0, p[1], p[2]]); }; // along the middle
 // The same faces once more, looking inwards: from inside the car the border is black too.
 function inwards(p, name) { const d = 0.0008; return { ...p, name, positions: p.positions.map((v, i) => v - p.normals[i] * d), normals: p.normals.map(v => -v), indices: p.indices.flatMap((_, i, a) => i % 3 ? [] : [a[i], a[i + 2], a[i + 1]]) }; }
+
+// Black rubber round the sides and the top of the windscreen, as in photo 01. It reaches from the glass over the groove onto the paint. In the open
+// groove the round edge of the roof caught the sun, and there it was, a thin line of light beside the white strip; from some sides one even looked
+// through to the road. Its points stand beside those of the paint's edge, so it covers the groove from everywhere, also where few points make corners.
+// Each row: metres from the line outwards, metres over the skin, how far the normal leans out.
+const RUBBER = { near: [[-0.0042, -0.0034, -1], [-0.0034, -0.0006, -0.8], [-0.0008, 0.0009, 0], [0.0040, 0.0010, 0.2], [0.0060, -0.0006, 1]], mid: [[-0.0045, -0.0036, -1], [-0.0015, 0.0012, 0], [0.0068, -0.0004, 0.6]], far: [[-0.0080, -0.0040, -0.8], [-0.0010, 0.0022, 0], [0.0095, -0.0006, 0.3]] };
+function screenSeal(detail, step) {
+  const P = new Part('SCREEN_SEAL', 'rubber', { uvOf: spot('rubber') }), l = [[L.screenLow, 'seam', step], ...upper(step, 'seam')].flatMap(([q, , h], i) => evenly(q, h, false).slice(i ? 1 : 0)), rows = RUBBER[detail];
+  const net = l.map((p, i) => { const n = S.normal(...p), t = unit(sub(l[Math.min(l.length - 1, i + 1)], l[Math.max(0, i - 1)])); let m = unit(cross(n, t)); if (m[0] * (p[0] - 0.1) + m[1] * (p[1] - 1) + m[2] * (p[2] + 0.35) < 0) m = m.map(v => -v); if (p[0] === 0) m[0] = n[0] = 0;
+    return rows.map(([u, v, lean]) => P.add(add(add(p, m, u), n, v), unit(add(n, m, lean)))); });
+  for (let i = 1; i < net.length; i++) P.strip(net[i - 1], net[i]); return P.both();
+}
 
 let lines = null;
 function edges() {
   if (lines) return lines; const screen = [[L.glassFoot, 0.030], [L.screenLow, 0.026], [L.screenSide, 0.026], [L.screenTop, 0.022]], rear = [[L.glassRear, REAR]]; screen.inside = [0.1, 1, -0.35]; rear.inside = [0.05, 1.0, 1.33];
   return lines = { screen: border(screen), rear: border(rear) };
 }
-function build({ detail = 'near' } = {}) {
+function windows({ detail = 'near' } = {}, only = false) {
   const { k, line: step } = LEVEL[detail], tight = { near: 0.006, mid: 0.018 }[detail] || step * 1.5, soft = l => bends(l, step * 1.5, tight), h = 0.05 * Math.min(k, 3), E = edges(), out = [], one = (name, material, chart, legs, holes = [], dh = h) => out.push(...panel({ name, material, chart, legs, holes, h: dh, line: step * 1.5, edge: null, lift: DEEP }).both());
   const f = L.glassFoot[0], t = L.screenTop.at(-1), a = E.screen[0], b = E.screen.at(-1), g = L.glassRear, c = E.rear;
-  one('WINDSCREEN_BORDER', 'glass_black', 'top', [[L.glassFoot, 'seam'], [L.screenLow, 'seam'], [L.screenSide, 'seam'], [L.screenTop, 'seam'], [line(t, b), 'mid'], ...soft(back(E.screen)), [line(a, f), 'mid']]);
+  one('WINDSCREEN_BORDER', 'glass_black', 'top', [[L.glassFoot, 'seam'], [L.screenLow, 'seam', step], ...upper(step, 'seam'), [line(t, b), 'mid'], ...turned(soft(E.screen)), [line(a, f), 'mid']]);
   one('WINDSCREEN', 'glass', 'top', [...soft(E.screen), [line(b, a), 'mid']]);
-  one('REAR_GLASS_BORDER', 'glass_black', 'top', [[g, 'seam'], [line(g.at(-1), c.at(-1)), 'mid'], ...soft(back(c)), [line(c[0], g[0]), 'mid']]);
+  const top = []; out.forEach((p, i) => { const [glass, white] = cut(p, above); out[i] = glass; top.push(white); }); if (only) return top; // under the white strip there is no glass
+  one('REAR_GLASS_BORDER', 'glass_black', 'top', [[g, 'seam'], [line(g.at(-1), c.at(-1)), 'mid'], ...turned(soft(c)), [line(c[0], g[0]), 'mid']]);
   one('REAR_GLASS', 'glass', 'top', [...soft(c), [line(c.at(-1), c[0]), 'mid']]);
   const clear = soft([...L.clear, L.clear[0]]);
   one('SIDE_BORDER', 'glass_black', 'flank', [[L.windowFoot, 'seam'], [back(L.windowTop), 'seam']], [clear]);
   one('SIDE_GLASS', 'glass', 'flank', clear);
   if (detail === 'near') out.push(...out.filter(p => p.material === 'glass_black').map(p => inwards(p, p.name.replace(/_(L|R)$/, '_IN_$1'))));
+  out.push(...screenSeal(detail, step));
   if (detail !== 'far') {
     // Cowl: black plastic between bonnet and windscreen, a little lower, with a raised lip in front of the glass.
     out.push(...panel({ name: 'COWL', material: 'plastic', chart: 'top', legs: [[L.cowl, 'gap'], [L.screenCowl, 'gap'], [back(L.glassFoot), 'seam'], [line(L.glassFoot[0], L.cowl[0]), 'mid']], h: 0.05 * k, line: step * 1.5, edge: null, lift: -0.009, more: { uvOf: spot('black') } }).both()); if (detail === 'near') out.push(...out.slice(-2).map(p => inwards(p, p.name.replace(/_(L|R)$/, '_IN_$1'))));
@@ -64,4 +72,4 @@ function build({ detail = 'near' } = {}) {
   }
   void CHART; return out;
 }
-module.exports = { build };
+module.exports = { build: ctx => windows(ctx), strip: ctx => windows(ctx, true) };

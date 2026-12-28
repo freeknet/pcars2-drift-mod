@@ -18,8 +18,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FRONT_LODA.meb",
-     "vertices": 42276,
-     "triangles": 44894,
+     "vertices": 42634,
+     "triangles": 45158,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
@@ -27,10 +27,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
      "bounds": {
-      "min": [ -1.138959, 0.063524, -2.536123 ],
+      "min": [ -1.138959, 0.06362, -2.536123 ],
       "max": [ 1.138959, 1.316738, 0.851176 ],
-      "centre": [ 0, 0.690131, -0.842473 ],
-      "radius": 2.114894
+      "centre": [ 0, 0.690179, -0.842474 ],
+      "radius": 2.114908
      },
      "holds": [
       "SPLITTER",
@@ -64,7 +64,7 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_FRONT_LODB.meb",
-     "vertices": 7618,
+     "vertices": 7653,
      "triangles": 7832,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
@@ -73,10 +73,10 @@
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_MISC.mtx"
      ],
      "bounds": {
-      "min": [ -1.125863, 0.064028, -2.535012 ],
+      "min": [ -1.125863, 0.063334, -2.535012 ],
       "max": [ 1.125863, 1.313794, 0.851472 ],
-      "centre": [ 0, 0.688911, -0.84177 ],
-      "radius": 2.1113
+      "centre": [ 0, 0.688564, -0.84177 ],
+      "radius": 2.111197
      },
      "holds": [
       "SPLITTER",
@@ -204,8 +204,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FLARES_LODA.meb",
-     "vertices": 43366,
-     "triangles": 50472,
+     "vertices": 44078,
+     "triangles": 51144,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -254,8 +254,8 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_FLARES_LODB.meb",
-     "vertices": 10892,
-     "triangles": 11960,
+     "vertices": 11252,
+     "triangles": 12280,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
