@@ -13,14 +13,16 @@ All of them are rear-wheel drive with a locked rear axle, a lot of steering angl
 
 | | Car | What it is like |
 |---|---|---|
-| <img src="docs/images/car-mx5.jpg" width="300" alt="Mazda MX-5 Drift Easy"> | **Mazda MX-5 Drift Easy**<br>380 hp, 1,310 kg | **Start here.** Made for learning: the power fades when the wheels spin too fast, so a slide does not run away from you. |
-| <img src="docs/images/car-rx7.jpg" width="300" alt="Mazda RX-7 FD3S Drift"> | **Mazda RX-7 FD3S**<br>450 hp, 1,180 kg | The whole body is our own, from the bonnet to the seats. In our test it held a slide for 9 seconds, until the test was over. |
+| <img src="docs/images/car-mx5.jpg" width="300" alt="Mazda MX-5 Drift Easy"> | **Mazda MX-5 Drift Easy**<br>380 hp, 1,310 kg | **Start here.** Made for learning: the power fades when the wheels spin too fast, so a slide does not run away from you. Full throttle brings it round slowly, so you have time to think. |
+| <img src="docs/images/car-rx7.jpg" width="300" alt="Mazda RX-7 FD3S Drift"> | **Mazda RX-7 FD3S**<br>450 hp, 1,180 kg | The whole body is our own, from the bonnet to the seats. Once it is sideways, it stays there. |
 | <img src="docs/images/car-f40.jpg" width="300" alt="Ferrari F40 Widebody Drift"> | **Ferrari F40 Widebody**<br>695 hp, 1,160 kg | The wild one. Our own wide body, big wing, gold wheels and three liveries. The engine is in the middle, so it comes round fast. |
-| <img src="docs/images/car-bmw1m.jpg" width="300" alt="BMW 1M Drift"> | **BMW 1M**<br>644 hp, 1,555 kg | The heaviest car here, with 901 Nm of turbo torque to push it sideways. |
+| <img src="docs/images/car-bmw1m.jpg" width="300" alt="BMW 1M Drift"> | **BMW 1M**<br>644 hp, 1,555 kg | The heaviest car here, with a lot of turbo torque. It holds a long slide without fuss. |
 | <img src="docs/images/car-gt86.jpg" width="300" alt="Toyota GT-86 Rocket Bunny Drift"> | **Toyota GT-86 Rocket Bunny**<br>714 hp, 1,373 kg | The most power of them all, and most of it high up. It wants a careful right foot. |
 | <img src="docs/images/car-r34.jpg" width="300" alt="Nissan Skyline R34 Drift"> | **Nissan Skyline R34**<br>703 hp, 1,455 kg (estimate) | Four-wheel drive taken out. The strongest push of all in third gear. |
-| <img src="docs/images/car-escort.jpg" width="300" alt="Ford Escort Mk1 Drift"> | **Ford Escort Mk1**<br>283 hp, 850 kg | Tiny, light, narrow tyres, four gears. It slides at low speed with little power. |
-| <img src="docs/images/car-mustang66.jpg" width="300" alt="Ford Mustang 1966 Drift"> | **Ford Mustang 1966 Fastback**<br>459 hp, 1,397 kg | Big V8, long car, old tyres, four gears. Built for slow, wide slides. |
+| <img src="docs/images/car-escort.jpg" width="300" alt="Ford Escort Mk1 Drift"> | **Ford Escort Mk1**<br>283 hp, 850 kg | Tiny, light, narrow tyres, four gears. It slides at low speed with little power, and keeps sliding. |
+| <img src="docs/images/car-mustang66.jpg" width="300" alt="Ford Mustang 1966 Drift"> | **Ford Mustang 1966 Fastback**<br>459 hp, 1,397 kg | Big V8, long car, old tyres, four gears. Made for long, slow slides. |
+
+**What the mod changes:** a script drove the game's own BMW 1M and then ours, with the same keys. Handbrake and full steering: the game's car never got sideways. Ours was at 60 degrees after one second. In the next test it held a slide for 9 seconds, until the test was over.
 
 Power is worked out from the engine files, weight comes from the physics files. The game's menu can show slightly different numbers. The RX-7 has no crash damage, and its pop-up lights are always up.
 
@@ -59,7 +61,7 @@ Leave the folder `backup/` alone while the mod is installed, and stay offline. M
 ## How to drift these cars
 
 1. Drive straight at 60 to 70 km/h in second gear.
-2. Turn in and **tap the handbrake, about a third of a second**. That is how long the rear wheels need to lock.
+2. Turn in and **tap the handbrake, about a third of a second**. That is enough to lock the rear wheels.
 3. Let go, steer the other way, and feed in the throttle. The spinning wheels keep the slide alive.
 4. Too much angle: less throttle. Going straight again: more.
 
@@ -94,15 +96,12 @@ Close the game and double-click `uninstall.cmd`. The original files come back, t
 |---|---|
 | Black window after Alt+Tab | Start with the icon **PCARS2 Drift**. [Why](docs/window.md) |
 | Cars or tracks are missing | Close the game, `install.cmd`, choice **5** shows what is installed. Then choice **3** again |
-| The car stops dead or jumps on empty tarmac at full steering | A fault in the front suspension of the BMW, Escort, Mustang and R34. See below |
-| The slide dies in the MX-5 | The automatic gearbox can stay in first too long. Change gear yourself, or take the RX-7 |
+| The car stops dead or jumps on empty tarmac at full steering | This was a fault in the BMW, Escort, Mustang and R34, and it is fixed. You still have the older cars installed: close the game and run `install.cmd`, choice **3**, again |
+| The slide dies in the MX-5 | The automatic gearbox can stay in first gear while the wheels spin. Change up yourself |
 | The throttle cuts out in a slide | A saved garage setup can bring old values back. Load the car's own setup |
 | You drive through a grandstand or a truck on Drift Lot | Normal there, they are only pictures. But a solid wall stands behind the grandstand. Stay on your side of the cones |
 | The game crashed after the PC was locked or asleep | Quit the game before you lock the PC or let the screen sleep. It happened once, and the mod was probably not the cause |
 | The game does not start | `uninstall.cmd`, then see if the normal game starts |
-
-**The full steering fault:** near full lock the wheels of these four cars could snap round, and the car stopped at once. Seen in the BMW and the Escort, calculated for the Mustang and the R34. Fix built, retest pending.
-<!-- RETEST -->
 
 ## More
 

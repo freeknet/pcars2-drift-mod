@@ -1,14 +1,17 @@
 # What the game showed (27 December 2026)
 
-Everything on this page was seen or measured in the real game, version 7.1.0.1.1108 (AVX). There were two rounds on the same day. Both were driven with the keyboard, by the assistant and by a script. What is still open is in the last section.
+Everything on this page was seen or measured in the real game, version 7.1.0.1.1108 (AVX). There were three rounds on the same day. All were driven with the keyboard, by the assistant and by a script. What is still open is in the last section.
 
 ## In short
-- All eight cars are built. Seven of them were driven in the game before the pad tuning, and the RX-7 after it.
+- All eight cars have been driven in the game with the tuning they have now.
 - All four drift tracks load and can be driven: Drift Lot, Drift Yard, Drift Long Beach, Drift Silverstone.
 - Alt+Tab works when the game is started with the "PCARS2 Drift" icon.
-- Round 2 found two faults in the cars. The fixes are built, the second test of them is not in yet.
+- Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
+- The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
 
-## Round 2, afternoon: the tuned cars and two new tracks
+## Rounds 2 and 3, afternoon and evening: the tuned cars and two new tracks
+
+Round 3 is the retest after the two fixes: seven cars on Drift Yard, one run of each test, always to the left. The RX-7 needed no fix and was not driven again.
 
 Game in a window without a border, started with the "PCARS2 Drift" icon. Speed, angles and wheel speeds come from the game's shared memory. `tools/test-driver.js` works the keys, so every run starts at the same place and speed, and repeats within about 0.02 s. How to run it: `docs/testing.md`.
 
@@ -16,24 +19,41 @@ Game in a window without a border, started with the "PCARS2 Drift" icon. Speed, 
 
 Handbrake test: full steering and handbrake at the same moment, straight from the run-up. Throttle test: full steering with full throttle, no handbrake. All times are seconds from the first key. "Locked" means the rear wheels turn slower than a tenth of road speed.
 
-| Car | Start speed | Rear locked | 30 degrees | 60 degrees | Throttle: 15 degrees | Throttle: 45 degrees | Track |
+| Car | Start speed | Rear locked | 30 degrees | 60 degrees | Throttle: 15 degrees | Throttle: 45 degrees | Recording |
 |---|---|---|---|---|---|---|---|
-| F40 | 70 km/h | 0.26 to 0.29 | 0.70 | 0.99 | 0.57 | 1.09 | Lot |
-| RX-7 | 65 km/h | 0.35 | 0.81 | 1.11 | 0.62 | 1.26 | Lot |
-| BMW 1M (old tie rods) | 70 km/h | 0.26 | 0.69 | 0.95 | 0.60 | 1.39 | Yard |
-| Easy MX-5 | 60 km/h | 0.34 | 0.78 | 1.09 | 1.06 | never, the slide died | Yard |
-| BMW 1M, new tie rods | | <!-- RETEST --> | | | | | |
-| Easy MX-5, new shift point | | <!-- RETEST --> | | | | | |
-| Escort | | <!-- RETEST --> | | | | | |
-| GT-86 | | <!-- RETEST --> | | | | | |
-| R34 | | <!-- RETEST --> | | | | | |
-| Mustang 66 | | <!-- RETEST --> | | | | | |
+| BMW 1M | 70 km/h | 0.26 | 0.69 | 0.95 | 0.60 | 1.40 | `bmw-rods` * |
+| GT-86 | 70 km/h | 0.30 | 0.72 | 1.01 | 0.55 | 1.08 | `gt86-yard` * |
+| RX-7 | 65 km/h | 0.35 | 0.81 | 1.11 | 0.62 | 1.26 | `rx7-first`, Drift Lot * |
+| F40, round 2 | 70 km/h | 0.26 to 0.29 | 0.70 | 0.99 | 0.57 | 1.09 | `f40-new`, Drift Lot * |
+| F40, round 3 | 70 km/h | 0.19 | 0.70 | 0.97 | 0.90 | 1.79 | `f40-yard` |
+| R34 | 70 km/h | 0.20 | 0.74 | 1.03 | 0.65 | 1.42 | `r34-yard` |
+| Mustang 66 | 65 km/h | 0.22 | 0.72 | 0.99 | 0.90 | 1.58 | `mustang66-yard` |
+| Escort | 60 km/h | 0.18 | 0.72 | 0.99 | 0.70 | 1.53 | `escort-rods`, 17:59 |
+| Easy MX-5 | 65 km/h | 0.22 | 0.76 | 1.04 | 0.88 | 3.46 | `mx5-shift` |
+| Easy MX-5, old shift point | 60 km/h | 0.34 | 0.78 | 1.09 | 1.06 | never, the slide died | `mx5-yard` * |
+| **Stock BMW 1M StanceWorks** | 65 km/h | never | never | never | never | never | `stock-bmw-stanceworks` |
 
-Two or three runs each on the Lot and for the BMW, one run for the easy MX-5.
+Drift Yard, if nothing else is said. The F40 and the RX-7 had two or three runs each in round 2.
 
-- **The handbrake now does its job.** In the old F40 the rear wheels stood still 0.45 s after the pull. Now it takes 0.26 to 0.37 s in the four cars above. The longest was the RX-7 in a later run on Drift Yard.
+**Do not compare a row with * to one without.** With * the run-up was at full throttle, so the rear wheels were often spinning already when the test began. After those runs the script was changed: it now eases off when they spin. The F40 shows the difference. In round 2 its engine turned at 6,370 rpm at the start of the test, in round 3 at 4,900. That is most likely why it comes round later on the throttle now.
+
+- **The handbrake now does its job.** In the old F40 the rear wheels stood still 0.45 s after the pull. Now it takes 0.18 to 0.37 s in all eight cars. The longest was the RX-7 in a later run on Drift Yard.
 - **Traction control:** the RX-7 and the BMW kept full throttle up to 70 degrees of slide, at about 56 km/h, with the rear wheels at about twice road speed. So it stayed out of it.
-- **In the F40 it did not, at first.** In both throttle tests the throttle was cut from about 55 degrees on, at 80 km/h. That car still had the old setting (`TractionControlFallOffSpeed` 45). It is 56 now in all cars, and by calculation that is enough. The F40 has not been driven with it yet.
+- **In the F40 it did not, at first.** In both throttle tests of round 2 the throttle was cut from about 55 degrees on, at 80 km/h. That car still had the old setting (`TractionControlFallOffSpeed` 45). With 56, as in all cars now, the throttle stayed fully open to the end of the test at 70 degrees, at 71 to 84 km/h.
+- **The easy MX-5 really is the gentle one.** On the throttle alone it takes 3.5 s to 45 degrees, the others 1.1 to 1.8 s.
+- **Donut in the BMW:** full steering and full throttle from walking pace. It turns 60 degrees per second at about 20 km/h.
+
+### Against a stock car
+
+The game's own BMW 1M StanceWorks, same script, same place, same game settings, from 65 km/h:
+
+| | Stock BMW 1M | Our BMW 1M |
+|---|---|---|
+| Handbrake and full steering | rear wheels never lock, largest slide 3 degrees | locked after 0.26 s, 60 degrees after 0.95 s |
+| Full throttle and full steering | largest slide 8 degrees | 45 degrees after 1.40 s |
+| Holding a slide for 12 s | never starts to slide | 8.9 s, until the test ended |
+
+On the throttle, the game's traction control is a big part of the difference: it kept cutting the stock car's throttle, down to a third. In our cars it stays out of the way. From walking pace in first gear the stock car does come round.
 
 ### Holding a slide
 
@@ -41,16 +61,19 @@ The script pulls the handbrake, then steers against the slide and works the thro
 
 | Car | Longest hold | What happened |
 |---|---|---|
-| RX-7 | 9.1 s | It slid until the test ended, for the last 9 seconds between 15 and 25 degrees, up to 80 km/h |
-| F40 | 4.75 s in both runs | Steady at about 20 degrees. After the change to second gear it grew to 27 degrees, the script lifted, and the car went straight. By then it had left the lot through the grandstand, and it hit the wall behind it, in both runs at the same place. The spins after that do not count |
-| Easy MX-5 | 2.7 and 3.9 s | The slide died. The automatic gearbox stayed in first, see below |
-| BMW 1M (old tie rods) | 0.54 s | Stopped dead at full lock, see below |
-| BMW 1M, new tie rods | <!-- RETEST --> | |
-| Easy MX-5, new shift point | <!-- RETEST --> | |
-| Escort | <!-- RETEST --> | |
-| GT-86 | <!-- RETEST --> | |
-| R34 | <!-- RETEST --> | |
-| Mustang 66 | <!-- RETEST --> | |
+| Escort | 9.3 s | Slid until the test ended |
+| Mustang 66 | 9.3 s | Slid until the test ended |
+| RX-7 | 9.1 s | Slid until the test ended, mostly between 15 and 25 degrees, up to 80 km/h |
+| BMW 1M | 8.9 s | Slid until the test ended. With the old tie rods it slid for 0.54 s, then stopped dead |
+| GT-86 | 7.3 s | Slid until the test ended, up to 97 km/h. A change of gear had broken the slide once before |
+| R34 | 6.2 s | Went straight again slowly, at 85 km/h |
+| F40 | 4.6 s | Went straight again after the script lifted, at 80 km/h. In round 2 it was 4.75 s, twice |
+| Easy MX-5 | 4.3 s | The same. With the old shift point 2.7 s from 60 km/h and 3.9 s from 70 |
+| Stock BMW 1M | 0 | Never slid |
+
+**The limit of this test:** the script lifts to less than half throttle when the car is 8 km/h faster than at the start. In the easy MX-5, and probably in the F40, that ended the slide, not the car.
+
+In round 2 the F40 left Drift Lot through the grandstand and hit the wall behind it, in both runs at the same place. The spins after that do not count. Since then this test is driven on Drift Yard.
 
 This is a simple script on keys, not a good driver. It shows that a car can be held, and lets two versions of a car be compared. The verdict of a person on a pad or a steering wheel is still open.
 
@@ -65,14 +88,26 @@ From standstill, full throttle, on Drift Lot. Mean of two (RX-7) or three runs (
 
 The menu estimate for the F40 is 4.1 s to 60 mph, so it is close.
 
-### Two faults found, both fixed in the build
+### Two faults found, both fixed
 
 | What we saw | Cause | Fix | Tested again |
 |---|---|---|---|
-| **Cars stop dead or jump near full steering lock, on open tarmac.** It happened in all five BMW runs that tried to hold a slide, on both tracks, and in the handbrake run of the Escort, always at 0.9 of the lock or more. In the owner's own drive the BMW went from 112 to 0 km/h within one sample, at 65 degrees of slide and 0.9 of the lock | With the lock raised to 60 degrees, the stock tie rods bring the front suspension close to a dead point. A small move of the rack then throws the wheel. The R34 and the 1966 Mustang have the same fault on paper | New tie rod points for the BMW, Escort, R34 and Mustang 66. The builder now refuses a car like that. Numbers: `docs/handling.md`, "The steering dead point" | fix built, retest pending <!-- RETEST --> |
-| **Slides die in the easy MX-5.** The automatic gearbox stayed in first gear up to 8,290 rpm, although the power peaks at 5,500 | The Radbul's shift point is 97.5 percent of the limiter. Our engine is past its best long before that | Shift point lowered to 76 percent, about 6,460 rpm (`UpshiftAlgorithm`) | fix built, retest pending <!-- RETEST --> |
+| **Cars stop dead or jump near full steering lock, on open tarmac.** It happened in all five BMW runs that tried to hold a slide, on both tracks, and in the handbrake run of the Escort, always at 0.9 of the lock or more. In the owner's own drive the BMW went from 112 to 0 km/h within one sample, at 65 degrees of slide and 0.9 of the lock | With the lock raised to 60 degrees, the stock tie rods bring the front suspension close to a dead point. A small move of the rack then throws the wheel. The R34 and the 1966 Mustang have the same fault on paper | New tie rod points for the BMW, Escort, R34 and Mustang 66. The builder now refuses a car like that. Numbers: `docs/handling.md`, "The steering dead point" | **No sudden stop in any run of any car.** All four went to full lock in the handbrake and in the hold test. The BMW also did it at 110 km/h, to both sides |
+| **Slides die in the easy MX-5.** The automatic gearbox stayed in first gear up to 8,290 rpm, although the power peaks at 5,500 | The Radbul's shift point is 97.5 percent of the limiter. Our engine is past its best long before that | Shift point lowered to 76 percent, about 6,460 rpm (`UpshiftAlgorithm`) | **Better.** It changes up at 6,450 rpm on the straight and reaches 45 degrees on the throttle, which it never did before. While the wheels spin it still stays in first, up to about 7,850 rpm |
 
 `CollisionOffset` was the first suspect for the sudden stops. Changing it did not help, so it is not the cause.
+
+The retest was at full lock only up to about 40 km/h. That is where the script had its stops before. So the owner's case, 112 km/h, was driven afterwards: full throttle and full steering at top speed, on Drift Yard, one run each.
+
+| Car | Steering | Speed at the start of the turn | Widest slide | Wheels at full lock up to | Sudden stops |
+|---|---|---|---|---|---|
+| BMW 1M | left | 168 km/h | a full spin | 111 km/h | none |
+| BMW 1M | right | 149 km/h | a full spin | 109 km/h | none |
+| R34 | left | 135 km/h | a full spin | 65 km/h | none |
+| Mustang 1966 | left | 128 km/h | a full spin | not reached | none |
+| Escort | left | 154 km/h | 19 degrees | not reached | none |
+
+At high speed the game turns the front wheels only part of the way, so the wheels come to full lock late in the spin, or not at all. In two of the drives the car then ran into the building at the edge of the lot (x 263 to 273, z 179). The recordings show those hits as stops.
 
 ### The RX-7, our first complete body
 Loads, has the right menu page, and body, green livery, wheels and lights look right on the track. The pop-up lights are always up and there is no damage model. That was planned, see `docs/own-body.md`.
@@ -81,7 +116,7 @@ Loads, has the right menu page, and body, green livery, wheels and lights look r
 
 | Track | Seen in the game |
 |---|---|
-| **Drift Yard**, our own map | Loads in under 30 seconds and drives. The outer wall is solid at full speed. About 140 frames per second. Tyre smoke works, tyre marks are faint. The race display has no lap map. Not tested: night, rain, replay |
+| **Drift Yard**, our own map | Loads in under 30 seconds the first time and in about 7 after that. All eight cars were driven here. The outer wall is solid at full speed. About 140 frames per second. Tyre smoke works, tyre marks are faint. The race display has no lap map. Not tested: night, rain, replay |
 | **Drift Lot** | Loads and drives, about 143 frames per second. The grandstand and the trucks have no collision: the car drives into them. About 12 m behind the grandstand is a solid wall that is part of the stock track |
 
 The Yard first loaded for ever. The replay cameras store half sizes for their zones, we had written full ones, and one zone then held the whole lap. Fixed, and `tools/map-check.js` now looks for it (`docs/own-map.md`).
@@ -99,7 +134,7 @@ Window 1600 x 900. The cars had the first tuning, before the changes for a pad.
 - **Loader.** The install (stage `all`) starts, and every loose file, archive and list entry tried so far loads. The decision to ship three archives per car holds.
 - **Cars.** All seven are in the class Drift with name, picture, logo and liveries. All seven load and drive, with healthy tyres.
 - **F40.** Kit complete in the showroom and on the track. The cockpit view was not checked. All three liveries show. Steering lock 59.6 degrees at the inner wheel, as planned. The kit stays put in spins and against walls.
-- **Own gold wheels, way 1.** Right on track and in the replay, front and rear. They are in the normal build now (`"gold": 1` under `kit` in `cars/Drift_F40.json`). The plain stock gold came out yellow in sunlight. The two cockpit front wheels were not looked at. The wheels have been drawn anew since then, with twelve arms.
+- **Own gold wheels, way 1.** Right on track and in the replay, front and rear. They are in the normal build now (`"gold": 1` under `kit` in `cars/Drift_F40.json`). The plain stock gold came out yellow in sunlight. The two cockpit front wheels were not looked at. The wheels have been drawn anew since then, with twelve arms. In the evening those looked right too, together with the kit and the livery (photo mode). Only a thin red strip showed inside the front arch. That is being fixed.
 - **Drift Silverstone.** Listed, loads, cones where the map has them. Knocked cones fly and lie down.
 - **Drift Long Beach.** Listed, loads. START, FLICK, turns 9 and 10 and their cones seen. The hairpin (IC3) and FINISH were not reached.
 - **Start places.** Both courses start on the grid, 50 m before START. A restart puts the car back there. The Enter key puts it back on the road near where it stands.
@@ -132,9 +167,9 @@ The F40 turns in like the stock Radbul, and quicker than the stock Mustang. The 
 - Changing the controller type in the menu overwrites the button layout. Save `default.controllersettings.v1.03.sav` first and copy it back with the game closed.
 
 ## Still open in the game
-- The two fixes of round 2, and the first script runs of Escort, GT-86, R34 and Mustang 66. <!-- RETEST -->
 - Long drifts by a person, on a pad or a steering wheel.
-- F40: the new twelve-arm wheels, the cockpit view, the black covers in the wheel arches.
+- Full lock above 65 km/h in the Escort, R34 and Mustang, and the tests to the right in all cars but the BMW.
+- F40: the front arch without the red strip, the black covers in the arches of the white car, the cockpit view.
 - RX-7: cockpit view, the car from far away, the lamp glow at night, stiff bumps.
 - Drift Yard at night, in rain and in the replay. Drift Lot: lap time, restart with all cones up.
 - Drift Long Beach: the hairpin and FINISH.

@@ -2,7 +2,7 @@
 
 We can make a map from nothing: our own ground, our own scene, our own course. The first one is **Drift Yard**, a parking lot of 640 x 420 m with cones. This page says how it works, how to make the next one, and what to look for in the game.
 
-**It works in the game** (27 December 2026): it loads in under 30 seconds, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below.
+**It works in the game** (27 December 2026): it loads in under 30 seconds the first time and in about 7 after that, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below.
 
 Tags: [game] seen in the game. [ran] checked by running a tool. [data] seen in the stock files. [guess] not proven.
 
@@ -105,8 +105,8 @@ Seen on 27 December with stage C, the full map:
 
 | What | Result |
 |---|---|
-| Loading | under 30 seconds. The first try loaded for ever, see "Replay cameras" |
-| Driving | level ground, the car stands and drives from the start place. RX-7, easy MX-5, BMW and Escort were driven here |
+| Loading | under 30 seconds, and about 7 once the game has loaded it before. The first try loaded for ever, see "Replay cameras" |
+| Driving | level ground, the car stands and drives from the start place. All eight cars were driven here |
 | Outer wall | solid, also at full speed |
 | Frame rate | about 140 per second |
 | Tyre smoke | works |

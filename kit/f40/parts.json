@@ -202,8 +202,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FLARES_LODA.meb",
-     "vertices": 43294,
-     "triangles": 50248,
+     "vertices": 43686,
+     "triangles": 50632,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -229,6 +229,8 @@
       "FLARE_RF_LINER",
       "FLARE_LF_HOUSE",
       "FLARE_RF_HOUSE",
+      "FLARE_LF_LINING",
+      "FLARE_RF_LINING",
       "FLARE_LF_RUBBER",
       "FLARE_RF_RUBBER",
       "FLARE_LR",
@@ -250,8 +252,8 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_FLARES_LODB.meb",
-     "vertices": 10492,
-     "triangles": 11568,
+     "vertices": 10716,
+     "triangles": 11784,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -274,6 +276,8 @@
       "FLARE_RF_LINER",
       "FLARE_LF_HOUSE",
       "FLARE_RF_HOUSE",
+      "FLARE_LF_LINING",
+      "FLARE_RF_LINING",
       "FLARE_LR",
       "FLARE_RR",
       "FLARE_LR_PLASTIC",

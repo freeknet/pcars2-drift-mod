@@ -13,15 +13,16 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. The car drives in the game 
 
 ## Measured in the game
 
-27 December 2026, Drift Lot, with the tuning on this page. The test driver worked the keys (`docs/testing.md`).
+27 December 2026, Drift Lot if nothing else is said, with the tuning on this page. The test driver worked the keys (`docs/testing.md`).
 
 | Test | Result |
 |---|---|
 | From standstill | 60 km/h in 2.84 s, 60 mph in 4.29 s |
-| Handbrake and full steering at 70 km/h | rear wheels stand still after 0.26 to 0.29 s, 30 degrees after 0.70 s, 60 degrees after 0.99 s |
-| Full throttle and full steering at 70 km/h, no handbrake | 15 degrees after 0.57 s, 45 degrees after 1.09 s. From 55 degrees on, at 80 km/h, traction control still cut the throttle. This car had the old fall-off speed of 45. It is 56 now, not driven again yet (`docs/handling.md`, section 3) |
+| Handbrake and full steering at 70 km/h | rear wheels stand still after 0.26 to 0.29 s, 30 degrees after 0.70 s, 60 degrees after 0.99 s. In the evening on Drift Yard 0.19, 0.70 and 0.97 s |
+| Full throttle and full steering at 70 km/h, no handbrake | 15 degrees after 0.57 s, 45 degrees after 1.09 s. From 55 degrees on, at 80 km/h, traction control still cut the throttle, because this car had the old fall-off speed of 45 |
+| The same in the evening on Drift Yard, fall-off speed 56 | 15 degrees after 0.90 s, 45 degrees after 1.79 s. The throttle stayed fully open to the end, 70 degrees of slide. It came round later most likely because the script no longer starts with spinning wheels (`docs/game-results.md`) |
 | Share of the steering lock on keys | 0.36 at 72 km/h, 0.40 at 63 km/h, as calculated |
-| Holding a slide | 4.75 s without a break in both runs, steady at about 20 degrees. After the change to second gear, at 80 km/h, it grew to 27 degrees, the script lifted and the car went straight. Then it hit the wall behind the grandstand of Drift Lot, in both runs. The spins after that do not count |
+| Holding a slide | 4.75 s without a break in both runs, steady at about 20 degrees. After the change to second gear, at 80 km/h, it grew to 27 degrees, the script lifted and the car went straight. Then it hit the wall behind the grandstand of Drift Lot, in both runs. The spins after that do not count. In the evening on Drift Yard 4.6 s, ended by the script lifting at 80 km/h |
 | Steering near full lock | clean, no jump there. The gain is 1.6 (`docs/handling.md`, "The steering dead point") |
 
 So the F40 lets go easily now. It asks for a careful foot when it changes from first to second in a slide.

@@ -44,14 +44,14 @@ The dashed circle in the middle of the lot is just empty space. Use it for your 
 
 1. Drive to the largest ring at DONUT. Go slowly, first gear.
 2. Full steering to one side, then full throttle.
-3. The rear comes round. In the RX-7 this took 1.3 seconds from walking pace, at about 10 km/h.
+3. The rear comes round, after about 1.3 seconds in the RX-7 and the BMW.
 4. Now play with the throttle. Less, and the car grips. More, and it turns faster. Try to stay between the two rings.
 
 ### 2. Handbrake turn, in the BOX
 
 1. Drive down the lane between the green cones, second gear, 60 to 70 km/h.
 2. At the white line steer fully to one side and pull the handbrake.
-3. Let go after about a third of a second. Steer the other way.
+3. Let go after about a third of a second and steer the other way.
 4. Stop inside the striped box, sideways. Do it to the left and to the right.
 
 If you hold the handbrake longer, the car goes on turning until it looks backwards.
@@ -90,27 +90,29 @@ Smaller, with everything close together. You start 60 m before the green START g
 - **Drift Silverstone** starts 50 m before START. A fast right-hander that gets tighter, then a left-hander. After FINISH turn round on the old runway on the left and go again. Two posts inside the big bend are for donuts. The course comes back past itself, so drive alone.
 - **Drift Long Beach** also starts 50 m before START. Right at turn 9, left at turn 10, then the hairpin to the right. There are walls. After FINISH follow the circuit round. We have not driven the hairpin and the finish ourselves yet.
 
-The game's own tracks work with these cars too. Players and writers often name Brno, Sakitto, Mojave and Oschersleben for drifting.
+The game's own tracks work with these cars too. Popular ones for drifting are Brno, Sakitto, Mojave and Oschersleben.
 
 ## Which car next?
 
-Measured in the game with a script that works the driving keys, so every run is the same. Times start when the handbrake or the throttle goes on.
+We measured all eight in the game, with a script that works the driving keys. With the handbrake held, every one of them is at 60 degrees after about one second. The differences come after that:
 
-| | Handbrake from | Rear wheels locked | 30 degrees | 60 degrees | Full throttle and steering: 15 / 45 degrees |
-|---|---|---|---|---|---|
-| Easy MX-5 | 60 km/h | 0.34 s | 0.78 s | 1.09 s | 1.06 s / never |
-| RX-7 | 65 km/h | 0.35 to 0.37 s | 0.81 s | 1.11 s | 0.62 / 1.26 s |
-| F40 | 70 km/h | 0.26 to 0.29 s | 0.70 s | 0.99 s | 0.57 / 1.09 s |
-| BMW 1M | 70 km/h | 0.26 s | 0.69 s | 0.95 s | 0.60 / 1.39 s |
+| | Full throttle and full steering: 45 degrees after | Held a slide for |
+|---|---|---|
+| **Easy MX-5** | 3.5 s | 4 s |
+| **RX-7** | 1.3 s | 9 s, to the end of the test |
+| **BMW 1M** | 1.4 s | 9 s, to the end |
+| **Escort** | 1.5 s | 9 s, to the end |
+| **Mustang 66** | 1.6 s | 9 s, to the end |
+| **GT-86** | 1.1 s | 7 s, to the end |
+| **R34** | 1.4 s | 6 s |
+| **F40** | 1.1 to 1.8 s | nearly 5 s |
 
-The handbrake was held the whole time in these runs. From standstill to 60 km/h the F40 needs 2.84 s and the RX-7 2.98 s. All numbers: [game-results.md](game-results.md).
-
-- **RX-7:** the script held a slide of about 15 to 25 degrees for 9 seconds, until the test ended.
-- **F40:** 4.75 seconds at about 20 degrees. Then the engine changed to second gear, the slide grew, the script lifted, and the car went straight again.
-- **Easy MX-5:** 2.7 to 3.9 seconds. The automatic gearbox stayed in first up to 8,290 rpm, although the engine is strongest at 5,500. It now changes up earlier. Fix built, retest pending. Until then, change gear yourself. <!-- RETEST: MX-5 gearbox -->
-- **BMW, Escort, Mustang, R34:** near full steering the front wheels could snap round, and the car stopped dead or jumped on open tarmac. Seen in the BMW and the Escort, calculated for the other two. Once the BMW went from 112 to 0 km/h in a moment. Fix built, retest pending.
-  <!-- RETEST -->
+- **Start with the easy MX-5.** Full throttle brings it round slowly, so you have time to react. Its automatic gearbox can stay in first while the wheels spin. If the slide dies, change up yourself.
+- **Next: the RX-7, the BMW, the Escort or the Mustang.** They stay sideways without much fuss. The Escort does it at the lowest speed.
 - **GT-86 and R34** ask for the most careful throttle foot (calculated).
+- **F40:** easy to get sideways. Be ready when it changes from first to second in a slide: the angle grows.
+
+In the MX-5, and probably in the F40, the slide ended because the script lifted, not because of the car. All numbers: [game-results.md](game-results.md).
 
 A script is not a person. How a car feels in your hands, only you can say.
 

@@ -44,8 +44,10 @@ node --no-warnings --experimental-ffi tools/test-driver.js handbrake,power,hold 
 | `steer` | full steering, no pedals | how much of the steering lock the game gives at this speed |
 
 - Results are printed and saved as `runs/<time>-<label>.csv` and `.json`. "never" means that the car did not get there.
-- **Compare like with like:** same track, speed, side and tests.
+- **Compare like with like:** same track, speed, side and tests. Since the evening of 27 December the script eases off on the run-up when the rear wheels spin. Older recordings started with spinning wheels, so do not compare them with new ones.
+- To look for sudden stops in a recording: `node tools/test-driver.js jolts <recording>`. It needs no game.
 - A run that says "touched something" does not count. Neither does one in which the car stopped dead or was thrown sideways from one moment to the next: look at speed and `yawRate` in the `.csv`.
+- `hold` lifts the throttle when the car is 8 km/h faster than at the start. That can end the slide of a gentle car.
 - **Drive `hold` on Drift Yard.** On Drift Lot a car that slides for more than six seconds leaves the lot through the grandstand and can hit the wall behind it. That happened to the F40 in both runs.
 - For single steps: `test-driver.js restart` goes back to the start, `test-driver.js keys enter` presses one key.
 - The driver is simple. `hold` compares cars and versions. It does not say how a car feels in your hands.
@@ -240,10 +242,12 @@ The only crash so far that was looked into.
 
 - The game had been running for half an hour, without a border, and stood on the start screen of a session (F40, Drift Long Beach). Nobody was driving and no script was pressing keys.
 - **Windows was unlocked 13 seconds earlier.** That is the most likely trigger. It is not proven.
-- The game read from an empty address (0xC0000005, address 0x8) in its own code, at `pCARS2AVX.exe+0x1436494`, in a worker thread of the renderer. No graphics driver on the stack, and 17 GB of memory were free.
+- The game read from an empty address (0xC0000005, address 0x8) in its own code, at `pCARS2AVX.exe+0x1436494`. No graphics driver on the stack, and 17 GB of memory were free.
 - So it is probably not the mod. To be sure, lock and unlock the PC once with a stock car and see if it happens again. Nobody has tried that yet.
 
 **What to do:** quit the game before you lock the PC or let the screen go to sleep.
+
+The dump is `build/crash-20261227.dmp`. `node tools/read-dump.js <file.dmp>` shows the exception and the addresses on the stack.
 
 To get back to the stock game at any time: `uninstall.cmd`, or the key R in `test.cmd`. The second one also takes out the maps on the screen (`Pakfiles/0000`), which `uninstall.cmd` does not know.
 

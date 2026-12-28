@@ -149,8 +149,12 @@ const COVER = { from: 1.630, out: 0.010, rows: [[0.150, 0.913, 0.900], [0.180, 0
 // minus = ahead. The radii are the free space round the moving tyre plus about 7 mm, solved for all three wheel models of check.js and sweep.js.
 // Behind the rear wheel, past `leave`, where the lip leaves the circle, the band goes on alone and ends in a point, and the roof shrinks to a low ring
 // on the liner, so that the wide tyre still shows from behind.
+// Lining (front only): the turned tyre needs the whole space inside the roof, so between roof and tyre one could still look at the stock skin. A flat black sheet
+// closes that window. It stands at `x`, just outside the stock skin, and reaches from the band's free edge out through the roof by `lap`. Round the top it hangs
+// `dip` lower than that edge, and its inner edge is turned in by `turn`, so that nothing shows under it. Its two ends run straight down to the height `foot`. The tyre runs through it when it steers or springs up,
+// as it does through the stock skin right behind: the one exception for it is in check.js.
 const HOUSE = { thick: 0.002,
-  front: { from: -121, to: 121, end: 0.85, depth: [0, 0.15, 0.3, 0.5, 0.75, 1], proud: 0.03,
+  front: { from: -121, to: 121, end: 0.85, depth: [0, 0.15, 0.3, 0.5, 0.75, 1], proud: 0.03, lining: { x: 0.960, lap: 0.012, dip: 0.008, turn: 0.035, foot: 0.100 },
     room: [
       [-130, 0.348, 0.37, 0.39, 0.413, 0.435, 0.453], [-120, 0.328, 0.344, 0.368, 0.394, 0.422, 0.442], [-110, 0.324, 0.324, 0.35, 0.381, 0.409, 0.431], [-100, 0.321, 0.321, 0.336, 0.366, 0.397, 0.418],
       [-90, 0.317, 0.317, 0.328, 0.36, 0.388, 0.412], [-80, 0.314, 0.314, 0.332, 0.364, 0.395, 0.418], [-70, 0.311, 0.318, 0.342, 0.373, 0.404, 0.429], [-60, 0.309, 0.327, 0.348, 0.382, 0.415, 0.435],
@@ -380,19 +384,21 @@ function liner(m, rows, zc, yc) { // one skin that looks outwards, with its inne
   for (let i = 0; i + 1 < G.length; i++) { for (let j = 1; j < 5; j++) m.quad(V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]); const f = [G[i][0], G[i + 1][0], G[i + 1][1], G[i][1]]; m.flat(f, [0, yc - f[0][1], zc - f[0][2]]); }
 }
 
-function house(m, F, H, near) {
+function house(m, sheet, F, H, near) {
   const { zc, yc, R } = F, curve = spline(H.room.map(r => r.slice(1))), room = g => curve((g - H.room[0][0]) / 10), split = H.leave ?? H.to, n = Math.round((H.to - H.from) / (near ? 5 : 9));
-  const skinOf = (rows, side) => m.band(rows.map((r, i) => r.map((p, k) => { // smooth skin through rows of points; side(i) says which way it looks
+  const skinOf = (rows, side, to = m) => to.band(rows.map((r, i) => r.map((p, k) => { // smooth skin through rows of points; side(i) says which way it looks
     const along = sub(rows[Math.min(rows.length - 1, i + 1)][k], rows[Math.max(0, i - 1)][k]), n = unit(cross(sub(r[Math.min(r.length - 1, k + 1)], r[Math.max(0, k - 1)]), along)); return { p, n: dot(n, side(i)) < 0 ? mul(n, -1) : n, uv: [p[2], p[1]] };
   })));
   const cuts = uniq([split, ...Array.from({ length: n + 1 }, (_, i) => H.from + (H.to - H.from) * i / n).filter(g => Math.abs(g - split) > 1.5)]).map(g => {
     const a = g * Math.PI / 180, dir = [Math.sin(a), Math.cos(a)], edge = Math.abs(g) > 90 ? R / Math.abs(dir[0]) : R, at = (r, x) => [x, yc + dir[1] * r, zc + dir[0] * r], X = r => F.X(zc + dir[0] * r, yc + dir[1] * r);
     const off = H.proud > 0 ? (H.proud + 0.002) * (1 - step((Math.abs(g) - 12) / 58)) - 0.002 : H.proud, r = room(g), shut = g > split ? step((g - 60) / (H.to - 60)) : 0, r0 = r[0], r1 = Math.max(r0 + 0.001, edge + 0.003 + (r0 - edge - 0.002) * shut);
     const face = (near ? [0, 0.4, 0.75, 1] : [0, 1]).map(t => at(r1 + (r0 - r1) * t, X(edge) + (H.proud > 0 ? off * t ** 1.5 : off))), x0 = face.at(-1)[0] - HOUSE.thick;
-    return { g, out: [0, dir[1], dir[0]], face, roof: H.depth.map((t, k) => at(r[k], x0 + (H.end - x0) * t)), ring: [0, 1].map(t => at(r[3], H.ring + (H.end - H.ring) * t)) };
+    const s = H.lining, rs = s && [r[0] - s.dip * (1 - step((Math.abs(g) - 40) / 30)), table(H.depth.map((t, k) => [x0 + (H.end - x0) * t, r[k]]).toReversed())(s.x) + s.lap];
+    return { g, out: [0, dir[1], dir[0]], face, sheet: s && [at(rs[0], s.x - s.turn), at(rs[0], s.x), at(rs[1], s.x)], roof: H.depth.map((t, k) => at(r[k], x0 + (H.end - x0) * t)), ring: [0, 1].map(t => at(r[3], H.ring + (H.end - H.ring) * t)) };
   });
   const box = cuts.filter(c => c.g <= split), tail = cuts.filter(c => c.g >= split), inwards = l => i => mul(l[i].out, -1), outwards = l => i => l[i].out, back = c => c.face.map(p => add(p, [-HOUSE.thick, 0, 0]));
   skinOf(cuts.map(c => c.face), () => [1, 0, 0]); skinOf(cuts.map(c => [c.face.at(-1), back(c).at(-1)]), inwards(cuts)); skinOf(box.map(c => c.roof), inwards(box));
+  if (H.lining) { const foot = c => ({ out: c.out, sheet: c.sheet.map(([x, y, z]) => [x, Math.min(y, H.lining.foot), z]) }), rows = [foot(cuts[0]), ...cuts, foot(cuts.at(-1))]; skinOf(rows.map(c => c.sheet.slice(1)), () => [1, 0, 0], sheet); skinOf(rows.map(c => c.sheet.slice(0, 2)), inwards(rows), sheet); }
   if (H.leave) { // both sides show where the arch is open
     const end = box.slice(near ? -5 : -3), low = cuts.filter(c => c.g > split - 8), up = c => c.ring.map(p => add(p, c.out, HOUSE.thick));
     skinOf(end.map(c => c.roof), outwards(end)); skinOf(tail.map(back), () => [-1, 0, 0]); skinOf(tail.map(c => [c.face[0], back(c)[0]]), outwards(tail));
@@ -413,9 +419,9 @@ function cover(m, near) { // one smooth skin that looks outwards, its front, top
 // ---------- assembly ----------
 function buildLeft(end, stance, near) {
   const shape = SHAPES[end], holes = shape.holes.filter(h => near || h.kind !== 'louvre'), // the far version lays its louvres on a closed skin
-     F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh(), liner: new Mesh(), house: new Mesh(), rubber: new Mesh() };
+     F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh(), liner: new Mesh(), house: new Mesh(), lining: new Mesh(), rubber: new Mesh() };
   const us = stations(F, near ? 0.045 : 0.13, near ? 7 : 24, holes.flatMap(h => [h.u0, h.u1])); shell(M.paint, M.plastic, F, us, holes, near, shape.flankColumns);
-  archLip(M.carbon, M.rubber, F, shape, near); liner(M.liner, LINER[end], F.zc, F.yc); if (F.path.tail) cover(M.liner, near); house(M.house, F, HOUSE[end], near);
+  archLip(M.carbon, M.rubber, F, shape, near); liner(M.liner, LINER[end], F.zc, F.yc); if (F.path.tail) cover(M.liner, near); house(M.house, M.lining, F, HOUSE[end], near);
   for (const h of shape.holes) {
     if (h.kind === 'mouth') { duct(M.plastic, F, h); grille(M.carbon, F, h, { vanes: 2, chord: [0, 0.018, 0.07], near }); if (near) gauze(M.metal, F, h, -0.030, -0.001); }
     if (h.kind === 'louvre') { for (const b of blades(h)) { louvre(M.carbon, F, b, near); if (near) slotFloor(M.plastic, F, b); } if (near) bezel(M.carbon, M.metal, F, h); }
@@ -425,7 +431,7 @@ function buildLeft(end, stance, near) {
     const { screws, bake } = hardware(), [a, b] = shape.rivets, edge = us.filter(u => u >= a - 0.1 && (F.path.tail || u <= b + 0.1)); welt(M.rubber, F, edge);
     M.metal.graft(screws(screwRow(0.10, a, b, u => { const s = F.section(u); return F.at(u, 'flange', Math.max(0, 1 - 0.0145 / len(sub(s.E, s.flange(0))))); }), { ring: 'dark', size: 0.9 }));
     const line = F.path; M.metal.graft(screws(screwRow(0.075, 0, line.total, s => { const { p, r } = line.at(s), [z, y] = add(p, r, 0.0185), q = F.on([z, y]); q[0] += 0.008; return { p: q, n: F.flankN(z, y) }; })));
-    const list = Object.entries(M).filter(([, m]) => m.indices.length), look = k => /liner|house|rubber/.test(k) ? 'plastic' : k;
+    const list = Object.entries(M).filter(([, m]) => m.indices.length), look = k => /liner|lining|house|rubber/.test(k) ? 'plastic' : k;
     bake(list.map(([k, m]) => ({ ...m, material: look(k) }))).forEach((p, i) => { list[i][1].streams = { ...(p.material === 'metal' ? { uv0: p.uvs } : {}), colour: p.streams.colour }; });
   }
   return M;
@@ -434,7 +440,7 @@ const mirror = a => a.map((v, i) => i % 3 ? v : -v), reverse = a => a.map((_, i)
 function build({ stance, detail = 'near' }) {
   return [['front', 'F'], ['rear', 'R']].flatMap(([end, tag]) => Object.entries(buildLeft(end, stance, detail !== 'far')).filter(([, m]) => m.indices.length).flatMap(([material, { positions, normals, uvs, indices, streams }]) => {
     const name = side => `FLARE_${side}${tag}${material === 'paint' ? '' : '_' + material.toUpperCase()}`;
-    const look = /liner|house|rubber/.test(material) ? 'plastic' : material, more = streams ? { streams } : {}; return [{ name: name('L'), parent: 'body', material: look, positions, normals, uvs, indices, ...more }, { name: name('R'), parent: 'body', material: look, positions: mirror(positions), normals: mirror(normals), uvs: [...uvs], indices: reverse(indices), ...more }];
+    const look = /liner|lining|house|rubber/.test(material) ? 'plastic' : material, more = streams ? { streams } : {}; return [{ name: name('L'), parent: 'body', material: look, positions, normals, uvs, indices, ...more }, { name: name('R'), parent: 'body', material: look, positions: mirror(positions), normals: mirror(normals), uvs: [...uvs], indices: reverse(indices), ...more }];
   }));
 }
 // For rear.js: the seam plane, the side lean, and the fender's last cross-section, so that bumper and ducktail start exactly where it ends.
@@ -448,7 +454,7 @@ const leg = stance => { const F = fender(SHAPES.rear, stance.rear); return (z, y
   const pts = [['flange', [1, 0]], ['fillet', [0.75, 0.5, 0.25]], ['top', [1, 0.8, 0.6, 0.4, 0.2, 0]], ['shoulder', [0.875, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0]]].flatMap(([p, ws]) => ws.map(w => F.at(a, p, w).p));
   const i = pts.findIndex(p => p[2] > z); return i < 0 ? F.X(z, y) : i ? mix(pts[i - 1], pts[i], (z - pts[i - 1][2]) / (pts[i][2] - pts[i - 1][2]))[0] : pts[0][0];
 }; };
-module.exports = { build, leg, SHAPES, SEAM, lean, fender, skin, COLUMNS, LINER, tail, coverAt };
+module.exports = { build, leg, SHAPES, SEAM, lean, fender, skin, COLUMNS, LINER, HOUSE, tail, coverAt };
 // ---------- checks: node kit/f40/parts/flares.js ----------
 // Smallest gap to the wheel through steer and travel comes from ../check.js, which uses the real tyre and rim shape. The arch is cut close to
 // the rounded tyre shoulder on purpose: a square-edged cylinder of the full rim width would overlap the front carbon lip by 8 mm.

@@ -8,8 +8,8 @@ Open PowerShell in the `_DriftMod` folder. A part of the car's name is enough: `
 
 - **Traction control is off in our cars**, even with the game setting on High (seen in the game). To have it back in one car: `node tools/tune.js f40 set traction-control on`, then build and install; `off` takes it out again. The Traction Control slider in the garage is a weaker way: all the way to the **left** it only limits wheelspin above about 85 km/h.
 - **Speed Sensitivity** (control options, gamepad): set it to 95. Our cars are tuned for that. Lower values give more steering, but Opposite Lock Assist then helps less.
-- **Handbrake:** a tap of about 0.3 seconds is enough. In the game the rear wheels were locked after 0.26 to 0.37 seconds. If you hold it, the car is at 60 degrees after about one second. The garage has a slider for its force.
-- **The slide dies in the easy MX-5?** Look at the gear first. The automatic gearbox stayed in first too long. An earlier shift is built, retest pending. <!-- RETEST: MX-5 gearbox -->
+- **Handbrake:** a tap of about 0.3 seconds is enough. In the game the rear wheels were locked after 0.2 to 0.4 seconds. If you hold it, the car is at 60 degrees after about one second. The garage has a slider for its force.
+- **The slide dies in the easy MX-5?** Look at the gear first. The automatic gearbox changes up earlier now, but it can still stay in first while the wheels spin. Then change up yourself.
 
 ## One round
 
