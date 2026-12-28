@@ -25,18 +25,18 @@ On a pad or keyboard you do not get full steering at speed. At 70 km/h it is a b
 
 ## First lesson: Drift Yard
 
-A parking lot of 640 x 420 m. You stand in front of the white START line. On this map the car looks to the right.
+A parking lot of 640 x 420 m. You stand in front of a white line. Behind it lie a checkered band and the word START. On this map the car looks to the right.
 
 ![Drift Yard from above](../maps/Drift_Yard-top.png)
 
 | Name | Where | What it is |
 |---|---|---|
-| START | In front of you | Start line of the lap, then 170 m straight to a gate of green and red cones |
+| START and FINISH | In front of you | One line for both: white, with a checkered band, green cones on the left and red ones on the right. Then 170 m straight to a gate in the same colours |
 | Bends 1 to 7 | Follow the white arrows. A yellow number on the ground names the next bend | **Seven Swings**, a closed lap of 937 m. Each bend hands the car over to the next one, which goes the other way |
 | DONUT | West of the lap | Two painted circles |
 | SKID PAD | West of the lap | Open tarmac with one large circle |
 
-**Green cones are the inside:** the nose goes close to them. **Red cones are the outer edge**, and the striped yellow field in front of them is for the tail. Cones fall over and do no harm. **The wall round the lot is solid, also at full speed.**
+**Green cones are the inside:** the nose goes close to them. **The striped yellow field opposite them is for the tail**, at the same moment. **Red cones are the outer edge:** stay away from them. Cones fall over and do no harm. **The wall round the lot is solid, also at full speed.**
 
 ### 1. Donuts, to feel the throttle
 
@@ -64,9 +64,10 @@ If you hold the handbrake longer, the car goes on turning until it looks backwar
 ### 4. The lap, one bend after the other
 
 1. Drive one slow lap without sliding, to learn the way.
-2. **Bend 1** is the easiest: a long left-hander with 50 m radius. Handbrake at its beginning, at 70 to 80 km/h, then hold the slide.
+2. **Bend 1** is the easiest: a long left-hander with 50 m radius. Handbrake at its beginning, at 70 to 80 km/h, then hold the slide: nose at the green cones, tail in the yellow field.
 3. Stay in grip for the other bends. Next lap add bend 2, then bend 3. Bend 3 is the slowest, 50 to 60 km/h.
 4. Then link them: let the car swing from one bend straight into the slide of the next.
+5. **The lap ends where it began.** Coming out of bend 7 you drive over the word FINISH, and 16 m later over the white line with the checkered band. The next lap begins there at once. To stop, brake on the long straight behind it.
 
 Our script needs about 48 to 54 seconds for a lap, sideways for about a third of it. To watch it: [own-map.md](own-map.md#driving-a-lap-by-itself).
 
@@ -133,17 +134,19 @@ You found a value you like? Make it permanent, or let the tool find one: [tuning
 
 It is **off** in all our cars, also when the game's own setting is High. In the stock drift cars High cuts the throttle in every slide.
 
-To have it back:
+**To have it back:** close the game and double-click `traction-control.cmd` in the `_DriftMod` folder. Choose 1 for on. It takes about half a minute and changes all nine cars. Choose 2 to switch it off again.
 
-- **For good, like in a normal car:** `node tools/tune.js <car> set traction-control on`, for example with `f40`. Then `node tools/tune.js f40 build`, close the game and run `install.cmd` again. `off` takes it out.
+Then the aid works as strongly as the game's own setting says (Options, Driving Aids: Low or High). Not driven yet with our cars. The game also has a key that switches traction control while you drive (K in some layouts, see your controls).
+
+Two other ways:
+
 - **A little, in the garage:** the slider **Traction Control** all the way to the left. It only limits wheelspin above about 85 km/h.
-
-The game's setting must then be on Low or High. The game also has a key that switches traction control while you drive (K in some layouts, see your controls).
+- **One car alone, for good:** `tools/tune.js`, see [tuning.md](tuning.md).
 
 ## Good to know
 
 - To start again: pause, restart. The car is back at its place. The Enter key puts it back on the road near where it stands.
-- Drift Yard has no small map on the screen. Its tyre marks are faint. Night, rain and the replay are not tested there.
+- Drift Yard has no small map on the screen. Its tyre marks are faint. Night and the replay are not tested there.
 - Quit the game before you lock the PC or let the screen sleep. The one crash we saw came 13 seconds after the PC was unlocked.
 
 Problems with the window: [window.md](window.md). What works and what is open: [STATUS.md](STATUS.md).

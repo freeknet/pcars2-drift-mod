@@ -14,7 +14,7 @@ The picture comes from `tools/map-view.js`. Ground, paint, walls, lamps and cone
 ```
 node --no-warnings --experimental-ffi tools/map-build.js Drift_Yard            build/maps/Drift_Yard, half a minute
 node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard            24 checks on the finished files, 2 seconds
-node tools/map-line.js Drift_Yard                                              the line for tools/lap.js, after every change of the course
+node tools/map-line.js Drift_Yard                                              the line for tools/lap.js, after every change under "drift"
 node --no-warnings --experimental-ffi tools/map-view.js Drift_Yard out.png --top 0,0,660
 node --no-warnings --experimental-ffi tools/map-view.js Drift_Yard out.png --eye -120,45,60 --at -240,0,160
 ```
@@ -46,25 +46,34 @@ One closed lap of 937 m, against the clock, about 48 s sliding and 55 s without.
 | 6 | right, radius 36 m, 120 degrees | 66 to 72 |
 | 7 | left, radius 34 m, 170 degrees, back onto the straight | 64 to 70 |
 
-How to read it from the car: **green cones are clipping points on the inside**, the nose goes close to them. **Red cones are the outer edge.** The striped yellow field in front of them is for the tail of the car. A yellow number on the ground names the next bend, white arrows show the way, dashed white lines are the edges, 19 m apart. The nearest cone stands 4.6 m from the planned line. The course keeps at least 38 m from itself, and further than that from walls, lamp posts and the building.
+How to read it from the car: **green cones are clipping points on the inside**, the nose goes close to them. **The striped yellow field opposite each group of green cones is for the tail**, at the same moment. With the nose 0.3 to 1 m from the cones, the tail of a car of 4.3 x 1.9 m stands in the field at 35, 45 and 60 degrees of slide, at all twelve groups in the seven bends. [ran] **Red cones are the outer edge.** The lap **starts and ends at the same line**: a white line with a checkered band behind it, green cones on its left, the inside of bends 7 and 1, and red ones on its right. FINISH is painted 16 m before the line, START behind the band. A yellow number on the ground names the next bend, white arrows show the way, dashed white lines are the edges, 19 m apart. The nearest cone stands 4.6 m from the planned line. The course keeps at least 38 m from itself, and further than that from walls, lamp posts and the building.
 
 There are 207 cones. Stock tracks have up to 453, so this is well inside of what the game takes. [data]
 
 West of the lap are places to practise: DONUT (two circles) and SKID PAD (open tarmac with one large circle).
 
-The course is written in `maps/Drift_Yard.json` under `drift` as straights and bends: `{"go": 170}`, `{"left": 50, "by": 190}`. `close` names the two straights whose length the tool may change so that the lap closes. Cones and paint hang on pieces of this path, not on map positions: `{ "clip": [1, 0.52] }` is a clipping point in piece 1 at 52 percent of its length. So a bend can be moved and everything moves with it. Pieces count from 0, straights included; `tools/map-line.js Drift_Yard --dry` lists them.
+The course is written in `maps/Drift_Yard.json` in two places:
+
+- **`drift` is the way itself**, which nobody sees: `start`, the straights and bends under `path` (`{"go": 170}`, `{"left": 50, "by": 190}`), and `close`, the two straights whose length the tool may change so that the lap closes. The lap of the game and the line for `tools/lap.js` come from here. After a change run `tools/map-line.js`.
+- **`course` is what stands and is painted along it**: cones, fields, numbers, arrows, tyre marks, also DONUT and SKID PAD.
+
+Most items in `course` hang on pieces of the way, not on map positions: `{ "clip": [1, 0.52] }` is a clipping point in piece 1 at 52 percent of its length. So a bend can be moved and they move with it. Pieces count from 0, straights included; `tools/map-line.js Drift_Yard --dry` lists them. Items with map positions stay where they are: `cones`, `line`, `text`, `arc`, `ring`, `marks`.
 
 | Item on the course | Example |
 |---|---|
-| Gate, green on the inside of the next bend | `{ "gate": [0, 0.86], "wide": 15, "inside": "left" }` |
-| Clipping point | `{ "clip": [3, 0.5], "off": 5 }` |
+| Gate: three cones on each side, green on the inside of the next bend | `{ "gate": [0, 0.86], "wide": 15, "inside": "left" }` |
+| Clipping point: always **five** green cones in a wedge, with a painted arc | `{ "clip": [3, 0.5], "off": 5 }` |
+| One single cone, at a place on the map | `{ "cones": [[8, -90.5]], "colour": "green" }` |
 | Row of cones along the edge | `{ "edge": [[3, 0.15], [3, 0.92]], "off": 8, "step": 6 }` |
-| Striped field for the tail | `{ "zone": [[3, 0.32], [3, 0.68]] }` |
+| Striped field for the tail, here from 0.8 m inside the line to 3 m outside | `{ "zone": [[3, 0.404], [3, 0.553]], "off": [-0.8, 3] }` |
 | Line beside the way | `{ "beside": [[0, 0.02], [13, 1]], "side": 9.6, "dash": [3, 3] }` |
 | Number or word, arrow | `{ "sign": [4, 0.6], "words": "3", "size": 6 }`, `{ "way": [3, 0.86] }` |
 | Tyre marks | `{ "slides": [[3, 0.05], [3, 0.9]] }` |
+| Checkered band: rows of dashes, every second row begins one square later | `{ "line": [[9.3, -109], [9.3, -91]], "width": 1.8, "dash": [1.5, 1.5] }` |
 
-A cone that would stand within 4.3 m of any part of the line or 3.3 m of a start place is left out by itself.
+Put a field beside its clipping point, from 9 m before the tip of the cones to 5 m behind it, because the tail is up to 3 m behind the nose. Always write `off`: without it the field lies 4.2 to 7 m outside the line, 9.2 m from the cones, and a sliding car is only 4 to 4.7 m wide.
+
+A cone of a gate, a clipping point or an edge that would stand within 4.3 m of any part of the line, 3.3 m of a start place or 0.75 m of another cone is left out by itself. `cones`, `row` and `ring` stand exactly where you write them.
 
 ## Driving a lap by itself
 ```
@@ -181,11 +190,11 @@ Paint is a strip 12 mm above the road, as in stock. The brightness of tarmac is 
 ### Replay cameras, `Cameras/<N>.xml`
 Each camera works while the car is in its zone, a box. `Dimensions` are **half** sizes. While loading, the game follows the lap to find where it leaves each zone. If the whole lap lies inside one zone it searches for ever: the picture is there, the loading bar stops at a quarter, and the game stops responding. That happened to Drift Yard at its first start, because full sizes were written. With half sizes it loads. [game] `map-check.js` now tests it.
 
-A map with `cameras` gets its own film cameras; without, nine plain ones over the lot. Drift Yard has twelve: low beside the grid, low outside the first bend, a long lens on the sweeper, low at the clipping points of bends 2 and 6, from the middle of the hairpin, one from 115 m up that shows the whole course, a long lens on bend 5, low outside bends 5 and 6, the last bend with the finish, donuts, skid pad.
+A map with `cameras` gets its own film cameras; without, nine plain ones over the lot. Drift Yard has twelve: low beside the grid, low outside the first bend, a long lens on the sweeper, low at the clipping points of bends 2 and 6, from the middle of the hairpin, a crane 24 m up that shows the swing from bend 3 through the gate into bend 4, a long lens on bend 5, low outside bends 5 and 6, the last bend with the finish, donuts, skid pad. In our own drawing of 1920 x 1080 the car is at least 80 pixels long on the whole lap, and only cones ever stand in front of it, for a moment. [ran] Before the crane a camera 115 m up showed the whole course, but there the car was 11 to 14 pixels long for 4.6 seconds.
 ```
-{ "name": "bend 2, low", "by": [3, 0.55, 9.5], "up": 0.45, "fov": 0.72, "over": [[[1, 0.86], [3, 0.8]]] }
+{ "name": "bend 2, low", "by": [3, 0.55, 9.5], "up": 0.45, "fov": 0.55, "over": [[[1, 0.86], [3, 0.8]]] }
 ```
-`by` is a place on the course (piece, share, metres to the right), `at` a place on the map, `up` the height, `fov` the opening in radians, `zoom` its limits when the camera zooms by itself. `over` is the stretch of the lap it films. The tool cuts that into short boxes turned along the line, so a zone never reaches another part of the lap. A camera can have up to 9 zones. [data]
+`by` is a place on the course (piece, share, metres to the right), `at` a place on the map, `up` the height, `fov` the opening in radians, `zoom` its limits when the camera zooms by itself. With `zoom` the camera begins at `fov`, so write a number near the narrow limit: half of the 1,654 zooming cameras of the stock tracks begin in the lowest sixth of their range. [data] Then the car is large from the first moment, also if the zoom does nothing. [guess] `over` is the stretch of the lap it films. The tool cuts that into short boxes turned along the line, so a zone never reaches another part of the lap. A camera can have up to 9 zones. [data]
 
 `bStaticDirection` must be false or the camera does not follow the car: it is false on about 880 of the 1000 tracking cameras of the game and true on all VR cameras, which stand still. [data] The nine cameras before had it true. That the new ones follow is not seen in the game yet. [guess]
 
@@ -214,7 +223,8 @@ Seen on 27 December with stage C, the full map:
 | Tyre smoke | works |
 | Tyre marks | there, but faint |
 | Map in the race display | missing, see "Known limits" |
-| Night, rain, snow, replay | not tested |
+| Rain | the lot gets wet, drops on the windows, the F40 did its donut |
+| Night, snow, replay | not tested |
 
 ## If a map does not work
 
@@ -223,7 +233,7 @@ This is for the next map, or when Drift Yard stops working after a change. Run `
 | Step | Good | If not |
 |---|---|---|
 | 1. Track list | "Drift Yard" with logo, map and photo | Not listed: list line missing, build with `--list`. Listed without photo: remove `ownGroup` |
-| 2. Load stage C | The car stands on tarmac before a white line and the word START | See the next table, then build stage B, A, 0 in turn |
+| 2. Load stage C | The car stands on tarmac before a white line, a checkered band and the word START | See the next table, then build stage B, A, 0 in turn |
 | 3. Drive straight for 200 m, then a donut | Level, quiet, normal grip and tyre smoke | Bumps on a 20 m pattern: edge flags in the collision. Strange grip: surface number |
 | 4. A lap of the course by hand | Cones fall over and lie down | Cones float or sink: height in `.env.xml` |
 | 5. Hit wall, container, mast, kerb | The car stops or bumps | Drives through: that solid is missing or inside out |
