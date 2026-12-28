@@ -66,10 +66,13 @@ function liveTrack(donor, from, to, [w, l]) {
 
 // Cameras for replays: the film cameras of the map (plan.cams), or else nine plain ones, one over each ninth of the lot. Dimensions are HALF sizes. The game looks for the point where the lap leaves
 // an area and hangs while loading if the whole lap lies inside one (seen 27 December 2026, call 0x4C43F0 for ever). The donor's first camera gives all other settings.
+// The upper side of a camera points along its negative y axis: so it is in 4,209 of the 4,269 stock cameras. A plain turn by `a` showed the replay upside down.
+// This is that turn and half a turn about the line of sight.
+const turned = a => `${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)};0`;
 function cameras(xml, [w, l], films) {
   const eol = xml.includes('\r\n') ? '\r\n' : '\n', block = k => { const a = xml.indexOf(`<data class="${k}"`), b = xml.indexOf('</data>', a) + 7; return xml.slice(a, b); }, cam = block('CTrackingCamData'), area = block('COBBArea'), put = (s, k, v) => s.replace(new RegExp(`(name="${k}" data=")[^"]*`), (_, a) => a + v), list = [], areas = [], id = (k, i) => `id="0x${(0x20000000 + k * 0x1000 + i * 0x100).toString(16).toUpperCase()}"`, n4 = v => +v.toFixed(4);
   for (const [i, c] of (films || []).entries()) {
-    const a = c.look, set = { Name: `TrackingCam${String(i + 1).padStart(3, '0')}`, Pos: c.pos.map(n4).join(';'), QuatOri: `0;${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)}`, FOV: n4(c.fov), FOVMin: n4(c.zoom ? c.zoom[0] : c.fov), FOVMax: n4(c.zoom ? c.zoom[1] : c.fov), ZoomSpeed: 0.6, FOVDelay: 0, NearZ: c.near || 0.5, FarZ: 2500, ShakeMagnitude: c.shake ?? 0.1,
+    const a = c.look, set = { Name: `TrackingCam${String(i + 1).padStart(3, '0')}`, Pos: c.pos.map(n4).join(';'), QuatOri: turned(a), FOV: n4(c.fov), FOVMin: n4(c.zoom ? c.zoom[0] : c.fov), FOVMax: n4(c.zoom ? c.zoom[1] : c.fov), ZoomSpeed: 0.6, FOVDelay: 0, NearZ: c.near || 0.5, FarZ: 2500, ShakeMagnitude: c.shake ?? 0.1,
       bAutoZoom: !!c.zoom, bStaticDirection: false }; // static: true is for fixed cameras (all VR cameras of the game), false for those that turn with the car (880 of about 1000)
     let x = cam.replace(/id="[^"]*"/, id(1, i)); for (const [k, v] of Object.entries(set)) x = put(x, k, v);
     const numbers = c.zones.map((z, k) => { const s = Math.sin(z.h), q = Math.cos(z.h); areas.push(put(put(put(area.replace(/id="[^"]*"/, id(4, areas.length)), 'Name', `CamZone${String(i + 1).padStart(3, '0')}${'abcdefghi'[k]}`), 'XForm', [n4(q), 0, n4(-s), 0, 0, 1, 0, 0, n4(s), 0, n4(q), 0, ...z.pos.map(n4), 1].join(';')), 'Dimensions', z.half.map(n4).join(';'))); return `areaIndex${k + 1}="${areas.length - 1}"`; });
@@ -77,7 +80,7 @@ function cameras(xml, [w, l], films) {
   }
   for (let i = 0; i < 9 && !films; i++) {
     const x = (i % 3 - 1) * w / 3, z = (Math.floor(i / 3) - 1) * l / 3, ex = x + (x < 0 ? -1 : 1) * w / 7, ez = z + (z < 0 ? -1 : 1) * l / 7, a = Math.atan2(x - ex, z - ez);
-    let c = cam.replace(/id="[^"]*"/, id(1, i)); c = put(put(put(c, 'Name', `TrackingCam00${i + 1}`), 'Pos', `${+ex.toFixed(2)};6;${+ez.toFixed(2)}`), 'QuatOri', `0;${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)}`);
+    let c = cam.replace(/id="[^"]*"/, id(1, i)); c = put(put(put(c, 'Name', `TrackingCam00${i + 1}`), 'Pos', `${+ex.toFixed(2)};6;${+ez.toFixed(2)}`), 'QuatOri', turned(a));
     list.push(c.replace(/<prop name="ActiveAreas"[^]*?<\/prop>/, s => s.replace(/elements="\d+"/, 'elements="1"').replace(/<funcpropdata[^>]*>/, `<funcpropdata areaIndex1="${i}" />`)));
     areas.push(put(put(put(area.replace(/id="[^"]*"/, id(2, i)), 'Name', `Lot_${i + 1}`), 'XForm', `1;0;0;0;0;1;0;0;0;0;1;0;${+x.toFixed(2)};5;${+z.toFixed(2)};1`), 'Dimensions', `${+(w / 6).toFixed(2)};30;${+(l / 6).toFixed(2)}`));
   }
