@@ -7,7 +7,7 @@
   "ownGroup": "Drift_Yard",
   "photo": { "eye": [262, 26, -128], "at": [120, 0, 20], "fov": 58 },
   "size": [640, 420],
-  "ground": { "surface": "ROADS", "brightness": 74, "spread": 26 },
+  "ground": { "surface": "ROADS", "brightness": 74, "spread": 26, "tile": 0.6, "tint": [0.9, 1, 1.14] },
   "land": { "grass": 60, "flat": 160, "size": 2400, "hills": 26 },
   "start": { "at": [0, -100], "turn": 90, "gap": 11, "apart": 0, "line": 8 },
   "drift": {

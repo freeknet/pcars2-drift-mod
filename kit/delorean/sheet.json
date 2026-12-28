@@ -8,7 +8,7 @@
     "rear": "x = 1365 + (0.975 - x) * 700, y = 3115 + (1.25 - y) * 700"
   },
   "boxes": {
-    "nacelle": { "by": "dressing", "box": [3096, 16, 984, 700], "what": "painted skin of the bonnet nacelle, laid flat, nose end at the left" },
+    "scoop": { "by": "dressing", "box": [3096, 16, 984, 700], "what": "painted skin of the bonnet scoop, laid flat, nose end at the left" },
     "stripes": { "by": "dressing", "box": [3096, 732, 984, 240], "what": "free for more painted dressing" },
     "plainSteel": { "by": "body", "box": [3096, 988, 240, 240], "what": "one plain square of brushed steel for small bare pieces" },
     "plainFascia": { "by": "body", "box": [3352, 988, 240, 240], "what": "one plain square of the silver paint of the nose and tail pieces" },

@@ -57,7 +57,7 @@ function scene(view, { ss = 2, ground = true, kit = true } = {}) {
     const at = [g.pos[3 * i], g.pos[3 * i + 1], g.pos[3 * i + 2]], way = norm([g.nrm[3 * i], g.nrm[3 * i + 1], g.nrm[3 * i + 2]]);
     if (own && m === 'paint_body') { const p = find(at, way); uv.set(bucket(p) ? BASE : p, 2 * i); }
     else if (!own && m === 'paint') uv.set(g.own[2 * i] < 0 ? plain : [g.own[2 * i], g.own[2 * i + 1]], 2 * i);
-    else if (own && m === 'inside') uv.set([660, 280], 2 * i); // the bucket under the headlight cover
+    else if (own && m === 'inside') uv.set(at[2] < 0 ? [660, 280] : find(at, [0, 0, 1]), 2 * i); // the bucket under the headlight cover; at the tail the walls of the sunk light panel
     else if (own && m === 'trim' && at[1] > .95 && at[2] < .3) uv.set(find(at, [0, 1, 0]), 2 * i); // strip across the windscreen
   }
   return { ...g, uv, mat, view, ss, colours: c.colours, floor: ground && floor(parts) };

@@ -20,7 +20,7 @@ const NAMES = Object.keys(PLAIN), cell = name => { const i = NAMES.indexOf(name)
 const AREA = {
   headlamp: [0, 256, 512, 384], tailLamp: [512, 256, 1024, 384], turnLens: [1536, 256, 256, 128], markerFront: [1792, 256, 256, 128], markerRear: [1792, 384, 256, 128], plateLight: [1536, 384, 256, 128],
   plateRear: [1536, 512, 512, 128], grille: [0, 640, 512, 256], bandRear: [512, 640, 1024, 256], louvre: [1536, 640, 512, 256], gauges: [0, 896, 512, 256], centreDash: [512, 896, 512, 384], leather: [1024, 896, 512, 512], carpet: [1536, 896, 512, 512],
-  steer: [0, 1152, 256, 256], tubes: [256, 1152, 256, 256], heat: [512, 1280, 512, 128], discFace: [0, 1408, 512, 512],
+  steer: [0, 1152, 256, 256], mouth: [256, 1152, 256, 256], heat: [512, 1280, 512, 128], discFace: [0, 1408, 512, 512],
 };
 // Tail lamp picture: s = 0 at x 0.280, s = 1 at x 0.745, t = 0 at y 0.850, t = 1 at y 0.664. Its nine by three windows in car metres (read from the tail photo).
 const TAIL_LAMP = { x: [0.280, 0.745], y: [0.850, 0.664], columns: [[0.290, 0.337, 'clear'], [0.344, 0.421, 'red'], [0.428, 0.517, 'red'], [0.525, 0.599, 'red'], [0.604, 0.660, 'amber'], [0.665, 0.735, 'amber']], rows: [[0.8175, 0.7750], [0.7660, 0.7280], [0.7200, 0.6810]] };

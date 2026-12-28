@@ -63,7 +63,7 @@ node --no-warnings --experimental-ffi tools/menu-assets.js check    is everythin
 - A picture without a car, a car cut off at any side, a missing or damaged file, or a wrong PNG kind stops the run with a message. [ran] On a transparent picture a cut-off car is not noticed.
 - A small picture is enlarged without a warning and looks blurred. [ran: 200 pixels wide]
 - `MENU_VIEW` in `kit/f40/standin.js` is the matching camera. `node kit/f40/build-kit.js --menu` uses it, opened up to `fov: 23` for version 3 of the kit, and writes `cars/Drift_F40/menu.png`. [ran]
-- **The three F40 liveries** from `kit/f40/livery/` have their own renders, `preview/menu_1.png` to `menu_3.png`. Copies of them lie in `cars/Drift_F40/`, where the tool finds them. Tried in a scratch folder with its livery list and renders: 11 F40 pictures, 1 to 3 with the kit, the eight stock liveries still with the donor's body. [ran]
+- **The six F40 liveries** from `kit/f40/livery/` have their own renders, `preview/menu_<number>.png` with the numbers 1, 2, 3, 51, 52 and 53. Copies of them lie in `cars/Drift_F40/`, where the tool finds them. Tried in a scratch folder: 7 F40 pictures, the six with their own render and 99, the custom livery, with `menu.png`. The stock liveries are no longer in this car's list. [ran]
 
 Other optional keys in a spec: `"menu": { "accent": [r, g, b], "tint": [r, g, b], "strength": 0.5 }`. `accent` colours the badge, logo and map. `tint` recolours the donor's picture and does nothing to a render. `tools/build-cars.js` accepts the `menu` key and ignores it. [code of the tool]
 
@@ -105,6 +105,7 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 - Spaces are taken out of names in paths. [code] Upper and lower case do not matter. [data: stock mixes them]
 - **One listed stock picture is missing:** Ford Capri Group 5, livery 72 "Turbolio Racing #82". The other 4,358 are there. [data] This is a free way to see what the game does (test 1).
 - Livery 99, "Custom Livery", is in every stock list. [data]
+- **The game remembers a livery by its number,** not by its place in the list or its name. It looks for the number in the names of the `.rcf` (0x63EE30). If it is not there, it takes the last entry (0x1E0E91, 0x642BBF), which is 99. So a car that loses a livery shows the plain custom one to a player who had chosen it. Give a new livery the old number to avoid that. [code]
 - `XLASTID` is different for every stock car, up to 234. The 8 new cars use free numbers. [data]
 - No stock file exists for `IconManufacturerLogos/` and `ManufacturerLogo_big/`, which the exe can also ask for. [data] The sheets `GUI/tracklogos.bspr` and `GUI/manufacturerlogos.bspr` lack many stock tracks and makers, so new ones cannot depend on them. [guess]
 

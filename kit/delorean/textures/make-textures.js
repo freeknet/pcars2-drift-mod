@@ -40,9 +40,8 @@ const DRAW = {
   leather(s, t) { const v = (t * 7) % 1, seam = Math.exp(-(((Math.min(v, 1 - v)) / 0.05) ** 2)), k = (0.92 + 0.22 * Math.sin(Math.PI * v)) * (1 - 0.45 * seam) * (1 + 0.05 * noise(s * 120, t * 120, 3)); return tint(look('leather'), k); }, // pleats
   carpet(s, t) { return tint(look('carpet'), 1 + 0.35 * hash(Math.floor(s * 512), Math.floor(t * 512), 2)); },
   steer(s, t) { const r = Math.hypot(2 * s - 1, 2 * t - 1); return blend(look('black'), look('trim'), soft(0.80, 0.84, r) - soft(0.92, 0.96, r)); },
-  tubes(s, t) { // glowing glass tubes standing side by side, eight of them: warm rose at the ends, amber in the middle. For the ribbed dome of the nacelle
-    const u = s * 8, f = u % 1 * 2 - 1, body = Math.sqrt(Math.max(0, 1 - (f / 0.86) ** 2)), wide = mix([255, 74, 88], [255, 176, 62], Math.sin(Math.PI * t)), k = 0.35 + 0.65 * body, end = soft(0, 0.05, t) * soft(1, 0.95, t); if (Math.abs(f) > 0.86) return { ...look('copper'), e: [30, 12, 6] };
-    return { d: wide.map(v => v * 0.75 * k), s: [80, 72, 66], g: 245, e: wide.map(v => v * k * (0.4 + 0.6 * end)) }; },
+  mouth(s, t) { // mouth of the bonnet scoop: chrome bars that follow an arch, dark between them. t = 0 on top, the arch stands on t = 1
+    const r = Math.hypot((s - 0.5) * 2, (1 - t) * 0.98), f = (r * 5) % 1, bar = soft(0.30, 0.38, f) * (1 - soft(0.80, 0.88, f)), k = 0.75 + 0.25 * Math.sin(Math.PI * clamp((f - 0.3) / 0.58)); return r > 1 ? look('teal') : blend(look('dark'), tint(look('chrome'), k), bar); },
   heat(s, t) { const c = [[92, 66, 42], [84, 58, 38], [70, 50, 40], [62, 50, 48], [58, 52, 54], [66, 56, 46]], u = clamp(s) * 4.999, i = Math.floor(u); return { d: mix(c[i], c[i + 1], u - i).map(v => v * 0.8), s: mix(c[i], c[i + 1], u - i).map(v => v * 1.9), g: 120 - 40 * t }; }, // hot steel pipe: straw, brown, blue
   discFace(s, t) { const x = 2 * s - 1, y = 1 - 2 * t, r = Math.hypot(x, y), fine = hash(Math.floor(r * 420), 5, 2), k = 0.94 + 0.08 * fine + 0.08 * noise(r * 26, 1.5, 7), way = soft(0.58, 0.62, r) * (1 - soft(0.96, 0.99, r)); return blend(look('iron'), tint(look('steel'), k), way); }, // plain solid disc, as this car has it
 };

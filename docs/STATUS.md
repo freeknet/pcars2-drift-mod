@@ -20,7 +20,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |
-| F40 | Wide body, three liveries, our own gold wheels with twelve arms |
+| F40 | Wide body, our own liveries, our own gold wheels with twelve arms. The first three liveries were seen in the game, before they were redrawn |
 | Handbrake | Locks the rear wheels in 0.2 to 0.4 seconds in all eight cars |
 | Traction control | Off by default, also with the game's aid on High |
 | Drift Yard | Our own map. Loads in under 30 seconds the first time, then in about 7. About 140 frames per second, solid outer wall, tyre smoke |
@@ -44,7 +44,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
 - Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way. To the right only the BMW was driven.
 - F40: the thin red strip inside the front arch is closed. In a replay picture the arch was dark; not yet looked at up close.
-- F40: the stock liveries were drawn for the narrow body, so the wide kit cuts some of their numbers and words. New liveries for the kit are being made.
+- F40: six own liveries, drawn for the wide kit, take the place of the stock ones in the list of this car. The stock ones were drawn for the narrow body, and the kit cut their numbers and words. Not seen in the game yet. Whoever had chosen the stock red "Team France #40" should get "Drift Classic #48". See `kit/f40/livery/README.md`.
 - Drift Yard at night and in the replay.
 - Drift Long Beach: the hairpin and FINISH.
 - Drift Lot: the lap time, and cones after a restart.

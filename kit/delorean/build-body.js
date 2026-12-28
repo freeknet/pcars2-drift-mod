@@ -173,7 +173,7 @@ function pictures(placeholder) { // [{ stock, ours, file or data }]
   for (const [stock, wish] of Object.entries(TABLE.textures)) {
     if (stock === 'note') continue; const maybe = wish.endsWith('?'), ours = wish.replace(/\?$/, ''), from = `vehicles\\textures\\${stock}.dds`;
     if (ours.startsWith('stock:')) { out.push({ stock: from, ours: `vehicles\\textures\\${ours.slice(6)}.dds` }); continue; }
-    const file = placeholder ? null : PLACES.map(d => path.join(d, ours + '.dds')).find(f => fs.existsSync(f)), data = file ? fs.readFileSync(file) : placeholder ? plain(ours) : null;
+    const file = PLACES.map(d => path.join(d, ours + '.dds')).find(f => fs.existsSync(f)), data = file ? fs.readFileSync(file) : placeholder ? plain(ours) : null;
     if (data) out.push({ stock: from, ours: `vehicles\\textures\\${ours}.dds`, file: ours + '.dds', data }); else if (!maybe && !placeholder) missing.push(ours + '.dds');
   }
   if (missing.length) fail(`missing pictures: ${[...new Set(missing)].join(', ')}. They are searched in ${PLACES.map(p => path.relative(ROOT, p)).join(', ')}`);

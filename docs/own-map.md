@@ -156,7 +156,7 @@ Number 330, then for each mesh its size, a PhysX 3.3.4 cooked triangle mesh and 
 Parts: `FLAT` box tree, `SUMM` objects, `STR1` texts, `OCCL`, `END`, `STR2`. Stock often has a `NODE` part too. We leave it out and keep the last three empty; 9 stock tracks have no `NODE` and 28 an empty `OCCL`. [data] Flags hide an object in chosen seasons. Tarmac exists twice (normal, snow) and grass five times, because those materials differ by season archive.
 
 ### Paint and tarmac
-Paint is a strip 12 mm above the road, as in stock. The brightness of tarmac is the vertex colour: stock roads use 44 to 110, we use 74 plus or minus 26. The picture sizes were measured on stock meshes and are written down in the donor file.
+Paint is a strip 12 mm above the road, as in stock. The brightness of tarmac is the vertex colour: stock roads use 44 to 110, we use 74 plus or minus 26. Two more settings in `"ground"` change its look: `tile` = how often the stock picture repeats per metre (0.3 as in stock looks like gravel from the chase camera, we use 0.6), `tint` = red, green, blue factors on the brightness. `[0.9, 1, 1.14]` takes the brown out. [game] The picture sizes were measured on stock meshes and are written down in the donor file.
 
 ### Replay cameras, `Cameras/<N>.xml`
 Each camera works while the car is in its zone, a box. `Dimensions` are **half** sizes. While loading, the game follows the lap to find where it leaves each zone. If the whole lap lies inside one zone it searches for ever: the picture is there, the loading bar stops at a quarter, and the game stops responding. That happened to Drift Yard at its first start, because full sizes were written. With half sizes it loads. [game] `map-check.js` now tests it.

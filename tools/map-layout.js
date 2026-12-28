@@ -94,7 +94,8 @@ function prop(m, what, at, turn, base, size = 1) {
 }
 
 function lay(map, donor, stage = 'C') {
-  const [w, l] = map.size.map(v => v / 2), near = new Shapes(donor.materials, 120), far = new Shapes(donor.materials, 1500), wide = noise(map.seed || 1);
+  const tar = donor.materials.tarmac, tile = map.ground.tile, kinds = tile ? { ...donor.materials, tarmac: { ...tar, planar: { ...tar.planar, uv0: { scale: [tile, tile] } } } } : donor.materials; // tile: pictures per metre, more = finer stones
+  const [w, l] = map.size.map(v => v / 2), near = new Shapes(kinds, 120), far = new Shapes(donor.materials, 1500), wide = noise(map.seed || 1);
   // Flat near the lot, then low hills, so that nobody sees where the world ends.
   const land = map.land, high = (x, z) => { const d = Math.hypot(Math.max(0, Math.abs(x) - w), Math.max(0, Math.abs(z) - l)), t = Math.min(1, Math.max(0, (d - land.flat) / (land.size - land.flat) * 1.6)); return t * t * (3 - 2 * t) * (land.hills + 0.5 * land.hills * wide(x, z, 500)); };
   const line = Way.courseLine(map), begin = start(map, line), m = { near, far, props: [], cones: [], map, donor, high, line, places: begin.places };

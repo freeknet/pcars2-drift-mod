@@ -28,7 +28,7 @@ function meshes(name, donor, plan, out) {
   const objects = [], count = {};
   for (const shapes of [plan.near, plan.far]) for (const p of shapes.sheets()) {
     const id = `${p.kind[0].toUpperCase() + p.kind.slice(1)}_${String(count[p.kind] = (count[p.kind] || 0) + 1).padStart(2, '0')}`, recipe = donor.materials[p.kind], n = p.positions.length / 3;
-    const colour = new Uint8Array(4 * n).fill(255); p.grey.forEach((g, i) => colour.fill(g, 4 * i, 4 * i + 3));
+    const colour = new Uint8Array(4 * n).fill(255), tint = p.kind === 'tarmac' && plan.map.ground.tint || [1, 1, 1]; p.grey.forEach((g, i) => { for (const k of [0, 1, 2]) colour[4 * i + k] = Math.min(255, Math.round(g * tint[2 - k])); }); // stored blue first
     const extra = Object.fromEntries(recipe.streams.filter(s => /^uv[1-9]$/.test(s)).map(s => [s, p.uv[s] || p.uv.uv0]));
     for (const look of looks(donor, p.kind)) {
       const mesh = id + (look.when ? '_' + look.when[0].toLowerCase() : ''), rel = `Tracks/${name}/${mesh}.meb`;

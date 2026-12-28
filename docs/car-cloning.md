@@ -106,7 +106,7 @@ Livery archives are registered at start, for every car in the list without a `DL
 | Audio links, liveries | `<N>.csdbin`, `<N>.rcf`, `<N>_hr.rcf` | car, vehiclespersistent |
 | Animation | `anims/<N>_chassis.bas`, `anims/<N>_cockpit.bas` | car, cockpit |
 | Menu images | `gui/vehicleimages/vehicleimages_<N>/<N>_livery_##.dds` | GUIVEHICLEIMAGES |
-| Our liveries (F40) | `vehicles/textures/liveries/<N>_livery0#*.dds`, three more menu images, and three more entries in `<N>.rcf`, `<N>_hr.rcf` | `build/livery` |
+| Our liveries (F40) | `vehicles/textures/liveries/<N>_livery0#*.dds`, six menu images, and six entries in `<N>.rcf`, `<N>_hr.rcf` in the place of the donor's seven. Of the donor's only 99, the custom livery, stays | `build/livery` |
 | Body kit, if any | `vehicles/<F>/<N>.vhf` and the kit's `.meb` files | the donor's `.vhf`, and `kit/` |
 | Own gold wheels, with `"gold"` or `--gold` | `vehicles/textures/drift_f40_wheel_*.dds`, and with way 2 `vehicles/<F>/drift_f40_wheel*.bmt` | `kit/f40/wheel-material/` |
 

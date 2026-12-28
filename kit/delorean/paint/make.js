@@ -47,7 +47,7 @@ function base(sheet) {
   for (const v of ['left', 'right']) sheet.view(v, (z, y) => { const k = Math.max(step(noseSide(y) - z), step(z - tailSide(y))); return k > 0 ? [LOOK.fascia, k] : null; });
   sheet.view('top', (x, z) => { const a = Math.abs(x), k = Math.max(step(noseTop(a) - z), step(z - tailTop(a))); return k > 0 ? [LOOK.fascia, k] : null; });
   for (const v of ['front', 'rear']) sheet.view(v, () => [LOOK.fascia, 1]);
-  for (const [name, look] of [['plainFascia', 'fascia'], ['plainTeal', 'teal'], ['plainCream', 'cream'], ['plainCopper', 'copper'], ['nacelle', 'teal'], ['stripes', 'cream']]) sheet.box(name, () => [LOOK[look], 1]);
+  for (const [name, look] of [['plainFascia', 'fascia'], ['plainTeal', 'teal'], ['plainCream', 'cream'], ['plainCopper', 'copper'], ['scoop', 'teal'], ['stripes', 'cream']]) sheet.box(name, () => [LOOK[look], 1]);
 }
 // Dirt and shade in the panel gaps: a soft dark line beside every joint, on each view that sees it.
 function seams(sheet) {

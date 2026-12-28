@@ -4,6 +4,7 @@
 // the sheet as the body beside them (place.js), so a stripe that starts on the door runs on across sill and fender, round the tail.
 // Rules every design keeps (tested by tools/livery.js check):
 // - A number or word lies on one panel, completely free of kit parts. Its place is measured by hidden.js, not guessed.
+// - No words on the wing flap: the main blade hides the lower part of them from the driving camera.
 // - A stripe or field crosses from panel to panel, or ends in a point of its own. It never stops at a kit edge.
 // - The middle of the engine cover (KIT_SQUARE) stays one plain colour. The stock trim and the stock wing posts are black.
 'use strict';
@@ -86,7 +87,7 @@ const LIVERIES = [
         p.text('door', '32', [-.20, .583], .215, WHITE, { k });
         p.text('flank', '32', [1.825, .655], .12, WHITE, { k });
       });
-      p.text('flap', 'SIDEWAYS', [0, .55], .066, WHITE); p.text('bar', '32', [0, .806], .046, WHITE);
+      p.text('bar', 'SIDEWAYS', [0, .806], .046, WHITE);
     },
   },
   {
@@ -109,7 +110,7 @@ const LIVERIES = [
         p.shape('side', [edge(-1.85, -1.67)], RACE, { k, name: 'front fender bars' }); p.shape('side', [edge(-1.635, -1.60)], GOLD, { k, name: 'front fender bars' });
         p.text('door', '73', [-.24, .583], .215, RACE, { k }); p.text('flank', '73', [1.825, .655], .12, WHITE, { k });
       });
-      p.text('flap', 'FULL LOCK', [0, .55], .066, RACE); p.text('bar', '73', [0, .806], .046, WHITE);
+      p.text('bar', 'FULL LOCK', [0, .806], .046, WHITE);
       p.sheet(S.HEADLIGHT, BLACK);
     },
   },
@@ -134,7 +135,7 @@ const LIVERIES = [
         p.shape('side', [splinter([-.55, .335], 1.02, .10, .44)], LIME, { k, ...lime, name: 'sill splinter' }); p.shape('side', [splinter([-.36, .13], .95, LOW, .075)], LIME, { k, ...lime });
         p.text('door', '06', [-.20, .583], .215, LIME, { k, ...lime }); p.text('flank', '06', [1.825, .655], .12, INK, { k, ...shiny });
       });
-      p.text('flap', 'NO GRIP', [0, .55], .066, INK, shiny); p.text('bar', '06', [0, .806], .046, INK, shiny);
+      p.text('bar', 'NO GRIP', [0, .806], .046, INK, shiny);
       p.sheet(S.HEADLIGHT, BLACK, lime);
     },
   },
@@ -153,7 +154,7 @@ const LIVERIES = [
         p.shape('side', [[[-1.316, TOP], [-1.316, .80], [-1.096, .30], [-1.080, .30], [-1.300, .80], [-1.300, TOP]]], WHITE, { k, name: 'line on the fender' });
         p.text('door', '48', [-.15, .568], .25, WHITE, { k }); p.text('flank', '48', [1.825, .655], .12, WHITE, { k });
       });
-      p.text('flap', 'TAIL OUT', [0, .55], .066, NAVY); p.text('bar', '48', [0, .806], .046, WHITE);
+      p.text('bar', 'TAIL OUT', [0, .806], .046, WHITE);
       p.sheet(S.HEADLIGHT, BLACK);
     },
   },
@@ -163,7 +164,7 @@ const LIVERIES = [
     id: 52, name: 'Drift Retro #15', file: 'drift_f40_livery05', base: GREEN, strip: { text: 'SLOW HANDS', ground: CREAM, ink: GREEN },
     paint(p) {
       const UP = .86, LANES = [[.030, .085, CREAM], [-.030, .012, ORANGE], [-.085, -.048, CREAM]], name = 'stripes';
-      for (const [a, b, c] of [[-.17, -.06, CREAM], [-.04, .04, ORANGE], [.06, .17, CREAM]]) p.shape('top', [[[a, -2.24], [b, -2.24], [b, .83], [a, .83]]], c, { name });
+      for (const [a, b, c] of [[-.17, -.06, CREAM], [-.04, .04, ORANGE], [.06, .17, CREAM]]) p.shape('top', [[[a, -2.24], [b, -2.24], [b, -.72], [a, -.72]], [[a, -.36], [b, -.36], [b, .83], [a, .83]]], c, { name }); // not on the windscreen
       const plate = (panel, at, r, size, o) => { p.badge(panel, circle(...at, r + .018), GREEN, { ...o, name: `plate on the ${panel}` }); p.badge(panel, circle(...at, r), CREAM, o || {}); p.text(panel, '15', at, size, GREEN, o); };
       plate('top', [0, -1.20], .21, .22);
       for (const [a, b, c] of LANES) both('top', lane([[.90, UP], [.66, UP], [.66, 2.3]], a, b), c, p, { name: 'stripes on the deck' });
@@ -172,7 +173,7 @@ const LIVERIES = [
         LANES.forEach(([a, b, c], i) => p.shape('side', [lane([[-.45 + i * .1, .36], [.28 + UP - .72, .36], [UP, .70], [UP, TOP]], a, b, .25)], c, { k, name }));
         plate('door', [-.20, .565], .113, .13, { k }); p.text('flank', '15', [1.825, .655], .12, CREAM, { k });
       });
-      p.text('flap', 'SLOW HANDS', [0, .55], .060, GREEN); p.text('bar', '15', [0, .806], .046, CREAM);
+      p.text('bar', 'SLOW HANDS', [0, .806], .046, CREAM);
       p.sheet(S.HEADLIGHT, BLACK);
     },
   },
@@ -186,7 +187,7 @@ const LIVERIES = [
         p.shape('side', [lane([...bend([[-.45, .16], [0, .205], [.32, .285], [.54, .40], [.68, .55], [.75, .70], [.76, .80]]), [.76, TOP]], -.007, .007, .3)], SILVER, { k, name: 'fine line' });
         p.text('door', '9', [-.56, .50], .06, SILVER, { k });
       });
-      p.text('flap', 'LOW KEY', [0, .55], .05, SILVER); p.text('bar', '9', [0, .806], .04, SILVER);
+      p.text('bar', 'LOW KEY', [0, .806], .04, SILVER);
     },
   },
 ];

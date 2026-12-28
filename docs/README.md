@@ -74,7 +74,7 @@ Do this with the original game files. While the mod is installed, `BOOTFLOW.bff`
 The order matters.
 
 1. **F40 body:** `node kit/f40/build-kit.js`, then `node kit/f40/sweep/sweep.js`. It must say "room OK".
-2. **F40 liveries:** `node --no-warnings --experimental-ffi tools/livery.js`. Copy `menu_1.png` to `menu_3.png` from `kit/f40/livery/preview/` to `cars/Drift_F40/`. Then `node kit/f40/build-kit.js --menu`.
+2. **F40 liveries:** `node --no-warnings --experimental-ffi tools/livery.js`. Copy the six `menu_<number>.png` (1, 2, 3, 51, 52, 53) from `kit/f40/livery/preview/` to `cars/Drift_F40/`. Then `node kit/f40/build-kit.js --menu`.
 3. **RX-7 body:** the four `kit/rx7` commands in [own-body.md](own-body.md#build-it). Without them the car builder leaves the RX-7 out.
 4. **Cars, tracks, map and pictures:**
 

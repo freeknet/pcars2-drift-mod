@@ -1,6 +1,6 @@
 # Starting a session without the menus
 
-Tool: `tools/go.js`. **Seen working in the game on 27 December 2026:** the probe closed the game with code 0 after 23 s, and `go.js F40 yard --short-intro` stood on Drift Yard with the right car after 22 s, driving, no key sent. Also seen the same evening: `--weather` clear, rain and overcast, `--time` 17 to 20, `--livery 2` (Drift White) and `--list` with two cars on two tracks. Two of eleven starts came up on the track of an earlier session, reason unknown; `go.js` sees that and starts once more. Not yet seen: practice, and the other weathers.
+Tool: `tools/go.js`. **Seen working in the game on 27 December 2026:** the probe closed the game with code 0 after 23 s, and `go.js F40 yard --short-intro` stood on Drift Yard with the right car after 22 s, driving, no key sent. Also seen the same evening: `--weather` clear, rain and overcast, `--time` 17 to 20, `--livery 2` (Drift White) and `--list` with two cars on two tracks. A change of car puts another track into the choice: three of three starts with a new car came up on Drift Lot instead of Drift Yard. The script now sets the track again one second after the car, and three more starts with a new car were right. If the track is wrong all the same, `go.js` sees it and starts once more. Not yet seen: practice, and the other weathers.
 
 **The save is copied first.** Once that evening the game came up with an empty player profile and wrote it over the old one, reason unknown. So `go.js` copies the save to `build/go/saves` before every start (the newest 8 stay) and warns if the controls file has changed its size.
 
@@ -43,7 +43,7 @@ All are whole numbers. Setting a field that does not exist does nothing (0x409E1
 | `--weather` | `Race1\|WeatherSlotsInUse` = 1, `Race1\|Weather1`, `WeatherProgression` = 0 (Off) | Place in the condition list of `tracks/_data/weather/weatherconfig.wtc`: 0 clear, 1 light cloud, 2 medium cloud, 3 heavy cloud, 4 overcast, 5 light rain, 6 rain, 7 storm, 8 thunderstorm, 9 snow, 10 heavy snow, 11 blizzard, 12 fog, 13 fog with rain, 14 heavy fog, 15 heavy fog with rain, 16 haze, 17 random |
 | `--time` | `Race1\|Hour`, `TimeProgression` = 0 (Off) | 0 to 23. A change of `Minute` is thrown away (0x380BC6), so whole hours only |
 | `--date`, `--season` | `Race1\|DateType` = 2 (custom date), then `Year`, `Month`, `Day` | 1970 to 2099. DateType 0 = the track's race date, 1 = today |
-| `--livery` | `TrackAndVehicleSelection\|LiveryIndex` | Place in the car's livery file from 0. [guess] |
+| `--livery` | `TrackAndVehicleSelection\|LiveryIndex` | Place in the car's livery file from 0. [guess] You give the number or a part of the name, and the tool looks up the place in the installed list. F40: 1, 2, 3, 51, 52, 53, 99 |
 | `--rules keep` leaves them | `\|Race\|RulesSetup\|`: Damage, MechanicalFailures, penalties, Flags | 0 = off for Damage (1 visual only, 2 performance, 3 full); the others are taken to be off at 0 [guess] |
 
 - The number of a weather is stepped through the list from 0, entries without a display name are skipped (0x3812xx, 0x544850). [code] That the list keeps the order of the file is a [guess].
