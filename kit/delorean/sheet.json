@@ -1,0 +1,20 @@
+{
+  "note": "The paint sheet: 4096 x 4096 pixels, 700 per metre, straight views. Steel and painted skin both read it. Three pictures share this layout: colour (4096), shine (2048) and metal (1024, black = bare metal, white = paint). Boxes are [x, y, width, height] in pixels of the 4096 sheet; keep 16 pixels free round each. Code and painter read the boxes from this file.",
+  "views": {
+    "left": "x = (z + 2.2) * 700, y = (1.25 - y) * 700: nose at the left",
+    "right": "x = (2.2 - z) * 700, y = 875 + (1.25 - y) * 700: nose at the right",
+    "top": "x = (z + 2.2) * 700, y = 1750 + (0.975 + x) * 700: nose at the left, the car's right side at the top",
+    "front": "x = (x + 0.975) * 700, y = 3115 + (1.25 - y) * 700",
+    "rear": "x = 1365 + (0.975 - x) * 700, y = 3115 + (1.25 - y) * 700"
+  },
+  "boxes": {
+    "nacelle": { "by": "dressing", "box": [3096, 16, 984, 700], "what": "painted skin of the bonnet nacelle, laid flat, nose end at the left" },
+    "stripes": { "by": "dressing", "box": [3096, 732, 984, 240], "what": "free for more painted dressing" },
+    "plainSteel": { "by": "body", "box": [3096, 988, 240, 240], "what": "one plain square of brushed steel for small bare pieces" },
+    "plainFascia": { "by": "body", "box": [3352, 988, 240, 240], "what": "one plain square of the silver paint of the nose and tail pieces" },
+    "plainTeal": { "by": "dressing", "box": [3608, 988, 240, 240], "what": "one plain square of the teal" },
+    "plainCream": { "by": "dressing", "box": [3096, 1244, 240, 240], "what": "one plain square of the cream" },
+    "plainCopper": { "by": "dressing", "box": [3352, 1244, 240, 240], "what": "one plain square of bare copper (metal picture black)" },
+    "free": { "by": "nobody", "box": [3096, 1500, 984, 2580], "what": "not used yet. Also free: x 2746 to 3064, y 3131 to 4080" }
+  }
+}

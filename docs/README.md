@@ -42,6 +42,8 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 
 | Page | What is in it |
 |---|---|
+| [visuals.md](visuals.md) | How good the picture can get: ReShade, NVIDIA, hidden settings. Steps in [visuals/README.md](../visuals/README.md) |
+| [game-hook.md](game-hook.md) | Starting a chosen car and track with one command |
 | [engine.md](engine.md) | Boot files, file formats, shared memory |
 | [loader-notes.md](loader-notes.md) | Where the game looks for its files |
 | [archive-writer.md](archive-writer.md) | The archive format and our packer |

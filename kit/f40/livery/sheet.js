@@ -24,14 +24,27 @@ const maps = {
   banner: (x, t) => [MID - 500 * K * x, K * (790 + 51 * t)],    // strip across the top of the windscreen, t 0 lower to 1 upper edge
 };
 // Parts of the sheet that the door and flank maps may paint, [x0, y0, x1, y1] on the left half.
+// SIDE_FRONT: front fender, sill, door and the front of the rear fender. SIDE_REAR: the rest of the rear fender and the frame of the tail. They
+// stay outside the visible bonnet, the black trim block (from 1361) and the wing post (from 366, 1806). FENDER: beside the bonnet the front fender
+// reaches further in than the door does.
+const SIDE_FRONT = [100, 745, 640, 1358], SIDE_REAR = [0, 1470, 560, SIZE], FENDER = [100, 300, 700, 745];
 const DOOR_AREA = [0, 640 * K, 536 * K, 1290 * K], FLANK_AREA = [0, 1545 * K, 522 * K, SIZE];
+const BUMPER_AREA = [306, 30, MID, 240]; // the front bumper from the wheel arch to the middle; the corner beside it belongs to the fins
 const BANNER_AREA = [690 * K, 786 * K, 1242 * K, 845 * K];
 
-// The kit's painted parts take their colour from this square (kit/f40/materials.json). It must stay one flat colour.
-const KIT_SQUARE = [.385, .600, .615, .830].map(v => v * SIZE);
+// Plain on every sheet, ours and stock. A painted kit part without a rule in place.js takes its colour from here (kit/f40/materials.json).
+const KIT_SQUARE = [.385, .660, .615, .830].map(v => v * SIZE); // the engine cover behind z = 1.0
 // The same with 50 pixels to spare all round, for a livery whose kit has another colour than its body. On the car this is the engine cover
 // round its window and the deck between the wing posts, so that panel then belongs to the kit. The second piece is the upper edge of the tail, which runs on from it.
 const KIT_PLATE = [[[738, 1179], [1310, 1179], [1310, 1762], [738, 1762]], [[505, 1714], [1543, 1714], [1543, 1762], [505, 1762]]];
+
+// Places of their own for kit parts that cover no stock panel they could borrow from (place.js). [x0, y0, x1, y1] on the left half; the right half mirrors.
+// FIN: outer side of a wing fin, in the upper corner of the sheet, which is empty on all seven stock sheets. FIN_IN: its inner side, one plain field.
+// STRAP: the tow straps, one plain field. TAIL_BAR: rear face of the ducktail, on the stock bumper, which the kit hides.
+const FIN = [8, 8, 300, 186], FIN_IN = [8, 262, 104, 330], STRAP = [8, 362, 72, 426];
+const fin = (k, z, y) => { const x = FIN[0] + 6 + (z - 1.30) * 276, v = FIN[3] - 6 - (y - .83) * 238; return [k > 0 ? x : SIZE - x, v]; };
+const TAIL_BAR = [500, 1800, 1548, 1889]; // between the black light panel (to 1795) and the black foot of the wing post (from 1892 at this width)
+const tailBar = (x, y) => [MID - 500 * K * x, Math.max(1803, 1886 - (y - .73) * 530)];
 
 // Trim that six of the seven stock sheets keep black (the seventh is body colour there). Left half or middle; the right half mirrors.
 const TRIM = {
@@ -84,8 +97,8 @@ function finder(points) {
     if (n[2] > .75 && z > 1.95) return maps.tail(x, y);
     if (z < -1.2 && y < .352 + .05 * Math.max(0, z + 1.9)) return maps.bumper(k * round(a, z), y);
     if (z > .944 + .7 * (.76 - y) && a > .72 && (out > .35 || y < .7)) return maps.flank(k, z, y);
-    if (z > -.76 && y < .72 && a > .78) return maps.door(k, z, y);
+    if (z > -.76 && a > .74 && (y < .72 && a > .78 || y < .80 && out > .3)) return maps.door(k, z, y); // up to the window line
     return [MID - k * 495 * K * arc(a, y, z), along(z)];
   };
 }
-module.exports = { SIZE, MID, K, maps, along, DOOR_AREA, FLANK_AREA, BANNER_AREA, KIT_SQUARE, KIT_PLATE, TRIM, POSTS, HEADLIGHT, LIGHT_STRIP, FRONT_WING, BUMPER_SIDE, finder };
+module.exports = { FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, DOOR_AREA, FLANK_AREA, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, KIT_PLATE, TRIM, POSTS, HEADLIGHT, LIGHT_STRIP, FRONT_WING, BUMPER_SIDE, finder };

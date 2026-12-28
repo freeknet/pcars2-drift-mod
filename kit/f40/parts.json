@@ -115,8 +115,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_REAR_LODA.meb",
-     "vertices": 49373,
-     "triangles": 51368,
+     "vertices": 49601,
+     "triangles": 51496,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -153,8 +153,8 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_REAR_LODB.meb",
-     "vertices": 7303,
-     "triangles": 7294,
+     "vertices": 7393,
+     "triangles": 7366,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
@@ -202,8 +202,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FLARES_LODA.meb",
-     "vertices": 43686,
-     "triangles": 50632,
+     "vertices": 43706,
+     "triangles": 50920,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -252,8 +252,8 @@
     {
      "lod": "LODB",
      "file": "DRIFT_F40_KIT_FLARES_LODB.meb",
-     "vertices": 10716,
-     "triangles": 11784,
+     "vertices": 10892,
+     "triangles": 11960,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",

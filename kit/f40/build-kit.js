@@ -11,7 +11,8 @@ const stance = require('./stance.json'), wheels = require('./parts/wheels.js'), 
 const BODY = ['front', 'skirts', 'flares', 'rear', 'roof', 'wing'], CORNERS = ['LF', 'RF', 'LR', 'RR'];
 
 const centre = id => { const w = id[1] === 'F' ? stance.front : stance.rear; return [id[0] === 'L' ? w.centreX : -w.centreX, w.y, w.z]; };
-const body = detail => BODY.flatMap(n => require(`./parts/${n}.js`).build({ stance, detail }));
+const { place } = require('./livery/place.js'); // where each painted part lies on the livery sheet
+const body = detail => BODY.flatMap(n => require(`./parts/${n}.js`).build({ stance, detail })).map(place);
 const rolling = detail => wheels.build({ stance, detail }), blur = detail => wheels.buildBlur({ stance, detail });
 
 // ---- preview -----------------------------------------------------------------------------------------------------

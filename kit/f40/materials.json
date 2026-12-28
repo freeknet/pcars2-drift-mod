@@ -13,7 +13,7 @@
       "file": "FERRARI_F40LM_PAINT.mtx", "shader": "bodywork2.fx",
       "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"],
       "uv": { "mode": "patch", "at": [0.5, 0.7148], "size": 0.23, "perMetre": 0.2, "sets": ["uv0", "uv2", "uv4"] },
-      "livery": "Follows the livery. The game swaps common_paint.dds for the chosen livery sheet, and this patch is the plain body colour on all seven sheets, normal and HR. A custom livery colours the kit through the same square (u 0.385-0.615, v 0.600-0.830).",
+      "livery": "Follows the livery. The game swaps common_paint.dds for the chosen livery sheet. Every painted kit part has its own place on it, from kit/f40/livery/place.js: fenders, sills, scoop and tail borrow the panel they cover, so graphics run on across them. The patch above is only the way back for a part without such a place.",
       "why": "Same material as the stock panels next to the kit, so colour, gloss, dirt and rain should match. All three UV sets hold the same values, as on the stock panels."
     },
     "carbon": {

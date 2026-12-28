@@ -169,7 +169,7 @@ The F40 turns in like the stock Radbul, and quicker than the stock Mustang. The 
 ## Still open in the game
 - Long drifts by a person, on a pad or a steering wheel.
 - Full lock above 65 km/h in the Escort, R34 and Mustang, and the tests to the right in all cars but the BMW.
-- F40: the front arch without the red strip, the black covers in the arches of the white car, the cockpit view.
+- F40: the front arch without the red strip from close up (dark in a replay picture), the black covers in the arches of the white car.
 - RX-7: cockpit view, the car from far away, the lamp glow at night, stiff bumps.
 - Drift Yard at night, in rain and in the replay. Drift Lot: lap time, restart with all cones up.
 - Drift Long Beach: the hairpin and FINISH.

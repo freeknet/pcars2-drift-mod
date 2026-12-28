@@ -192,7 +192,7 @@ Entries `drift_long_beach`, `drift_silverstone` and `drift_lot` with the four `C
 - Both plans are in `build/patch/` with install and undo steps in its `README.md`. The installer does not touch that folder.
 - Stock entries stay word for word the same, and the list keeps its stock length (some leading spaces are dropped to make room). [ran]
 - With a patch in place the game also looks for per-car and per-track patches in `Pakfiles/0000`. Missing ones are skipped. [code, 0x999B80, 0x990A40]
-- `build/tests/patch-test` uses the same folder. Only one `patch.bff` can be there at a time.
+- `build/tests/patch-test` uses the same folder. Only one `patch.bff` fits into each numbered folder.
 - If `tracks/<Track>/hud_map.meb` exists, the game loads it as an old kind of 3D map. Only 5 Azure Coast tracks have one, and it needs the entry too. [code, data]
 
 ## Steering feel: road noise

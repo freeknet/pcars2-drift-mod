@@ -42,7 +42,7 @@ function underArch(e, w) {
 }
 
 // Edge settings of the detail levels: half a gap, radius of its round edge, radius of a free edge, depth of the flange, steps round the edge.
-const EDGE = { near: { gap: 0.00125, r: 0.0018, free: 0.0032, deep: 0.016, steps: 2 }, mid: { gap: 0.0013, r: 0.0025, free: 0.0035, deep: 0.014, steps: 1 }, far: null };
+const EDGE = { near: { gap: 0.0019, r: 0.0023, free: 0.0032, deep: 0.016, steps: 2 }, mid: { gap: 0.0019, r: 0.0026, free: 0.0035, deep: 0.014, steps: 1 }, far: null };
 // Points along a ridge at fixed places of the chart, so that neighbouring ridges get their points in step and no dent comes between them.
 function inRows(l, step, shift = 0) {
   if (l[0][0] > l.at(-1)[0]) l = l.slice().reverse();

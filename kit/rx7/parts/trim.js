@@ -64,21 +64,33 @@ function mirrors(far) {
 }
 
 // ---- wipers: parked on the foot of the windscreen, both pointing to the car's left end as on a right-hand-drive car ---------------------------------
+// Each has a flat arm that narrows towards the blade, a hinge over its nut, and a blade: rubber lip, thin bow above it, two claws and a clip.
 function wipers(far) {
-  const foot = x => { for (let z = -0.74; z < -0.35; z += 0.004) { const a = K.top(x, z), b = K.top(x, z + 0.012); if (b.p[1] - a.p[1] > 0.0036) return z; } return -0.66; }, on = (x, up, d) => K.lift(K.top(x, foot(x) + up), d), out = [], black = spot('black');
-  for (const [i, [from, to, pivot]] of [[0.20, 0.67, 0.225], [-0.54, 0.13, -0.50]].entries()) {
-    const n = far ? 3 : 13, line = (d, a = 0, b = 1) => range(n, k => { const t = lerp(a, b, k / (n - 1)), x = lerp(from, to, t); return on(x, 0.030 + 0.022 * t, d); });
-    out.push(S.tube(line(0.005), 0.0045, { seg: far ? 3 : 6, flat: [1, 0.6], caps: true })); if (far) continue;
-    out.push(S.tube(line(0.013, 0.05, 0.95), 0.0036, { seg: 6, caps: true }));
-    const p = on(pivot, -0.030, 0.012), mid = on(lerp(from, to, 0.52), 0.042, 0.020), q = on(lerp(pivot, lerp(from, to, 0.52), 0.35), 0.000, 0.026); out.push(S.tube([p, q, mid], 0.0062, { seg: 6, flat: [1, 0.6], caps: true }), S.lathe([[-0.018, 0], [-0.018, 0.014], [0.006, 0.014], [0.010, 0.009], [0.010, 0]], 14, { place: S.chain(([x, y, z]) => [z, x, y], S.move(p[0], p[1], p[2])) })); void i;
+  const raw = x => { for (let z = -0.74; z < -0.35; z += 0.002) { const a = K.top(x, z), b = K.top(x, z + 0.012); if (b.p[1] - a.p[1] > 0.0036) return z; } return -0.66; }, table = range(33, i => raw(lerp(-0.72, 0.72, i / 32))), even = table.map((_, i) => { let s = 0, w = 0; for (let k = -4; k <= 4; k++) { const j = i + k; if (j < 0 || j > 32) continue; const q = 5 - Math.abs(k); s += table[j] * q; w += q; } return s / w; });
+  const foot = x => { const t = clamp((x + 0.72) / 1.44, 0, 1) * 32, i = Math.min(31, Math.floor(t)); return lerp(even[i], even[i + 1], t - i); }, on = (x, up, d) => K.lift(K.top(x, foot(x) + up), d), rubber = [], arms = [];
+  for (const [from, to, pivot] of [[0.20, 0.67, 0.225], [-0.54, 0.13, -0.50]]) {
+    const n = far ? 3 : 25, line = (d, a = 0, b = 1, m = n) => range(m, k => { const t = lerp(a, b, k / (m - 1)), x = lerp(from, to, t); return on(x, 0.030 + 0.022 * t, typeof d === 'function' ? d(t) : d); });
+    rubber.push(S.tube(line(0.0045), 0.0040, { seg: far ? 3 : 6, flat: [0.55, 1], up: [0, 1, 0], caps: true })); if (far) continue;
+    arms.push(S.tube(line(t => 0.0125 + 0.0035 * Math.sin(Math.PI * t), 0.03, 0.97), t => 0.0034 * (0.55 + 0.45 * Math.sin(Math.PI * t)), { seg: 8, caps: true })); // the bow
+    for (const c of [0.22, 0.78]) arms.push(S.tube(line(t => 0.0085 + 0.0016 * Math.cos((t - c) / 0.13 * Math.PI), c - 0.13, c + 0.13, 9), 0.0030, { seg: 6, caps: true }));
+    const mid = on(lerp(from, to, 0.52), 0.041, 0.0205), p = on(pivot, -0.030, 0.012), q = on(lerp(pivot, lerp(from, to, 0.52), 0.22), -0.010, 0.026), r = on(lerp(pivot, lerp(from, to, 0.52), 0.62), 0.018, 0.027), way = S.curve([p, q, r, mid], 6);
+    arms.push(S.tube(way, t => lerp(0.0088, 0.0046, t), { seg: 8, flat: [1, 0.42], up: K.top(pivot, foot(pivot)).n, caps: true })); // the arm
+    const spin = o => S.chain(([x, y, z]) => [z, x, y], S.move(...o)); arms.push(S.lathe([[-0.020, 0], [-0.020, 0.0170], [-0.004, 0.0165], [0.004, 0.0135], [0.009, 0.0125], [0.0115, 0.0100], [0.0115, 0]], 20, { place: spin(p) }), S.box(0.020, 0.010, 0.013, { bevel: 0.002, place: S.move(mid[0], mid[1] - 0.003, mid[2]) }));
+    arms.push(S.loft([[0.0115, 0.0060], [0.0165, 0.0060], [0.0180, 0.0045]].map(([a, k]) => S.circle(k, 6).map(([y, z]) => spin(p)([a, y, z]))), { caps: [false, true] }));
   }
-  return [S.part('WIPERS', 'plastic', out, { crease: 45, uv: black })];
+  return [S.part('WIPERS', 'plastic', [...rubber, ...arms], { crease: 45, uv: spot('black') })];
 }
 
 // ---- door handles: on this car they hide in the black corner behind the side window -------------------------------------------------------------
+// A finger bowl with a raised rim, a curved flap over its upper part, and the lock above it (photos of a standard car).
 function handles(far) {
-  const z0 = 0.690, z1 = 0.778, y0 = 0.832, y1 = 0.888, grid = (a, b, c, d, n, m) => range(n, i => range(m, j => K.hitSide(lerp(a, b, i / (n - 1)), lerp(c, d, j / (m - 1))))), lever = K.laid(grid(z0 + 0.012, z1 - 0.020, y1 - 0.030, y1 - 0.004, 5, 4), 0.010, { bulge: (i, j) => 0.006 * Math.sin(Math.PI * j) }), cup = K.laid(grid(z0, z1, y0, y1, 4, 4), 0.0045);
-  return far ? [] : [...pair('HANDLE', 'plastic', lever, { crease: 45, uv: spot('glossBlack') }), ...pair('HANDLE_CUP', 'plastic', cup, { crease: 40, uv: spot('dark') })];
+  if (far) return []; const c = [0.734, 0.858], tilt = 12 * S.RAD, n = 40, seat = (u, v, w) => K.lift(K.hitSide(c[0] + u * Math.cos(tilt) - v * Math.sin(tilt), c[1] + u * Math.sin(tilt) + v * Math.cos(tilt)), w), out = K.hitSide(...c).n;
+  const round = range(n, i => { const a = i / n * S.TAU, x = Math.cos(a), y = Math.sin(a), e = 2 / 2.5; return [Math.sign(x) * Math.abs(x) ** e * 0.0400, Math.sign(y) * Math.abs(y) ** e * 0.0265]; }), ring = (k, w) => round.map(([u, v]) => seat(u * k, v * k, w)), open = { closed: true, caps: [false, false] };
+  const rim = S.loft([ring(1.06, -0.0015), ring(1.05, 0.0030), ring(1.01, 0.0046), ring(0.95, 0.0046), ring(0.91, 0.0032), ring(0.90, 0.0006)], open).facing(out), bowl = S.loft([ring(0.90, 0.0006), ring(0.45, 0.0005), ring(0, 0.0005)], open).facing(out);
+  const half = [...range(25, i => { const a = lerp(-0.12, Math.PI + 0.12, i / 24), x = Math.cos(a), y = Math.sin(a), e = 2 / 2.5; return [Math.sign(x) * Math.abs(x) ** e * 0.0350, Math.max(-0.0030, Math.sign(y) * Math.abs(y) ** e * 0.0232)]; }), ...range(7, i => [lerp(-0.030, 0.030, i / 6), -0.0035 - 0.0020 * Math.sin(Math.PI * i / 6)])], flap = (k, w) => half.map(([u, v]) => seat(u * k, 0.008 + (v - 0.008) * k, w - 0.0016 * (v < 0 ? 0 : v / 0.0232)));
+  const lever = S.loft([flap(1, 0.0010), flap(1, 0.0064), flap(0.95, 0.0082), flap(0.70, 0.0092), flap(0.35, 0.0095), flap(0, 0.0096)], open).facing(out);
+  const h = K.hitSide(0.742, 0.912), put = S.chain(([a, y, z]) => [y, z, a], K.stand(h, 0)), lock = S.lathe([[-0.001, 0.0112], [0.0026, 0.0108], [0.0034, 0.0094], [0.0026, 0.0082]], 24, { place: put }), core = S.lathe([[0.0026, 0.0082], [0.0021, 0.0078], [0.0021, 0]], 24, { place: put }), slit = S.box(0.0016, 0.0090, 0.0010, { place: S.chain(S.move(0, 0, 0.0024), K.stand(h, 0)) });
+  return [...pair('HANDLE', 'plastic', new Shape().add(lever, rim), { crease: 45, uv: spot('glossBlack') }), ...pair('HANDLE_CUP', 'plastic', new Shape().add(bowl, slit), { crease: 40, uv: spot('dark') }), ...pair('LOCK_RING', 'metal', lock, { crease: 40, uv: spot('steel') }), ...pair('LOCK_CORE', 'metal', core, { crease: 40, uv: spot('iron') })];
 }
 
 // ---- exhaust: one big round tip low on the car's right -------------------------------------------------------------------------------------------
@@ -90,7 +102,29 @@ function exhaust(far) { // photos: a dark hole from behind, from the side a shor
   const heat = p => { const a = Math.atan2(p[1] - TIP[1], p[0] - TIP[0]); return place('heat', 0.5 + 0.5 * Math.sin(a), clamp((TIP[2] + 0.005 - p[2]) / 0.09, 0, 1)); }, pipe = S.tube([[TIP[0], TIP[1] - 0.020, 1.790], [TIP[0] + 0.02, TIP[1] - 0.010, 1.66], [TIP[0] + 0.18, TIP[1], 1.50], [-0.10, 0.205, 1.30], [-0.06, 0.190, 0.90]], 0.028, { seg: far ? 5 : 10, caps: true });
   const can = S.lathe(far ? [[1.42, 0.02], [1.44, 0.058], [1.74, 0.058], [1.76, 0.03]] : [[1.42, 0], [1.42, 0.045], [1.44, 0.058], [1.72, 0.058], [1.74, 0.045], [1.76, 0.030]], far ? 6 : 20, { place: ([a, y, z]) => [TIP[0] + 0.012 + y * 1.4, 0.234 + z * 0.9, a + 0.02] });
   const neck = S.lathe([[-0.34, 0.036], [-0.066, 0.036]], far ? 6 : 16).map(along);
-  return [S.part('EXHAUST_TIP', 'metal', skin.map(along), { crease: 40, uv: heat }), S.part('EXHAUST_INSIDE', 'metal', inside.map(along), { crease: 40, uv: spot('dark') }), S.part('EXHAUST_PIPE', 'metal', far ? [can, neck] : [pipe, can, neck], { crease: 40, uv: spot('dark') })];
+  const sleeve = S.lathe([[-0.050, 0.0512], [-0.034, 0.0440], [-0.030, 0.0425], [-0.034, 0.0408], [-0.120, 0.0400]], 30);
+  return [...(far ? [] : [S.part('EXHAUST_SLEEVE', 'metal', sleeve.map(along).facing(p => [0, 0, 1]), { crease: 40, uv: spot('iron') })]), S.part('EXHAUST_TIP', 'metal', skin.map(along), { crease: 40, uv: heat }), S.part('EXHAUST_INSIDE', 'metal', inside.map(along), { crease: 40, uv: spot('dark') }), S.part('EXHAUST_PIPE', 'metal', far ? [can, neck] : [pipe, can, neck], { crease: 40, uv: spot('iron') })];
+}
+
+// ---- diffuser: a black panel that rises to the rear between the two halves of the lower lip, with five upright fins ---------------------------------
+function diffuser(far) {
+  if (far) return []; const y = z => 0.150 + 0.118 * smooth(1.55, 2.13, z), zs = range(9, i => lerp(1.62, 2.105, i / 8)), xs = [-0.205, -0.10, 0, 0.10, 0.205], panel = S.loft(zs.map(z => xs.map(x => [x, y(z) + 0.012, z])), { closed: false }).facing([0, -1, 0.2]), rear = S.loft([0, 0.034].map(d => xs.map(x => [x, y(2.105) + 0.012 + d, 2.105 - d * 0.3])), { closed: false }).facing([0, 0, 1]);
+  const fin = x => S.loft(zs.map((z, i) => { const low = y(z) - 0.030 * smooth(0, 0.35, i / 8) + 0.010 * smooth(0.8, 1, i / 8), top = y(z) + 0.013; return [[x - 0.0022, top, z], [x - 0.0022, low + 0.002, z], [x, low, z], [x + 0.0022, low + 0.002, z], [x + 0.0022, top, z]]; }), { closed: true, caps: true });
+  return [S.part('DIFFUSER', 'plastic', [panel, rear], { crease: 40, uv: spot('underbody') }), S.part('DIFFUSER_FINS', 'plastic', [-0.16, -0.08, 0, 0.08, 0.16].map(fin), { crease: 40, uv: spot('black') })];
+}
+
+// ---- wire mesh in front of the cooler: flat wires crossing each other in the mouth and in the lower part of the side intakes -------------------------
+function meshes(far) {
+  if (far) return []; const { L } = require('../shape/lines.js'), out = [];
+  for (const [name, line, pitch, wide, top] of [['MOUTH_MESH', L.intake, 0.0200, 0.0030, 9], ['INTAKE_MESH', L.sideIntake, 0.0165, 0.0026, null]]) {
+    const o = line.slice(); if (S.len(S.sub(o[0], o.at(-1))) < 1e-6) o.pop(); const deep = (x, y) => { let s = 0, w = 0; for (const p of o) { const d = ((p[0] - x) ** 2 + (p[1] - y) ** 2 + 1e-7) ** 1.5; s += p[2] / d; w += 1 / d; } return s / w; }, ys = o.map(p => p[1]), lim = top || lerp(Math.min(...ys), Math.max(...ys), 0.40), s = new Shape();
+    for (const dir of [1, -1]) for (let c = -1.2; c < 1.6; c += pitch * Math.SQRT2) { // the wire y = c + dir * x, cut where it crosses the outline
+      const hit = o.flatMap((p, i) => { const q = o[(i + 1) % o.length], a = p[1] - dir * p[0] - c, b = q[1] - dir * q[0] - c; return (a > 0) !== (b > 0) ? [lerp(p[0], q[0], a / (a - b))] : []; }).sort((a, b) => a - b);
+      for (let k = 0; k + 1 < hit.length; k += 2) { let [a, b] = [hit[k], hit[k + 1]]; if (top === null) { const e = (lim - c) / dir; if (dir > 0) b = Math.min(b, e); else a = Math.max(a, e); } if (b - a < 0.003) continue; const m = Math.max(1, Math.ceil((b - a) / 0.05)), h = wide / 2 * Math.SQRT1_2, rows = range(m + 1, i => { const x = lerp(a, b, i / m), y = c + dir * x, z = deep(x, y) - 0.0100 - (dir > 0 ? 0.0012 : 0); return [[x - h, y + dir * h, z], [x, y, z - 0.0011], [x + h, y - dir * h, z]]; }); s.add(S.loft(rows, { closed: false }).facing([0, 0, -1])); }
+    }
+    out.push(...pair(name, 'metal', s, { crease: 50, uv: spot('black') }));
+  }
+  return out;
 }
 
 // ---- small things ---------------------------------------------------------------------------------------------------------------------------------
@@ -115,6 +149,6 @@ function aerial(far) { const h = K.top(0.698, 1.785), base = [-h.p[0], h.p[1], h
 
 function build({ stance, detail = 'near' } = {}) {
   const far = detail === 'far'; void stance;
-  return [wing(far), ...mirrors(far), ...wipers(far), ...handles(far), ...exhaust(far), ...badges(far), ...aerial(far)];
+  return [wing(far), ...mirrors(far), ...wipers(far), ...handles(far), ...exhaust(far), ...diffuser(far), ...meshes(far), ...badges(far), ...aerial(far)];
 }
 module.exports = { build, EXHAUSTS, LOOP, MIRROR };

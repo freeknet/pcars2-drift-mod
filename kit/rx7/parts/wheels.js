@@ -31,7 +31,7 @@ function lipProfile(g, far) {
   const keep = [[lip, [0, 1, 3, 4, 6, 8], [1, 8]], [wall, [0, 2], [2]], [ring, [0, 1, 3, 4, 5, 7], [4]], [barrel, [0, 1, 2, 4, 7, 8], [0, 8]]];
   return keep.flatMap(([all, ...less], k) => { const p = pick ? less[pick - 1].map(i => all[i]) : all, n = Math.max(1, p.length - 1); return p.map(([x, r], i) => [x, r, 0.125 * k + 0.012 + 0.101 * (p.length > 1 ? i / n : 0.5)]); });
 }
-const lip = (g, far) => { const p = lipProfile(g, far); return S.lathe(p, far ? 14 : mid ? 40 : 56, { uv: (j, t) => [0.502 + 0.496 * t, p[j][2]] }); };
+const lip = (g, far) => { const p = lipProfile(g, far); return S.lathe(p, far ? 14 : mid ? 40 : 96, { uv: (j, t) => [0.502 + 0.496 * t, p[j][2]] }); };
 
 // ---- the star ----------------------------------------------------------------------------------------------------------
 // Half a spoke, from the middle of the gap beside it to its own middle line. Points are [along the spoke, across it].
@@ -123,7 +123,7 @@ function tyreShape(w) {
   return { R, F, c, L, at, wall, bead: [[h - 0.0036, F + 0.0088], [h - 0.0032, F + 0.0050], [h - 0.0075, F + 0.0012], [h - 0.014, F - 0.004]] };
 }
 function tyre(w, rear, far) {
-  const { R, c, L, at, wall, bead } = tyreShape(w), seg = far ? 16 : mid ? 36 : 48, run = [], put = (s, d = 0) => { const p = at(s); run.push([p[0], p[1] - d]); };
+  const { R, c, L, at, wall, bead } = tyreShape(w), seg = far ? 16 : mid ? 36 : 80, run = [], put = (s, d = 0) => { const p = at(s); run.push([p[0], p[1] - d]); };
   if (far) for (const s of [0, c, L]) put(s); else { // rings only: they look right whether or not the game turns the mesh
     put(0); for (const [s, hw] of rear ? [[0.030, 0.0048], [0.078, 0.0052]] : [[0.026, 0.0045], [0.068, 0.0048]]) { put(s - hw); put(s - hw + 0.0010, 0.0065); put(s + hw - 0.0010, 0.0065); put(s + hw); } for (const t of [0.05, 0.4, 0.75, 1]) put(lerp(c, L, t)); }
   const out = far ? [bead[1], bead[3]] : [wall(0.08), wall(0.11, 0.0016), wall(0.21, 0.0016), wall(0.25), wall(0.6), wall(0.86), wall(0.89, 0.0014), wall(1), ...bead.slice(1)], inn = far ? [bead[1], bead[3]] : [wall(0.5), wall(1), ...bead.slice(2)];
@@ -134,17 +134,35 @@ function tyre(w, rear, far) {
 // ---- brakes ----------------------------------------------------------------------------------------------------------------
 // The caliper sits behind the axle and reaches a little above it, as in the pictures. It steers with the wheel but must not spin.
 function brake(g, w, far) {
-  const out = g.back(0.12) - 0.010, x0 = out - (g.rear ? 0.034 : 0.038), R = 0.172, half = 0.0145, n = far ? 10 : mid ? 28 : 36, face = picture('discFace', p => [0.5 + 0.5 * p[2] / 0.176, 0.5 - 0.5 * p[1] / 0.176]);
+  const out = g.back(0.12) - 0.010, x0 = out - (g.rear ? 0.034 : 0.038), R = 0.172, half = 0.0145, n = far ? 10 : mid ? 28 : 64, face = picture('discFace', p => [0.5 + 0.5 * p[2] / 0.176, 0.5 - 0.5 * p[1] / 0.176]);
   const disc = S.lathe(far ? [[x0 - half, R], [x0 + half, R], [x0 + half, 0.1]] : [[x0 - half, 0.10], [x0 - half, R - 0.001], [x0 - half + 0.001, R], [x0 - 0.0045, R], [x0 - 0.0040, R - 0.012], [x0 + 0.0040, R - 0.012], [x0 + 0.0045, R], [x0 + half - 0.001, R], [x0 + half, R - 0.001], [x0 + half, 0.106], [x0 + half - 0.004, 0.103]], n);
   const bell = S.lathe(far ? [[x0 + half - 0.004, 0.103], [out - 0.004, 0.080], [out - 0.004, 0]] : [[x0 + half - 0.004, 0.103], [x0 + half - 0.002, 0.092], [out - 0.008, 0.088], [out - 0.004, 0.084], [out - 0.004, 0.040], [out + 0.004, 0.036], [out + 0.004, 0]], n);
   const list = [['DISC', disc, 30, face, 'metal'], ...(far ? [] : [['DISC_BELL', bell, 30, spot('dark'), 'metal']])], back = S.lathe([[x0 - half - 0.022, 0.2005], [x0 - half - 0.022, 0]], n), xs = [x0 - 0.043, x0 + 0.036], a0 = 44 * RAD, a1 = 138 * RAD; // angles from straight up towards the tail: a long slim crescent, as in photos 04 and 05
-  const sect = far ? [[xs[0], 0.128], [xs[1], 0.128], [xs[1], 0.190], [xs[0], 0.190]] : S.rounded([[xs[0], 0.126, 0.008], [xs[1] - 0.004, 0.126, 0.008], [xs[1], 0.156, 0.02], [xs[1] - 0.010, 0.191, 0.014], [xs[0] + 0.010, 0.191, 0.012], [xs[0], 0.176, 0.01]], 3), na = far ? 3 : mid ? 8 : 16;
-  const body = S.loft(range(na + 1, i => { const t = i / na, a = lerp(a0, a1, t), k = Math.abs(2 * t - 1), e = 1 - 0.55 * smooth(0.45, 1, k) ** 1.6; return sect.map(([x, r]) => { const q = 0.176 + (r - 0.176) * e; return [lerp(x0 - 0.004, x, 0.35 + 0.65 * e), q * Math.cos(a), q * Math.sin(a)]; }); }));
+  const sect = far ? [[xs[0], 0.128], [xs[1], 0.128], [xs[1], 0.190], [xs[0], 0.190]] : S.rounded([[xs[0], 0.126, 0.008], [xs[1] - 0.004, 0.126, 0.008], [xs[1], 0.156, 0.02], [xs[1] - 0.010, 0.191, 0.014], [xs[0] + 0.010, 0.191, 0.012], [xs[0], 0.176, 0.01]], 3), na = far ? 3 : mid ? 8 : 26;
+  const body = S.loft(range(na + 1, i => { const t = i / na, a = lerp(a0, a1, t), k = Math.abs(2 * t - 1), e = far || mid ? 1 - 0.40 * smooth(0.55, 1, k) ** 1.6 : 1 - 0.13 * smooth(0.55, 0.93, k) - 0.24 * smooth(0.93, 1, k) ** 2; return sect.map(([x, r]) => { const q = 0.176 + (r - 0.176) * e; return [lerp(x0 - 0.004, x, 0.35 + 0.65 * e), q * Math.cos(a), q * Math.sin(a)]; }); }));
   list.push(['CALIPER', body, 40, spot('lime'), 'metal'], ['CALIPER_COVER', far ? back : new Shape().add(back, back.map(S.move(-0.001, 0, 0)).flip()), 30, spot('dark'), 'metal']); // a black plate closes the barrel behind the disc
   if (far) return list;
+  if (!mid) return [...list, ...caliperBits(x0, half, xs, a0, a1)];
   const dots = new Shape(); for (let i = 0; i < 4; i++) { const a = lerp(a0 + 0.42, a1 - 0.42, i / 3), r = 0.153; dots.add(S.lathe([[xs[1] - 0.006, 0.0075], [xs[1] + 0.0002, 0.0070], [xs[1] + 0.0006, 0.0052], [xs[1] - 0.002, 0.0040], [xs[1] - 0.002, 0]], 12).map(S.move(0, r * Math.cos(a), r * Math.sin(a)))); }
   const pipe = S.tube([[x0 - 0.05, 0.02, 0.10], [x0 - 0.05, 0.03, 0.17], [x0 - 0.03, 0.040, 0.182], [x0 - 0.02, 0.020, 0.186]], 0.004, { seg: 6 }), pads = S.loft(range(7, i => { const a = lerp(a0 + 0.40, a1 - 0.40, i / 6); return [[x0 + half + 0.0008, 0.121], [x0 + half + 0.010, 0.121], [x0 + half + 0.010, 0.166], [x0 + half + 0.0008, 0.166]].map(([x, r]) => [x, r * Math.cos(a), r * Math.sin(a)]); }));
   return [...list, ['CALIPER_DARK', new Shape().add(dots, pads, pipe), 30, spot('iron'), 'metal']];
+}
+
+// What makes a caliper look like one from near by: four piston housings, the window over the pads with its pins, the bolts that hold the halves
+// together, bleed screws, the pads and the hose. On the disc: the vanes between its two faces and the bolts of the hat.
+function caliperBits(x0, half, xs, a0, a1) {
+  const polar = (x, r, a) => [x, r * Math.cos(a), r * Math.sin(a)], lift = (a, r) => ([x, u, v]) => [x, (r + u) * Math.cos(a) - v * Math.sin(a), (r + u) * Math.sin(a) + v * Math.cos(a)], face = xs[1], body = new Shape(), dark = new Shape(), steel = new Shape();
+  const hex = (r, x, h) => new Shape().add(S.loft([[x - 0.004, r], [x + h * 0.8, r], [x + h, r * 0.86]].map(([q, k]) => S.circle(k, 6).map(([a, b]) => [q, a, b])), { caps: [false, true] }).facing(p => [0.2, p[1], p[2]]));
+  for (let i = 0; i < 4; i++) { const put = lift(lerp(a0 + 0.36, a1 - 0.36, i / 3), 0.1535), r = i % 3 ? 0.0165 : 0.0150; body.add(S.lathe([[face - 0.008, r + 0.0012], [face + 0.0004, r], [face + 0.0016, r - 0.0012], [face + 0.0018, r - 0.0045], [face + 0.0006, r - 0.0052], [face + 0.0006, 0]], 20).map(put)); }
+  for (const a of [a0 + 0.10, a1 - 0.10]) { steel.add(hex(0.0052, face - 0.0065, 0.0075).map(lift(a, 0.166)), hex(0.0052, face - 0.0065, 0.0075).map(lift(a, 0.140))); dark.add(S.lathe([[face - 0.0062, 0.0080], [face - 0.0050, 0.0076], [face - 0.0050, 0.0050]], 14).map(lift(a, 0.166)), S.lathe([[face - 0.0062, 0.0080], [face - 0.0050, 0.0076], [face - 0.0050, 0.0050]], 14).map(lift(a, 0.140))); }
+  const w0 = a0 + 0.44, w1 = a1 - 0.44, win = (r, m) => range(12, i => { const a = lerp(w0 + m, w1 - m, i / 11); return [polar(x0 - 0.016 + m * 0.05, r, a), polar(x0 + 0.016 - m * 0.05, r, a)]; }); dark.add(S.loft(win(0.1917, 0), { closed: false }).facing(p => [0, p[1], p[2]])); // the window over the pads
+  for (const t of [0.22, 0.5, 0.78]) { const a = lerp(w0, w1, t); steel.add(S.tube([polar(x0 - 0.019, 0.1930, a), polar(x0 + 0.019, 0.1930, a)], 0.0022, { seg: 8 })); }
+  steel.add(S.lathe([[0, 0.0040], [0.007, 0.0040], [0.008, 0.0028], [0.014, 0.0026], [0.0145, 0]], 10).map(([x, u, v]) => { const q = lift(a0 + 0.16, 0.188)([x0 + 0.010 + u, x, v]); return q; }).solid());
+  const pads = S.loft(range(9, i => { const a = lerp(a0 + 0.30, a1 - 0.30, i / 8); return [[x0 + half + 0.0008, 0.118], [x0 + half + 0.010, 0.118], [x0 + half + 0.010, 0.168], [x0 + half + 0.0008, 0.168]].map(([x, r]) => polar(x, r, a)); }));
+  const hose = S.tube(S.curve([[x0 - 0.050, 0.02, 0.10], [x0 - 0.050, 0.03, 0.17], [x0 - 0.034, 0.055, 0.186], [x0 - 0.024, 0.075, 0.178]], 5), 0.0042, { seg: 8 });
+  const vanes = new Shape(); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, c = Math.cos(a), s = Math.sin(a), at = (x, r, v) => [x, r * c - v * s, r * s + v * c]; vanes.quad(at(x0 - 0.0045, 0.1712, -0.0022), at(x0 - 0.0045, 0.1712, 0.0022), at(x0 + 0.0045, 0.1712, 0.0022), at(x0 + 0.0045, 0.1712, -0.0022)); } vanes.facing(p => [0, p[1], p[2]]);
+  const bolts = new Shape(); for (let i = 0; i < 10; i++) bolts.add(hex(0.0044, x0 + half - 0.0035, 0.0050).map(lift((i + 0.5) / 10 * TAU, 0.0970)));
+  return [['CALIPER_PISTONS', body, 30, spot('lime'), 'metal'], ['CALIPER_DARK', new Shape().add(dark, pads, hose), 30, spot('dark'), 'metal'], ['CALIPER_STEEL', steel, 30, spot('steel'), 'metal'], ['DISC_VANES', vanes, 30, spot('iron'), 'metal'], ['DISC_BOLTS', bolts, 25, spot('steel'), 'metal']];
 }
 
 // ---- assembly ----------------------------------------------------------------------------------------------------------------

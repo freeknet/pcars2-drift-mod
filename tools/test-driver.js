@@ -50,11 +50,11 @@ async function tap(name, ms = 90) { press(name, true); await sleep(ms); press(na
 
 // The game moves its steering and pedals slowly while a key is held. So the keys are used like a servo:
 // hold the key until the game's own value has reached the wanted one.
-function apply({ steer = 0, throttle = 0, brake = 0, hb = 0 }, s) {
-  const d = steer - s.steerInput, near = 0.06;
-  press('right', steer >= 0.97 || d > near); press('left', steer <= -0.97 || d < -near && steer < 0.97);
-  press('up', throttle > 0.97 || s.throttle < throttle - 0.05); press('down', brake > 0.97 || s.brake < brake - 0.05); press('hb', hb > 0.5);
+function wanted({ steer = 0, throttle = 0, brake = 0, hb = 0 }, s, near = 0.06) { // which keys should be down now
+  const d = steer - s.steerInput;
+  return { right: steer >= 0.97 || d > near, left: steer <= -0.97 || d < -near && steer < 0.97, up: throttle > 0.97 || s.throttle < throttle - 0.05, down: brake > 0.97 || s.brake < brake - 0.05, hb: hb > 0.5 };
 }
+function apply(c, s, near) { for (const [k, on] of Object.entries(wanted(c, s, near))) press(k, on); }
 
 // ---------- reading ----------
 class Car {
@@ -213,7 +213,9 @@ async function main() {
       fs.writeFileSync(base + '.csv', lines.join('\n') + '\n'); fs.writeFileSync(base + '.json', JSON.stringify(sum, null, 2)); console.log(`\nSaved ${path.relative(process.cwd(), base)}.csv`); }
   } finally { releaseAll(); }
 }
-module.exports = { TESTS, Result, keepLine, holdSlide, jolts };
+module.exports = { TESTS, Result, keepLine, holdSlide, jolts, open, Car, restart, wanted, apply, tap, sleep, releaseAll, inFront, DRIVING, stopped: () => cancelled }; // the second half is for tools/lap.js
 // Ctrl+C or a closed window: keys up at once, then the run ends with an error and is saved. A second Ctrl+C ends the program on the spot.
 const cancel = () => { releaseAll(); if (cancelled) process.exit(1); cancelled = true; };
-if (require.main === module) { for (const s of ['SIGINT', 'SIGBREAK', 'SIGHUP']) process.on(s, cancel); process.on('exit', () => { try { releaseAll(); } catch {} }); main().catch(e => { try { releaseAll(); } catch {} console.log('Stopped: ' + e.message); process.exitCode = 1; }); }
+const guard = () => { for (const s of ['SIGINT', 'SIGBREAK', 'SIGHUP']) process.on(s, cancel); process.on('exit', () => { try { releaseAll(); } catch {} }); };
+module.exports.guard = guard;
+if (require.main === module) { guard(); main().catch(e => { try { releaseAll(); } catch {} console.log('Stopped: ' + e.message); process.exitCode = 1; }); }

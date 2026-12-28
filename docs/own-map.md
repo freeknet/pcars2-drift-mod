@@ -1,8 +1,8 @@
 # Making our own map
 
-We can make a map from nothing: our own ground, our own scene, our own course. The first one is **Drift Yard**, a parking lot of 640 x 420 m with cones. This page says how it works, how to make the next one, and what to look for in the game.
+We can make a map from nothing: our own ground, our own scene, our own course. The first one is **Drift Yard**, a parking lot of 640 x 420 m with a cone course for drifting, **Seven Swings**. `tools/lap.js` drives a lap of it by itself. This page says how it works, how to make the next one, and what to look for in the game.
 
-**It works in the game** (27 December 2026): it loads in under 30 seconds the first time and in about 7 after that, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below.
+**It works in the game** (27 December 2026): it loads in under 30 seconds the first time and in about 7 after that, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below. The course, the film cameras and the lap script are newer than that test and have **not been in the game yet**.
 
 Tags: [game] seen in the game. [ran] checked by running a tool. [data] seen in the stock files. [guess] not proven.
 
@@ -13,7 +13,8 @@ The picture comes from `tools/map-view.js`. Ground, paint, walls, lamps and cone
 ## Build it
 ```
 node --no-warnings --experimental-ffi tools/map-build.js Drift_Yard            build/maps/Drift_Yard, half a minute
-node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard            22 checks on the finished files, 2 seconds
+node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard            24 checks on the finished files, 2 seconds
+node tools/map-line.js Drift_Yard                                              the line for tools/lap.js, after every change of the course
 node --no-warnings --experimental-ffi tools/map-view.js Drift_Yard out.png --top 0,0,660
 node --no-warnings --experimental-ffi tools/map-view.js Drift_Yard out.png --eye -120,45,60 --at -240,0,160
 ```
@@ -31,9 +32,82 @@ node --no-warnings --experimental-ffi tools/map-view.js Drift_Yard out.png --eye
 
 `tools/install.js` installs every map in `build/maps` with the choice `all`.
 
+## The course: Seven Swings
+One closed lap of 937 m, against the clock, about 48 s sliding and 55 s without. It starts at the line in front of the first start place and every bend hands the car over to the next one, which goes the other way.
+
+| Part | What it is | Planned speed |
+|---|---|---|
+| Run-up | 170 m straight, gate of green and red cones at the end | up to 86 km/h |
+| 1 | long left sweeper, radius 50 m, 190 degrees | 73 to 82 |
+| 2 | right, radius 30 m, 180 degrees | 60 to 66 |
+| 3 | left hairpin, radius 23 m, 205 degrees, the slowest place | 52 to 59 |
+| 4 | after a short straight with a gate: right, radius 42 m, 80 degrees | 71 |
+| 5 | left, radius 36 m, 175 degrees | 66 to 71 |
+| 6 | right, radius 36 m, 120 degrees | 66 to 72 |
+| 7 | left, radius 34 m, 170 degrees, back onto the straight | 64 to 70 |
+
+How to read it from the car: **green cones are clipping points on the inside**, the nose goes close to them. **Red cones are the outer edge.** The striped yellow field in front of them is for the tail of the car. A yellow number on the ground names the next bend, white arrows show the way, dashed white lines are the edges, 19 m apart. The nearest cone stands 4.6 m from the planned line. The course keeps at least 38 m from itself, and further than that from walls, lamp posts and the building.
+
+There are 207 cones. Stock tracks have up to 453, so this is well inside of what the game takes. [data]
+
+West of the lap are places to practise: DONUT (two circles) and SKID PAD (open tarmac with one large circle).
+
+The course is written in `maps/Drift_Yard.json` under `drift` as straights and bends: `{"go": 170}`, `{"left": 50, "by": 190}`. `close` names the two straights whose length the tool may change so that the lap closes. Cones and paint hang on pieces of this path, not on map positions: `{ "clip": [1, 0.52] }` is a clipping point in piece 1 at 52 percent of its length. So a bend can be moved and everything moves with it. Pieces count from 0, straights included; `tools/map-line.js Drift_Yard --dry` lists them.
+
+| Item on the course | Example |
+|---|---|
+| Gate, green on the inside of the next bend | `{ "gate": [0, 0.86], "wide": 15, "inside": "left" }` |
+| Clipping point | `{ "clip": [3, 0.5], "off": 5 }` |
+| Row of cones along the edge | `{ "edge": [[3, 0.15], [3, 0.92]], "off": 8, "step": 6 }` |
+| Striped field for the tail | `{ "zone": [[3, 0.32], [3, 0.68]] }` |
+| Line beside the way | `{ "beside": [[0, 0.02], [13, 1]], "side": 9.6, "dash": [3, 3] }` |
+| Number or word, arrow | `{ "sign": [4, 0.6], "words": "3", "size": 6 }`, `{ "way": [3, 0.86] }` |
+| Tyre marks | `{ "slides": [[3, 0.05], [3, 0.9]] }` |
+
+A cone that would stand within 4.3 m of any part of the line or 3.3 m of a start place is left out by itself.
+
+## Driving a lap by itself
+```
+node --no-warnings --experimental-ffi tools/lap.js                     one sliding lap from the grid
+node --no-warnings --experimental-ffi tools/lap.js --style clean --speed 0.8
+node --no-warnings tools/lap.js --sim 10 --car F40 --grip 0.8          without the game
+```
+It needs what `tools/test-driver.js` needs: keyboard controls, Shared Memory "Project CARS 2", a session on Drift Yard. It counts down, puts the car back to the start place, drives, brakes after the finish line and lets go of all keys. It refuses when another track is loaded, and stops at once when another window comes to the front or at Ctrl+C. Everything driven is saved in `runs/` with three extra columns: `lineS` (metre of the lap), `off` (metres right of the line), `want` (planned slide).
+
+| Option | Meaning |
+|---|---|
+| `--laps 1`, `--countdown 5`, `--label lap` | number of laps, seconds to bring the game to the front, name of the recording |
+| `--style drift` or `clean` | sliding, or tidy without sliding |
+| `--speed 0.4` to `1.2` | share of the planned speed |
+| `--car auto` | whose numbers to use, for example `F40`. `auto` goes by the name of the car in the game |
+| `--restart 0` | drives on from where the car stands |
+| `--simple 1` | a plain driver without the model of the car, for finding faults and for cars without numbers |
+
+**How it drives.** `tools/map-line.js` works out one point per metre from the map: place, direction, speed and slide angle (`maps/Drift_Yard.line.json`). There are no key times anywhere. The game turns the wheels slowly when a key is held, 0.55 s from the middle to full lock, so a slide can only be held by looking ahead. The driver carries a small model of the car (`tools/map-car.js`), tries about 100 ways of working the keys for the next 1.3 seconds, does the start of the best one, and does that again with every new sample. It also learns while sliding how much the tyres hold.
+
+**The model of the car** has the masses, gears, engine and steering of our own car files, and tyres fitted to the recordings in `runs/`. After up to one second on its own it is off by 2 to 3 km/h, 3 to 6 degrees of slide and 10 to 20 degrees per second of turning. [ran] So it is good enough to plan one second, not to foretell a lap.
+
+**Simulated laps** with noise, late data, late keys and wrong grip:
+
+SIMTABLE
+
+"Cones" are worked out from the place of the car. The game does not tell.
+
+**If the real car behaves differently**, look at the recording first (`off`, `want`, `angle`), then change `COST` at the planner in `tools/lap.js`:
+
+| What you see | Change |
+|---|---|
+| Runs wide in all bends | `--speed 0.9`, then lower `side` under `drift.limits` in the map (9.2 m/s2) and make the line again |
+| Slides too little, tidy but dull | `slide` up (14 to 20), `off` down |
+| Slides too far, nearly turns round | `over` up (40 to 80), or `angle` in `drift.limits` down (32 degrees) |
+| Steering looks nervous on video | `shake` and `move` up |
+| Crawls in the bends | `slow` up |
+| Swings from side to side everywhere | the keys work later than thought: raise `this.late` (0.04 s) in `Planner` |
+| Nonsense from the first metre | try `--simple 1 --style clean --speed 0.7`: if that works, the fault is in the model of this car |
+
 ## Make the next map
 1. Copy `maps/Drift_Yard.json` to `maps/<Name>.json`. Change `name`, `ownGroup`, the names under `trd` and `XLASTID` (a free number; the check says if it is taken).
-2. Set `size`, `start` and `lap`. Empty the lists `scene` and `course`, and fill them with the items below.
+2. Set `size`, `start` and either `drift` (a course, see above) or `lap` (`box` and `corner`, a plain round). Empty the lists `scene` and `course`, and fill them with the items below.
 3. Build, check, look at the top view. Repeat. Each round takes under a minute.
 4. Add `--list`, install, drive.
 
@@ -66,12 +140,12 @@ Props and materials to choose from are in `maps/donors/Chesterfield.json`. The g
 |---|---|---|
 | `Tracks/<N>/Physics/<N>.csm` | what the wheels feel | ours, `tools/map-physx.js` |
 | `Tracks/<N>/<N>.sgb64` | what is seen and where | ours, `tools/map-scene.js` |
-| `Tracks/<N>/*.meb` | our 298 meshes | ours, `tools/map-parts.js`, `tools/mesh.js` |
+| `Tracks/<N>/*.meb` | our 299 meshes | ours, `tools/map-parts.js`, `tools/mesh.js` |
 | `Tracks/<N>/<N>_lights.sgb64` | lamps at night | stock lamps at new places |
 | `Tracks/_Data/AIW/<N>.aiw`, `triggers.xml` | lap, start places, timing lines | ours, `newLap` and `moveTriggers` in `tools/track-lib.js` |
 | `Tracks/_Data/Dynamic/Physics/<N>.env.xml` | cones that fall over | ours, weight 10 kg |
 | `Tracks/_Data/LiveTrack/<N>.mrdf` | grid for rain, puddles and rubber | ours |
-| `Cameras/<N>.xml` | nine replay cameras, each with its zone (see below) | ours |
+| `Cameras/<N>.xml` | twelve film cameras with their zones (see below) | ours |
 | `<N>.trd`, `GUI/` | track entry and menu pictures | ours. No kart filter, no track limits, all times of day from stage B |
 | `<N>.gcl`, `.xcl`, `.enx`, `trackproperties.bin`, start cameras, others | track area, grass, sky | donor's. The track area is not used while track limits are off |
 
@@ -87,6 +161,14 @@ Paint is a strip 12 mm above the road, as in stock. The brightness of tarmac is 
 ### Replay cameras, `Cameras/<N>.xml`
 Each camera works while the car is in its zone, a box. `Dimensions` are **half** sizes. While loading, the game follows the lap to find where it leaves each zone. If the whole lap lies inside one zone it searches for ever: the picture is there, the loading bar stops at a quarter, and the game stops responding. That happened to Drift Yard at its first start, because full sizes were written. With half sizes it loads. [game] `map-check.js` now tests it.
 
+A map with `cameras` gets its own film cameras; without, nine plain ones over the lot. Drift Yard has twelve: low beside the grid, low outside the first bend, a long lens on the sweeper, low at the clipping points of bends 2 and 6, from the middle of the hairpin, one from 115 m up that shows the whole course, a long lens on bend 5, low outside bends 5 and 6, the last bend with the finish, donuts, skid pad.
+```
+{ "name": "bend 2, low", "by": [3, 0.55, 9.5], "up": 0.45, "fov": 0.72, "over": [[[1, 0.86], [3, 0.8]]] }
+```
+`by` is a place on the course (piece, share, metres to the right), `at` a place on the map, `up` the height, `fov` the opening in radians, `zoom` its limits when the camera zooms by itself. `over` is the stretch of the lap it films. The tool cuts that into short boxes turned along the line, so a zone never reaches another part of the lap. A camera can have up to 9 zones. [data]
+
+`bStaticDirection` must be false or the camera does not follow the car: it is false on about 880 of the 1000 tracking cameras of the game and true on all VR cameras, which stand still. [data] The nine cameras before had it true. That the new ones follow is not seen in the game yet. [guess]
+
 ### Weather grid, `.mrdf`
 At most 250,000 cells of 6 bytes, here 1.04 m wide. The header is explained in `liveTrack` in `tools/map-build.js`. The number at 0x48 is a guess.
 
@@ -96,7 +178,7 @@ At most 250,000 cells of 6 bytes, here 1.04 m wide. The header is explained in `
 | All 449 stock scene files read and written again | same bytes, 449 of 449 [ran] |
 | All 79 stock collision files read, rebuilt and searched with 3,160 rays | no difference [ran] |
 | Drift Yard's collision loaded by the game's own PhysX files, 4,000 rays | all 5 meshes load, 3,999 rays equal to our reader. One grazes a kerb edge [ran] |
-| `map-check.js`, 22 checks | all passed on the current map, before that also on stages 0, A and B [ran] |
+| `map-check.js`, 24 checks | all passed on the current map, before that also on stages 0, A and B [ran] |
 | Seven planted faults (mesh gone, floor upside down, cone on the lap, cone in the air, taken number, wrong material, old path in a file) | all noticed [ran] |
 
 ## In the game
@@ -123,11 +205,11 @@ This is for the next map, or when Drift Yard stops working after a change. Run `
 | 1. Track list | "Drift Yard" with logo, map and photo | Not listed: list line missing, build with `--list`. Listed without photo: remove `ownGroup` |
 | 2. Load stage C | The car stands on tarmac before a white line and the word START | See the next table, then build stage B, A, 0 in turn |
 | 3. Drive straight for 200 m, then a donut | Level, quiet, normal grip and tyre smoke | Bumps on a 20 m pattern: edge flags in the collision. Strange grip: surface number |
-| 4. Slalom, handbrake box, eight, sweeper | Cones fall over and lie down | Cones float or sink: height in `.env.xml` |
+| 4. A lap of the course by hand | Cones fall over and lie down | Cones float or sink: height in `.env.xml` |
 | 5. Hit wall, container, mast, kerb | The car stops or bumps | Drives through: that solid is missing or inside out |
-| 6. One lap round the middle, then restart | Time counts, the car is back at the start | No time: `triggers.xml`. Placed elsewhere: `.aiw` |
+| 6. One lap of the course, then restart | Time counts, the car is back at the start | No time: `triggers.xml`. Placed elsewhere: `.aiw` |
 | 7. Night, rain, snow | Lamps shine, puddles lie, snow on the ground | Dark: `--keep _lights`. Crash in rain: `--keep LiveTrack` |
-| 8. Replay | Cameras round the lot | `--keep Cameras` |
+| 8. Replay | Film cameras take over from each other along the lap and follow the car | Picture stands still: `bStaticDirection`. Trouble while loading: `--keep Cameras` |
 
 | What happens | What it means | Do this |
 |---|---|---|
@@ -145,6 +227,7 @@ This is for the next map, or when Drift Yard stops working after a change. Run `
 ## Known limits
 - Tyre marks are faint. The reason was not looked for.
 - No map in the race display. The list of those maps is inside a stock archive; `build/patch` handles only `tracks/*.json` so far.
-- Computer drivers follow the simple lap round the middle, not the drift course.
+- Computer drivers follow the course, but nobody has tried them on it. They do not slide.
+- What the game shows in a replay when the car is in no camera zone, for example among the parking bays, is not known.
 - The donor's sound of crickets, birds and wind stays. Its crowd and loudspeakers are set to silent.
 - Fence and wall are solid up to 1.9 m. Behind them is 60 m of grass to stand on, then nothing.

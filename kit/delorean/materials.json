@@ -1,0 +1,52 @@
+{
+  "note": "Which stock material of the Ferrari 288 GTO each contract material uses, what tools/mesh.js writes for it, and which of our pictures stand in for the stock ones. Why this donor and how the steel works: REFERENCE.md.",
+  "folder": "vehicles\\Ferrari_288_GTO\\",
+  "uvModes": { "own": "the part's own UVs are final: they point at one of our sheets", "patch, tread, sidewall": "as in kit/f40/materials.json" },
+  "materials": {
+    "paint": {
+      "file": "FERRARI_288GTO_PAINT.mtx", "shader": "bodywork2.fx", "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"], "uv": { "mode": "own" },
+      "why": "Painted skin: the nose and tail pieces and the coloured dressing. Reads the 4096 paint sheet. Is it paint or metal? That is not said here but in the metal picture of the sheet (see swaps)."
+    },
+    "steel": { "as": "paint", "why": "Bare brushed steel: the same material and the same sheet. The painter makes the metal picture black there. Two names, so that everybody knows what is meant and the preview shows it." },
+    "glass": {
+      "file": "FERRARI_288GTO_WINDOWS.mtx", "shader": "glass.fx", "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"],
+      "uv": { "mode": "patch", "at": [0.25, 0.25], "size": 0.2, "perMetre": 0.05, "restAsPatch": { "at": [0.5, 0.5], "size": 0.9, "perMetre": 0.3 } }, "light": { "left": [0, 0], "right": [0, 0] },
+      "why": "common_glass_combi_diffuse.dds has four plain fields: clear grey (used here), solid black at 0.75 0.25, red at 0.25 0.75, green-grey at 0.75 0.75. WINDOWS and not WINDOWS_2: the second has the traces of the stock wipers."
+    },
+    "glass_black": {
+      "file": "FERRARI_288GTO_WINDOWS.mtx", "shader": "glass.fx", "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"],
+      "uv": { "mode": "patch", "at": [0.75, 0.25], "size": 0.2, "perMetre": 0.05, "restAsPatch": { "at": [0.5, 0.5], "size": 0.9, "perMetre": 0.3 } }, "light": { "left": [0, 0], "right": [0, 0] },
+      "why": "The solid black field, for the black border of the windows."
+    },
+    "wheel": { "file": "FERRARI_288GTO_WHEEL.mtx", "shader": "wheels.fx", "streams": ["alongV", "alongU", "uvw0"], "w": 0, "uv": { "mode": "own" }, "why": "Our wheel sheet. The same material changes to the spinning picture at speed." },
+    "wheel_alpha": { "file": "FERRARI_288GTO_WHEEL_ALPHA.mtx", "shader": "wheels_translucent.fx", "streams": ["alongV", "alongU", "uvw0"], "w": 0, "uv": { "mode": "own" }, "why": "See-through disc of the spinning wheel (parts with alpha: true)." },
+    "tyre": { "file": "FERRARI_288GTO_TYRE.mtx", "shader": "tyres.fx", "skin": true, "streams": ["alongV", "alongU", "uvw0", "bones", "weights"], "uv": { "mode": "sidewall", "turn": 1, "bead": 0.375, "edge": 0.49 }, "why": "Our tyre sheet with the whitewall: a circle, bead at radius 0.375, tread edge at 0.49." },
+    "tread": { "file": "FERRARI_288GTO_TREAD.mtx", "shader": "tyres.fx", "skin": true, "streams": ["alongV", "alongU", "uvw0", "bones", "weights"], "w": 0, "uv": { "mode": "tread", "turn": 1, "repeat": 8 }, "why": "Stock tread. The tyre chosen in the game changes the pattern." },
+    "chrome": { "as": "sheet" }, "copper": { "as": "sheet" }, "plastic": { "as": "sheet" }, "rubber": { "as": "sheet" }, "metal": { "as": "sheet" }, "interior": { "as": "sheet" },
+    "lamp_white": { "as": "sheet", "light": { "left": [1, -1], "right": [2, -1] } },
+    "lamp_red": { "as": "sheet", "light": { "left": [7, -0.7], "right": [8, -0.7] } },
+    "lamp_amber": { "as": "sheet", "light": { "left": [1, -0.35], "right": [2, -0.35] } }
+  },
+  "sheet": {
+    "file": "FERRARI_288GTO_LIGHTS.mtx", "shader": "vehicles_basic.fx", "streams": ["alongV", "alongU", "uv0", "body", "uv4"], "uv": { "mode": "own" }, "light": { "left": [0, 1], "right": [0, 1] },
+    "why": "Everything that is neither skin, glass nor wheel is on one sheet of ours. The lamp material shows it, because only the stock lamps use these pictures, and they are gone on this car."
+  },
+  "lights": {
+    "note": "First number of uv4: which lamp of the car lights this spot. Second: how strongly (stock -4 for a bulb, -1 for the reflector, -0.05 to -0.35 for glass next to it). 1 2 front left and right, 3 4 brake, 5 6 tail, 7 8 tail and brake in one, 9 10 reverse, 12 middle brake lamp, 17 18 front extra lamps. 0 with strength 1 is no lamp.",
+    "head": { "left": [1, -4], "right": [2, -4] }, "side": { "left": [1, -0.35], "right": [2, -0.35] }, "fog": { "left": [17, -0.8], "right": [18, -0.8] }, "tail": { "left": [7, -0.7], "right": [8, -0.7] },
+    "brake": { "left": [3, -0.7], "right": [4, -0.7] }, "reverse": { "left": [9, -0.5], "right": [10, -0.5] }, "glow": { "left": [1, -0.8], "right": [2, -0.8] }, "none": { "left": [0, 1], "right": [0, 1] }
+  },
+  "liveries": [{ "name": "Brushed Steel" }],
+  "farSpots": { "wheel": "cream", "tyre": "rubber", "tread": "rubber" },
+  "swaps": [
+    { "stock": "vehicles\\ferrari_288_gto\\ferrari_288gto_paint", "ours": "vehicles\\_generic_materials\\livery_standard_paint_chrome.mtx" },
+    { "stock": "vehicles\\ferrari_288_gto\\ferrari_288gto_paint_cpit", "ours": "vehicles\\_generic_materials\\livery_standard_paint_chrome_autocpit.mtx" }
+  ],
+  "textures": {
+    "note": "stock picture (folder vehicles/textures) : our picture. Ours are searched in kit/delorean/paint and kit/delorean/textures/dds; a name with 'stock:' in front is another stock picture, a ? at the end means it may be missing. The builder writes these swaps, and the material swaps above, into every livery of the car.",
+    "common_paint": "drift_delorean_paint", "common_paint_spec": "drift_delorean_paint_spec", "common_paint_fresnel": "drift_delorean_paint_metal",
+    "ferrari_288gto_lights_diff": "drift_delorean_parts_diff", "ferrari_288gto_lights_spec": "drift_delorean_parts_spec", "ferrari_288gto_lights_glow": "drift_delorean_parts_glow", "ferrari_288gto_lights_dama": "drift_delorean_parts_diff",
+    "ferrari_288gto_wheel_diff": "drift_delorean_wheel_diff", "ferrari_288gto_wheel_spec": "drift_delorean_wheel_spec", "ferrari_288gto_wheel_nmp8888": "drift_delorean_wheel_nmp8888", "ferrari_288gto_wheel_blur_diff": "drift_delorean_wheel_blur_diff", "ferrari_288gto_wheel_blur_spec": "drift_delorean_wheel_blur_spec",
+    "common_tire_diff": "drift_delorean_tyre_diff", "common_tire_blur_diff": "drift_delorean_tyre_diff", "common_tire_spec": "drift_delorean_tyre_spec", "common_tire_blur_spec": "drift_delorean_tyre_spec", "common_tire_nmp8888": "drift_delorean_tyre_nmp8888"
+  }
+}

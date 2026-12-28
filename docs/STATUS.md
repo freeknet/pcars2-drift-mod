@@ -24,6 +24,8 @@ One run of each test per car, to the left. After that the owner's own case was d
 | Handbrake | Locks the rear wheels in 0.2 to 0.4 seconds in all eight cars |
 | Traction control | Off by default, also with the game's aid on High |
 | Drift Yard | Our own map. Loads in under 30 seconds the first time, then in about 7. About 140 frames per second, solid outer wall, tyre smoke |
+| Rain | Drift Yard gets wet, with drops on the windows. The F40 did its donut there |
+| Engines | F40 647 hp and R34 768 hp measured in one long pull each |
 | Drift Lot | Loads and drives, about 143 frames per second |
 | Drift Silverstone, Drift Long Beach | Load, start on the road 50 m before START. Cones stand and fall |
 | Desktop icon | Alt+Tab three times while driving, no black window |
@@ -41,9 +43,9 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
 - Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way. To the right only the BMW was driven.
-- F40 and R34: whether the engines make their full power. The recordings show less so far, but no long pull at full throttle was driven ([handling.md](handling.md), section 9).
-- F40: a thin red strip shows inside the front arch. Being fixed now.
-- Drift Yard at night, in rain and in the replay.
+- F40: the thin red strip inside the front arch is closed. In a replay picture the arch was dark; not yet looked at up close.
+- F40: the stock liveries were drawn for the narrow body, so the wide kit cuts some of their numbers and words. New liveries for the kit are being made.
+- Drift Yard at night and in the replay.
 - Drift Long Beach: the hairpin and FINISH.
 - Drift Lot: the lap time, and cones after a restart.
 - F40: the cockpit. Look also behind the rear wheel of the white car: the arches must be black there.
@@ -52,6 +54,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Tests that pass today
 
-Tuning 7,958 checks. Installer 26. Drift Yard 22. Menu pictures 149. Meshes and tracks: all. The guided session passed too, but `tools/session.js` and its test were changed after that, so run that test once more.
+Tuning 7,958 checks. Installer 26. Drift Yard 22. Menu pictures 149. Meshes and tracks: all. Guided session: all groups.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

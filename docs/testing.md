@@ -263,7 +263,7 @@ Run them after a change of a tool or a spec. None of them starts the game.
 | `node --no-warnings --experimental-ffi tools/menu-assets.js check` | menu pictures | 149 pictures, passed |
 | `node --no-warnings --experimental-ffi tools/test-mesh.js` | mesh writer | passed |
 | `node --no-warnings --experimental-ffi tools/test-track.js` | the built courses | passed |
-| `node tools/test-session.js` | guided session on a fake game | all groups passed, but the tool and the test were changed after that. Run it once more |
+| `node tools/test-session.js` | guided session on a fake game | all groups passed: 103 checks side by side, and the group `real` once more with the game closed |
 | `node tools/test-install.js [scratch folder] [pattern]` | installer on a fake game, 6 to 9 minutes | 26 passed |
 | `node --no-warnings --experimental-ffi tools/test-telemetry.js` | telemetry against a simulated game, 50 seconds | see below |
 

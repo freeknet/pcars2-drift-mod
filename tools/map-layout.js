@@ -4,7 +4,7 @@
 //     props       [{ what, at: [x, y, z], turn, size }], stock objects to put up; cones the same with `model`
 // Stage A: ground only. B: everything in "scene". C: "course" as well. What the items mean: docs/own-map.md
 'use strict';
-const { Shapes, SURFACE, random, noise, heading, place, arc } = require('./map-parts.js');
+const { Shapes, SURFACE, random, noise, heading, place, arc } = require('./map-parts.js'), Way = require('./map-line.js');
 
 // One maker for each kind of item. m = { near, far, props, cones, map, donor, high }, i = the item.
 const MAKERS = {
@@ -41,6 +41,23 @@ const MAKERS = {
     const P = i.cones ? i.cones : i.row ? Array.from({ length: i.n }, (_, k) => [0, 1].map(c => i.row[0][c] + (i.row[1][c] - i.row[0][c]) * k / (i.n - 1))) : Array.from({ length: i.n }, (_, k) => { const full = i.from === undefined, [x, z] = heading(full ? 360 * k / i.n : i.from + (i.to - i.from) * k / (i.n - 1)); return [i.ring[0] + i.r * x, i.ring[1] + i.r * z]; });
     for (const at of P) m.cones.push({ model: m.donor.cones[i.colour || 'red'], at: [at[0], 0, at[1]], turn: 0 });
   },
+  // ---- things along the drift lap. A place is [piece of the path, share of its length, metres to the right of the line] ----
+  // Three cones on each side to drive through, green on the inside of the next bend.
+  gate: (m, { gate, wide = 13, inside = 'left' }) => { const p = spot(m, gate); for (const side of [-1, 1]) for (const k of [0, 1, 2]) cone(m, Way.at(m.line, p.s, side * (wide / 2 + k)), (side < 0) === (inside === 'left') ? 'green' : 'red'); },
+  // Clipping point: the nose of the car should pass close to it. Five cones in a wedge that shows at the car, and a painted arc.
+  clip: (m, { clip, off = 5, paint = 'yellow', length = 14 }) => { const p = spot(m, clip), side = Math.sign(p.k) || 1; for (const [a, b] of [[0, 0], [-1, 0.8], [1, 0.8], [-2, 1.6], [2, 1.6]]) cone(m, Way.at(m.line, p.s + a, side * (off + b)), 'green'); band(m, p.s - length / 2, p.s + length / 2, side * (off - 0.8), paint, 0.25); },
+  // Row of cones on one side of the line. side: in or out of the bend.
+  edge: (m, { edge: [a, b], side = 'out', off = 8, step = 6, colour = 'red' }) => { const p = spot(m, a), q = spot(m, b), sign = (Math.sign(Way.at(m.line, (p.s + q.s) / 2).k) || 1) * (side === 'out' ? -1 : 1), k = Math.abs(Way.at(m.line, (p.s + q.s) / 2).k), real = (q.s - p.s) * (1 + (side === 'out' ? 1 : -1) * k * off), n = Math.max(1, Math.round(real / step)); for (let i = 0; i <= n; i++) cone(m, Way.at(m.line, p.s + (q.s - p.s) * i / n, sign * off), colour); },
+  // Zone on the outside, for the tail of the car: a painted band with slanted stripes.
+  zone: (m, { zone: [a, b], off = [4.2, 7], paint = 'yellow', step = 2.6 }) => { const p = spot(m, a), q = spot(m, b), side = -(Math.sign(Way.at(m.line, (p.s + q.s) / 2).k) || 1), [near, far] = off.map(v => side * v); for (const o of [near, far]) band(m, p.s, q.s, o, paint, 0.2); for (const s of [p.s, q.s]) stroke(m, s, near, s, far, paint, 0.2); for (let s = p.s + step; s < q.s - 1.5; s += step) stroke(m, s, near, s + 1.5, far, paint, 0.2); },
+  // Line on the ground beside the way: "side" metres to the right.
+  beside: (m, { beside: [a, b], side, paint = 'white', width = 0.15, dash }) => { const p = spot(m, a), q = spot(m, b); band(m, p.s, q.s < p.s ? q.s + m.line.length : q.s, side, paint, width, dash); },
+  // Text and arrow for the driver, read on the way.
+  sign: (m, { sign, words, size = 4, stretch = 2.2, paint = 'white', width }) => { const p = spot(m, sign); m.near.text(paint, words, [p.x, p.z], p.h * 180 / Math.PI, size, width, stretch); },
+  way: (m, { way, length = 6, paint = 'white', width = 0.3 }) => { const p = spot(m, way); m.near.arrow(paint, [p.x, p.z], p.h * 180 / Math.PI, length, width); },
+  // Tyre marks along the line, as the tail of a sliding car leaves them.
+  slides: (m, { slides: [a, b], off = 1 }) => { const p = spot(m, a), q = spot(m, b), side = -(Math.sign(Way.at(m.line, (p.s + q.s) / 2).k) || 1); for (const o of [off, off + 1.5]) band(m, p.s, q.s, side * o, 'patch', 0.24, undefined, m.donor.materials.patch.above + 0.001); },
+
   // Old tarmac: long joints between the paving strips, random cracks and tar patches, and faint tyre marks.
   worn: (m, { worn: { cracks = 0, patches = 0, joints, seed = 1 } }) => {
     const r = random(seed), [w, l] = m.map.size, at = () => [(r() - 0.5) * (w - 20), (r() - 0.5) * (l - 20)];
@@ -60,6 +77,15 @@ const MAKERS = {
   },
 };
 
+const spot = (m, [i, share = 0.5, off = 0]) => { if (!m.line) throw new Error('this item needs "drift" in the map'); const q = Way.piece(m.line, i), s = q.from + q.len * share; return { ...Way.at(m.line, s, off), s }; };
+const band = (m, a, b, off, paint, width, dash, y) => { const n = Math.max(1, Math.round((b - a) / 2)); m.near.line(paint, Array.from({ length: n + 1 }, (_, i) => { const p = Way.at(m.line, a + (b - a) * i / n, off); return [p.x, p.z]; }), width, { dash, y }); };
+const stroke = (m, a, x, b, y, paint, width) => { const p = Way.at(m.line, a, x), q = Way.at(m.line, b, y); m.near.line(paint, [[p.x, p.z], [q.x, q.z]], width); };
+// A cone of the drift course. It stays away if it would stand on another part of the lap, on a start place or on top of another cone.
+function cone(m, { x, z }, colour) {
+  const near = m.line.points.some((p, i) => i % 4 === 0 && Math.hypot(p.x - x, p.z - z) < 4.3), grid = m.places.some(p => Math.hypot(p.pos[0] - x, p.pos[2] - z) < 3.3), taken = m.cones.some(c => Math.hypot(c.at[0] - x, c.at[2] - z) < 0.75);
+  if (near || grid || taken) { m.left = (m.left || 0) + 1; return; } m.cones.push({ model: m.donor.cones[colour], at: [x, 0, z], turn: 0 });
+}
+
 function prop(m, what, at, turn, base, size = 1) {
   const p = m.donor.props[what]; if (!p) throw new Error(`the donor has no prop called ${what}`);
   m.props.push({ what, at: [at[0], base + (p.lift || 0), at[1]], turn, size });
@@ -71,7 +97,7 @@ function lay(map, donor, stage = 'C') {
   const [w, l] = map.size.map(v => v / 2), near = new Shapes(donor.materials, 120), far = new Shapes(donor.materials, 1500), wide = noise(map.seed || 1);
   // Flat near the lot, then low hills, so that nobody sees where the world ends.
   const land = map.land, high = (x, z) => { const d = Math.hypot(Math.max(0, Math.abs(x) - w), Math.max(0, Math.abs(z) - l)), t = Math.min(1, Math.max(0, (d - land.flat) / (land.size - land.flat) * 1.6)); return t * t * (3 - 2 * t) * (land.hills + 0.5 * land.hills * wide(x, z, 500)); };
-  const m = { near, far, props: [], cones: [], map, donor, high };
+  const line = Way.courseLine(map), begin = start(map, line), m = { near, far, props: [], cones: [], map, donor, high, line, places: begin.places };
   const dark = map.ground.brightness, spread = map.ground.spread, grey = (x, z) => dark + spread * (0.6 * wide(x, z, 70) + 0.4 * wide(x + 900, z, 17));
   near.ground('tarmac', [-w, -l, w, l], 0, 5, grey); near.floor(SURFACE[map.ground.surface], [-w, -l, w, l], 0, 20);
   // Fine squares close to the lot, coarse ones further out.
@@ -80,7 +106,24 @@ function lay(map, donor, stage = 'C') {
   for (const b of [[-S, L, S, S], [-S, -S, S, -L], [-S, -L, -W, L], [W, -L, S, L]]) far.ground('grass', b, high, 60);
   const items = [...(stage >= 'B' ? map.scene : []), ...(stage >= 'C' ? map.course : [])];
   for (const i of items) { const kind = Object.keys(MAKERS).find(k => k in i) || (i.ring || i.row ? 'cones' : null); if (!kind) throw new Error('nothing known in ' + JSON.stringify(i)); for (const c of copies(i)) MAKERS[kind](m, c); }
-  return { ...m, stage, ...start(map) };
+  return { ...m, stage, ...begin, cams: line && map.cameras ? films(m) : null };
+}
+
+// Film cameras from "cameras" in the map: where each one stands, and its zones. A camera is on while the car is in one of its zones.
+// "over" names the stretches of the lap, each [from place, to place]; they are cut into short boxes turned along the line, so that a
+// zone never reaches another part of the lap. "box" [x, z, half x, half z] is for places off the lap. Dimensions are HALF sizes.
+function films({ map, line }) {
+  const wide = 16, tall = 12, most = 9; // the game's files have at most 9 zones for a camera
+  return map.cameras.map(c => {
+    const p = c.by ? spot({ line }, c.by) : null, pos = p ? [p.x, c.up, p.z] : [c.at[0], c.up, c.at[1]], zones = (c.boxes || []).map(([x, z, a, b]) => ({ pos: [x, 0, z], h: 0, half: [a, tall, b] })); let middle = zones.length ? zones[0].pos : null;
+    for (const [a, b] of c.over || []) {
+      const from = spot({ line }, a).s; let to = spot({ line }, b).s; if (to <= from) to += line.length;
+      for (let s = from; s < to - 0.5;) { let len = Math.min(45, to - s), k = 0; const bend = l => Math.max(...Array.from({ length: 9 }, (_, i) => Math.abs(Way.at(line, s + l * i / 8).k))); k = bend(len); if (k > 0.004) { len = Math.min(len, Math.max(18, 0.75 / k)); k = bend(len); } if (to - s - len < 6) len = to - s; const m = Way.at(line, s + len / 2); zones.push({ pos: [m.x, 0, m.z], h: m.h, half: [wide, tall, len / 2 * (1 + 8 * k) + 1] }); s += len; }
+      if (!middle) { const m = Way.at(line, (from + to) / 2); middle = [m.x, 0, m.z]; }
+    }
+    if (!zones.length || zones.length > most) throw new Error(`camera ${c.name}: ${zones.length} zones, 1 to ${most} are possible`);
+    return { ...c, pos, zones, look: Math.atan2(middle[0] - pos[0], middle[2] - pos[2]) };
+  });
 }
 
 // "repeat": { "n": 9, "step": [54, 0] } puts the item up n times, each one step further.
@@ -90,11 +133,11 @@ function copies(i) {
   return Array.from({ length: n }, (_, k) => Object.fromEntries(Object.entries(i).map(([key, v]) => [key, key === 'number' ? v + k * i.n : key === 'hatch' ? [...go(v, k), ...go(v.slice(2), k)] : SPOTS.has(key) && !Array.isArray(v[0]) ? go(v, k) : PATHS.has(key) || SPOTS.has(key) ? v.map(p => go(p, k)) : v])));
 }
 
-// Start places in two rows, and a lap round the lot with the start line in front of the first car.
-function start(map) {
+// Start places in two rows, and the lap with the start line in front of the first car: the drift course, or a plain round of the lot.
+function start(map, line) {
   const { at, turn, gap, apart } = map.start, put = place(at, turn), h = Math.atan2(-heading(turn)[0], -heading(turn)[1]);
   const places = Array.from({ length: 24 }, (_, k) => { const [x, z] = put([k % 2 ? apart : 0, -Math.floor(k / 2) * gap - (k % 2 ? gap / 2 : 0)]); return { pos: [x, 0.05, z], ori: [0, h, 0] }; });
-  const [x0, z0, x1, z1] = map.lap.box, r = map.lap.corner, P = [[x1 - r, z0], ...arc([x1 - r, z0 + r], r, 180, 90, 1), ...arc([x1 - r, z1 - r], r, 90, 0, 1), ...arc([x0 + r, z1 - r], r, 0, -90, 1), ...arc([x0 + r, z0 + r], r, -90, -180, 1), [x1 - r, z0]]; // against the clock
+  const [x0, z0, x1, z1] = map.lap?.box || [0, 0, 1, 1], r = map.lap?.corner || 0, P = line ? [...line.points, line.points[0]].map(p => [p.x, p.z]) : [[x1 - r, z0], ...arc([x1 - r, z0 + r], r, 180, 90, 1), ...arc([x1 - r, z1 - r], r, 90, 0, 1), ...arc([x0 + r, z1 - r], r, 0, -90, 1), ...arc([x0 + r, z0 + r], r, -90, -180, 1), [x1 - r, z0]]; // against the clock
   const first = put([0, map.start.line]), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), fine = []; for (let i = 1; i < P.length; i++) { const n = Math.max(1, Math.round(dist(P[i], P[i - 1]) / 0.25)); for (let k = 0; k < n; k++) fine.push([0, 1].map(c => P[i - 1][c] + (P[i][c] - P[i - 1][c]) * k / n)); }
   let near = 0; fine.forEach((p, i) => { if (dist(p, first) < dist(fine[near], first)) near = i; }); const ring = [...fine.slice(near), ...fine.slice(0, near)];
   let length = 0; const far = ring.map((p, i) => { const v = length; length += dist(p, ring[(i + 1) % ring.length]); return v; }), n = Math.round(length / 5), [w, l] = map.size.map(v => v / 2);

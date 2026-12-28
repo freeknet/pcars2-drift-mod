@@ -155,7 +155,7 @@ class Calibration {
   // The stock .vdfm files put the front axle at negative z, so that is the guess until the car has moved.
   get forward() { return this.fwdVotes > 0 ? 1 : -1; }
   get steerSign() { return Math.sign(this.steerVotes); } // +1: positive steering gives positive yaw rate
-  get rearRate() { return this.rear.length >= 20 ? median(this.rear) : NaN; } // wheel speed units per m/s
+  get rearRate() { const r = this.rear.length >= 20 ? median(this.rear) : 0; return r > 0 ? r : NaN; } // wheel speed units per m/s
 }
 
 // Drift angle: direction of travel seen from the car. 0 = straight, 180 = backwards.
@@ -213,6 +213,7 @@ async function watch({ map: name = '$pcars2$', seconds }, onFrame, onIdle) {
         if (onFrame(buf, stats) === false) end = 0;
       } else if (r === 'torn') stats.torn++;
       if (now - lastGood > 2000) {
+        if (seen && !gameRunning()) return { ...stats, ended: 'the game closed' }; // another tool may keep the dead memory open
         // Our own handle keeps the memory alive after the game has gone, so let go and look again.
         map.close(); map = null; nextOpen = 0; onIdle('Shared memory is not changing (loading, or the game has stopped)');
         k.Sleep(50); lastGood = now;
@@ -305,7 +306,7 @@ async function record(label, opt) {
   label = tidy(label);
   const dir = path.resolve(opt.out || RUNS); fs.mkdirSync(dir, { recursive: true });
   const cal = new Calibration(), files = [];
-  let run = null, next = 0;
+  let run = null, next = 0, latest = null, r;
   const flush = () => { if (run && run.lines.length) { fs.writeSync(run.fd, run.lines.join('\n') + '\n'); run.lines = []; } };
   const finish = (ended, stats) => {
     if (!run) return;
@@ -317,8 +318,8 @@ async function record(label, opt) {
   };
   carIndex();
   console.log(`Recording "${label}" as soon as you drive. Enter or Ctrl+C stops and saves.`);
-  const r = await watch({ ...opt, seconds: 0 }, (buf, stats) => {
-    const at = performance.now(); // before anything slow, so that the times fit the samples
+  try { r = await watch({ ...opt, seconds: 0 }, (buf, stats) => {
+    latest = stats; const at = performance.now(); // before anything slow, so that the times fit the samples
     const state = get(buf, 'mGameState');
     if (state !== DRIVING) { if (Date.now() > next) { next = Date.now() + 500; status(`${run ? 'Recording is on hold' : 'Connected'}: ${GAME_STATE[state] || state}`); } return; }
     const id = text(buf, 'mCarName') + '|' + text(buf, 'mTrackLocation') + '|' + text(buf, 'mTrackVariation');
@@ -337,7 +338,7 @@ async function record(label, opt) {
     if (run.lines.length >= 100) flush();
     if (Date.now() > next) { next = Date.now() + (tty ? 200 : 5000); status(`REC ${run.last.toFixed(0)}s  ` + readout(s, cal, stats)); }
     if (opt.seconds && run.last >= +opt.seconds) return false; // counted from the first driven sample
-  }, status);
+  }, status); } catch (e) { finish('error: ' + e.message, latest); throw e; } // what was driven until then is kept
   finish(r.ended, r);
   if (!files.length) say(`Nothing recorded: ${r.ended} before the car was on track.`);
   return files;
@@ -413,6 +414,7 @@ function wobble(rows, drifts) {
 
 function analyse({ rows, meta = {} }, opt = {}) {
   if (rows.length < 10) throw new Error('fewer than 10 samples, nothing to report');
+  if (rows.some((r, i) => i && r.t < rows[i - 1].t)) throw new Error('the time starts again inside this file: it holds several runs of test-driver.js, whose results are in its .json');
   const cal = new Calibration(); rows.forEach(r => cal.add(r));
   rows.forEach((r, i) => {
     r.angle = driftAngle(r, cal.forward); r.abs = Math.abs(r.angle);
