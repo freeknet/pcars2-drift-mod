@@ -145,6 +145,8 @@ function lining(near) {
   }
   // A dark plate just above the road, in case the donor's floor went away with its chassis part. If the floor is there, it hides the plate.
   const k = o.positions.length / 3; for (const [x, z] of [[-0.72, -0.8], [0.72, -0.8], [0.72, 1.1], [-0.72, 1.1]]) { o.positions.push(x, 0.13, z); o.normals.push(0, 1, 0); o.uvs.push(...at([x, 0.13, z])); } o.indices.push(k, k + 2, k + 1, k, k + 3, k + 2);
+  // And a wall behind the dashboard. Without it one sees the road under the passenger's side [game]. Its normal points to the rear, at the driver.
+  const w = o.positions.length / 3; for (const [x, y] of [[-0.72, 0.13], [0.72, 0.13], [0.72, 0.76], [-0.72, 0.76]]) { o.positions.push(x, y, -0.79); o.normals.push(0, 0, 1); o.uvs.push(...at([x, y, -0.79])); } o.indices.push(w, w + 1, w + 2, w, w + 2, w + 3);
   return o.indices.length ? [{ ...o, streams: { uv4: lightOf({ ...o, material: 'interior', lamp: 'none' }) } }] : [];
 }
 function cockpit(list) {
@@ -153,7 +155,7 @@ function cockpit(list) {
   const panels = exterior.filter(p => !/^glass/.test(p.material))
     .map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p);
   const inside = M.split([...panels, ...lining(exterior)]).map((parts, i) => ({
-    name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts
+    name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts: parts.map(indoors)
   }));
   const room = near.filter(p => p.node === 'INTERIOR');
   if (room.length) {
@@ -162,13 +164,17 @@ function cockpit(list) {
     const sections = M.split(room);
     for (const [i, parts] of sections.entries()) {
       inside.push({ name: i ? 'CABIN_' + (i + 1) + '_CPIT' : 'INTERIOR1_CPIT',
-        slot: i ? null : 'INTERIOR1', parts });
+        slot: i ? null : 'INTERIOR1', parts: parts.map(indoors) });
     }
     inside.push({ name: 'STEERINGWHEEL_CPIT', slot: 'STEERINGWHEEL',
-      parts: near.filter(p => p.node === 'STEERINGWHEEL') });
+      parts: near.filter(p => p.node === 'STEERINGWHEEL').map(indoors) });
   }
   return inside;
 }
+// The lamp material shows nothing at all in the cockpit view [game]: it has the BROKEN_LIGHT switch, which hides a lamp by a picture. The
+// donor's dashboard material has the same pictures and lamp numbers without that switch.
+function indoors(p) { return p.material === 'sheet' ? { ...p, material: 'sheet_inside' } : p; }
+RECIPES.materials.sheet_inside = { ...TABLE.sheet, file: 'FERRARI_288GTO_COCKPIT_GLOW.mtx' };
 RECIPES.materials.paint_inside = { ...TABLE.materials.paint, file: 'FERRARI_288GTO_PAINT_CPIT.mtx' };
 
 // ---- pictures ----------------------------------------------------------------------------------------------------------------
@@ -189,7 +195,8 @@ function plain(name) {
 function pictures(placeholder) { // [{ stock, ours, file or data }]
   const out = [], missing = [];
   for (const [stock, wish] of Object.entries(TABLE.textures)) {
-    if (stock === 'note') continue; const maybe = wish.endsWith('?'), ours = wish.replace(/\?$/, ''), from = `vehicles\\textures\\${stock}.dds`;
+    if (stock === 'note' || placeholder && /_cockpit_/.test(stock)) continue; // the box car keeps the donor's dashboard
+    const maybe = wish.endsWith('?'), ours = wish.replace(/\?$/, ''), from = `vehicles\\textures\\${stock}.dds`;
     if (ours.startsWith('stock:')) { out.push({ stock: from, ours: `vehicles\\textures\\${ours.slice(6)}.dds` }); continue; }
     const file = PLACES.map(d => path.join(d, ours + '.dds')).find(f => fs.existsSync(f)), data = file ? fs.readFileSync(file) : placeholder ? plain(ours) : null;
     if (data) out.push({ stock: from, ours: `vehicles\\textures\\${ours}.dds`, file: ours + '.dds', data }); else if (!maybe && !placeholder) missing.push(ours + '.dds');

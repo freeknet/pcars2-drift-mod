@@ -118,7 +118,10 @@ node --no-warnings --experimental-ffi visuals/build.js --check
 | `out/reflections/Pakfiles/0004/patch.bff` | `Pakfiles/0004/` in the game folder | `5c948ff20e631aefb26061c189fe71accbe63c150fa50cfc78468f097aa81809` |
 | `out/colour/Pakfiles/0003/patch.bff` | `Pakfiles/0003/` | `fb78fbcd2a36fbee830324077349b5d7d530d638c17919ce20c311330c3c626b` |
 
-- **They add files and change none.** To undo: close the game and delete the folder `Pakfiles/0004` or `Pakfiles/0003`.
+**Tried in the game on 27 December 2026, both stay out.** `reflections`: no difference to be seen on the RX-7 or on the bare steel of the DeLorean, which mirrors the trees just as well without it. `colour`: the sky a little bluer, the glare a little softer, a matter of taste. The game ran with both at once, at the same speed (137 updates per second without, 143 and 142 with). **[game]**
+
+- In and out, game closed: `node visuals/patch.js on colour`, `node visuals/patch.js off`, `… status`.
+- **They add files and change none.** `off` deletes the folder `Pakfiles/0004` or `Pakfiles/0003` again.
 - `out/<part>/changes.txt` lists every changed line with the old and new number.
 - `0000` belongs to the maps in the race display and `0009` to `tools/go.js`. By the code the game takes every numbered folder from 0015 to 0000. Several at once are untested.
 - With ReShade's own colour effects on, try the picture without `colour` first.

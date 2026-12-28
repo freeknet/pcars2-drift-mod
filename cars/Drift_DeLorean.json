@@ -77,7 +77,8 @@
   },
   "kit": {
     "parts": "build/kit/delorean/parts.json",
-    "optional": true
+    "optional": true,
+    "bonnetCamera": [0, 1.22, -0.8]
   },
   "gearbox": {
     "[FINAL_DRIVE]": {

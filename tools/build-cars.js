@@ -406,12 +406,13 @@ function checkSpec(s, file) {
   for (const k of [...EDITABLE, 'tyre', 'physicsFrom', 'driveline', 'wheels', 'kit', 'crd']) if (s[k] !== undefined && !isObject(s[k])) fail(`"${k}" must be an object`);
   for (const k of ['ownModel', 'liveries']) if (s[k] !== undefined && typeof s[k] !== 'boolean') fail(`"${k}" must be true or false`);
   if (s.kit) {
-    for (const k of Object.keys(s.kit)) if (!['parts', 'only', 'exhausts', 'packed', 'gold', 'stockCockpit', 'leaveOut', 'optional'].includes(k)) fail(`kit: unknown key "${k}"`);
+    for (const k of Object.keys(s.kit)) if (!['parts', 'only', 'exhausts', 'packed', 'gold', 'stockCockpit', 'leaveOut', 'optional', 'bonnetCamera'].includes(k)) fail(`kit: unknown key "${k}"`);
     if (typeof s.kit.parts !== 'string') fail('kit: "parts" must be the path of a parts.json');
     if (s.kit.only !== undefined && !(Array.isArray(s.kit.only) && s.kit.only.length)) fail('kit: "only" must be a list of part names');
     if (s.kit.exhausts !== undefined && typeof s.kit.exhausts !== 'string') fail('kit: "exhausts" must be the path of a part file');
     if (s.kit.packed !== undefined && typeof s.kit.packed !== 'boolean') fail('kit: "packed" must be true or false');
     if (s.kit.stockCockpit !== undefined && typeof s.kit.stockCockpit !== 'boolean') fail('kit: "stockCockpit" must be true or false');
+    if (s.kit.bonnetCamera !== undefined && !(Array.isArray(s.kit.bonnetCamera) && s.kit.bonnetCamera.length === 3 && s.kit.bonnetCamera.every(v => Number.isFinite(v) && Math.abs(v) < 3))) fail('kit: "bonnetCamera" must be x, y and z in metres');
     if (s.kit.leaveOut !== undefined && !Array.isArray(s.kit.leaveOut)) fail('kit: "leaveOut" must be a list of node names');
     if (s.kit.gold !== undefined && ![1, 2].includes(s.kit.gold)) fail('kit: "gold" must be 1 or 2, the way to make it');
   }
@@ -562,7 +563,10 @@ function prepare(s, xlastId, packed) {
   });
 
   // Setup, sounds, liveries and animation go by the car's name. Cockpit, driver and render model stay the donor's, unless a kit brings its own.
-  put(`${dir}${donor.ref('Vehicle Properties')}.cgp`, `${dir}${id}.cgp`);
+  put(`${dir}${donor.ref('Vehicle Properties')}.cgp`, `${dir}${id}.cgp`, !s.kit?.bonnetCamera ? undefined : buf => { // holds the outside cameras too: x, y, z of the bonnet camera at 0x5C [game]
+    const h = vdfm.parseHrdf(buf), d = h.sections[0].data, was = [0, 4, 8].map(o => d.readFloatLE(0x5C + o)); if (was[0] !== 0 || !(was[1] > 0.5 && was[1] < 1.6) || Math.abs(was[2]) > 2) fail(`the .cgp has no bonnet camera where it should be: ${was}`);
+    s.kit.bonnetCamera.forEach((v, i) => d.writeFloatLE(v, 0x5C + 4 * i)); log('bonnet camera', was.map(num).join(' '), s.kit.bonnetCamera.join(' ')); return vdfm.buildHrdf(h);
+  });
   const own = s.liveries === false ? null : require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
   const liveries = hr => b => { if (body) return bodyLiveries(body, b); if (own) b = own.list(b, hr); return gold ? gold.list(b) : b; };
   for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, x.endsWith('.rcf') ? liveries(x === '_hr.rcf') : undefined);
