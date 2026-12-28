@@ -25,6 +25,7 @@ One run each, so small differences in the last column mean nothing. The low numb
 - **Night**, Mustang 1966 at 22:00: the smoke is dark where no light falls and pale in the headlights.
 - **Drift laps on Seven Swings**, F40. With the game's own slip limits: 44.7 s, 0 cones, and no smoke in the bends at 40 to 55 mph. With ours: 44.5 s, 1 cone probably touched, and smoke all through the same bends.
 - The old rubber painted on the course shows as wanted. No flicker was seen in the stills.
+- **Clean lap on Seven Swings**, GT86, no drifting, 28 to 47 mph in the four stills: 55.5 s, 0 cones, no smoke in any of them. So the lower limits do not make normal driving smoke there.
 - Not tried: rain, a full grid, stock cars in fast bends (they could smoke too easily now).
 
 ## Laps on Seven Swings
