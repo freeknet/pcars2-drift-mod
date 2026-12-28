@@ -55,7 +55,9 @@ function painter(im) {
   // The rolled-in front edge of the door has a strip of its own on the sheet, in the middle of what the designs paint as fender. Without this it shows a
   // piece of whatever stripe runs there: a thin blue line down the red door, seen in the game.
   const roll = () => { const [x0, y0, x1, y1] = S.ROLL; for (let x = x0; x < x1; x++) { const [u, v] = S.besideRoll(x); for (const [a, b] of [[x, u], [S.SIZE - 1 - x, S.SIZE - 1 - u]]) for (let y = y0; y < y1; y++) { const to = y * im.w + a, from = v * im.w + b; im.gloss[to] = im.gloss[from]; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = im.rgb[3 * from + k]; } } };
-  return { shape, text, badge, sheet, both, tail, fins, straps, bar, flap, trim, strip, scoop, roll };
+  // The walls of the nose vent take the paint of the bonnet beside it, row by row.
+  const vent = () => { const [x0, y0, x1, y1] = S.VENT; for (const left of [true, false]) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const to = y * im.w + (left ? x : S.SIZE - 1 - x), from = y * im.w + (left ? S.MID - S.BESIDE_VENT : S.MID - 1 + S.BESIDE_VENT); im.gloss[to] = im.gloss[from]; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = im.rgb[3 * from + k]; } };
+  return { shape, text, badge, sheet, both, tail, fins, straps, bar, flap, trim, strip, scoop, roll, vent };
 }
 const grow = ([a, b, c, d], m = 6) => [a - m, b - m, c + m, d + m];
 const cut = (ring, [x0, y0, x1, y1]) => [[0, x0, 1], [0, x1, -1], [1, y0, 1], [1, y1, -1]].reduce((r, [k, v, s]) => r.flatMap((a, i) => { const b = r[(i + 1) % r.length], p = (a[k] - v) * s, q = (b[k] - v) * s; return [...(p >= 0 ? [a] : []), ...(p * q < 0 ? [a.map((w, j) => w + (b[j] - w) * p / (p - q))] : [])]; }), ring);
@@ -208,6 +210,6 @@ const LIVERIES = [
 // Draws one livery on a sheet: { w, h, rgb, gloss, marks }. The door scoop, the front edge of the door, the black trim and the windscreen strip go on last.
 function draw(livery) {
   const im = D.canvas(S.SIZE, S.SIZE, livery.base, livery.gloss ?? 255), p = painter(im); im.base = { colour: livery.base, gloss: livery.gloss ?? 255 };
-  livery.paint(p); p.scoop(livery.base, im.base.gloss); p.roll(); p.trim(); p.strip(livery.strip); return im;
+  livery.paint(p); p.scoop(livery.base, im.base.gloss); p.roll(); p.vent(); p.trim(); p.strip(livery.strip); return im;
 }
 module.exports = { LIVERIES, draw, WHITE, BLACK };

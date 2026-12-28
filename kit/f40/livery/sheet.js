@@ -125,4 +125,7 @@ const SCOOP_IN = [[552, 716], [586, 716], [612, 801], [653, 895], [681, 957], [6
 // No kit part shows this area: ROLL is the strip and what is free round it. Looked at from 24 cameras. A corner of the fender skin, 1 % of the area, reaches in, out of sight.
 const ROLL = [112, 640, 380, 692], ROLL_SEEN = [652, 684];
 const besideRoll = u => [Math.min(u + 146, 512), 738]; // the place on the door right behind the roll. 512: the window line, above it is no door
-module.exports = { AIR, EDGES, SCOOP_IN, ROLL, ROLL_SEEN, besideRoll, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };
+// The side walls of the small vent in the nose have a place of their own too, left half [x0, y0, x1, y1], and showed the red base in the black spear of #32. Read
+// on 28 December 2026 with test sheets, squares of 32 pixels in a colour code, so it is good to one square. No kit part shows this area. How: README.md.
+const VENT = [700, 220, 740, 292], BESIDE_VENT = 30; // paint of the bonnet this many pixels from the middle
+module.exports = { VENT, BESIDE_VENT, AIR, EDGES, SCOOP_IN, ROLL, ROLL_SEEN, besideRoll, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };
