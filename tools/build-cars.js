@@ -465,6 +465,18 @@ function paceOf(s) {
   return { top: Math.round(top / MPH) * MPH, sixty: Math.round(sixty * 10) / 10 };
 }
 
+// Near a dead point of the front suspension a small steering move throws the wheel and the car stops dead. Clean in the game up
+// to 2.8 times the wheel movement of straight ahead (easy MX-5), broken from 3.8 on (BMW with the stock tie rods).
+const MAX_STEER_GAIN = 3;
+function checkSteering(docs, log) {
+  const text = shcb.toText(docs.chassis), num1 = k => (text.match(new RegExp('\\b' + k + '=\\(?([-\\d., ]+)')) || ['', ''])[1].split(',').map(Number);
+  const [from, step] = num1('SteerLockRange'), lock = from + (step || 0) * (num1('SteerLockSetting')[0] || 0); if (!(lock > 0)) fail('steering: cannot read the lock');
+  const row = require('./steering.js').steering(shcb.toText(docs.suspension)).at(lock);
+  if (!row) fail(`steering: the front suspension cannot turn the wheels to ${lock} degrees, see tools/steering.js`);
+  if (row.gain > MAX_STEER_GAIN) fail(`steering: at ${lock} degrees the wheels move ${row.gain.toFixed(1)} times as fast as straight ahead (at most ${MAX_STEER_GAIN}), the car would stop dead at full lock. Move the tie rods or lower the lock, see tools/steering.js`);
+  log('steering, wheel movement at full lock', 'straight ahead 1', row.gain.toFixed(2));
+}
+
 function prepare(s, xlastId, packed) {
   const lines = [], warnings = [], files = new Map();
   const log = (what, from, to) => { if (String(from) !== String(to)) lines.push(`  ${what}: ${from} -> ${to}`); };
@@ -527,6 +539,7 @@ function prepare(s, xlastId, packed) {
     if (shcb.toText(shcb.parse(built)) !== shcb.toText(d)) fail(`${part}: the rebuilt file reads back differently`);
     put(partFile(part, name), partFile(part, id), () => built); doc.parts[part] = id;
   }
+  if (docs.suspension && docs.chassis) checkSteering(docs, log);
   if (s.torqueScale && !docs.engine) fail('torqueScale: this car has no engine file');
   if (s.wheels && !docs.suspension) fail('wheels: this car has no suspension file');
   put(`${PHYS}vehicles\\${physics}.vdfm`, `${PHYS}vehicles\\${id}.vdfm`, () => vdfm.build(doc));

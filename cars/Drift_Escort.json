@@ -11,9 +11,6 @@
     "dl:minhz": 3000
   },
   "chassis": {
-    "[GENERAL]": {
-      "CollisionOffset": [0, 0, 0]
-    },
     "[CONTROLS]": {
       "SteerLockRange": [60, 0, 0],
       "SteerLockSetting": 0,
@@ -55,6 +52,16 @@
       "BrakeTorque": 1500
     }
   },
+  "suspension": {
+    "[BAR]#5": {
+      "Pos": [0.303, -0.02, -1.321],
+      "nEg": [0.605, -0.058, -1.346]
+    },
+    "[BAR]#10": {
+      "Pos": [-0.303, -0.02, -1.321],
+      "nEg": [-0.605, -0.058, -1.346]
+    }
+  },
   "torqueScale": 2.4,
-  "notes": "Light old car on narrow period tyres: slides at low speed with little power. Torque x2.4 gives about 290 hp, the third-gear push per tyre grip of the Mustang RTR FD. H-pattern gearbox kept. Rear brake torque 1500 with high handbrake pressure. Traction control is off by default: the garage slider starts far above 100 percent, its left end turns the aid on. The handbrake beats the engine in third gear. More steering angle at speed on a pad."
+  "notes": "Light old car on narrow period tyres: slides at low speed with little power. Torque x2.4 gives about 290 hp, the third-gear push per tyre grip of the Mustang RTR FD. H-pattern gearbox kept. Rear brake torque 1500 with high handbrake pressure. Traction control is off by default: the garage slider starts far above 100 percent, its left end turns the aid on. The handbrake beats the engine in third gear. More steering angle at speed on a pad. The tie rods are moved: with the stock ones the front wheels reach a dead point near full lock and the car stops dead (tools/steering.js)."
 }

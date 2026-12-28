@@ -15,7 +15,6 @@
   },
   "chassis": {
     "[GENERAL]": {
-      "CollisionOffset": [0, 0, 0],
       "inertia": [1250, 1750, 400],
       "CGRearRange": [0.54, 0.01, 4],
       "CGRearSetting": 2,

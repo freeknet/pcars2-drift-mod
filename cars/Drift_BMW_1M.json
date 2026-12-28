@@ -12,7 +12,6 @@
   },
   "chassis": {
     "[GENERAL]": {
-      "CollisionOffset": [0, 0, 0],
       "inertia": [1610, 2150, 420]
     },
     "[CONTROLS]": {
@@ -75,6 +74,16 @@
       "bevel": [5, 6]
     }
   },
+  "suspension": {
+    "[BAR]#5": {
+      "Pos": [0.348, -0.089, -1.541],
+      "nEg": [0.692, -0.089, -1.511]
+    },
+    "[BAR]#10": {
+      "Pos": [-0.348, -0.089, -1.541],
+      "nEg": [-0.692, -0.089, -1.511]
+    }
+  },
   "torqueScale": 1.4,
-  "notes": "Heavy, stable, turbo torque. Torque x1.4 and a 6:5 shorter final drive bring third gear to the push of the Mustang RTR FD at 150 km/h. Yaw inertia 2150 makes the short car rotate more slowly. Stiffer rear bar, no rear toe-in. Traction control is off by default: the garage slider starts far above 100 percent, its left end turns the aid on. The handbrake beats the engine in third gear. More steering angle at speed on a pad. The stock car has no handbrake pressure at all, so it gets its own range, with the Radbul rear brake torque. Traction and stability control are not standard any more."
+  "notes": "Heavy, stable, turbo torque. Torque x1.4 and a 6:5 shorter final drive bring third gear to the push of the Mustang RTR FD at 150 km/h. Yaw inertia 2150 makes the short car rotate more slowly. Stiffer rear bar, no rear toe-in. Traction control is off by default: the garage slider starts far above 100 percent, its left end turns the aid on. The handbrake beats the engine in third gear. More steering angle at speed on a pad. The stock car has no handbrake pressure at all, so it gets its own range, with the Radbul rear brake torque. Traction and stability control are not standard any more. The tie rods are moved: with the stock ones the front wheels reach a dead point near full lock and the car stops dead (tools/steering.js)."
 }
