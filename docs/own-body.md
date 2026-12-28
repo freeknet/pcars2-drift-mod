@@ -22,6 +22,8 @@ node --no-warnings --experimental-ffi tools/menu-assets.js cars
 node tools/install.js --stage all
 ```
 
+For close-up pictures with our textures, glass and shadows, without the game: `node --no-warnings kit/rx7/studio.js --view hero,lamp,wheel --out <folder>`. `--style lime` shows plain green, `--detail mid` or `far` the other levels, `--eye x,y,z --target x,y,z --angle n` a free view.
+
 `build-body.js` must run **before** `build-cars.js`. Without `build/kit/rx7/parts.json` the car builder leaves the RX-7 out, says so in a line that starts with NOTE, and builds the other cars. (`tools/test-tune.js` counts the cars, so two of its checks fail as long as the RX-7 is left out.) A kit build that fails leaves the last good kit alone.
 
 For the first try of a **new** car, use the box car: `build-body.js --placeholder`. It is a rough green box with windows, lamps and wheels, made of the same nodes as the real car. If the box drives, the way into the game is proven, and later faults are faults of a mesh or a picture.

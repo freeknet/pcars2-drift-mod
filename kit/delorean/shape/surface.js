@@ -15,13 +15,13 @@ function bent(points, r) {
   const W = [0.0625, 0.25, 0.375, 0.25, 0.0625]; return v => { let s = 0; for (let i = -2; i <= 2; i++) s += W[i + 2] * (f(v + i * r / 2) * 0.5 + 0.25 * (f(v + (i + 0.5) * r / 2) + f(v + (i - 0.5) * r / 2))); return s; };
 }
 // ---- side ----
-const sill = curve(D.SILL), strip = curve(D.STRIP), belt = curve(D.BELT), roofEdge = curve(D.ROOF);
+const upper = curve(D.UPPER), middle = curve(D.MIDDLE), sill = curve(D.SILL), strip = curve(D.STRIP), belt = curve(D.BELT), roofEdge = curve(D.ROOF);
 const ramp = (t, k) => t < -k ? 0 : t > k ? t : (t + k) ** 2 / (4 * k), barrel = (y, y0, y1, h) => { const t = (y - y0) / (y1 - y0); return t > 0 && t < 1 ? 4 * h * t * (1 - t) : 0; };
 const half = bake((z, y) => { // half width of the plain side, without arches: three straight faces, their two corners rounded over 14 and 25 mm
   const Y = D.STRIP_Y(z), s = strip(z), b = belt(z), m0 = (s - sill(z)) / (Y - D.SILL_Y), m1 = (b - s) / (D.BELT_Y - Y), m2 = (roofEdge(z) - b) / (D.ROOF_Y - D.BELT_Y);
   const v = s + m0 * (y - Y) + (m1 - m0) * ramp(y - Y, 0.014) + (m2 - m1) * ramp(y - D.BELT_Y, 0.025);
-  // The faces bulge by a few millimetres, as pressed sheet does. Under the steel the black sill rolls in.
-  return v + barrel(y, D.SILL_Y, Y, 0.003) + barrel(y, Y, D.BELT_Y, 0.005) + barrel(y, D.BELT_Y, 1.12, 0.006) - 0.030 * step(0.315, 0.12, y) * step(-1.75, -1.5, z) * step(1.75, 1.5, z);
+  // The faces bulge by a few millimetres, as pressed sheet does. Windows and pillars above the belt are part of a cylinder and stand out much more (solved from two photos). Under the steel the black sill rolls in.
+  return v + barrel(y, D.SILL_Y, Y, 0.003) + barrel(y, Y, D.BELT_Y, middle(z)) + barrel(y, 0.80, 1.10, upper(z)) - 0.030 * step(0.315, 0.12, y) * step(-1.75, -1.5, z) * step(1.75, 1.5, z);
 }, -2.4, 2.4, 385, 0, 1.25, 251);
 
 // ---- bonnet, windscreen, roof, louvre slope ----

@@ -28,21 +28,21 @@ const maps = {
 // stay outside the visible bonnet, the black trim block (from 1361) and the wing post (from 366, 1806). FENDER: beside the bonnet the front fender
 // reaches further in than the door does.
 const SIDE_FRONT = [100, 745, 640, 1358], SIDE_REAR = [0, 1470, 560, SIZE], FENDER = [100, 300, 700, 745];
-const DOOR_AREA = [0, 640 * K, 536 * K, 1290 * K], FLANK_AREA = [0, 1545 * K, 522 * K, SIZE];
 const BUMPER_AREA = [306, 30, MID, 240]; // the front bumper from the wheel arch to the middle; the corner beside it belongs to the fins
 const BANNER_AREA = [690 * K, 786 * K, 1242 * K, 845 * K];
 
 // Plain on every sheet, ours and stock. A painted kit part without a rule in place.js takes its colour from here (kit/f40/materials.json).
 const KIT_SQUARE = [.385, .660, .615, .830].map(v => v * SIZE); // the engine cover behind z = 1.0
-// The same with 50 pixels to spare all round, for a livery whose kit has another colour than its body. On the car this is the engine cover
-// round its window and the deck between the wing posts, so that panel then belongs to the kit. The second piece is the upper edge of the tail, which runs on from it.
-const KIT_PLATE = [[[738, 1179], [1310, 1179], [1310, 1762], [738, 1762]], [[505, 1714], [1543, 1714], [1543, 1762], [505, 1762]]];
 
 // Places of their own for kit parts that cover no stock panel they could borrow from (place.js). [x0, y0, x1, y1] on the left half; the right half mirrors.
 // FIN: outer side of a wing fin, in the upper corner of the sheet, which is empty on all seven stock sheets. FIN_IN: its inner side, one plain field.
 // STRAP: the tow straps, one plain field. TAIL_BAR: rear face of the ducktail, on the stock bumper, which the kit hides.
 const FIN = [8, 8, 300, 186], FIN_IN = [8, 262, 104, 330], STRAP = [8, 362, 72, 426];
 const fin = (k, z, y) => { const x = FIN[0] + 6 + (z - 1.30) * 276, v = FIN[3] - 6 - (y - .83) * 238; return [k > 0 ? x : SIZE - x, v]; };
+// FLAP: underside of the wing's flap, on the windscreen, where the sheet is empty. t runs from the flap's nose (0) to its tail (1), 125 mm. The whole
+// 2.1 m of span share its width, 224 pixels per metre, so letters are drawn narrow here. FLAP_TOP: its upper side, one plain row.
+const FLAP = [784, 738, 1264, 828], FLAP_TOP = 822;
+const flap = (x, t) => [MID - 224 * x, 816 - t * 74];
 const TAIL_BAR = [500, 1800, 1548, 1889]; // between the black light panel (to 1795) and the black foot of the wing post (from 1892 at this width)
 const tailBar = (x, y) => [MID - 500 * K * x, Math.max(1803, 1886 - (y - .73) * 530)];
 
@@ -63,14 +63,8 @@ const POSTS = {
   'wing post outside': [[366, 1806], [420, 1836], [540, 1892], [640, 1916], [640, 2048], [366, 2048]],
   'wing post inside': [[566, 1534], [514, 1578], [450, 1596], [408, 1604], [408, 1724], [566, 1724]],
 };
-// Bucket under the headlight cover, as blacked out on one stock livery, and the strip along the top edge of the cover.
+// Bucket under the headlight cover, as blacked out on one stock livery.
 const HEADLIGHT = [[752, 200], [748, 325], [570, 359], [566, 350], [590, 246], [610, 234], [660, 217], [735, 197]];
-const LIGHT_STRIP = [[108, 224], [302, 196], [298, 239], [112, 270], [104, 268]];
-// Front wing above the black strip, from the line along the bonnet edge (stock livery 54) out to the wheel arch, with the piece
-// behind the wheel and the small one before the door.
-const FRONT_WING = [[[564, 246], [534, 330], [560, 456], [677, 712], [394, 704], [394, 660], [470, 600], [485, 500], [478, 440], [426, 390], [464, 350], [490, 300]], [[99, 610], [205, 606], [330, 616], [380, 645], [393, 684], [282, 675], [99, 678]], [[191, 682], [298, 678], [298, 734], [191, 734]]];
-// Front bumper beside and under the black strip, from the brake duct to the wheel arch.
-const BUMPER_SIDE = [[306, 40], [660, 40], [660, 118], [640, 150], [560, 158], [470, 188], [306, 198]];
 
 // ---- the way back, for pictures only: a point on the stand-in body to a place on the sheet -----------------------------------
 const NOSE = [[0, -2.262], [.34, -2.243], [.56, -2.192], [.69, -2.110], [.775, -2.010], [.826, -1.912], [.879, -1.700], [.918, -1.380]];
@@ -101,4 +95,4 @@ function finder(points) {
     return [MID - k * 495 * K * arc(a, y, z), along(z)];
   };
 }
-module.exports = { FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, DOOR_AREA, FLANK_AREA, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, KIT_PLATE, TRIM, POSTS, HEADLIGHT, LIGHT_STRIP, FRONT_WING, BUMPER_SIDE, finder };
+module.exports = { FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };

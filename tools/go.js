@@ -139,6 +139,7 @@ function makeScript(donor, list, o) { // list = [{ car, track, livery }]
     call('car', 7, [obj('car')]); call('car', 5, [obj('car')], TMP); set(PICK + 'VehicleIndex', TMP);
     if (livery !== undefined) { wait(0.5); set(PICK + 'LiveryIndex', livery); }
     for (const [k, v] of sessionFields(o)) set('|Race|' + k, v);
+    call('track', 5, [obj('track')], TMP); set(PICK + 'CurrentTrackIndex', TMP); wait(0.5); // once more, just before the start
     run('|Race|Start'); note('go: session asked for'); goTo(next); here(no);
   };
   const leave = next => { const no = label(); page('|Pit'); unless(no); can(LEAVE); unless(no); run(LEAVE); note('go: out of the garage'); goTo(next); here(no); };
@@ -307,7 +308,7 @@ async function menuWay(car, track, o, watch, hands, log = console.log) {
 
 // ---------- command ----------
 function readArgs(argv) {
-  const o = { session: 'race', laps: 50, minutes: 60, settle: 2, weather: 'clear', time: 16, season: 'summer', stay: 45 }, words = [], flags = { 'dry-run': 'dry', 'build-only': 'buildOnly', 'short-intro': 'shortIntro', close: 'close', clean: 'clean', keys: 'keys', 'send-input': 'keys', group: 'group', probe: 'probe' };
+  const o = { session: 'race', laps: 50, minutes: 60, settle: 3, weather: 'clear', time: 16, season: 'summer', stay: 45 }, words = [], flags = { 'dry-run': 'dry', 'build-only': 'buildOnly', 'short-intro': 'shortIntro', close: 'close', clean: 'clean', keys: 'keys', 'send-input': 'keys', group: 'group', probe: 'probe' };
   for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (!a.startsWith('--')) { words.push(a); continue; } const k = a.slice(2); if (flags[k]) { o[flags[k]] = true; continue; } if (!['session', 'laps', 'minutes', 'settle', 'weather', 'time', 'date', 'season', 'livery', 'rules', 'list', 'stay', 'from', 'limit', 'runs', 'speed', 'side'].includes(k) || argv[i + 1] === undefined) throw new Error('unknown or empty option ' + a); const v = argv[++i]; o[k] = ['session', 'from', 'side', 'weather', 'date', 'season', 'livery', 'rules', 'list', 'time'].includes(k) ? v : +v; if (Number.isNaN(o[k])) throw new Error(a + ' needs a number'); }
   if (!['race', 'practice'].includes(o.session)) throw new Error('--session is race or practice'); const num = low(String(o.weather)).replace(/[^a-z0-9]/g, ''); o.weather = WEATHER[num] ?? (/^\d+$/.test(num) && Object.values(WEATHER).includes(+num) ? +num : NaN); if (Number.isNaN(o.weather)) throw new Error('--weather is one of ' + Object.keys(WEATHER).join(', '));
   if (!/^\d{1,2}(:00)?$/.test(o.time) || parseInt(o.time, 10) > 23) throw new Error('--time is a whole hour from 0 to 23. The game ignores minutes here'); o.time = parseInt(o.time, 10);
@@ -331,7 +332,7 @@ async function probe(o) {
   if (code === undefined) throw new Error(`the game is still open after ${limit} s: our script did not run. It stays open, close it yourself, then go.js --clean`);
   console.log(`the game closed after ${secs()} s with code ${code}. ${code === 0 ? 'If the main menu was there for about 10 s before, our script runs and the way without keys works.' : 'That is not a normal end: probably a script the game did not accept.'}`);
 }
-async function main() {
+async function main(again = false) {
   const { o, words } = readArgs(process.argv.slice(2));
   if (o.clean) { clean(); return console.log('The game folder is as it was before go.js.'); }
   if (o.probe) return probe(o);
@@ -362,6 +363,8 @@ async function main() {
       const took = await waitForSession(j.car, j.track, i ? 120 : o.limit ?? (o.shortIntro ? 180 : 270), watch); if (!i) filmBack();
       console.log(`ready after ${took.toFixed(0)} s${list.length > 1 ? `, ${i + 1} of ${list.length}` : ''}\n${weatherLine(watch.now(), o)}`); drive();
     }
+  } catch (e) { // seen in 2 of 11 starts: the game keeps the track of an earlier session
+    if (again || !/a session is open, but the/.test(e.message)) throw e; console.log(e.message + '. Starting once more'); watch.close(); return main(true);
   } finally { watch.close(); checkSave(kept); if (!filmBack()) console.log('the intro film is still in use. It goes back with: go.js --clean'); }
   console.log('When the game is closed again, "go.js --clean" takes our file out.');
 }

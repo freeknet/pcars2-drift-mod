@@ -47,6 +47,8 @@ function readPng(file) {
 }
 // How things on the parts sheet and the bare steel look: [colour, mirror colour, sharpness], the same numbers that go into the game's pictures.
 const { PLAIN, NAMES, CELL, SIZE: PARTS } = require('./textures/sheet.js'), STEEL = [[66, 67, 68], [191, 191, 192], 66], ON_SHEET = /^(sheet|chrome|copper|plastic|rubber|metal|interior|lamp_\w+)$/;
+// On the paint sheet bare steel is dark grey or copper. Whatever is lighter or coloured otherwise is paint.
+const bare = c => Math.max(...c) < 104 && Math.max(...c) - Math.min(...c) < 12 || c[0] > 1.6 * c[1] && c[1] > 1.2 * c[2];
 const plainAt = (u, v) => { const x = Math.floor(u * PARTS / CELL), y = Math.floor(v * PARTS / CELL); return x >= 0 && x < 16 && y >= 0 && y < 2 ? PLAIN[NAMES[y * 16 + x]] : null; };
 const sky = r => { // what a shiny surface mirrors: bright sky, darker trees at the horizon, grey road
   const y = r[1]; if (y > 0.02) { const t = Math.min(1, y / 0.9), side = 0.5 + 0.5 * r[0]; return [150 + 95 * t + 10 * side, 160 + 90 * t + 8 * side, 165 + 90 * t]; } return [70 + 40 * Math.max(0, 1 + y * 3), 72 + 40 * Math.max(0, 1 + y * 3), 74 + 40 * Math.max(0, 1 + y * 3)];
@@ -84,12 +86,12 @@ function draw(parts, { view = 'high', style = 'paint', size = 2, sheet = null, f
       if (m === '_g') { const d = Math.min(1, Math.hypot((eye[0] + v[0] * zb[i]) / 1.05, (eye[2] + v[2] * zb[i]) / 2.3)); c = col._g.map(k => k * (0.42 + 0.58 * d ** 6)); if (y / H < 0.02) c = back; }
       else if (style === 'sides' && inside) c = [255, 0, 200];
       else {
-        const r = [0, 1, 2].map(k => v[k] + 2 * nv * n[k]), base = style === 'clay' || style === 'stripes' || style === 'grid' ? (m === 'glass' ? [70, 80, 90] : m === 'paint' || m === 'steel' ? [176, 178, 182] : col[m]) : m === 'steel' && sheet ? sheet.at(uvb[2 * i], uvb[2 * i + 1]) : (Array.isArray(p.colour) ? p.colour : null) || col[m] || [255, 0, 255];
+        const r = [0, 1, 2].map(k => v[k] + 2 * nv * n[k]), base = style === 'clay' || style === 'stripes' || style === 'grid' ? (m === 'glass' ? [70, 80, 90] : m === 'paint' || m === 'steel' ? [176, 178, 182] : col[m]) : (m === 'steel' || m === 'paint') && sheet ? sheet.at(uvb[2 * i], uvb[2 * i + 1]) : (Array.isArray(p.colour) ? p.colour : null) || col[m] || [255, 0, 255];
         if (style === 'stripes' && (m === 'paint' || m === 'steel' || m === 'glass')) { const a = Math.atan2(r[1], Math.hypot(r[0], 0.0001) * Math.sign(r[0] || 1)) * 9, s = 0.5 + 0.5 * Math.tanh(6 * Math.sin(a * 1.6)); c = m === 'glass' ? [40 + 90 * s, 50 + 90 * s, 60 + 100 * s] : [30 + 215 * s, 30 + 215 * s, 32 + 215 * s]; }
-        else if (style === 'paint' && (m === 'steel' || ON_SHEET.test(m) && plainAt(uvb[2 * i], uvb[2 * i + 1]))) { // metal and sheet colours: a blunt mirror is smeared, on brushed steel only across the grain (which runs along the car)
+        else if (style === 'paint' && (m === 'steel' && (!sheet || bare(base)) || ON_SHEET.test(m) && plainAt(uvb[2 * i], uvb[2 * i + 1]))) { // metal and sheet colours: a blunt mirror is smeared, on brushed steel only across the grain (which runs along the car)
           const [d, sp, sharp] = m === 'steel' ? [sheet ? base : STEEL[0], STEEL[1], STEEL[2]] : plainAt(uvb[2 * i], uvb[2 * i + 1]), wide = 0.55 * (1 - sharp / 255) ** 2, fr = 1 + 0.4 * (1 - nv) ** 5, dif = 0.42 + 0.2 * n[1] + 0.62 * Math.max(0, dot(n, sun)); let q = [0, 0, 0];
           const T = wide > 0.02 ? 7 : 1; for (let t = 0; t < T; t++) { const a = T > 1 ? (t / (T - 1) * 2 - 1) * wide : 0, e = [r[0] - a * n[1] * Math.sign(n[0] || 1), r[1] + a * Math.max(0.35, Math.abs(n[0])), r[2]], k = sky(unit(e)); q = q.map((v, j) => v + k[j] / T); }
-          const hi = 170 * Math.max(0, dot(r, sun)) ** (4 + sharp / 2) * sp[0] / 255; c = [0, 1, 2].map(k => Math.min(255, d[k] * dif * 1.25 + q[k] * sp[k] / 255 * 0.80 * fr + hi)); if (inside) c = c.map(k => k * 0.6); }
+          const hi = 170 * Math.max(0, dot(r, sun)) ** (4 + sharp / 2) * sp[0] / 255; c = [0, 1, 2].map(k => Math.min(255, d[k] * dif * 0.8 + q[k] * sp[k] / 255 * 0.72 * fr + hi * 0.5)); if (inside) c = c.map(k => k * 0.6); }
         else { const g = GLOSS[m] || 0.015, fr = Math.min(1, g + (1 - g) * (1 - nv) ** 5 * (GLOSS[m] ? 0.75 : 0.2)), s = sky(r), dif = 0.42 + 0.2 * n[1] + 0.62 * Math.max(0, dot(n, sun)), hi = GLOSS[m] ? 190 * Math.max(0, dot(r, sun)) ** 120 : 0; c = [0, 1, 2].map(k => base[k] * dif * (1 - fr) + s[k] * fr + hi); if (inside && style !== 'paint') c = c.map(k => k * 0.5); }
         if (edge && edge[i]) c = c.map(k => k * 0.45);
       }
@@ -135,7 +137,7 @@ if (require.main === module && process.argv.includes('--pick')) {
   const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; }, has = n => process.argv.includes('--' + n), views = (arg('view') || ['side', 'top', 'front', 'rear', 'high', 'back', ...Object.keys(VIEWS)].join()).split(',');
   const out = arg('out', path.join(require('os').tmpdir(), 'delorean-preview')), lines = has('lines') || has('over') ? require('./shape/lines.js').L : null; fs.mkdirSync(out, { recursive: true });
   const parts = has('over') && !has('skin') ? [] : has('skin') ? skin(arg('detail', 'near'), !has('over')) : load(arg('parts') && arg('parts').split(','), arg('detail', 'near')), given = arg('sheet'), found = [given, path.join(__dirname, 'paint/sheet.png')].find(f => f && fs.existsSync(f));
-  const sheet = found && arg('style', 'paint') === 'paint' && !has('skin') ? readPng(found) : null; if (given && !sheet) console.error('no sheet at ' + given);
+  const sheet = found && arg('style', 'paint') === 'paint' ? readPng(found) : null; if (given && !sheet) console.error('no sheet at ' + given);
   if (!has('over')) console.log(parts.length + ' parts, ' + parts.reduce((n, p) => n + p.indices.length / 3, 0) + ' triangles' + (sheet ? ', sheet ' + found : ''));
   for (const view of views) {
     const size = +arg('size', VIEWS[view] ? VIEWS[view].scale : 2), file = path.join(out, `${view}${arg('style') ? '-' + arg('style') : ''}${has('over') ? '-over' : ''}.png`);

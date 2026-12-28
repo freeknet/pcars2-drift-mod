@@ -1,6 +1,10 @@
 # Starting a session without the menus
 
-Tool: `tools/go.js`. **Seen working in the game on 27 December 2026:** the probe closed the game with code 0 after 23 s, and `go.js F40 yard --short-intro` stood on Drift Yard with the right car after 22 s, driving, no key sent. Not yet seen in the game: weather, time, date, livery, rules, practice and lists.
+Tool: `tools/go.js`. **Seen working in the game on 27 December 2026:** the probe closed the game with code 0 after 23 s, and `go.js F40 yard --short-intro` stood on Drift Yard with the right car after 22 s, driving, no key sent. Also seen the same evening: `--weather` clear, rain and overcast, `--time` 17 to 20, `--livery 2` (Drift White) and `--list` with two cars on two tracks. Two of eleven starts came up on the track of an earlier session, reason unknown; `go.js` sees that and starts once more. Not yet seen: practice, and the other weathers.
+
+**The save is copied first.** Once that evening the game came up with an empty player profile and wrote it over the old one, reason unknown. So `go.js` copies the save to `build/go/saves` before every start (the newest 8 stay) and warns if the controls file has changed its size.
+
+**Do not put `timeout` in front of `go.js` in Git Bash.** When the time is up it kills the game too, and the game then hangs on without a window. Use `--limit <seconds>`.
 Marks: [game] = seen in the game, [code] = read in `pCARS2AVX.exe` or a stock script, [tested] = checked offline, [guess] = only the game can tell. Addresses are relative to the exe's image base.
 
 ## The way: the makers' own test start

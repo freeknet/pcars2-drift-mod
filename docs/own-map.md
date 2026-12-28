@@ -81,7 +81,7 @@ It needs what `tools/test-driver.js` needs: keyboard controls, Shared Memory "Pr
 | `--speed 0.4` to `1.2` | share of the planned speed |
 | `--car auto` | whose numbers to use, for example `F40`. `auto` goes by the name of the car in the game |
 | `--restart 0` | drives on from where the car stands |
-| `--simple 1` | a plain driver without the model of the car, for finding faults and for cars without numbers |
+| `--simple 1` | a plain driver without the model of the car, for finding faults and for cars without numbers. Only with `--style clean --speed 0.6`: at 0.7 it loses the RX-7 in the simulation |
 
 **How it drives.** `tools/map-line.js` works out one point per metre from the map: place, direction, speed and slide angle (`maps/Drift_Yard.line.json`). There are no key times anywhere. The game turns the wheels slowly when a key is held, 0.55 s from the middle to full lock, so a slide can only be held by looking ahead. The driver carries a small model of the car (`tools/map-car.js`), tries about 100 ways of working the keys for the next 1.3 seconds, does the start of the best one, and does that again with every new sample. It also learns while sliding how much the tyres hold.
 
@@ -103,7 +103,7 @@ SIMTABLE
 | Steering looks nervous on video | `shake` and `move` up |
 | Crawls in the bends | `slow` up |
 | Swings from side to side everywhere | the keys work later than thought: raise `this.late` (0.04 s) in `Planner` |
-| Nonsense from the first metre | try `--simple 1 --style clean --speed 0.7`: if that works, the fault is in the model of this car |
+| Nonsense from the first metre | try `--simple 1 --style clean --speed 0.6`: if that works, the fault is in the model of this car |
 
 ## Make the next map
 1. Copy `maps/Drift_Yard.json` to `maps/<Name>.json`. Change `name`, `ownGroup`, the names under `trd` and `XLASTID` (a free number; the check says if it is taken).

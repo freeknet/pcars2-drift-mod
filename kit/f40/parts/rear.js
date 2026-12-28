@@ -205,7 +205,7 @@ function bake(parts) {
       const v = Math.round(255 * (least + (1 - least) * Math.min(1, Math.max(0, open / all - 0.08) / 0.67))); colour.set([v, v, v, 255], 4 * i); }
     return { ...p, streams: { ...p.streams, colour } }; });
 }
-const lib = { sub, dot, cross, norm, lerp, mix, rad, table, ccw, corners, inset, plate, slice, cutAt, mapped, outward, track, lengths, bends, sweep, fold, loft, lathe, rivets, rivet, rivetRow, rod, along, frame, mesh, kit, SPOT, screws, spots, wire, bake };
+const lib = { sub, dot, cross, norm, lerp, mix, rad, table, ccw, corners, inset, plate, slice, cutAt, mapped, outward, track, lengths, bends, sweep, fold, loft, lathe, rivets, rivet, rivetRow, rod, along, frame, mesh, kit, SPOT, screws, spots, wire, bake, seam: (a, b) => Math.abs(a[0]) < 1e-9 && Math.abs(b[0]) < 1e-9 };
 
 // ---------- rear end ----------
 // The rear fender ends in the plane z = SEAM.z. The bumper and the ducktail start right there with the same cross-section, direction and
@@ -240,6 +240,7 @@ function ducktail(K, stance, near) {
   };
   const extra = near ? [0.20, 0.45, 0.66, 0.72, 0.76, 0.84, 0.87] : [0.70, 0.88], us = [...s, ...extra].sort((a, b) => a - b).filter((v, i, l) => !i || v - l[i - 1] > 0.006);
   K.add('REAR_DUCKTAIL', 'paint', loft(us.map(ring), { openStart: true }), { mirror: true, crease: 72, even: true });
+  if (near) joint(K, [0.0038, 0.0008].map(d => ring(end - d).slice(0, -2))); // the shoulder's part of the joint with the fender
   // Rubber welt along the flange on the deck; on the fender it is welt() in flares.js.
   if (near) K.add('REAR_SEAL', 'plastic', loft(us.map(u => { const i = us.indexOf(u), [a, b] = [us[Math.max(0, i - 1)], us[Math.min(us.length - 1, i + 1)]], d = norm([iz(b) - iz(a), 0, ix(a) - ix(b)]), E = [ix(u), iy(u) + 0.0035, iz(u)]; return [[0.0032, 0.0002], [0.0012, 0.0026], [-0.0018, 0.0026], [-0.0040, 0.0004], [-0.0042, -0.0040]].map(([f, h]) => [E[0] + d[0] * f, E[1] + h, E[2] + d[2] * f]); })), { mirror: true, crease: 80, raw: true });
   // Gurney strip: a carbon angle, 12 mm high, screwed on along the lip. Towards the corner it sinks into the skin.
@@ -248,6 +249,14 @@ function ducktail(K, stance, near) {
   if (near) { const row = (n, f) => Array.from({ length: n }, (_, i) => f(i)), up = norm([0, 1, 0.12]), lean = norm([0, 1, -0.32]);
     K.put('REAR_FASTENERS', 'metal', screws(row(7, i => { const u = 0.05 + 0.10 * i; return { p: [ix(u), iy(u) + 0.0052, iz(u) + 0.018], n: up }; }), { ring: 'dark' }), { mirror: true });
     K.put('REAR_FASTENERS', 'metal', screws(row(6, i => { const u = 0.05 + 0.10 * i, [x, z] = P(u, lip(u) - 0.0262); return { p: [x, high(u) - 0.0049 - down(u) * 0.004, z], n: lean }; }), { size: 0.75 }), { mirror: true }); }
+}
+
+// Joint between two painted panels: a flat black rubber line, 3 mm wide, that stands 0.6 mm proud of the paint. edges: two rows of points on the skin.
+function joint(K, [A, B]) {
+  const out = [], n = A.map((p, i) => { const q = A[Math.min(A.length - 1, i + 1)], r = A[Math.max(0, i - 1)], m = norm(cross(sub(q, r), sub(B[i], p))); return m[0] < 0 ? m.map(v => -v) : m; }), up = (p, i, h) => [...p.map((v, k) => v + n[i][k] * h), 0, 0], mid = A.map((p, i) => mix(p, B[i], 0.5));
+  const add = (a, b, c, d, i) => { const N = cross(sub(b, a), sub(c, a)); dot(N, n[i]) > 0 ? quad(out, a, b, c, d) : quad(out, a, d, c, b); };
+  for (let i = 0; i + 1 < A.length; i++) for (const [P, Q, h, k] of [[A, mid, -0.0004, 0.0008], [mid, B, 0.0008, -0.0004]]) add(up(P[i], i, h), up(Q[i], i, k), up(Q[i + 1], i + 1, k), up(P[i + 1], i + 1, h), i);
+  K.add('REAR_SEAL', 'plastic', out, { mirror: true, crease: 80, raw: true });
 }
 
 // Bumper: a tail face with two long slots a side, folding round the corner into the fender. Its lower edge is level in the middle,
@@ -268,6 +277,9 @@ function bumper(K, stance, near) {
   const ring = s => { const W = wide(s); return (near ? [[0, -0.011], [0, 0.004], [0.004, 0.008], [W - 0.005, 0.008], [W, 0.003], [W, -0.002], [0.006, -0.002], [0.006, -0.011]] : [[0, -0.011], [0, 0.008], [W, 0.008], [W, -0.002]]).map(([d, w]) => { const [u, v] = E(s, d); return sw.M(u, v, w); }); };
   K.add('REAR_DIFFUSER', 'carbon', loft(run.map(ring)), { mirror: true, crease: 28 });
   if (near) { const n = Math.floor((total - 0.03) / 0.075); K.put('REAR_FASTENERS', 'metal', screws(spots(Array.from({ length: n }, (_, i) => { const s = 0.0595 + 0.075 * i; return E(s, wide(s) / 2 + 0.0015); }).filter(p => p[0] > 0.29), sw.M, 0.008)), { mirror: true }); }
+  if (near) { // the tail comes off in one piece: a joint to the fender, and three quarter turn fasteners beside it
+    joint(K, [0.0038, 0.0008].map(d => [SEAM.low + 0.030, 0.52, 0.56, 0.60, 0.64, 0.68, 0.72, TOP].map(y => sw.M(end - d, y, 0))));
+    K.put('REAR_FASTENERS', 'metal', screws(spots([0.545, 0.625, 0.705].map(y => [end - 0.026, y]), sw.M, 0), { size: 1.05, ring: 'dark' }), { mirror: true }); }
   if (near) K.add('REAR_SEAL', 'plastic', loft(run.map(s => [[wide(s) - 0.001, -0.001], [wide(s) + 0.0005, 0.0055], [wide(s) + 0.0035, 0.0042], [wide(s) + 0.0050, -0.001]].map(([d, w]) => { const [u, v] = E(s, d); return sw.M(u, v, w); }))), { mirror: true, crease: 80, raw: true }); // rubber line between lip and paint
   K.add('REAR_BUMPER', 'paint', fold(plate([[end - 0.012, SEAM.low + 0.012], [end + 0.010, SEAM.low + 0.012], [end + 0.010, TOP + 0.05], [end - 0.012, TOP + 0.05]], { t: 0.002, bevel: 0 }), sw, (u, v, w) => sw.M(u, v, w - 0.0065)), { mirror: true }); // painted strip behind the joint with the fender, in case a hair of light gets through
   const behind = (poly, d) => K.add('REAR_GRILLE', 'plastic', fold(plate(poly, { t: 0.003, bevel: 0, open: seam }), sw, (u, v, w) => sw.M(u, v, w - d)), { mirror: true });

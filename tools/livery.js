@@ -1,5 +1,5 @@
 // Makes the drift liveries of the F40 from kit/f40/livery/ and puts them, by game path, into build/livery/files/.
-//   node --no-warnings --experimental-ffi tools/livery.js            build, check, and redraw the pictures (about 1 minute)
+//   node --no-warnings --experimental-ffi tools/livery.js            build, check, and redraw the pictures (about 2 minutes)
 //   node --no-warnings --experimental-ffi tools/livery.js --no-pictures   textures, lists and checks only
 //   node --no-warnings --experimental-ffi tools/livery.js check      test what is in build/livery
 // Reads extracted/Ferrari_F40_LM and the stock archives, never writes outside build/livery and kit/f40/livery/preview.
@@ -94,7 +94,7 @@ function undds(b, level = 0) {
 // Strip across the windscreen as the driver sees it: mirrored, dim, a little see-through. Values as on the stock ones. The two grey
 // patches in the corner belong to other parts of the windscreen and are the same on all seven stock files.
 function banner(l) {
-  const im = D.canvas(1024, 128, l.strip.ground.map(v => v * .42 + 4), 245), rings = D.place(D.word(l.strip.text), [0, 0], 62).map(r => r.map(([x, y]) => [512 - x * 1.34, 53 - y]));
+  const im = D.canvas(1024, 128, l.strip.ground.map(v => v * .42 + 4), 245), rings = D.place(D.word(l.strip.text), [0, 0], 62 * (l.strip.size || .085) / .085).map(r => r.map(([x, y]) => [512 - x * 1.34, 53 - y]));
   D.fill(im, rings, l.strip.ink.map(v => v * .42 + 4), { gloss: 255 }); const box = (a, b) => [[a, 106], [b, 106], [b, 128], [a, 128]];
   D.fill(im, [box(0, 28)], [43, 45, 46], { gloss: 23 }); D.fill(im, [box(30, 57)], [85, 86, 87], { gloss: 130 });
   return toImage(im, true);
@@ -108,18 +108,20 @@ const SHARED = 'vehicles/_generic_materials/livery_generic_effects', PAINTS = [[
 
 // ---- livery lists (.rcf) -----------------------------------------------------------------------------------------------
 // Puts our liveries in the place of the donor's seven. Those are drawn for the stock body: the kit's fenders, sills and canards cut through their
-// numbers and words. Their numbers leave the menu but keep a block that shows one of ours, for a saved choice. 99, the player's own livery,
-// is a plain sheet and stays. Everything else in the text stays byte for byte.
-const CUSTOM = 99, standIn = n => LIVERIES[(n - 51) % LIVERIES.length];
+// numbers and words. The game saves the number of the chosen livery and looks it up in the names (0x63EE30). One that is not there becomes the last
+// entry, 99 (0x1E0E91, 0x642BBF). So three of ours have the donor's numbers 51 to 53: whoever drove the stock red 51 gets our classic red one.
+// Numbers that leave the menu keep a block that shows the same red one, in case something asks for them past the menu. 99, the player's own
+// livery, is a plain sheet and stays. Everything else in the text stays byte for byte.
+const CUSTOM = 99, OLD = 51, STAND_IN = LIVERIES.find(l => l.id === OLD);
 function list(text, hr = false) {
   const eol = text.includes('\r\n') ? '\r\n' : '\n', win = p => p.replaceAll('/', '\\'), fail = m => { throw new Error('livery list: ' + m); }, once = (re, f) => { if ((text.match(new RegExp(re.source, re.flags + 'g')) || []).length !== 1) fail('expected exactly one ' + re); text = text.replace(re, f); };
-  for (const l of LIVERIES) if (new RegExp(`LIVERY\\s*=\\s*"${l.id}"`).test(text)) fail(`number ${l.id} is taken already`);
+  if (!STAND_IN || !new RegExp(`<NAME LIVERY="${OLD}"`).test(text)) fail(`number ${OLD} must be one of ours and one of the donor's`);
   once(/(<INPUT NAME="LIVERY" OPTIONS=")(\d+)"/, (_, a) => `${a}${LIVERIES.length}"`); // the count leaves out 99
   once(/(<NAMES INPUT\s*=\s*"LIVERY">)([\s\S]*?)(\s*<\/NAMES>)/, (_, a, old, z) => a + LIVERIES.map(l => `${eol}\t\t<NAME LIVERY="${l.id}" NAME="${l.name}" />`).join('') + (old.match(/\s*<NAME LIVERY="99"[^>]*>/) || fail('no number 99'))[0] + z);
   const swap = (from, to, kind = 'TEXTURE') => `\t\t<REPLACE ${kind}="${win(from)}" NEW${kind}="${win(to)}" />${eol}`, at = text.search(/[ \t]*<CONDITION LIVERY\s*=/); if (at < 0) fail('no livery conditions');
   const swaps = l => (matt(l) ? PAINTS.map(([a, b]) => swap(a, b, 'MATERIAL')).join('') : '') + swap('vehicles/textures/common_paint.dds', `${TEX}${l.file}${hr ? '_hr' : ''}.dds`)
     + (matt(l) ? swap('vehicles/textures/common_paint_spec.dds', `${TEX}${l.file}_spec.dds`) : '') + swap('vehicles/textures/ferrari_f40lm_banner_diff.dds', `${TEX}${l.file}_banner.dds`);
-  const rest = text.slice(at).replace(/(<CONDITION LIVERY="(\d+)">\r?\n)([\s\S]*?)([ \t]*<\/CONDITION>)/g, (m, a, n, old, z) => +n === CUSTOM ? m : a + swaps(standIn(+n)) + z);
+  const rest = text.slice(at).replace(/([ \t]*<CONDITION LIVERY="(\d+)">\r?\n)([\s\S]*?)([ \t]*<\/CONDITION>\s*)/g, (m, a, n, old, z) => +n === CUSTOM ? m : LIVERIES.some(l => l.id === +n) ? '' : a + swaps(STAND_IN) + z);
   return text.slice(0, at) + LIVERIES.map(l => `\t<CONDITION LIVERY="${l.id}">${eol}${swaps(l)}\t</CONDITION>${eol}${eol}`).join('') + rest;
 }
 
@@ -129,7 +131,7 @@ function build({ pictures = true } = {}) {
   const files = [], out = [], add = (p, data, what) => { out.push([path.join(OUT, 'files', p), data]); files.push({ path: p, action: /\.rcf$/.test(p) ? 'replace' : 'add', what, bytes: data.length, sha256: sha(data) }); }, show = (n, im) => out.push([path.join(PREVIEW, n + '.png'), png(im)]);
   const keep = pictures ? null : LIVERIES.map(l => path.join(OUT, 'files', picture(l.id))).map(f => fs.existsSync(f) ? fs.readFileSync(f) : null); // slow to draw, so keep the old ones
   const view = pictures && require('../kit/f40/livery/view.js'), shots = pictures && Object.entries(view.VIEWS).map(([n, v]) => [n, view.scene(v)]), shot = pictures && view.scene(view.MENU, { ground: false, ss: 3 });
-  const base = {}; for (const x of ['.rcf', '_hr.rcf']) { const b = fs.readFileSync(DONOR + x); base[x] = sha(b); add(`${FOLDER}${CAR}${x}`, Buffer.from(list(b.toString('latin1'), x === '_hr.rcf'), 'latin1'), `livery list${x === '_hr.rcf' ? ' for high texture detail' : ''}: our three and the player's own`); }
+  const base = {}; for (const x of ['.rcf', '_hr.rcf']) { const b = fs.readFileSync(DONOR + x); base[x] = sha(b); add(`${FOLDER}${CAR}${x}`, Buffer.from(list(b.toString('latin1'), x === '_hr.rcf'), 'latin1'), `livery list${x === '_hr.rcf' ? ' for high texture detail' : ''}: our own and the player's`); }
   LIVERIES.forEach((l, n) => {
     const im = draw(l), sheet = toImage(im), small = half(sheet);
     add(`${TEX}${l.file}.dds`, dds(small, { mips: 11 }), 'paint, 1024'); add(`${TEX}${l.file}_hr.dds`, dds(sheet, { mips: 12 }), 'paint, 2048'); add(`${TEX}${l.file}_banner.dds`, dds(banner(l), { dxt5: true }), 'windscreen strip from inside');
@@ -147,11 +149,11 @@ function build({ pictures = true } = {}) {
   return manifest;
 }
 
-// For tools/build-cars.js: files = [[path, data]] to add, list(buffer, hr) = the new .rcf from the donor's. null for a car without liveries.
+// For tools/build-cars.js: files = [[path, data]] to add, numbers = the donor's liveries that stay, list(buffer, hr) = the new .rcf from the donor's. null for a car without liveries.
 function forCar(id) {
   const file = path.join(OUT, 'manifest.json'); if (id.toLowerCase() !== CAR.toLowerCase()) return null; if (!fs.existsSync(file)) throw new Error('run tools/livery.js first');
   const files = JSON.parse(fs.readFileSync(file, 'utf8')).files.filter(f => f.action === 'add').map(f => { const data = fs.readFileSync(path.join(OUT, 'files', f.path)); if (sha(data) !== f.sha256) throw new Error('build/livery is damaged: ' + f.path); return [f.path.replaceAll('/', '\\'), data]; });
-  return { files, list: (buffer, hr) => Buffer.from(list(buffer.toString('latin1'), hr), 'latin1') };
+  return { files, numbers: [String(CUSTOM)], list: (buffer, hr) => Buffer.from(list(buffer.toString('latin1'), hr), 'latin1') };
 }
 
 // ---- checks ---------------------------------------------------------------------------------------------------------------
@@ -183,6 +185,7 @@ async function check() {
     ok(bare(text) === bare(old), `${x}: something besides the liveries differs from the donor's`); ok(!/liver(y|ies)\\ferrari_f40|banner_diff0/i.test(text.replace(/customliveries\\ferrari_f40/gi, '')), `${x}: a stock livery is still in use`); ok(sha(Buffer.from(old, 'latin1')) === man.madeFrom[`Ferrari_F40_LM${x}`], `${x}: the donor's list has changed since the build`);
     const plain = text.replace(/<!--[\s\S]*?-->/g, ''), ids = [...plain.match(/<NAMES INPUT\s*=\s*"LIVERY">([\s\S]*?)<\/NAMES>/)[1].matchAll(/LIVERY="(\d+)"/g)].map(m => +m[1]); ok(ids.join() === [...LIVERIES.map(l => l.id), CUSTOM].join(), `${x}: the menu shows ${ids}`);
     for (const m of old.matchAll(/<CONDITION LIVERY="(\d+)">/g)) ok((plain.match(new RegExp(`<CONDITION LIVERY="${m[1]}">`, 'g')) || []).length === 1, `${x}: number ${m[1]} has no block any more`); ok(+plain.match(/NAME="LIVERY" OPTIONS="(\d+)"/)[1] === ids.length - 1, `${x}: OPTIONS does not fit the list`);
+    const old51 = plain.match(new RegExp(`<NAME LIVERY="${OLD}" NAME="([^"]*)"`)), red = plain.match(new RegExp(`<CONDITION LIVERY="${OLD}">([\\s\\S]*?)</CONDITION>`)); ok(old51?.[1] === STAND_IN.name && red?.[1].includes(STAND_IN.file), `${x}: a saved choice of the stock red ${OLD} does not lead to ${STAND_IN.name}`);
     for (const m of plain.matchAll(/<CONDITION LIVERY="(\d+)">([\s\S]*?)<\/CONDITION>/g)) for (const t of m[2].matchAll(/NEWTEXTURE="([^"]+)"/g)) ok(man.files.some(f => f.path.toLowerCase() === t[1].toLowerCase().replaceAll('\\', '/')) || stock(t[1]) || fs.existsSync(path.join(bff.GAME, t[1])), `${x}: livery ${m[1]} names ${t[1]}, which does not exist`);
     // a gloss sheet only counts if the paint material is swapped too: from one with a fixed shine to one that reads the sheet
     for (const l of LIVERIES.filter(matt)) { const block = plain.match(new RegExp(`<CONDITION LIVERY="${l.id}">([\\s\\S]*?)</CONDITION>`))[1], pairs = [...block.matchAll(/REPLACE MATERIAL="([^"]+)" NEWMATERIAL="([^"]+)\.mtx"/g)]; ok(pairs.length === PAINTS.length, `${x}: livery ${l.id} does not swap the paint material`);

@@ -591,7 +591,7 @@ function prepare(s, xlastId, packed) {
   } else if (s.ownModel) put(`${dir}${model}.vhf`, `${dir}${id}.vhf`, b => renameCar(b, model, id));
   const images = `gui\\vehicleimages\\vehicleimages_${N}\\${N}_livery_`, found = [...stock.keys()].filter(p => p.startsWith(images));
   if (!found.length) log.warn('no menu images found');
-  const shown = body && bodyNumbers(body, text(`${dir}${N}.rcf`));
+  const shown = body ? bodyNumbers(body, text(`${dir}${N}.rcf`)) : own?.numbers; // our own liveries bring their own pictures
   for (const p of found) if (!shown || shown.includes((p.match(/_livery_(\d+)/) || [])[1])) put(p, p.replaceAll(N, lc(id)));
 
   // For --loose: the donor's files under their own paths, so references inside meshes and materials still work.

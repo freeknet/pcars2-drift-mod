@@ -22,6 +22,18 @@ const AREA = {
   plateRear: [1536, 512, 512, 128], grille: [0, 640, 512, 256], bandRear: [512, 640, 1024, 256], louvre: [1536, 640, 512, 256], gauges: [0, 896, 512, 256], centreDash: [512, 896, 512, 384], leather: [1024, 896, 512, 512], carpet: [1536, 896, 512, 512],
   steer: [0, 1152, 256, 256], tubes: [256, 1152, 256, 256], heat: [512, 1280, 512, 128], discFace: [0, 1408, 512, 512],
 };
+// Tail lamp picture: s = 0 at x 0.280, s = 1 at x 0.745, t = 0 at y 0.850, t = 1 at y 0.664. Its nine by three windows in car metres (read from the tail photo).
+const TAIL_LAMP = { x: [0.280, 0.745], y: [0.850, 0.664], columns: [[0.290, 0.337, 'clear'], [0.344, 0.421, 'red'], [0.428, 0.517, 'red'], [0.525, 0.599, 'red'], [0.604, 0.660, 'amber'], [0.665, 0.735, 'amber']], rows: [[0.8175, 0.7750], [0.7660, 0.7280], [0.7200, 0.6810]] };
+const tailLamp = p => place('tailLamp', (Math.abs(p[0]) - TAIL_LAMP.x[0]) / (TAIL_LAMP.x[1] - TAIL_LAMP.x[0]), (TAIL_LAMP.y[0] - p[1]) / (TAIL_LAMP.y[0] - TAIL_LAMP.y[1]));
+// The wheel sheet: left half a round picture of spun metal (centre of the wheel in the middle, edge at radius 0.200 m), right half above four bands of
+// 128 lines that run round the rim, below eight plain squares of 256.
+const WHEEL = { size: [2048, 1024], radius: 0.200, bands: ['chrome', 'cream', 'steel', 'black'], squares: ['chrome', 'cream', 'teal', 'copper', 'steel', 'black', 'iron', 'dark'] };
+const wheelFace = (a, b) => [(512 + a / WHEEL.radius * 505) / 2048, (512 - b / WHEEL.radius * 505) / 1024];                                             // a, b: metres from the middle
+const wheelBand = (name, turn, across) => { const i = WHEEL.bands.indexOf(name); if (i < 0) throw new Error('no band ' + name); return [0.5 + 0.5 * turn, (i * 128 + 3 + across * 122) / 1024]; }; // turn 0 to 1 once round, across 0 to 1
+const wheelSpot = name => { const i = WHEEL.squares.indexOf(name); if (i < 0) throw new Error('no square ' + name); return (a, b) => [(1024 + (i % 4) * 256 + 128 + a * 200) / 2048, (512 + (i >> 2) * 256 + 128 + b * 200) / 1024]; };
+// The tyre sheet: the whitewall lies between these radii of the picture (bead 0.375, tread edge 0.49).
+const WHITEWALL = [0.390, 0.446];
+
 // One plain colour. The uv still moves a little with the point, so that the game finds a direction for its shading.
 const spot = name => { const [x, y] = cell(name), u = (x + CELL / 2) / SIZE, v = (y + CELL / 2) / SIZE; return p => [u + (p[2] + 0.37 * p[0]) * 0.006, v - (p[1] + 0.21 * p[0]) * 0.006]; };
 // A place in a drawn area. s and t run from 0 to 1, t = 0 is the top edge. One pixel is kept free all round.
@@ -39,4 +51,4 @@ const free = (name, to) => { const [x, y, w, h] = FREE[name] || fail(name); retu
 const fail = n => { throw new Error('no box called ' + n + ' in sheet.json'); };
 const plainPaint = (name = 'plainSteel') => { const [x, y, w, h] = FREE[name] || fail(name); return p => [(x + w / 2 + (p[2] + 0.3 * p[0]) * 20) / PAINT, (y + h / 2 - (p[1] + 0.2 * p[0]) * 20) / PAINT]; };
 
-module.exports = { SIZE, CELL, PLAIN, NAMES, cell, AREA, spot, place, picture, VIEW, viewOf, paint, FREE, free, plainPaint, PAINT, PX };
+module.exports = { TAIL_LAMP, tailLamp, WHEEL, wheelFace, wheelBand, wheelSpot, WHITEWALL, SIZE, CELL, PLAIN, NAMES, cell, AREA, spot, place, picture, VIEW, viewOf, paint, FREE, free, plainPaint, PAINT, PX };

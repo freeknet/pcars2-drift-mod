@@ -1,4 +1,4 @@
-// The three liveries. Sizes are metres on the car, places come from sheet.js. All words, numbers and shapes are our own.
+// The six liveries. Sizes are metres on the car, places come from sheet.js. All words, numbers and shapes are our own.
 //
 // The idea of the set: the graphics belong to the whole car, not to the panels. The kit's painted parts take their paint from the same place of
 // the sheet as the body beside them (place.js), so a stripe that starts on the door runs on across sill and fender, round the tail.
@@ -16,8 +16,8 @@ const WHITE = [238, 238, 236], BLACK = [15, 15, 17];
 // Every graphic is also noted in im.marks, for the check. o.name names it. Text is kind 'word', everything else 'field'.
 function painter(im) {
   im.marks = []; const right = r => r.map(([x, y]) => [S.SIZE - x, y]), flip = ([a, b, c, d], k) => k < 0 ? [S.SIZE - c, b, S.SIZE - a, d] : [a, b, c, d];
-  const maps = { top: ([x, z]) => S.maps.bonnet(x, z), fin: ([z, y], k) => S.fin(k, z, y), bar: ([x, y]) => S.tailBar(x, y), bumper: ([s, y], k) => S.maps.bumper(k * s, y), strip: ([x, t]) => S.maps.banner(x, t) };
-  const areas = { fin: S.FIN, bar: S.TAIL_BAR, bumper: S.BUMPER_AREA, strip: S.BANNER_AREA }, all = [0, 0, S.SIZE, S.SIZE];
+  const maps = { top: ([x, z]) => S.maps.bonnet(x, z), fin: ([z, y], k) => S.fin(k, z, y), bar: ([x, y]) => S.tailBar(x, y), flap: ([x, t]) => S.flap(x, t), bumper: ([s, y], k) => S.maps.bumper(k * s, y), strip: ([x, t]) => S.maps.banner(x, t) };
+  const areas = { fin: S.FIN, bar: S.TAIL_BAR, flap: S.FLAP, bumper: S.BUMPER_AREA, strip: S.BANNER_AREA }, all = [0, 0, S.SIZE, S.SIZE];
   const paint = (rings, colour, clip, { name, kind = 'field', ...o }) => { D.fill(im, rings, colour, { clip, ...o }); if (name) im.marks.push({ name, kind, rings: rings.map(r => cut(r, clip)).filter(r => r.length > 2) }); };
   function shape(panel, rings, colour, { k = 1, ...o } = {}) {
     const fine = rings.map(r => D.split(r, .03));
@@ -27,7 +27,7 @@ function painter(im) {
     paint(fine.map(r => r.map(([z, y]) => S.maps.flank(k, z, y))), colour, flip(S.SIDE_REAR, k), { ...o, name: o.name && o.name + ', rear part' });
   }
   // How a reader's right and up lie on each panel. The bonnet reads from in front of the car, the roof from behind.
-  const reader = { top: (a, b) => [a, b], roof: (a, b) => [-a, -b], door: (a, b, k) => [k * a, b], flank: (a, b, k) => [k * a, b], fin: (a, b, k) => [k * a, b], bar: (a, b) => [-a, b], strip: (a, b) => [a, b / .15] };
+  const reader = { top: (a, b) => [a, b], roof: (a, b) => [-a, -b], door: (a, b, k) => [k * a, b], flank: (a, b, k) => [k * a, b], fin: (a, b, k) => [k * a, b], bar: (a, b) => [-a, b], flap: (a, b) => [-a * 3.3, b / .125], strip: (a, b) => [a, b / .15] };
   const mapOf = { roof: maps.top, door: ([z, y], k) => S.maps.door(k, z, y), flank: ([z, y], k) => S.maps.flank(k, z, y), ...maps };
   function text(panel, s, at, size, colour, { k = 1, turn = 0, font, name = `"${s}" on the ${panel}`, ...o } = {}) { // must lie inside one map, so it does not go through 'side'
     const rings = D.place(D.word(s, font), [0, 0], size, turn).map(r => D.split(r, .02).map(([a, b]) => { const p = reader[panel](a, b, k); return mapOf[panel]([at[0] + p[0], at[1] + p[1]], k); }));
@@ -39,10 +39,10 @@ function painter(im) {
   // The stock tail panel behind the lights shows inside the kit's frame, so it takes the frame's colour.
   const tail = (c, o) => D.fill(im, [box([494, 1712, 1554, 1800])], c, o);
   // Fields that belong to the kit alone. fins(outer, inner), straps(c), bar(c): colour or [colour, gloss]
-  const fins = (outer, inner, o) => { sheet(box(grow(S.FIN)), outer, o); sheet(box(grow(S.FIN_IN)), inner, o); }, straps = (c, o) => sheet(box(grow(S.STRAP)), c, o), bar = (c, o) => D.fill(im, [box(S.TAIL_BAR)], c, o);
+  const fins = (outer, inner, o) => { sheet(box(grow(S.FIN)), outer, o); sheet(box(grow(S.FIN_IN)), inner, o); }, straps = (c, o) => sheet(box(grow(S.STRAP)), c, o), bar = (c, o) => D.fill(im, [box(S.TAIL_BAR)], c, o), flap = (c, o) => D.fill(im, [box(S.FLAP)], c, o);
   const trim = () => { for (const r of [...Object.values(S.TRIM), ...Object.values(S.POSTS)]) sheet(r, BLACK); };
-  const strip = ({ text: s, ground, ink }) => { shape('strip', [[[-.6, 0], [.6, 0], [.6, 1], [-.6, 1]]], ground, { gloss: 200 }); text('strip', s, [0, .5], .085, ink, { name: '' }); }; // across the top of the windscreen
-  return { shape, text, badge, sheet, both, tail, fins, straps, bar, trim, strip };
+  const strip = ({ text: s, size = .085, ground, ink }) => { shape('strip', [[[-.6, 0], [.6, 0], [.6, 1], [-.6, 1]]], ground, { gloss: 200 }); text('strip', s, [0, .5], size, ink, { name: '' }); }; // across the top of the windscreen
+  return { shape, text, badge, sheet, both, tail, fins, straps, bar, flap, trim, strip };
 }
 const grow = ([a, b, c, d], m = 6) => [a - m, b - m, c + m, d + m];
 const cut = (ring, [x0, y0, x1, y1]) => [[0, x0, 1], [0, x1, -1], [1, y0, 1], [1, y1, -1]].reduce((r, [k, v, s]) => r.flatMap((a, i) => { const b = r[(i + 1) % r.length], p = (a[k] - v) * s, q = (b[k] - v) * s; return [...(p >= 0 ? [a] : []), ...(p * q < 0 ? [a.map((w, j) => w + (b[j] - w) * p / (p - q))] : [])]; }), ring);
@@ -51,9 +51,20 @@ const both = (panel, ring, colour, p, o) => { p.shape(panel, [ring], colour, o);
 const circle = (x, y, r, n = 48) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 2 * Math.PI), y + r * Math.sin(i / n * 2 * Math.PI)]);
 // Slanted bar on the side: from z0 to z1 at height y0, leaning back by `lean` metres at y1.
 const slash = (z0, z1, y0, y1, lean) => [[z0, y0], [z1, y0], [z1 + lean, y1], [z0 + lean, y1]];
+// A stripe along a path: the strip between the offsets a and b, measured to the left of the way (up on the side, inwards on the deck). With `tip` it starts in a point.
+function lane(path, a, b, tip = 0) {
+  const n = path.length, dir = i => { const [p, q] = [path[i], path[i + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; };
+  const edge = o => path.map((p, i) => { const d = dir(Math.max(0, i - 1)), e = dir(Math.min(n - 2, i)), m = [-(d[1] + e[1]) / 2, (d[0] + e[0]) / 2], q = o / (m[0] ** 2 + m[1] ** 2); return [p[0] + m[0] * q, p[1] + m[1] * q]; });
+  const [d] = [dir(0)], c = (a + b) / 2, start = tip ? [[path[0][0] - d[0] * tip - d[1] * c, path[0][1] - d[1] * tip + d[0] * c]] : []; return [...start, ...edge(a), ...edge(b).reverse()];
+}
+// A smooth curve through the points.
+const bend = (pts, n = 8) => [...pts.slice(1).flatMap((c, i) => { const b = pts[i], a = pts[i - 1] || b, d = pts[i + 2] || c; return Array.from({ length: n }, (_, j) => { const t = j / n; return [0, 1].map(k => b[k] + t * ((c[k] - a[k]) + t * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k] + t * (3 * b[k] - a[k] - 3 * c[k] + d[k]))) / 2); }); }), pts.at(-1)];
 const TOP = 1.05, LOW = .04, END = 2.2; // past the edges of the car: a field that reaches them covers the panel to its end
 
 const RED = [172, 4, 8], RACE = [184, 6, 12], GOLD = [198, 142, 36], LIME = [178, 230, 0];
+const ENDURO = [190, 10, 14], NAVY = [20, 44, 122], GREEN = [12, 58, 42], CREAM = [234, 222, 190], ORANGE = [214, 92, 24], VIOLET = [50, 18, 84], SILVER = [196, 198, 206];
+// In the order of the menu. `id` is the number in the livery list. The game saves the number of the chosen livery, and a number that is not in the list
+// becomes the last entry, the plain custom livery. So the classic red one has 51, the number of the stock "Team France #40". See README.md.
 const LIVERIES = [
   {
     // Red front, black rear. One line parts them: it starts behind the front wheel, climbs over sill and door, crosses the crest of the rear
@@ -67,7 +78,7 @@ const LIVERIES = [
       const rear = d => [[0, -.32], [.8, -.32], [.8, .16 - d], [.63 + d * .5, .46 - d], [.78, .72 - d], [.9, .72 - d], [.9, 2.3], [0, 2.3]];
       for (const [d, c] of [[.062, WHITE], [.045, RED], [.026, WHITE], [0, BLACK]]) both('top', rear(d), c, p, d ? {} : { name: 'black roof and deck' });
       p.text('top', '32', [0, -1.25], .27, WHITE);
-      p.fins(RED, BLACK); p.straps(WHITE); p.bar(BLACK); p.tail(BLACK);
+      p.fins(RED, BLACK); p.straps(WHITE); p.bar(BLACK); p.flap(RED); p.tail(BLACK);
       p.both(k => {
         const blade = d => [[-1.02 - d * 2.6, LOW], [-.80, .16 + d], [.34 - d * .4, .42 + d], [.60 - d, .64 + d * .4], [.72 - d, .86], [.72 - d, TOP], [END, TOP], [END, LOW]];
         for (const [d, c] of [[.062, WHITE], [.045, RED], [.026, WHITE], [0, BLACK]]) p.shape('side', [blade(d)], c, { k, ...(d ? {} : { name: 'black rear' }) });
@@ -75,7 +86,7 @@ const LIVERIES = [
         p.text('door', '32', [-.20, .583], .215, WHITE, { k });
         p.text('flank', '32', [1.825, .655], .12, WHITE, { k });
       });
-      p.text('bar', 'SIDEWAYS', [0, .806], .046, WHITE);
+      p.text('flap', 'SIDEWAYS', [0, .55], .066, WHITE); p.text('bar', '32', [0, .806], .046, WHITE);
     },
   },
   {
@@ -90,7 +101,7 @@ const LIVERIES = [
       // from the front fender over the pillar and along the roof edge
       sides([[.66, -1.05], [.66, -.87], [.80, -.60], [.80, .84], [.585, .86], [.54, .56], [.40, -.32], [.44, -.62]], RACE, { name: 'roof blades' }); sides([[.37, -.32], [.335, -.32], [.505, .56], [.55, .86], [.585, .86], [.54, .56]], GOLD);
       sides([[0, .845], [.9, .845], [.9, 2.3], [0, 2.3]], RACE, { name: 'red deck' }); sides([[0, .795], [.56, .795], [.56, .825], [0, .825]], GOLD);
-      p.fins(WHITE, RACE); p.straps(RACE); p.bar(RACE); p.tail(RACE);
+      p.fins(WHITE, RACE); p.straps(RACE); p.bar(RACE); p.flap(WHITE); p.tail(RACE);
       p.both(k => {
         const edge = (a, b) => slash(a, b, LOW, TOP, .80);
         p.shape('side', [[[.08, LOW], [END, LOW], [END, TOP], [.88, TOP]]], RACE, { k, name: 'red rear' });
@@ -98,7 +109,7 @@ const LIVERIES = [
         p.shape('side', [edge(-1.85, -1.67)], RACE, { k, name: 'front fender bars' }); p.shape('side', [edge(-1.635, -1.60)], GOLD, { k, name: 'front fender bars' });
         p.text('door', '73', [-.24, .583], .215, RACE, { k }); p.text('flank', '73', [1.825, .655], .12, WHITE, { k });
       });
-      p.text('bar', 'FULL LOCK', [0, .806], .046, WHITE);
+      p.text('flap', 'FULL LOCK', [0, .55], .066, RACE); p.text('bar', '73', [0, .806], .046, WHITE);
       p.sheet(S.HEADLIGHT, BLACK);
     },
   },
@@ -114,7 +125,7 @@ const LIVERIES = [
       // the splinters go on from the fenders: three points on the bonnet, one long wedge on the deck
       both('top', [[.64, -1.82], [.50, -1.50], [.64, -1.58]], LIME, p, { ...lime, name: 'bonnet splinters' }); both('top', [[.64, -1.62], [.47, -1.16], [.64, -1.40]], LIME, p, lime);
       both('top', [[.95, 1.05], [.80, 1.05], [.50, 2.02], [.50, 2.3], [.95, 2.3]], LIME, p, { ...lime, name: 'deck wedges' });
-      p.fins(LIME, INK, lime); p.straps(LIME, lime); p.bar(LIME, lime); p.tail(LIME, lime);
+      p.fins(LIME, INK, lime); p.straps(LIME, lime); p.bar(LIME, lime); p.flap(LIME, lime); p.tail(LIME, lime);
       p.both(k => {
         const splinter = (tip, z, y0, y1) => [[tip[0], tip[1]], [z, y0], [z, y1]];
         p.shape('side', [[[-2.6, LOW], [-2.6, TOP], [-1.40, TOP], [-1.22, .80], [-1.36, .75], [-.93, .67], [-1.42, .58], [-1.62, .30], [-.62, .20], [-1.7, .10], [-1.7, LOW]]], LIME, { k, ...lime, name: 'front splinters' });
@@ -123,8 +134,59 @@ const LIVERIES = [
         p.shape('side', [splinter([-.55, .335], 1.02, .10, .44)], LIME, { k, ...lime, name: 'sill splinter' }); p.shape('side', [splinter([-.36, .13], .95, LOW, .075)], LIME, { k, ...lime });
         p.text('door', '06', [-.20, .583], .215, LIME, { k, ...lime }); p.text('flank', '06', [1.825, .655], .12, INK, { k, ...shiny });
       });
-      p.text('bar', 'NO GRIP', [0, .806], .046, INK, shiny);
+      p.text('flap', 'NO GRIP', [0, .55], .066, INK, shiny); p.text('bar', '06', [0, .806], .046, INK, shiny);
       p.sheet(S.HEADLIGHT, BLACK, lime);
+    },
+  },
+  {
+    // Classic endurance red. One blue ribbon with white edges is tied round the car: it crosses the bonnet with the big word on it, comes down
+    // over the front fenders, runs back along the sills, climbs the rear fenders and covers the whole tail. One more white line goes ahead of it.
+    id: 51, name: 'Drift Classic #48', file: 'drift_f40_livery04', base: ENDURO, strip: { text: 'ALL ANGLE', ground: WHITE, ink: NAVY },
+    paint(p) {
+      for (const [d, c] of [[.024, WHITE], [0, NAVY]]) p.shape('top', [[[0, -1.40 - d], [.66, -1.24 - d], [.9, -1.24 - d], [.9, -.88 + d], [.66, -.88 + d], [0, -1.04 + d], [-.66, -.88 + d], [-.9, -.88 + d], [-.9, -1.24 - d], [-.66, -1.24 - d]]], c, d ? {} : { name: 'ribbon on the bonnet' });
+      both('top', [[0, -1.476], [.66, -1.316], [.9, -1.316], [.9, -1.300], [.66, -1.300], [0, -1.460]], WHITE, p, { name: 'line on the bonnet' });
+      p.text('top', 'TAIL OUT', [0, -1.205], .165, WHITE);
+      p.fins(ENDURO, NAVY); p.straps(WHITE); p.bar(NAVY); p.flap(WHITE); p.tail(NAVY);
+      p.both(k => {
+        const ribbon = d => [[-1.24 - d, TOP], [-1.24 - d, .80], [-1.02 - d, .30], [-1.02 - d, LOW], [END, LOW], [END, TOP], [1.86 - d, TOP], [1.60 - d, .64 + d], [.98, .64 + d], [.52, .36 + d], [-.50 + d * .5, .36 + d], [-.62 + d, .42 + d * .5], [-.88 + d, .80], [-.88 + d, TOP]];
+        for (const [d, c] of [[.024, WHITE], [0, NAVY]]) p.shape('side', [ribbon(d)], c, { k, ...(d ? {} : { name: 'ribbon' }) });
+        p.shape('side', [[[-1.316, TOP], [-1.316, .80], [-1.096, .30], [-1.080, .30], [-1.300, .80], [-1.300, TOP]]], WHITE, { k, name: 'line on the fender' });
+        p.text('door', '48', [-.15, .568], .25, WHITE, { k }); p.text('flank', '48', [1.825, .655], .12, WHITE, { k });
+      });
+      p.text('flap', 'TAIL OUT', [0, .55], .066, NAVY); p.text('bar', '48', [0, .806], .046, WHITE);
+      p.sheet(S.HEADLIGHT, BLACK);
+    },
+  },
+  {
+    // Dark green with a pack of three stripes, cream, orange and cream. On the bonnet and roof it runs down the middle, on each side it starts in
+    // points behind the front wheel, runs back along the sill, climbs the rear fender and goes on along the deck. Numbers on round cream plates.
+    id: 52, name: 'Drift Retro #15', file: 'drift_f40_livery05', base: GREEN, strip: { text: 'SLOW HANDS', ground: CREAM, ink: GREEN },
+    paint(p) {
+      const UP = .86, LANES = [[.030, .085, CREAM], [-.030, .012, ORANGE], [-.085, -.048, CREAM]], name = 'stripes';
+      for (const [a, b, c] of [[-.17, -.06, CREAM], [-.04, .04, ORANGE], [.06, .17, CREAM]]) p.shape('top', [[[a, -2.24], [b, -2.24], [b, .83], [a, .83]]], c, { name });
+      const plate = (panel, at, r, size, o) => { p.badge(panel, circle(...at, r + .018), GREEN, { ...o, name: `plate on the ${panel}` }); p.badge(panel, circle(...at, r), CREAM, o || {}); p.text(panel, '15', at, size, GREEN, o); };
+      plate('top', [0, -1.20], .21, .22);
+      for (const [a, b, c] of LANES) both('top', lane([[.90, UP], [.66, UP], [.66, 2.3]], a, b), c, p, { name: 'stripes on the deck' });
+      p.fins(GREEN, ORANGE); p.straps(ORANGE); p.bar(GREEN); p.flap(CREAM); p.tail(GREEN);
+      p.both(k => {
+        LANES.forEach(([a, b, c], i) => p.shape('side', [lane([[-.45 + i * .1, .36], [.28 + UP - .72, .36], [UP, .70], [UP, TOP]], a, b, .25)], c, { k, name }));
+        plate('door', [-.20, .565], .113, .13, { k }); p.text('flank', '15', [1.825, .655], .12, CREAM, { k });
+      });
+      p.text('flap', 'SLOW HANDS', [0, .55], .060, GREEN); p.text('bar', '15', [0, .806], .046, CREAM);
+      p.sheet(S.HEADLIGHT, BLACK);
+    },
+  },
+  {
+    // One deep colour, so that the shape of the kit speaks. A single fine line on each side: along the sill, up the rear fender, along the deck.
+    id: 53, name: 'Drift Violet #9', file: 'drift_f40_livery06', base: VIOLET, strip: { text: 'LOW KEY', size: .055, ground: VIOLET, ink: SILVER },
+    paint(p) {
+      p.fins(VIOLET, VIOLET); p.straps(SILVER); p.bar(VIOLET); p.flap(VIOLET); p.tail(VIOLET);
+      both('top', lane([[.95, .76], ...bend([[.86, .76], [.74, .79], [.67, .90], [.63, 1.10], [.61, 1.5], [.61, 2.3]])], -.007, .007), SILVER, p, { name: 'fine line on the deck' });
+      p.both(k => {
+        p.shape('side', [lane([...bend([[-.45, .16], [0, .205], [.32, .285], [.54, .40], [.68, .55], [.75, .70], [.76, .80]]), [.76, TOP]], -.007, .007, .3)], SILVER, { k, name: 'fine line' });
+        p.text('door', '9', [-.56, .50], .06, SILVER, { k });
+      });
+      p.text('flap', 'LOW KEY', [0, .55], .05, SILVER); p.text('bar', '9', [0, .806], .04, SILVER);
     },
   },
 ];

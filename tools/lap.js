@@ -177,7 +177,7 @@ function simulate(line, cones, { car = 'F40', style = 'drift', laps = 1, seed = 
     const c = lap.done >= laps ? { brake: 1, steer: 0 } : driver.decide(m, dt); keysLate.push(wanted(c, m, NEAR)); keys = keysLate[Math.max(0, keysLate.length - 1 - Math.round(late * 40))]; sim.step(dt, keys);
     if (noise && rnd() > 0.485) { sim.r += 0.03 * noise * bell(); } const track = new Track(line); track.i = driver.track.i; const h = track.find(s.x, s.z); if (lap.done < laps) lap.add(s, { ...h, slide: Math.atan2(s.vx, -s.vz) });
     if (lap.hit.size > touched.size) { sim.u *= 0.985; sim.r += 0.15 * bell(); touched = new Set(lap.hit); } // a cone of 10 kg slows the car a little and turns it a bit
-    if (trace) trace(s, driver, c, h, keys); if (lap.done >= laps && s.speed < 0.6) break;
+    if (trace) trace(s, driver, c, h, keys, sim); if (lap.done >= laps && s.speed < 0.6) break;
   }
   return { ...lap.result(), finished: lap.done >= laps, spins: driver.spins || 0, hit: [...lap.hit] };
 }

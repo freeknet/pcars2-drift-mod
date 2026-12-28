@@ -3,6 +3,7 @@
 //   survey()            the map, the same for every livery: { places, seams }
 //   judge(map, im)      one line per graphic of a drawn livery (im.marks, from designs.js), and jumps(map, im) one line per seam
 // A kit part counts as MARGIN metres larger than it is, because the stand-in body and the panel map are only good to a few centimetres.
+//   On the wing flap it is only FINE: flap, blade and trim are all our own meshes there, with exact places.
 // - word: numbers, words and the plates behind them. The whole of it must lie on ONE surface, free of every kit part.
 // - field: stripes and colour fields. Paint that lies under a kit part does no harm if the kit part goes on with it. What the eye sees is
 //   the seam, so the test looks there: the paint on both sides must be the same, within MARGIN along the car's skin.
@@ -12,13 +13,13 @@
 'use strict';
 const os = require('os'), { Worker, isMainThread, workerData, parentPort } = require('worker_threads'), V = require('./view.js'), S = require('./sheet.js'), D = require('./draw.js');
 const STEP = .03; // share of a seam that may show a step: corners, where a few pixels of two edges meet
-const MARGIN = .025, NEAR = .2, LOOK = 65, G = 512, CELL = S.SIZE / G; // one cell is about 8 mm across the car and 12 mm along it. LOOK: flattest view that counts, degrees off straight on
+const MARGIN = .025, FINE = .008, NEAR = .2, LOOK = 65, G = 512, CELL = S.SIZE / G; // one cell is about 8 mm across the car and 12 mm along it. LOOK: flattest view that counts, degrees off straight on
 const RAD = Math.PI / 180, MIN = Math.cos(LOOK * RAD);
-const CAMERAS = [...[6, 18, 35].flatMap(up => Array.from({ length: 13 }, (_, i) => [i * 15, up])), [0, 60], [90, 60], [180, 60], [90, 85]].map(([round, up]) => { // round: 0 in front, 90 the car's left, 180 behind
+const CAMERAS = [...[2, 6, 18, 35].flatMap(up => Array.from({ length: 13 }, (_, i) => [i * 15, up])), [0, 60], [90, 60], [180, 60], [90, 85]].map(([round, up]) => { // round: 0 in front, 90 the car's left, 180 behind
   const d = 9, a = round * RAD, e = up * RAD; return { eye: [d * Math.sin(a) * Math.cos(e) + .001, .5 + d * Math.sin(e), -d * Math.cos(a) * Math.cos(e)], target: [0, .55, -.05], fov: 31, width: 800, height: 520 };
 });
 const trims = [...Object.values(S.TRIM), ...Object.values(S.POSTS)], inside = (r, x, y) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return (p[1] > y) !== (q[1] > y) && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0] ? !s : s; }, false); // black stock trim, which has no seam to keep either
-const paintPart = p => p.material === 'paint' && p.sheet, OWN = /^(REAR_WING_ENDS|TOW_STRAP)$/; // OWN: parts with a colour of their own, no seam to keep
+const paintPart = p => p.material === 'paint' && p.sheet, OWN = /^(REAR_WING_ENDS|REAR_WING_FLAP|TOW_STRAP)$/; // OWN: parts with a colour of their own, no seam to keep
 
 function look(view) { // -> places { surface: [cells seen, of these with a kit part on it, with one further off in front] }, seams [part, body x, y, kit x, y, z, height]
   const { kit } = V.car(), body = V.scene(view, { ss: 1, ground: false, kit: false }), paint = kit.filter(paintPart), rest = kit.filter(p => !paintPart(p)), W = view.width, H = view.height, N = W * H;
@@ -26,16 +27,17 @@ function look(view) { // -> places { surface: [cells seen, of these with a kit p
   const front = i => Math.min(P.depth[i], R.depth[i]);
   const mark = (name, u, v, on, off) => { const x = Math.floor(u / CELL), y = Math.floor(v / CELL); if (x < 0 || y < 0 || x >= G || y >= G) return; const o = places[name] ||= [0, 1, 2].map(() => new Uint16Array(G * G)), c = y * G + x; o[0][c]++; if (on) o[1][c]++; else if (off) o[2][c]++; };
   const facing = (g, i) => { let d = 0, n = 0, e = 0; for (let k = 0; k < 3; k++) { const w = view.eye[k] - g.pos[3 * i + k], q = g.nrm[3 * i + k]; d += w * q; n += q * q; e += w * w; } return d / Math.sqrt(n * e || 1); };
-  const near = (i, z, test) => { const r = Math.max(1, Math.round(MARGIN / px / z)), X = i % W, Y = i / W | 0; for (let y = Math.max(0, Y - r); y <= Math.min(H - 1, Y + r); y++) for (let x = Math.max(0, X - r); x <= Math.min(W - 1, X + r); x++) if ((x - X) ** 2 + (y - Y) ** 2 <= r * r && test(y * W + x)) return true; return false; };
+  const near = (i, z, test, margin = MARGIN) => { const r = Math.max(1, Math.round(margin / px / z)), X = i % W, Y = i / W | 0; for (let y = Math.max(0, Y - r); y <= Math.min(H - 1, Y + r); y++) for (let x = Math.max(0, X - r); x <= Math.min(W - 1, X + r); x++) if ((x - X) ** 2 + (y - Y) ** 2 <= r * r && test(y * W + x)) return true; return false; };
   // Is the paint hidden at pixel j less than MARGIN away from the paint at pixel i, along the skin? Seen flat, 25 mm on the screen are a lot more on the car.
-  const close = (g, i, j) => Math.hypot(g.pos[3 * i] - g.pos[3 * j], g.pos[3 * i + 1] - g.pos[3 * j + 1], g.pos[3 * i + 2] - g.pos[3 * j + 2]) < MARGIN + .003;
+  const close = (g, i, j, margin = MARGIN) => Math.hypot(g.pos[3 * i] - g.pos[3 * j], g.pos[3 * i + 1] - g.pos[3 * j + 1], g.pos[3 * i + 2] - g.pos[3 * j + 2]) < margin + .003;
+  const edge = id => paint[id].name === 'REAR_WING_FLAP' ? FINE : MARGIN;
   const bodyPaint = i => body.id[i] >= 0 && body.mat[body.id[i]] === 'paint_body' && body.uv[2 * i] >= 0;
   const shows = i => front(i) < body.depth[i] ? (P.depth[i] < R.depth[i] ? paint[P.id[i]].name : '-') : bodyPaint(i) ? 'body' : ''; // '-': a kit part without paint
   for (let i = 0; i < N; i++) {
     const z = body.depth[i], q = P.depth[i], id = P.id[i];
     if (bodyPaint(i) && body.pos[3 * i] >= 0 && facing(body, i) >= MIN) mark('body', body.uv[2 * i], body.uv[2 * i + 1], near(i, z, j => { const k = front(j); return k < body.depth[j] - .003 && k > z - NEAR && k < z + MARGIN && (!bodyPaint(j) || close(body, i, j)); }), front(i) < z - NEAR);
     // On the kit: another kit part or the body in front, or the part's own edge within the margin.
-    if (id >= 0 && P.pos[3 * i] >= 0 && q < z + .003 && facing(P, i) >= MIN) mark(paint[id].name, P.own[2 * i], P.own[2 * i + 1], near(i, q, j => { const k = Math.min(R.depth[j], body.depth[j]); return P.id[j] !== id && P.depth[j] > q - NEAR || k < P.depth[j] - .0005 && k > q - NEAR && k < q + MARGIN && (P.id[j] !== id || close(P, i, j)); }), R.depth[i] < q - NEAR);
+    if (id >= 0 && P.pos[3 * i] >= 0 && q < z + .003 && facing(P, i) >= MIN) mark(paint[id].name, P.own[2 * i], P.own[2 * i + 1], near(i, q, j => { const k = Math.min(R.depth[j], body.depth[j]); return P.id[j] !== id && P.depth[j] > q - NEAR || k < P.depth[j] - .0005 && k > q - NEAR && k < q + MARGIN && (P.id[j] !== id || close(P, i, j, edge(id))); }, edge(id)), R.depth[i] < q - NEAR);
     // Seams: from body paint to the next painted kit part, across the welt or edge between them.
     if (shows(i) !== 'body' || body.pos[3 * i] < 0 || facing(body, i) < MIN) continue;
     for (const step of [1, -1, W, -W]) for (let n = 1, j = i + step; n * px * z < .045 && j >= 0 && j < N; n++, j += step) {
@@ -54,7 +56,14 @@ async function survey() {
     w.on('message', part => { for (const [s, a] of Object.entries(part.places)) { const o = places[s] ||= a.map(() => new Uint16Array(G * G)); a.forEach((v, q) => v.forEach((c, i) => { o[q][i] += c; })); } for (const r of part.seams) seams.set(r[0] + r.slice(1, 5).map(v => v >> 2), r); });
     w.on('error', bad); w.on('exit', ok);
   })));
+  for (const o of Object.values(places)) pinholes(o);
   return { places, seams: [...seams.values()] };
+}
+// Where a surface is only seen flat, single cells fall between the cameras' pixels. A cell that was never seen but has at least 5 seen neighbours
+// takes over the worst of them, so it counts as free only if all of them are.
+function pinholes(o) {
+  const was = o[0].slice(), worst = (i, j) => (o[1][i] + o[2][i]) / was[i] > (o[1][j] + o[2][j]) / was[j] ? i : j;
+  for (let y = 1; y < G - 1; y++) for (let x = 1; x < G - 1; x++) { const i = y * G + x; if (was[i]) continue; const by = [-G - 1, -G, -G + 1, -1, 1, G - 1, G, G + 1].map(d => i + d).filter(j => was[j]); if (by.length > 4) { const j = by.reduce(worst); for (const a of o) a[i] = a[j]; } }
 }
 if (!isMainThread && workerData?.hidden) for (const i of workerData.hidden) parentPort.postMessage(look(CAMERAS[i]));
 

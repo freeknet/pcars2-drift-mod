@@ -9,6 +9,7 @@
 //   tail             the frame round the lights goes on with the fender's heights, so a stripe on the fender wraps round the tail. The top of
 //                    the ducktail goes on with the deck, its rear face has a field of its own on the hidden stock bumper (TAIL_BAR)
 //   wing fins        outer side: the empty upper corners of the sheet (FIN). Inner side: one plain field below the corner (FIN_IN)
+//   wing flap        underside: a field on the empty windscreen area, for a word (FLAP). Upper side: one plain row of it
 //   everything else  the plain square in the middle (KIT_SQUARE)
 // tools/mesh.js takes the result as ready-made UV sections. `sheet` holds the same places in sheet pixels, for the pictures and the checks.
 'use strict';
@@ -46,6 +47,7 @@ const RULES = [
   [/^REAR_BUMPER$/, [{ keep: p => p[0], map: tail(1) }, { keep: p => -p[0], map: tail(-1) }]],
   [/^REAR_DUCKTAIL$/, [{ face: (p, n) => n[2] > .35, map: p => S.tailBar(p[0], p[1]) }, { face: (p, n) => n[2] <= .35, keep: p => .8 - Math.abs(p[0]), map: p => S.maps.bonnet(p[0], Math.min(1.95, p[2])) }, { face: (p, n) => n[2] <= .35, keep: p => p[0] - .8, map: tail(1) }, { face: (p, n) => n[2] <= .35, keep: p => -p[0] - .8, map: tail(-1) }]],
   [/^REAR_WING_ENDS$/, [{ face: (p, n) => n[0] * side(p) > -.15, map: p => S.fin(side(p), p[2], p[1]) }, { face: (p, n) => n[0] * side(p) <= -.15, map: p => mirror(side(p), [inside(S.FIN_IN[0] + 20 + (p[2] - 1.3) * 90, [S.FIN_IN[0] + 16, S.FIN_IN[2] - 16]), inside(S.FIN_IN[3] - 16 - (p[1] - .8) * 50, [S.FIN_IN[1] + 16, S.FIN_IN[3] - 16])]) }]],
+  [/^REAR_WING_FLAP$/, [{ face: (p, n) => .5 * n[2] - .866 * n[1] > -.05, map: p => S.flap(p[0], ((p[2] - 2.169) * .866 + (p[1] - 1.390) * .5) / .125) }, { face: (p, n) => .5 * n[2] - .866 * n[1] <= -.05, map: p => [S.flap(p[0], 0)[0], S.FLAP_TOP] }]],
   [/^TOW_STRAP$/, [{ map: p => mirror(1, [S.STRAP[0] + 24 + p[0] * 8, S.STRAP[1] + 24 - p[1] * 40]) }]],
   [/./, [{ map: plain }]],
 ];

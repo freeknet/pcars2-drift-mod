@@ -115,8 +115,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_REAR_LODA.meb",
-     "vertices": 49601,
-     "triangles": 51496,
+     "vertices": 51373,
+     "triangles": 53392,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
@@ -144,6 +144,7 @@
       "REAR_EXHAUST",
       "REAR_EXHAUST_GLOW",
       "REAR_WING",
+      "REAR_WING_FLAP",
       "REAR_WING_ENDS",
       "REAR_WING_PLATES",
       "REAR_WING_FASTENERS",
@@ -180,6 +181,7 @@
       "REAR_EXHAUST",
       "REAR_EXHAUST_GLOW",
       "REAR_WING",
+      "REAR_WING_FLAP",
       "REAR_WING_ENDS",
       "REAR_WING_PLATES",
       "REAR_WING_NECKS"
