@@ -13,6 +13,7 @@
 //   --list F40:yard,rx7:lot --stay 45      several sessions in one start, each left by itself after so many seconds of driving
 //   --short-intro             plays a 9 s clip of the game instead of the 95 s intro film. Renames the film, puts it back by itself
 //   --close                   asks a running game to close first (only needed when go.js did not start it)
+//   --front                   brings the game to the front when it is ready (tools/front.ps1). For test series: after key tests Windows starts it behind other windows
 //   --probe                   first test, no car or track: our script waits 10 s in the main menu and then makes the game close itself
 //   --build-only              writes build/go/patch.bff and touches nothing in the game folder
 //   --keys                    the other way: works the menus of a running game with mouse and keys, only while the game is in front
@@ -308,7 +309,7 @@ async function menuWay(car, track, o, watch, hands, log = console.log) {
 
 // ---------- command ----------
 function readArgs(argv) {
-  const o = { session: 'race', laps: 50, minutes: 60, settle: 3, weather: 'clear', time: 16, season: 'summer', stay: 45 }, words = [], flags = { 'dry-run': 'dry', 'build-only': 'buildOnly', 'short-intro': 'shortIntro', close: 'close', clean: 'clean', keys: 'keys', 'send-input': 'keys', group: 'group', probe: 'probe' };
+  const o = { session: 'race', laps: 50, minutes: 60, settle: 3, weather: 'clear', time: 16, season: 'summer', stay: 45 }, words = [], flags = { 'dry-run': 'dry', 'build-only': 'buildOnly', 'short-intro': 'shortIntro', close: 'close', clean: 'clean', keys: 'keys', 'send-input': 'keys', group: 'group', probe: 'probe', front: 'front' };
   for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (!a.startsWith('--')) { words.push(a); continue; } const k = a.slice(2); if (flags[k]) { o[flags[k]] = true; continue; } if (!['session', 'laps', 'minutes', 'settle', 'weather', 'time', 'date', 'season', 'livery', 'rules', 'list', 'stay', 'from', 'limit', 'runs', 'speed', 'side'].includes(k) || argv[i + 1] === undefined) throw new Error('unknown or empty option ' + a); const v = argv[++i]; o[k] = ['session', 'from', 'side', 'weather', 'date', 'season', 'livery', 'rules', 'list', 'time'].includes(k) ? v : +v; if (Number.isNaN(o[k])) throw new Error(a + ' needs a number'); }
   if (!['race', 'practice'].includes(o.session)) throw new Error('--session is race or practice'); const num = low(String(o.weather)).replace(/[^a-z0-9]/g, ''); o.weather = WEATHER[num] ?? (/^\d+$/.test(num) && Object.values(WEATHER).includes(+num) ? +num : NaN); if (Number.isNaN(o.weather)) throw new Error('--weather is one of ' + Object.keys(WEATHER).join(', '));
   if (!/^\d{1,2}(:00)?$/.test(o.time) || parseInt(o.time, 10) > 23) throw new Error('--time is a whole hour from 0 to 23. The game ignores minutes here'); o.time = parseInt(o.time, 10);
@@ -323,6 +324,7 @@ function steps(car, track, tests, o) { // text and expected seconds. In the game
   return [['build our script and the patch archive, read both back', '1 m'], ['close the game, if go.js started it (another one: only with --close)', '0 to 10 g'], [`put the archive in ${PATCH}`, '0 m'], ...(o.shortIntro ? [[`play ${path.basename(CLIP)} as intro, the film waits as ${path.basename(KEEP)}`, '0 g']] : []),
     [`start ${EXE} -windowed -borderless -runTest=0`, '4 g'], ['intro runs to its end by itself, no key', o.shortIntro ? '9 r' : '95 r'], ['main menu opens, our script picks ' + track + ' and ' + car, '3 g'], [`${o.session} session loads, car leaves the garage`, '4 g'], ['check car and track in the shared memory' + (o.shortIntro ? ', put the film back' : ''), '2 m'], ...end];
 }
+function toFront() { console.log(spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'front.ps1')], { encoding: 'utf8' }).stdout.trim()); }
 async function probe(o) {
   const data = makePatch([{ car: '-', track: '-' }], o); if (o.dry || o.buildOnly) return console.log(`probe script built, ${data.length} bytes, in build/go. Real run: start, intro (${o.shortIntro ? 9 : 95} s), main menu, 10 s later the game closes itself.`);
   await closeGame(o); placePatch(data); if (o.shortIntro) shortFilm(); else filmBack(); const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(0);
@@ -361,7 +363,7 @@ async function main(again = false) {
     for (const [i, j] of list.entries()) {
       if (i) await waitForEnd(o.stay + 60, watch);
       const took = await waitForSession(j.car, j.track, i ? 120 : o.limit ?? (o.shortIntro ? 180 : 270), watch); if (!i) filmBack();
-      console.log(`ready after ${took.toFixed(0)} s${list.length > 1 ? `, ${i + 1} of ${list.length}` : ''}\n${weatherLine(watch.now(), o)}`); drive();
+      console.log(`ready after ${took.toFixed(0)} s${list.length > 1 ? `, ${i + 1} of ${list.length}` : ''}\n${weatherLine(watch.now(), o)}`); if (o.front) toFront(); drive();
     }
   } catch (e) { // seen in 2 of 11 starts: the game keeps the track of an earlier session
     if (again || !/a session is open, but the/.test(e.message)) throw e; console.log(e.message + '. Starting once more'); watch.close(); return main(true);
