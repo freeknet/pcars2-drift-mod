@@ -30,6 +30,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 |---|---|
 | [track.md](track.md) | A cone course on one of the game's tracks: Lot, Silverstone, Long Beach |
 | [own-map.md](own-map.md) | A map from nothing: Drift Yard, its cone course, and the script that drives a lap |
+| [The promo film](../film/README.md) | How the film of the mod is made: takes, cut, graphics, music, all by script |
 | [menu-assets.md](menu-assets.md) | Pictures in the menu, map in the race display |
 
 ## Test

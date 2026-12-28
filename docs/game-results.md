@@ -13,6 +13,22 @@ Everything on this page was seen or measured in the real game, version 7.1.0.1.1
 
 **Night of 28 December 2026, new driver:** 12 laps with six cars, no cone touched. Sliding laps take 43 to 45 s and are 38 to 68 % sideways, clean laps take 56 s. The table is in [own-map.md](own-map.md#driving-a-lap-by-itself). The replay of these laps, filmed by the map's own cameras, shows the car on the whole lap.
 
+**Later that night, while filming**, one sliding lap each, cones counted with the real size of the car:
+
+| Car | Lap | Cones | Sideways |
+|---|---|---|---|
+| F40, ten laps by day, sunset and night | 44.4 to 45.2 s | 1 in two laps (both at x 170, z 92), 0 in the others | 44 to 59 % |
+| RX-7, four laps | 44.1 to 44.4 s | 0 | 53 to 59 % |
+| RX-7 in the rain | 45.7 s | 0 | 54 % |
+| DeLorean, four laps | 44.8 to 45.1 s | 0 | 52 to 55 % |
+| BMW 1M | 43.6 s | 0 | 63 % |
+| Mustang | 46.8 s | 0 | 67 % |
+| MX-5, easy | 44.5 s | 0 | 46 % |
+| Escort, R34 | 45.0 and 44.8 s | 0 | |
+| GT86, two laps | 43.2 and 44.4 s | 0 and **12**, in the last two bends | 65 % in the first |
+
+So the driver is good, not perfect: the GT86 lost the line once and drove the same lap at the same hour without a cone twenty minutes later.
+
 What follows are the laps of the evening before, **with the old driver**:
 
 The cone course on Drift Yard, 937 m, driven by `tools/lap.js` with the game's driving keys. Dry, one lap per line, from a standing start. The script times the lap itself. Cones are worked out from the place of the car, because the game does not tell. Nobody spun or got stuck.
@@ -231,6 +247,5 @@ The F40 turns in like the stock Radbul, and quicker than the stock Mustang. The 
 - Full lock above 65 km/h in the Escort, R34 and Mustang.
 - F40: the black covers in the rear arches of the white car, the nose vent of #32.
 - RX-7: stiff bumps.
-- Laps by the script with the Mustang, the BMW and the easy MX-5.
 - Drift Lot: lap time, restart with all cones up.
 - Drift Long Beach: the hairpin and FINISH.

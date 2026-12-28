@@ -2,7 +2,7 @@
 
 We can make a map from nothing: our own ground, our own scene, our own course. The first one is **Drift Yard**, a parking lot of 640 x 420 m with a cone course for drifting, **Seven Swings**. `tools/lap.js` drives a lap of it by itself. This page says how it works, how to make the next one, and what to look for in the game.
 
-**It works in the game** (27 December 2026): it loads in under 30 seconds the first time and in about 7 after that, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below. The course and the lap script were in the game later that evening: two laps, both finished, see "Driving a lap by itself". The film cameras have **not been looked at in the game yet**.
+**It works in the game** (27 December 2026): it loads in under 30 seconds the first time and in about 7 after that, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below. The course and the lap script were in the game later that evening: two laps, both finished, see "Driving a lap by itself". The film cameras follow the car around the whole lap.
 
 Tags: [game] seen in the game. [ran] checked by running a tool. [data] seen in the stock files. [guess] not proven.
 
@@ -109,7 +109,7 @@ It needs what `tools/test-driver.js` needs: keyboard controls, Shared Memory "Pr
 | R34 | 45.1 s | 38 % | 26 degrees | 0.9 m, 3.7 m |
 | F40 and RX-7, clean | 56.4 and 55.8 s | 0 | | 0.3 to 0.4 m, 1.2 m |
 
-The driver before it took the same F40 round in 52.0 s with 13 cones. The Mustang, the BMW and the easy MX-5 have numbers but have not driven this lap yet.
+The driver before it took the same F40 round in 52.0 s with 13 cones. By now all nine cars have driven it: [results](game-results.md#laps-on-seven-swings).
 
 **Why its slides collapsed.** Four things in the model of the car were wrong, all found by comparing it with recordings [ran]:
 
@@ -187,7 +187,7 @@ Props and materials to choose from are in `maps/donors/Chesterfield.json`. The g
 | `Tracks/_Data/AIW/<N>.aiw`, `triggers.xml` | lap, start places, timing lines | ours, `newLap` and `moveTriggers` in `tools/track-lib.js` |
 | `Tracks/_Data/Dynamic/Physics/<N>.env.xml` | cones that fall over | ours, weight 10 kg |
 | `Tracks/_Data/LiveTrack/<N>.mrdf` | grid for rain, puddles and rubber | ours |
-| `Cameras/<N>.xml` | twelve film cameras with their zones (see below) | ours |
+| `Cameras/<N>.xml` | twenty film cameras with their zones (see below) | ours |
 | `<N>.trd`, `GUI/` | track entry and menu pictures | ours. No kart filter, no track limits, all times of day from stage B |
 | `<N>.gcl`, `.xcl`, `.enx`, `trackproperties.bin`, start cameras, others | track area, grass, sky | donor's. The track area is not used while track limits are off |
 
@@ -203,11 +203,14 @@ Paint is a strip 12 mm above the road, as in stock. The brightness of tarmac is 
 ### Replay cameras, `Cameras/<N>.xml`
 Each camera works while the car is in its zone, a box. `Dimensions` are **half** sizes. While loading, the game follows the lap to find where it leaves each zone. If the whole lap lies inside one zone it searches for ever: the picture is there, the loading bar stops at a quarter, and the game stops responding. That happened to Drift Yard at its first start, because full sizes were written. With half sizes it loads. [game] `map-check.js` now tests it.
 
-A map with `cameras` gets its own film cameras; without, nine plain ones over the lot. Drift Yard has twelve: low beside the grid, low outside the first bend, a long lens on the sweeper, low at the clipping points of bends 2 and 6, from the middle of the hairpin, a crane 24 m up that shows the swing from bend 3 through the gate into bend 4, a long lens on bend 5, low outside bends 5 and 6, the last bend with the finish, donuts, skid pad. In our own drawing of 1920 x 1080 the car is at least 80 pixels long on the whole lap, and only cones ever stand in front of it, for a moment. [ran] Before the crane a camera 115 m up showed the whole course, but there the car was 11 to 14 pixels long for 4.6 seconds.
+A map with `cameras` gets its own film cameras; without, nine plain ones over the lot. Drift Yard has twenty: 18 along the lap, each for 2 to 4 seconds, most of them half a metre above the ground and 8 to 17 m from the car, one crane over the gate, two long lenses, and one each for the donuts and the skid pad. The car comes towards nearly all of them and grows from about 15 % to 70 % or more of the picture. [ran] [game]
+
+```json
+{ "name": "first swing, from the inside", "metre": [262, -16], "up": 0.6, "fov": 0.23, "from": 204, "to": 274 }
 ```
-{ "name": "bend 2, low", "by": [3, 0.55, 9.5], "up": 0.45, "fov": 0.55, "over": [[[1, 0.86], [3, 0.8]]] }
-```
-`by` is a place on the course (piece, share, metres to the right), `at` a place on the map, `up` the height, `fov` the opening in radians, `zoom` its limits when the camera zooms by itself. With `zoom` the camera begins at `fov`, so write a number near the narrow limit: half of the 1,654 zooming cameras of the stock tracks begin in the lowest sixth of their range. [data] Then the car is large from the first moment, also if the zoom does nothing. [guess] `over` is the stretch of the lap it films. The tool cuts that into short boxes turned along the line, so a zone never reaches another part of the lap. A camera can have up to 9 zones. [data]
+`metre` is a place on the lap (metres after the start, metres to the right of the line), `from` and `to` the stretch it films. The older way does the same with pieces of the way: `by` (piece, share, metres to the right) and `over`. `at` is a place on the map, `up` the height, `fov` the opening in radians: at 10 m and 0.3 the picture is 5.3 m wide. The tool cuts the stretch into short boxes turned along the line, so a zone never reaches another part of the lap. A camera can have up to 9 zones. [data]
+
+**Leave `zoom` away.** With it the game widens the picture while the car is far and narrows it when it is close, so the car was tiny first and cut off later. [game] The first set of twelve cameras had that fault, and most of them stood too far away.
 
 `bStaticDirection` must be false or the camera does not follow the car: it is false on about 880 of the 1000 tracking cameras of the game and true on all VR cameras, which stand still. [data] Ours follow the car. [game]
 

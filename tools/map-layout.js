@@ -112,13 +112,15 @@ function lay(map, donor, stage = 'C') {
 
 // Film cameras from "cameras" in the map: where each one stands, and its zones. A camera is on while the car is in one of its zones.
 // "over" names the stretches of the lap, each [from place, to place]; they are cut into short boxes turned along the line, so that a
-// zone never reaches another part of the lap. "box" [x, z, half x, half z] is for places off the lap. Dimensions are HALF sizes.
+// zone never reaches another part of the lap. "metre" [metre of the lap, metres right of the line] and "from", "to" in metres say the same
+// more simply. "boxes" [x, z, half x, half z] are for places off the lap. Dimensions are HALF sizes.
 function films({ map, line }) {
   const wide = 16, tall = 12, most = 9; // the game's files have at most 9 zones for a camera
+  const [sx, sz] = map.drift.start.at; let zero = 0, best = 1e9; for (let s = 0; s < line.length; s += 0.5) { const w = Way.at(line, s), d = Math.hypot(w.x - sx, w.z - sz); if (d < best) { best = d; zero = s; } } // where the lap begins
   return map.cameras.map(c => {
-    const p = c.by ? spot({ line }, c.by) : null, pos = p ? [p.x, c.up, p.z] : [c.at[0], c.up, c.at[1]], zones = (c.boxes || []).map(([x, z, a, b]) => ({ pos: [x, 0, z], h: 0, half: [a, tall, b] })); let middle = zones.length ? zones[0].pos : null;
-    for (const [a, b] of c.over || []) {
-      const from = spot({ line }, a).s; let to = spot({ line }, b).s; if (to <= from) to += line.length;
+    const p = c.by ? spot({ line }, c.by) : c.metre ? Way.at(line, zero + c.metre[0], c.metre[1]) : null, pos = p ? [p.x, c.up, p.z] : [c.at[0], c.up, c.at[1]], zones = (c.boxes || []).map(([x, z, a, b]) => ({ pos: [x, 0, z], h: 0, half: [a, tall, b] })); let middle = zones.length ? zones[0].pos : null;
+    for (const [a, b] of c.over || (c.metre || 'from' in c ? [[c.from, c.to]] : [])) {
+      const place = v => typeof v === 'number' ? zero + v : spot({ line }, v).s, from = place(a); let to = place(b); if (to <= from) to += line.length;
       for (let s = from; s < to - 0.5;) { let len = Math.min(45, to - s), k = 0; const bend = l => Math.max(...Array.from({ length: 9 }, (_, i) => Math.abs(Way.at(line, s + l * i / 8).k))); k = bend(len); if (k > 0.004) { len = Math.min(len, Math.max(18, 0.75 / k)); k = bend(len); } if (to - s - len < 6) len = to - s; const m = Way.at(line, s + len / 2); zones.push({ pos: [m.x, 0, m.z], h: m.h, half: [wide, tall, len / 2 * (1 + 8 * k) + 1] }); s += len; }
       if (!middle) { const m = Way.at(line, (from + to) / 2); middle = [m.x, 0, m.z]; }
     }

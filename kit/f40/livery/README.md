@@ -15,7 +15,7 @@ Six liveries, all shapes, words and numbers our own, drawn by code:
 
 **The stock liveries are not in this car's menu.** They are drawn for the stock body, and the kit's fenders, sills and canards cut through their numbers and words. That cannot be fixed from our side. The stock F40 LM keeps them. The game saves the number of the chosen livery, so three of ours use the stock numbers 51 to 53: whoever had the stock red 51 gets our classic red one. Numbers 54 to 57 keep a hidden entry that shows the same one. 99, the player's own livery, is unchanged.
 
-Seen in the game on the evening of 27 December 2026, all six, from the left, the front and behind: the numbers on door and bonnet are whole, the door scoop is plain. One fault was left: a thin blue line down the front edge of the red door of #48. **Its repair has not been in the game yet**, it was calculated from the photos ([below](#the-front-edge-of-the-door)). The right side is on none of the photos.
+Seen in the game on the evening of 27 December 2026, all six, from the left, the front and behind: the numbers on door and bonnet are whole, the door scoop is plain. The last faults were gone in the night after that: the blue line down the front edge of the red door of #48 ([how](#the-front-edge-of-the-door)) and the red walls of the nose vent in the black spear of #32 ([how](#find-a-place-on-the-sheet-with-test-sheets)). The right side is on none of the photos.
 
 ```
 node --no-warnings --experimental-ffi tools/livery.js                 build, check, redraw the pictures (1 to 2 minutes)
@@ -90,6 +90,17 @@ Fenders and body meet within 1.3 cm on the sheet. That is the most a stripe can 
 - Use numbers from 4 up for new liveries, below 51. 54 to 57 and 99 are the donor's, and stock has leftover pictures for 58 to 71. One of ours must keep number 51.
 
 To add a livery, add an entry to `LIVERIES` in `designs.js` with the next number. All the rest follows from that list.
+
+## Find a place on the sheet with test sheets
+
+When something on the car has a colour that nobody painted there, and no map tells where it comes from, let the game answer. This is how the walls of the nose vent were found:
+
+1. Make two copies of a livery picture in which every square of 32 pixels has a colour of its own: in one the colour tells the column, in the other the row.
+2. Put them in the place of two liveries in `build/`, install, start the car with `tools/go.js F40 yard --livery …` and take a close picture of the spot.
+3. Read the two colours. They name the square. Enter the area in `sheet.js` (like `VENT`), paint it like the panel round it, and give `check` a rule for it.
+4. Build the real liveries again and install. No test sheet may stay in `build/`.
+
+It is good to one square, 6 cm across the car and 10 cm along it. One spot was left as it is: the small rib in the opening in front of the bonnet lid shows the red base colour in #32.
 
 ## The sheet
 

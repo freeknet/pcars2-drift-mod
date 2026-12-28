@@ -76,7 +76,7 @@ The first lesson, step by step, with a map: **[docs/play.md](docs/play.md)**
 
 ## Let the script drive
 
-`tools/lap.js` drives a lap of Seven Swings by itself, sliding or clean, and saves the driving data. Then watch it in the replay, which the map films with twelve cameras of its own. Good for a video. How: [docs/own-map.md](docs/own-map.md#driving-a-lap-by-itself).
+`tools/lap.js` drives a lap of Seven Swings by itself, sliding or clean, and saves the driving data. Then watch it in the replay, which the map films with cameras of its own. Good for a video. How: [docs/own-map.md](docs/own-map.md#driving-a-lap-by-itself).
 
 ## A better picture
 
