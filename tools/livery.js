@@ -157,6 +157,15 @@ function forCar(id) {
 }
 
 // ---- checks ---------------------------------------------------------------------------------------------------------------
+// The rolled-in front edge of the door takes its paint from a strip on the fender's part of the sheet (S.ROLL). -> { left, right }: share of that strip
+// whose colour is not on the door right behind it. 6 pixels, about 1 cm, may lie between the two, because the strip is known no better.
+function roll({ w, d }) {
+  const like = (i, j) => Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]) < 90, out = {};
+  for (const side of ['left', 'right']) { const at = (u, v) => 4 * (v * w + (side === 'left' ? u : w - 1 - u)); let all = 0, wrong = 0;
+    for (let u = S.ROLL[0]; u < S.ROLL[2]; u++) for (let v = S.ROLL_SEEN[0]; v < S.ROLL_SEEN[1]; v++) { const [x, y] = S.besideRoll(u); all++; let found = false; for (let e = -6; e <= 6 && !found; e++) found = like(at(u, v), at(x + e, y)); if (!found) wrong++; }
+    out[side] = wrong / all; }
+  return out;
+}
 async function check() {
   const bff = require('./bff.js'), man = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')), read = p => fs.readFileSync(path.join(OUT, 'files', p)), bad = [], ok = (c, m) => { n++; if (!c) bad.push(m); }; let n = 0;
   const archive = f => { const p = bff.open(path.join(bff.GAME, 'Pakfiles', f)); return { names: new Map(p.entries.map(e => [e.name.toLowerCase(), e])), read: e => p.read(e), close: () => p.close() }; };
@@ -179,6 +188,7 @@ async function check() {
     for (const [name, r] of Object.entries(S.POSTS)) for (const side of [r, r.map(([x, y]) => [S.SIZE - x, y])]) { const m = D.canvas(S.SIZE, S.SIZE, [0, 0, 0]); D.fill(m, [side], [255, 255, 255]); let all = 0, wrong = 0; for (let i = 0; i < S.SIZE ** 2; i++) if (m.rgb[3 * i] > 254) { all++; if (Math.max(...full.d.subarray(4 * i, 4 * i + 3)) > 40) wrong++; } ok(wrong < all / 100, `${l.name}: "${name}" is not black, ${wrong} of ${all} pixels`); }
     // the inside of the door scoop has one colour and one gloss, on both sides
     { const m = D.canvas(S.SIZE, S.SIZE, [0, 0, 0]); D.fill(m, [S.SCOOP_IN, S.SCOOP_IN.map(([x, y]) => [S.SIZE - x, y])], [255, 255, 255]); let wrong = 0; for (let i = 0; i < S.SIZE ** 2; i++) if (m.rgb[3 * i] > 254 && (Math.abs(im.gloss[i] - (l.gloss ?? 255)) > 1 || [0, 1, 2].some(k => Math.abs(sheet.d[4 * i + k] - l.base[k]) > 1))) wrong++; ok(!wrong, `${l.name}: the inside of the door scoop is not plain, ${wrong} pixels`); }
+    for (const [side, share] of Object.entries(roll(full))) ok(share <= .01, `${l.name}: the rolled front edge of the ${side} door shows another colour than the door, along ${(share * 100).toFixed(0)} % of it`);
     if (matt(l)) { const b = read(`${TEX}${l.file}_spec.dds`); ok(b.length === 1398256 && b.subarray(0, 128).equals(header(1024, 1024, 11, true)), `${l.name}: gloss sheet has the wrong size`); const q = undds(b), i = 4 * (Math.round(.7148 * 1024) * 1024 + 512); ok(Math.abs(q.d[i + 3] - kit.gloss) < 3, `${l.name}: the kit square has the wrong gloss`); const j = 4 * (Math.round(S.maps.bonnet(0, -1.8)[1] / 2) * 1024 + 512); ok(Math.abs(q.d[j + 3] - l.gloss) < 3, `${l.name}: the body is not matt`); }
   }
   // lists: outside names and livery blocks nothing changed, the menu shows ours and 99, no block loads a stock livery, every texture they name exists
@@ -205,7 +215,7 @@ async function check() {
   for (const s of ['common_paint', 'common_paint_spec']) ok(common.names.has(`vehicles\\textures\\${s}.dds`), s + ' is not where it was');
   for (const a of all) a.close(); for (const b of bad) console.log('WRONG', b); console.log(`${n} checks, ${bad.length} wrong`); return bad.length;
 }
-module.exports = { build, check, list, forCar, dds, undds, half, png };
+module.exports = { build, check, roll, list, forCar, dds, undds, half, png };
 if (require.main === module) {
   const args = process.argv.slice(2); if (args[0] !== 'check') { const m = build({ pictures: !args.includes('--no-pictures') }); for (const f of m.files) console.log(String(f.bytes).padStart(8), f.path, ' ', f.what); }
   check().then(bad => { process.exitCode = bad ? 1 : 0; });

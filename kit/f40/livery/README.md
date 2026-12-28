@@ -15,7 +15,7 @@ Six liveries, all shapes, words and numbers our own, drawn by code:
 
 **The stock liveries are not in this car's menu.** They are drawn for the stock body, and the kit's fenders, sills and canards cut through their numbers and words. That cannot be fixed from our side. The stock F40 LM keeps them. The game saves the number of the chosen livery, so three of ours use the stock numbers 51 to 53: whoever had the stock red 51 gets our classic red one. Numbers 54 to 57 keep a hidden entry that shows the same one. 99, the player's own livery, is unchanged.
 
-An earlier state of all six was seen in the game on 27 December 2026. It showed numbers cut by the door scoop and by the bonnet lid, and patches of another colour inside the scoop. **The new places of the numbers, the plain scoop and the narrower ribbon of #48 have not been in the game yet.** They were calculated from those photos.
+Seen in the game on the evening of 27 December 2026, all six, from the left, the front and behind: the numbers on door and bonnet are whole, the door scoop is plain. One fault was left: a thin blue line down the front edge of the red door of #48. **Its repair has not been in the game yet**, it was calculated from the photos ([below](#the-front-edge-of-the-door)). The right side is on none of the photos.
 
 ```
 node --no-warnings --experimental-ffi tools/livery.js                 build, check, redraw the pictures (1 to 2 minutes)
@@ -52,11 +52,12 @@ Run `tools/livery.js` again when the kit's shape changes, so the menu pictures s
 - **Numbers and words on doors and bonnet** must also stay 40 mm (`AIR`) away from the edges of the real car: door scoop, door gaps, sill gap, side window, the opening in front of the bonnet lid, windscreen, nose vent, badge and lamps. Our stand-in body has none of them, so they are lines of their own, `EDGES` in `sheet.js`, measured in game photos with the corners of our own numbers as the scale. On the doors the same 40 mm count for the fenders and sills of the kit, measured along the skin. From flat angles in front the fender stands out and hides more, and there the 25 mm below are the limit.
 - **No paint of another colour within 30 mm** (`ROOM`) of a number or word. The white 48 and the white line beside it ran together from a distance.
 - **The inside of the door scoop** (`SCOOP_IN`) has the colour and gloss of the door. `draw()` paints it last, `check` compares it.
+- **The rolled-in front edge of the door** must have the paint of the door behind it, see [below](#the-front-edge-of-the-door). `check` reads it from the finished texture, on both sides.
 - **Numbers and words** must lie on one surface and be free from every camera, with 25 mm to spare to any kit part. No exception for the wing flap: a word there was tried and looked cut, because the main blade hides its lower part from about 10 degrees up, which is where the driving camera is.
 - **Stripes and fields** may cross from body to kit. There the test walks along every seam and compares the paint on both sides. At most 3 % of a seam may differ (`STEP`).
 - The output lists the hidden share of every number and word, its distance to the nearest edge, and the worst seam of each livery. It is an error if one fails.
 
-Tested with faults put in on purpose: a door number moved 75 pixels towards the sill, 60 up, or too far forward or back is reported, and a kit in one plain colour, as it was before, gives 100 % stepped seams. All earlier places of the door numbers, of the bonnet numbers and of the plates of #15 fail as well.
+Tested with faults put in on purpose: a door number moved 75 pixels towards the sill, 60 up, or too far forward or back is reported, and a kit in one plain colour, as it was before, gives 100 % stepped seams. All earlier places of the door numbers, of the bonnet numbers and of the plates of #15 fail as well. The rule for the front edge of the door was run on older sheets: it reports the three that showed the fault in a photo (white on #32, lime on #06, blue on #48) and passes #73, which was clean.
 
 **Its limit:** the body is our stand-in, not the game's mesh. The 25 mm are there for that. The kit itself is exact. The lines in `EDGES` are good to 1 to 2 cm, the 40 mm are there for that. An edge that nobody has measured is not in the test: before a number goes to a new place, look at that place in a game photo.
 
@@ -101,6 +102,14 @@ The map was read by eye from the seven stock sheets. As a test, a stock livery w
 - The inner side of the posts keeps the body colour, as before, and is mostly hidden behind the blade and its supports.
 - If the area is really deck, it lies under our fenders. Seen from 24 cameras round the back of the car, 660 of 6.2 million car pixels would turn black: a hair line along the fender edge. On the stand-in body, not in the game.
 
+### The front edge of the door
+
+The stock door is rolled in at the front, and you see that roll from the side as a line about 1 cm wide. It does not take its paint from the door area. It has a strip of its own, which lies where the wheel arch is open: 112 to 380 across and about 650 to 684 down (of 2048), 146 further out than the door beside it. Every stripe a design draws down the front fender runs through that place, so the door showed a line in the colour of the stripe.
+
+`draw()` now copies the paint of the door into that area (`ROLL` in `sheet.js`), for every livery. No design has to care, and the stripes stay as they are: no kit part shows the area.
+
+The place was read from photos of old and new sheets: a white bar on #32, a lime wedge on #06, the blue ribbon on #48. It is good to about 2 cm along the edge. Two things are assumed: that the right door is the mirror image, as everything else on the sheet is, and that the strip ends below 380 at the window line. If a short piece of blue is left at the very top of the edge, the strip goes on further than that.
+
 ## Formats, as in the stock files
 
 | File | Size | Format |
@@ -121,11 +130,12 @@ The map was read by eye from the seven stock sheets. As a test, a stock livery w
 
 Settled: our numbers show up and load as loose files. To look at with this version:
 
-1. The numbers on doors and bonnet and the plates of #15, from the left, the right and the front: clear of scoop, gaps, lid and vent? The right door has never been photographed with one of our liveries. The inside of the door scoop: one colour with the door?
-2. The stripes meet at door and front fender, door and sill, door and rear fender, and rear fender and tail. The stand-in body can be a few centimetres off, so a small step is possible. The tables at the top of `place.js` move the kit's side of each seam.
-3. The word on the tail bar and the wing fins: right way round, sharp enough, not stretched.
-4. A game that still has the stock livery 51 saved shows "Drift Classic #48". The menu shows our six and "Custom Livery", each with its own picture.
-5. The black car has a matt body with a shiny roof and shiny lime. If only the black car is white, invisible or has no texture, the shared material was not found: take the three `REPLACE MATERIAL` lines out of `Drift_F40.rcf` and `Drift_F40_hr.rcf` in the game folder. It is then shiny, but complete.
-6. The inner side of the stock wing posts: black, or still in the body colour?
-7. The strip reads correctly from outside and is mirrored from the driver's seat.
-8. The same with normal and with high texture detail.
+1. The front edge of the door on #48 and #32: red all the way, no line of another colour? On #48 the white edge of the ribbon should go on round the door's lower front corner.
+2. The right side: numbers clear of scoop and gaps, front edge of the door as on the left? It has never been photographed with one of our liveries.
+3. The stripes meet at door and front fender, door and sill, door and rear fender, and rear fender and tail. The stand-in body can be a few centimetres off, so a small step is possible. The tables at the top of `place.js` move the kit's side of each seam.
+4. The word on the tail bar and the wing fins: right way round, sharp enough, not stretched.
+5. A game that still has the stock livery 51 saved shows "Drift Classic #48". The menu shows our six and "Custom Livery", each with its own picture.
+6. The black car has a matt body with a shiny roof and shiny lime. If only the black car is white, invisible or has no texture, the shared material was not found: take the three `REPLACE MATERIAL` lines out of `Drift_F40.rcf` and `Drift_F40_hr.rcf` in the game folder. It is then shiny, but complete.
+7. The inner side of the stock wing posts: black, or still in the body colour?
+8. The strip across the windscreen reads correctly from outside and is mirrored from the driver's seat.
+9. The same with normal and with high texture detail.

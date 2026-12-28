@@ -118,4 +118,11 @@ const EDGES = [{ area: SIDE_FRONT, sides: true, metres: ([u, v]) => [zOf(v), doo
 // Inside of the door scoop, left half. It does not belong to the door map but has a place of its own beside the roof, and shows whatever a roof field
 // spills there: a black and a red patch with a hard edge, seen in the game. designs.js gives it the colour of the door. Drawn a little larger than it is.
 const SCOOP_IN = [[552, 716], [586, 716], [612, 801], [653, 895], [681, 957], [697, 1020], [697, 1062], [602, 1062], [596, 965], [584, 904]];
-module.exports = { AIR, EDGES, SCOOP_IN, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };
+// The front edge of the door is rolled in, and the roll (with the front edge of the sill panel under it) has a strip of its own on the sheet, left half. It
+// lies across the opening of the wheel arch, 146 pixels further out than the door beside it. Read on 27 December 2026 from game photos of old and new
+// sheets: a white bar showed on the roll from 0.57 m up, where the sheet has it from column 280 on, and a lime wedge up to 0.50 m, where it ends at 244.
+// Good to 2 cm along the edge. Across it only this much is sure: something between SEEN shows, and nothing before it does.
+// No kit part shows this area: ROLL is the strip and what is free round it. Looked at from 24 cameras. A corner of the fender skin, 1 % of the area, reaches in, out of sight.
+const ROLL = [112, 640, 380, 692], ROLL_SEEN = [652, 684];
+const besideRoll = u => [Math.min(u + 146, 512), 738]; // the place on the door right behind the roll. 512: the window line, above it is no door
+module.exports = { AIR, EDGES, SCOOP_IN, ROLL, ROLL_SEEN, besideRoll, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };

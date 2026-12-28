@@ -11,6 +11,7 @@
 // - A stripe or field crosses from panel to panel, or ends in a point of its own. It never stops at a kit edge.
 // - The middle of the engine cover (KIT_SQUARE) stays one plain colour. The stock trim and the stock wing posts are black.
 // - The inside of the door scoop (SCOOP_IN) has the livery's base colour, which is the colour of the door in all six. draw() sees to it.
+// - The rolled-in front edge of the door (ROLL) goes on with the paint of the door behind it. draw() copies it, a design need not care.
 'use strict';
 const S = require('./sheet.js'), D = require('./draw.js'), { ROOM } = require('./hidden.js');
 const WHITE = [238, 238, 236], BLACK = [15, 15, 17];
@@ -51,7 +52,10 @@ function painter(im) {
   const trim = () => { for (const r of [...Object.values(S.TRIM), ...Object.values(S.POSTS)]) sheet(r, BLACK); };
   const strip = ({ text: s, size = .085, ground, ink }) => { shape('strip', [[[-.6, 0], [.6, 0], [.6, 1], [-.6, 1]]], ground, { gloss: 200 }); text('strip', s, [0, .5], size, ink, { name: '' }); }; // across the top of the windscreen
   const scoop = (c, gloss) => sheet(S.SCOOP_IN, c, { gloss }); // the inside of the door scoop
-  return { shape, text, badge, sheet, both, tail, fins, straps, bar, flap, trim, strip, scoop };
+  // The rolled-in front edge of the door has a strip of its own on the sheet, in the middle of what the designs paint as fender. Without this it shows a
+  // piece of whatever stripe runs there: a thin blue line down the red door, seen in the game.
+  const roll = () => { const [x0, y0, x1, y1] = S.ROLL; for (let x = x0; x < x1; x++) { const [u, v] = S.besideRoll(x); for (const [a, b] of [[x, u], [S.SIZE - 1 - x, S.SIZE - 1 - u]]) for (let y = y0; y < y1; y++) { const to = y * im.w + a, from = v * im.w + b; im.gloss[to] = im.gloss[from]; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = im.rgb[3 * from + k]; } } };
+  return { shape, text, badge, sheet, both, tail, fins, straps, bar, flap, trim, strip, scoop, roll };
 }
 const grow = ([a, b, c, d], m = 6) => [a - m, b - m, c + m, d + m];
 const cut = (ring, [x0, y0, x1, y1]) => [[0, x0, 1], [0, x1, -1], [1, y0, 1], [1, y1, -1]].reduce((r, [k, v, s]) => r.flatMap((a, i) => { const b = r[(i + 1) % r.length], p = (a[k] - v) * s, q = (b[k] - v) * s; return [...(p >= 0 ? [a] : []), ...(p * q < 0 ? [a.map((w, j) => w + (b[j] - w) * p / (p - q))] : [])]; }), ring);
@@ -82,7 +86,6 @@ const LIVERIES = [
     paint(p) {
       const spear = (a, b, c) => [[-a, -.6], [a, -.6], [b, -1.85], [c, -2.24], [-c, -2.24], [-b, -1.85]];
       // white bars over each front fender, bent forward on the bonnet, where the black spear takes them up
-      // They stay in front of the door: its front edge is rolled in and shows a sliver of what lies up to 10 cm ahead of it on the sheet.
       for (const z of [-1.18, -1.07]) both('top', [[.66, z + .05], [.66, z + .112], [.40, z - .038], [.40, z - .10]], WHITE, p, { name: 'bonnet bars' });
       for (const [d, c] of [[.05, WHITE], [.025, RED], [0, BLACK]]) p.shape('top', [spear(.42 + d, .22 + d, .15 + d)], c, d ? {} : { name: 'bonnet spear' });
       // It reaches under the windscreen strip, or a red hair line stays between the two.
@@ -202,9 +205,9 @@ const LIVERIES = [
     },
   },
 ];
-// Draws one livery on a sheet: { w, h, rgb, gloss, marks }. The door scoop, the black trim and the windscreen strip go on last.
+// Draws one livery on a sheet: { w, h, rgb, gloss, marks }. The door scoop, the front edge of the door, the black trim and the windscreen strip go on last.
 function draw(livery) {
   const im = D.canvas(S.SIZE, S.SIZE, livery.base, livery.gloss ?? 255), p = painter(im); im.base = { colour: livery.base, gloss: livery.gloss ?? 255 };
-  livery.paint(p); p.scoop(livery.base, im.base.gloss); p.trim(); p.strip(livery.strip); return im;
+  livery.paint(p); p.scoop(livery.base, im.base.gloss); p.roll(); p.trim(); p.strip(livery.strip); return im;
 }
 module.exports = { LIVERIES, draw, WHITE, BLACK };
