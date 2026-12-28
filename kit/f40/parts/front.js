@@ -263,19 +263,32 @@ function dam(far) {
   return { high: all.map(c => c.slice(0, a)), gap: all.map(c => c.slice(a)) };
 }
 
-// What fills the opening: a dark sheet, wire mesh 14 mm in front of it and two blades across.
+// What fills the opening: a dark sheet, wire mesh 5 mm in front of it and two blades across. The sheet is that close so that no painted side of a fang and
+// no splitter shows between the wires. Wires end in black strips along the fangs, and wires and blades at an end plate on the outside: the stock bumper corner comes
+// through the opening further out, and there their ends stuck out of its paint one by one.
+const END = [[0.690, 0.106], [0.612, 0.190]]; // front edge line of that plate, x and height at its foot and top
+const endX = y => END[0][0] + (END[1][0] - END[0][0]) * (y - END[0][1]) / (END[1][1] - END[0][1]);
 function grille(gap, far) {
   if (far) return { dark: sheet(gap) };
   const mid = gap.map(([t, l]) => lerp(l, t, 0.5)), run = [0]; for (let i = 1; i < mid.length; i++) run.push(run[i - 1] + len(sub(mid[i], mid[i - 1])));
   const at = (u, v, back = 0) => { let i = 1; while (i < run.length - 1 && run[i] < u) i++; const t = (u - run[i - 1]) / (run[i] - run[i - 1]), top = lerp(gap[i - 1][0], gap[i][0], t), low = lerp(gap[i - 1][1], gap[i][1], t), up = norm(sub(top, low)), along = norm(sub(mid[i], mid[i - 1])), n = cross(up, along); return add(add(low, up, v), n, (n[2] > 0 ? 1 : -1) * back); };
   const tall = u => { let i = 1; while (i < run.length - 1 && run[i] < u) i++; const t = (u - run[i - 1]) / (run[i] - run[i - 1]); return len(sub(lerp(gap[i - 1][0], gap[i][0], t), lerp(gap[i - 1][1], gap[i][1], t))); };
   const end = run.at(-1), us = Array.from({ length: 19 }, (_, i) => end * i / 18), wing = [[-0.013, -0.0040], [-0.011, -0.0008], [-0.002, 0.0022], [0.012, 0.0035], [-0.002, -0.0022]];
-  // outside(p, side, d): p lies past the fang's flank on that side, or up to d metres inside it. Blades and wires end just inside the fang.
+  // outside(p, side, d): p lies past the fang's flank on that side, or up to d metres inside it. Blades end inside the fang, wires in the strip beside it.
   const outside = (p, side, d) => (p[0] - FANG.x) * side > 0 && (p[0] - flank(p[1], p[2], side)[0]) * side > -d;
+  // An upright strip that follows line(p) = 0 across the opening: w wide, from the dark sheet to `proud` metres in front of the wires. It is built from level
+  // slices, because the opening leans back by 45 degrees: cut square to it, the strip's upper end came out through the painted bar.
+  const strip = (line, w, proud) => rings([-0.06, 0.14, 0.34, 0.54, 0.74, 0.94].map(k => { let [a, b] = [0.3, end]; for (let n = 0; n < 24; n++) { const m = (a + b) / 2; line(at(m, tall(m) * k)) < 0 ? a = m : b = m; }
+    const p = at(a, tall(a) * k), q = at(a + 0.002, tall(a) * k), t = norm([q[0] - p[0], 0, q[2] - p[2]]), h = w / 2, e = 0.0012; return [[-h, -0.010], [h, -0.010], [h, proud - e], [h - e, proud], [e - h, proud], [-h, proud - e]].map(([x, d]) => [p[0] + t[0] * x + t[2] * d, p[1], p[2] + t[2] * x - t[0] * d]); }), true);
+  const strips = [...[-1, 1].flatMap(side => strip(p => p[0] - flank(p[1], p[2], side)[0] - side * 0.002, 0.007, 0.006)), ...strip(p => p[0] - endX(p[1]), 0.006, 0.026)];
   const blades = [0.36, 0.70].flatMap(k => { const spine = u => at(u, tall(u) * k, -0.004), fine = us.filter(u => tall(u) > 0.034).flatMap(u => [u, u + end / 54, u + end / 27]);
-    const [a, b] = [fine.findLast(u => outside(spine(u), -1, 0.012)), fine.find(u => outside(spine(u), 1, 0.012))]; return [[...us.filter(u => u < a - 0.02), a], [b, ...us.filter(u => u > b + 0.02 && tall(u) > 0.034)]].flatMap(l => rings(hoops(l.map(spine), wing, [0, 1, 0]), true)); });
-  return { dark: face(sheet(us.map(u => [-0.004, tall(u) + 0.004].map(v => at(u, v, 0.016)))), [0, 0, -1]), wires: lattice('FRONT_MESH', (u, v) => at(u, v, 0.002), [0, end], tall, { clear: p => Math.abs(p[0] - FANG.x) > 0.1 || outside(p, 1, 0.005) || outside(p, -1, 0.005) }), blades };
+    const [a, b] = [fine.findLast(u => outside(spine(u), -1, 0.012)), fine.find(u => outside(spine(u), 1, 0.012))]; const c = fine.findLast(u => spine(u)[0] < endX(spine(u)[1])); return [[...us.filter(u => u < a - 0.02), a], [b, ...us.filter(u => u > b + 0.02 && u < c - 0.02), c]].flatMap(l => rings(hoops(l.map(spine), wing, [0, 1, 0]), true)); });
+  return { dark: face(sheet([...us, ...run.slice(1, -1)].sort((a, b) => a - b).map(u => [-0.004, tall(u) + 0.004].map(v => at(u, v, 0.007)))), [0, 0, -1]), strips, blades,
+    wires: lattice('FRONT_MESH', (u, v) => at(u, v, 0.002), [0, end], tall, { step: 0.04, clear: p => p[0] < endX(p[1]) && (Math.abs(p[0] - FANG.x) > 0.1 || outside(p, 1, -0.001) || outside(p, -1, -0.001)) }) };
 }
+// The dark sheet leans back, so it would mirror the sky and look like bare metal where no wires cover it. It is shaded as if it stood upright and looked a little
+// at the road, like the inside of an opening.
+const gloomy = p => { for (let i = 0; i < p.normals.length; i += 3) { const [x, , z] = p.normals.slice(i, i + 3), l = Math.hypot(x, z) || 1; norm([x / l, -0.3, z / l]).forEach((v, k) => { p.normals[i + k] = v; }); } return p; };
 
 // Fang: an upright painted knife from the blade to the top of the mouth. Its front edge is one hollow curve through foot, bow and head
 // [z, height]; it grows wider backwards and stands on the body between mouth and brake duct.
@@ -399,7 +412,7 @@ function build({ detail = 'near' } = {}) {
   const out = [
     part('SPLITTER', 'carbon', both(slab(sp, { hi: 0.005, lo: 0.005, open0: true, bevel: far ? 0 : 0.003 }))),
     join(part('AIR_DAM', 'paint', both(slab(d.high, { lo: (i, j) => j ? 0.008 : 0.0035, open0: true, bevel: far ? 0 : 0.0025 })), 75), part('AIR_DAM', 'paint', both(fang(far)), 30)),
-    part('AIR_DAM_GRILLE', 'plastic', [...both([...g.dark, ...(g.blades || []), ...m.rim, ...duct.hose]), ...black], 40, true),
+    join(gloomy(part('AIR_DAM_GRILLE', 'plastic', both(g.dark), 40, true)), part('AIR_DAM_GRILLE', 'plastic', [...both([...(g.blades || []), ...(g.strips || []), ...m.rim, ...duct.hose]), ...black], 40, true)),
     part('NOSE_FRAME', 'carbon', both([...m.frame, ...duct.plate, ...carbon]), 40),
     part('TOW_STRAP', 'paint', [...tow.band, ...both(fences.paint)], 50, true),
     canards, mirrorPart(canards, 'CANARDS_R'),

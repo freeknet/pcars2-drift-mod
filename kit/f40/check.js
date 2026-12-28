@@ -1,5 +1,6 @@
 // Do the parts fit? Run by build-kit.js, or alone: node kit/f40/check.js
 //   gaps()   closest distance from every body part to the real tyre and rim shape, over the whole steering and suspension travel
+//   lamps()  parts that stand in front of the stock headlights, where nothing of ours may be
 //   joints() places where parts of two different modules cut into each other (most are wanted: one panel runs into the next)
 'use strict';
 const path = require('path'), stance = require('./stance.json'), wheels = require('./parts/wheels.js');
@@ -65,7 +66,21 @@ function gaps(detail = 'near') { // left side only, the kit is mirrored
     }
     for (const [id, b] of best) if (b.gap < 0.05) rows.push({ detail, axle, model, part: parts[id].name, ...b });
   }
-  return rows.sort((a, b) => a.gap - b.gap);
+  return [...rows, ...lamps(detail).map(l => ({ detail, axle: 'lamp', model: 'view', deg: 0, travel: 0, ...l }))].sort((a, b) => a.gap - b.gap); // in this list a part before the lamps stops build-kit.js like a wheel that touches
+}
+
+// ---- the headlights ----
+// Room that must stay free before the two round lamps of each side, [from, to] in metres, x on both sides of the car. The stand-in has no lamp glass and its lamps
+// sit elsewhere, so this is measured on game photos: the camera was solved from 21 points of our own kit (2 pixels off), the big lamp then stands at x 0.74, y 0.47
+// with a radius of 0.08. The front edge of the fender once ended at x 0.80 inside it and showed in body colour.
+const LAMPS = [{ x: [0.50, 0.84], y: [0.37, 0.53], z: [-2.30, -1.70] }, { x: [0.50, 0.80], y: [0.53, 0.56], z: [-2.30, -1.70] }]; // the second box is the top of the lamps
+function lamps(detail = 'near') { // [{ part, gap, at }], gap: how deep the part stands in the box, below zero. Both sides
+  const parts = load(detail), best = new Map(), pts = samples(parts, 0.004, q => q[1] > 0.36 && q[2] < -1.69 && Math.abs(q[0]) > 0.49);
+  for (let i = 0; i < pts.length; i += 4) for (const b of LAMPS) {
+    const q = [Math.abs(pts[i]), pts[i + 1], pts[i + 2]], g = -Math.min(...['x', 'y', 'z'].flatMap((k, j) => [q[j] - b[k][0], b[k][1] - q[j]])), old = best.get(pts[i + 3]);
+    if (g < 0 && (!old || g < old.gap)) best.set(pts[i + 3], { gap: g, at: pts.slice(i, i + 3).map(v => +v.toFixed(3)) });
+  }
+  return [...best].map(([id, b]) => ({ part: parts[id].name, ...b }));
 }
 
 // ---- parts cutting into each other ----
@@ -90,8 +105,9 @@ function joints(detail = 'near') { // left half only
 // planes: if the sheet moves further out than x 0.961, or its turned edge further in than 0.924, it counts like every other part.
 const LINING = { part: /^FLARE_[LR]F_LINING$/, from: 0.924, to: 0.961 }, onSheet = q => Math.abs(q[0]) >= LINING.from && Math.abs(q[0]) <= LINING.to;
 const linerOnSkin = (name, q, w) => LINER.test(name) && onSkin(q, w) || LINING.part.test(name) && onSheet(q); // also used by sweep/sweep.js
-module.exports = { gaps, joints, linerOnSkin };
+module.exports = { gaps, joints, lamps, linerOnSkin };
 if (require.main === module) for (const detail of ['near', 'far']) {
+  const before = lamps(detail); console.log(detail.padEnd(5), 'lamps ', before.length ? 'IN FRONT OF THE HEADLIGHTS: ' + before.map(l => `${l.part} at ${l.at.join(' ')}`).join('; ') : 'free, no part stands in front of them'); if (before.length) process.exitCode = 1;
   for (const g of gaps(detail)) console.log(detail.padEnd(5), g.axle.padEnd(6), g.model.padEnd(8), g.part.padEnd(20), (g.gap * 1000).toFixed(1).padStart(6), 'mm  steer', g.deg, 'travel', g.travel, 'at', g.at.join(' '));
   for (const j of joints(detail)) console.log(detail.padEnd(5), 'joint ', j.parts.padEnd(44), String(j.cuts).padStart(4), j.lo.map(v => v.toFixed(3)).join(' '), '..', j.hi.map(v => v.toFixed(3)).join(' '));
 }

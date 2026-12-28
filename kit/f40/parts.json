@@ -18,8 +18,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FRONT_LODA.meb",
-     "vertices": 41774,
-     "triangles": 44282,
+     "vertices": 42276,
+     "triangles": 44894,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_CARBON_EXT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
@@ -204,8 +204,8 @@
     {
      "lod": "LODA",
      "file": "DRIFT_F40_KIT_FLARES_LODA.meb",
-     "vertices": 43706,
-     "triangles": 50920,
+     "vertices": 43366,
+     "triangles": 50472,
      "material": [
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT.mtx",
       "vehicles\\Ferrari_F40_LM\\FERRARI_F40LM_PAINT_PLASTIC.mtx",
