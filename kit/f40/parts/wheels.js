@@ -1,4 +1,4 @@
-// F40 kit wheels: three-piece mesh rims with a gold centre and polished dish, stretched tyres and spin-blur rims. Part format: kit/CONTRACT.md.
+// F40 kit wheels: three-piece forged mesh rims with a gold centre and a polished stepped lip, stretched tyres and spin-blur rims. Part format: kit/CONTRACT.md.
 //   build({ stance, detail, tread, brakes, finish })  rims and tyres, all four corners
 //   buildBlur({ stance, detail, brakes, finish })     spin-blur rims only (stock nodes *_WHEEL_xx_BLUR)
 //   tyreSkin(part, stance, mode)                      bones and weights for a tyre part (see kit/f40/wheels-notes.md)
@@ -7,11 +7,11 @@
 // brakes: 'wheel' (default) clears the stock disc and caliper if they move out with the wheel;
 //         'hub' is a far deeper dish, only for brakes that stay at the stock hub position.
 // finish: 'stock' puts every piece on a plain spot of the stock parts sheet (materials.json, metal.finishes), so a wheel is one material.
-//         'own' is for the textures in kit/f40/wheel-material. The default is materials.json, wheels.finish.
+//         'own' is for the textures in kit/f40/wheel-material (places on the sheet: layout.js there). The default is materials.json, wheels.finish.
 // Every part also carries `slot`, the stock mesh it stands in for (WHEEL_LF, TIRE_LF, WHEEL_LF_BLUR, ...), and rim parts `finish`, their colour name.
 'use strict';
-const TABLE = require('../materials.json'), FINISHES = TABLE.materials.metal.finishes;
-const TAU = Math.PI * 2, RAD = Math.PI / 180, SPOKES = 10, HUB_R = 0.046; // arms, radius of the hub's front edge
+const TABLE = require('../materials.json'), FINISHES = TABLE.materials.metal.finishes, L = require('../wheel-material/layout.js');
+const TAU = Math.PI * 2, RAD = Math.PI / 180, SPOKES = L.SPOKES, HALF = Math.PI / SPOKES, mm = 0.001; // HALF is the angle from the middle of an arm to the middle of the gap beside it
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), sub = (a, b) => a.map((v, i) => v - b[i]);
@@ -29,15 +29,17 @@ class Mesh {
     if (dot(g, N(a)) + dot(g, N(b)) + dot(g, N(c)) >= 0) this.i.push(a, b, c); else this.i.push(a, c, b);
   }
   quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); }
-  flat(pts, towards) { let n = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); if (dot(n, towards) < 0) n = n.map(v => -v); const k = Math.abs(n[0]) > 0.6 ? p => discUV(p[1], p[2]) : p => [p[0], Math.abs(n[1]) > Math.abs(n[2]) ? p[2] : p[1]]; this.quad(...pts.map(p => this.vert(p, n, k(p)))); }
+  flat(pts, towards, uv) { let n = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]))); if (dot(n, towards) < 0) n = n.map(v => -v); const k = uv || (Math.abs(n[0]) > 0.6 ? p => discUV(p[1], p[2]) : p => [p[0], Math.abs(n[1]) > Math.abs(n[2]) ? p[2] : p[1]]); this.quad(...pts.map(p => this.vert(p, n, k(p)))); }
+  // A copy of another mesh, moved by `at` (points) and turned by `turn` (points and normals).
+  stamp(m, turn = v => v, at = [0, 0, 0]) { const n = this.p.length / 3; for (let i = 0; i < m.p.length; i += 3) this.vert(turn(m.p.slice(i, i + 3)).map((v, k) => v + at[k]), turn(m.n.slice(i, i + 3)), m.t.slice(i / 3 * 2, i / 3 * 2 + 2)); for (const i of m.i) this.i.push(i + n); return this; }
 }
 
 // Spin a profile [[x, r], ...] about the x axis. Travel towards +x gives normals away from the axis.
-// `into` is a mesh, or a function(segment index) returning one. facet: flat sides, for nuts and bolts.
+// `into` is a mesh, or a function(segment index) returning one. facet: flat sides, for nuts and bolts. uv(x, y, z, angle, planar, point number)
 function lathe(into, pts, seg, { crease = 35, facet = false, at = [0, 0], phase = 0, uv } = {}) {
   const pick = typeof into === 'function' ? into : () => into, k0 = facet ? Math.cos(Math.PI / seg) : 1, rows = new Map();
-  const nrm = pts.slice(1).map((q, k) => unit([-(q[1] - pts[k][1]) * k0, q[0] - pts[k][0]])), limit = Math.cos(crease * RAD);
-  const normalAt = (k, j) => { const o = nrm[j === k ? k - 1 : k + 1]; return o && dot(nrm[k], o) > limit ? unit([nrm[k][0] + o[0], nrm[k][1] + o[1]]) : nrm[k]; };
+  const len = pts.slice(1).map((q, k) => Math.hypot(q[0] - pts[k][0], q[1] - pts[k][1])), nrm = pts.slice(1).map((q, k) => unit([-(q[1] - pts[k][1]) * k0, q[0] - pts[k][0]])), limit = Math.cos(crease * RAD);
+  const normalAt = (k, j) => { const e = j === k ? k - 1 : k + 1, o = nrm[e]; return o && dot(nrm[k], o) > limit ? unit([0, 1].map(c => nrm[k][c] * len[k] + o[c] * len[e])) : nrm[k]; }; // long faces stay flat, the small ones between them take the bend
   const vert = (m, j, n, a, na, planar) => { const [x, r] = pts[j], y = r * Math.cos(a), z = r * Math.sin(a), arc = a / TAU * Math.max(1, Math.round(TAU * r)); return m.vert([x, y + at[0], z + at[1]], [n[0], n[1] * Math.cos(na), n[1] * Math.sin(na)], uv ? uv(x, y, z, a, planar, j) : planar ? discUV(y, z) : [arc, x]); };
   for (let k = 0; k < nrm.length; k++) {
     const m = pick(k), planar = Math.abs(nrm[k][0]) > 0.7;
@@ -49,40 +51,46 @@ function lathe(into, pts, seg, { crease = 35, facet = false, at = [0, 0], phase 
 
 // ---- rims -------------------------------------------------------------------------------------------------------
 // All sizes for one outboard (+x) rim. Brake limits are the stock boxes plus 8 mm: nothing that turns may sit inboard of them.
+// The lip steps in to RO, the outer edge of the gold ring. Behind the ring the barrel is wider (BR), so that the caliper keeps its room.
+// ringX is the front of the bolt ring. The arms and the rim that carries them stand HIGH in front of it. dish is measured from the lip to the ring.
+const HIGH = 0.0090;
 function rimSpec(w, rear, brakes) {
   const h = w.width / 2, F = w.rimRadius, shift = brakes === 'hub' ? w.centreX - (rear ? 0.77 : 0.78) : 0;
-  const cal = (rear ? 0.105 : 0.0578) - shift + 0.008, disc = (rear ? 0.0811 : 0.0384) - shift + 0.008;
-  const dish = brakes === 'hub' ? (rear ? 0.165 : 0.065) : (rear ? 0.083 : 0.037), ringX = h - dish;
-  const barrelR = F - (rear ? 0.020 : 0.0155), ringR = barrelR - 0.024, rise = rear ? 0.022 : 0.015;
-  const top = r => ringX + rise * clamp((ringR - r) / (ringR - HUB_R), 0, 1.02) ** 2.3; // the face climbs in a soft cone towards the hub
-  const back = r => Math.max(table([[0.055, disc], [0.078, cal]], r), top(r) - table([[0.07, 0.034], [0.12, 0.026], [ringR, 0.020]], r));
-  return { h, F, cal, disc, ringX, barrelR, ringR, rear, top, back };
+  const cal = (rear ? 0.105 : 0.0578) - shift + 0.008, disc = (rear ? 0.0811 : 0.0384) - shift + 0.008, room = r => table([[0.055, disc], [0.078, cal]], r);
+  const dish = brakes === 'hub' ? (rear ? 0.165 : 0.070) : (rear ? 0.079 : 0.036), ringX = h - dish, rise = 0.014;
+  const RO = rear ? 0.212 : 0.200, BR = F - (rear ? 0.020 : 0.0155), ringR = RO - 0.0285, k = ringR / 0.1715, HUB = 0.065 * k; // ringR: outer end of the windows. HUB: front edge of the hub bowl
+  const top = r => ringX + HIGH + rise * clamp((ringR - r) / (ringR - HUB), 0, 1.05), T = top(HUB); // the face climbs like a flat cone towards the hub
+  const flatBack = Math.max(room(0.0705), T - 0.060), deep = r => top(r) - table([[0.085, 0.046], [0.12, 0.041], [ringR, 0.036]], r);
+  const back = r => Math.max(room(r), lerp(flatBack, Math.max(room(r), deep(r)), smooth(0.0705, 0.085, r)));
+  return { h, F, ringX, RO, BR, ringR, rear, top, back, T, HUB, k };
 }
 
-// Triangles given as corner points. mesh() joins equal points and smooths across every edge flatter than `crease`.
+// Triangles given as corner points { p, uv }. mesh() joins equal points and smooths across every edge flatter than `crease`; big faces count more than
+// the small bevels beside them, so they stay flat. tag keeps apart what must not share points, like the two mirrored halves of a picture.
 class Solid {
   constructor() { this.t = []; }
-  tri(a, b, c, out) { const g = cross(sub(b, a), sub(c, a)), l = Math.hypot(...g); if (l > 1e-11) this.t.push(dot(g, out) >= 0 ? { v: [a, b, c], n: g.map(q => q / l) } : { v: [a, c, b], n: g.map(q => -q / l) }); }
-  quad(a, b, c, d, out) { // split along the diagonal that keeps both halves facing out
-    const f = (p, q, r) => dot(cross(sub(q, p), sub(r, p)), out);
-    if (Math.abs(Math.min(f(a, b, c), f(a, c, d))) * Math.sign(f(a, b, c) * f(a, c, d)) >= Math.abs(Math.min(f(a, b, d), f(b, c, d))) * Math.sign(f(a, b, d) * f(b, c, d))) { this.tri(a, b, c, out); this.tri(a, c, d, out); } else { this.tri(a, b, d, out); this.tri(b, c, d, out); }
+  tri(a, b, c, out, tag = 0) { const g = cross(sub(b.p, a.p), sub(c.p, a.p)), l = Math.hypot(...g); if (l > 1e-11) this.t.push(dot(g, out) >= 0 ? { v: [a, b, c], n: g.map(q => q / l), l, tag } : { v: [a, c, b], n: g.map(q => -q / l), l, tag }); }
+  quad(a, b, c, d, out, tag) { // split along the diagonal that keeps both halves facing out
+    const f = (p, q, r) => dot(cross(sub(q.p, p.p), sub(r.p, p.p)), out);
+    if (Math.abs(Math.min(f(a, b, c), f(a, c, d))) * Math.sign(f(a, b, c) * f(a, c, d)) >= Math.abs(Math.min(f(a, b, d), f(b, c, d))) * Math.sign(f(a, b, d) * f(b, c, d))) { this.tri(a, b, c, out, tag); this.tri(a, c, d, out, tag); } else { this.tri(a, b, d, out, tag); this.tri(b, c, d, out, tag); }
   }
-  mesh(crease, uv) {
+  loops(rows, out, uv) { for (let j = 1; j < rows.length; j++) for (let i = 0, n = rows[j].length; i < n; i++) { const q = [rows[j - 1][i], rows[j - 1][(i + 1) % n], rows[j][(i + 1) % n], rows[j][i]], a = Math.atan2(q[0][2] + q[1][2] + q[2][2] + q[3][2], q[0][1] + q[1][1] + q[2][1] + q[3][1]), [ox, or] = out[j - 1]; this.quad(...q.map(p => ({ p, uv: uv(p, j - 1, a) })), [ox, or * Math.cos(a), or * Math.sin(a)], j); } return this; } // closed rings of points round the x axis
+  mesh(crease) {
     const m = new Mesh(), limit = Math.cos(crease * RAD), at = new Map(), made = new Map(), key = p => p.map(v => Math.round(v * 2e6)).join();
-    for (const t of this.t) { t.k = t.v.map(key); t.k.forEach((k, i) => { const e = sub(t.v[(i + 1) % 3], t.v[i]), f = sub(t.v[(i + 2) % 3], t.v[i]), w = Math.acos(clamp(dot(unit(e), unit(f)), -1, 1)); if (!at.has(k)) at.set(k, []); at.get(k).push([t.n, w]); }); }
-    for (const t of this.t) m.i.push(...t.v.map((p, i) => {
-      const n = [0, 0, 0]; for (const [q, w] of at.get(t.k[i])) if (dot(q, t.n) > limit) for (let c = 0; c < 3; c++) n[c] += q[c] * w;
-      const u = unit(n), id = t.k[i] + '|' + u.map(v => Math.round(v * 500)).join(); if (!made.has(id)) made.set(id, m.vert(p, u, uv(p))); return made.get(id);
+    for (const t of this.t) { t.k = t.v.map(q => key(q.p)); t.k.forEach((k, i) => { const e = sub(t.v[(i + 1) % 3].p, t.v[i].p), f = sub(t.v[(i + 2) % 3].p, t.v[i].p), w = Math.acos(clamp(dot(unit(e), unit(f)), -1, 1)) * t.l; if (!at.has(k)) at.set(k, []); at.get(k).push([t.n, w]); }); }
+    for (const t of this.t) m.i.push(...t.v.map((q, i) => {
+      const n = [0, 0, 0]; for (const [o, w] of at.get(t.k[i])) if (dot(o, t.n) > limit) for (let c = 0; c < 3; c++) n[c] += o[c] * w;
+      const u = unit(n), id = [t.k[i], t.tag, u.map(v => Math.round(v * 500)).join(), q.uv.map(v => Math.round(v * 1e5)).join()].join('|'); if (!made.has(id)) made.set(id, m.vert(q.p, u, q.uv)); return made.get(id);
     }));
     return m;
   }
 }
 
-// Half outline of one opening, [distance along its middle line, distance to the side], from its hub end round to the middle of its ring end.
+// Half outline of one window, [distance along its middle line, distance to the side], from its hub end round to the middle of its ring end.
 // cuts: distances from the wheel centre where the next side piece starts.
 // nose [start, length, half width], open: angle at which the sides leave it; end: angle of the ring corner, lean: way the side points there; n: points for nose, side pieces, corner, ring end.
 function outline({ nose: [p0, a, b], open = 0, end, lean, bow = 0.4, corner, cuts = [] }, R, n) {
-  const turn = open ? Math.atan(b / a / Math.tan(open)) : Math.PI / 2, round = f => [p0 + a * (1 - Math.cos(f)), b * Math.sin(f)], E = [R * Math.cos(end), R * Math.sin(end)], S = round(turn), L = Math.hypot(E[0] - S[0], E[1] - S[1]) * bow, B = [S[0] + L * Math.cos(open), S[1] + L * Math.sin(open)], C = [E[0] - L * Math.cos(lean), E[1] - L * Math.sin(lean)];
+  const turn = open ? Math.atan(b / a / Math.tan(open)) : Math.PI / 2, round = f => [p0 + a * (1 - Math.cos(f)), b * Math.sin(f)], E = [R * Math.cos(end), R * Math.sin(end)], S = round(turn), W = Math.hypot(E[0] - S[0], E[1] - S[1]) * bow, B = [S[0] + W * Math.cos(open), S[1] + W * Math.sin(open)], C = [E[0] - W * Math.cos(lean), E[1] - W * Math.sin(lean)];
   const side = t => [0, 1].map(k => (1 - t) ** 3 * S[k] + 3 * t * (1 - t) ** 2 * B[k] + 3 * t * t * (1 - t) * C[k] + t ** 3 * E[k]), find = ok => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const t = (lo + hi) / 2; if (ok(side(t))) lo = t; else hi = t; } return lo; };
   const stop = find(p => Math.hypot(p[0] - E[0], p[1] - E[1]) > corner), marks = [0, ...cuts.map(c => find(p => Math.hypot(...p) < c)), stop], out = [];
   for (let i = 0; i < n.nose; i++) out.push(round(i / n.nose * turn));
@@ -92,115 +100,197 @@ function outline({ nose: [p0, a, b], open = 0, end, lean, bow = 0.4, corner, cut
   for (let i = 0; i <= n.ring; i++) { const f = a1 * (1 - i / n.ring); out.push([R * Math.cos(f), R * Math.sin(f)]); }
   return out;
 }
-// The same outline moved d into the metal.
-const grown = (o, d) => o.map((p, i) => { const t = i === 0 ? [0, 1] : i === o.length - 1 ? [0, -1] : unit(sub(o[i + 1], o[i - 1])); return [p[0] - t[1] * d, p[1] + t[0] * d]; });
+// Unit vectors from each outline point into the metal, and the outline moved that way by d (one number, or one per point).
+const inward = o => o.map((p, i) => { const t = i === 0 ? [0, 1] : i === o.length - 1 ? [0, -1] : unit(sub(o[i + 1], o[i - 1])); return [-t[1], t[0]]; });
+const grown = (o, d) => { const n = inward(o); return o.map((p, i) => { const e = typeof d === 'number' ? d : d[i]; return [p[0] + n[i][0] * e, p[1] + n[i][1] * e]; }); };
 
-const CROWN = 0.0014; // how far the middle of an arm stands proud of its edges near the hub
-const flat0 = (g, far) => g.top(HUB_R) + (far ? 0 : CROWN); // height of the hub's front edge
+// The two windows: a long one between two arms, widest near the hub, and a three-cornered one inside each Y. Measured on the owner's front wheel and on the
+// straight-on photo of the race wheel (wheels-notes.md). The legs of two neighbours almost meet at the ring; each is about 9 mm wide at the fork and 7 mm at the ring.
+// Their point counts belong together: both have the same number from the fork outwards.
+function openings({ k, ringR }, far) {
+  const nGap = far ? { nose: 3, side: [1, 1, 2], corner: 1, ring: 1 } : { nose: 8, side: [3, 5, 7], corner: 6, ring: 2 }, nFork = far ? { nose: 1, side: [2], corner: 1, ring: 1 } : { nose: 5, side: [7], corner: 6, ring: 2 }, fork = 0.1195 * k;
+  return { nGap, nFork, fork, gapO: outline({ nose: [0.0765 * k, 0.0230 * k, 0.0165 * k], end: 3.9 * RAD, lean: -9 * RAD, bow: 0.42, corner: 7.5 * mm, cuts: [fork - 0.002, fork + 0.008] }, ringR, nGap), forkO: outline({ nose: [fork, 0.0045, 0.0046], open: 30 * RAD, end: 8.7 * RAD, lean: 17 * RAD, corner: 8.5 * mm }, ringR, nFork) };
+}
+// Half the angle a window takes up on the circle of radius r.
+const halfAngle = o => { const rows = o.map(([p, q]) => [Math.hypot(p, q), Math.atan2(q, p)]); return r => { let w = 0; for (let i = 1; i < rows.length; i++) { const [a, b] = [rows[i - 1], rows[i]], t = (r - a[0]) / (b[0] - a[0] || 1e-9); if (t >= 0 && t <= 1) w = Math.max(w, lerp(a[1], b[1], t)); } return w; }; };
 
-// The gold centre: ten arms that each split into two legs. Only 18 degrees are worked out, from the middle of an arm to the middle of the gap
-// beside it; the rest is mirrored and turned copies. Points are [x, radius, angle].
+// Hub bowl, seen from its front edge: [depth below the edge, radius]. A long cone wall, a round step, a floor, then a small well for the nut.
+const BOWL = [[0.0262, 0.0562], [0.0288, 0.0550], [0.0306, 0.0530], [0.0317, 0.0498], [0.0322, 0.0455], [0.0326, 0.0395], [0.0332, 0.0362], [0.0344, 0.0343], [0.0364, 0.0332], [0.0395, 0.0328]], FARBOWL = [1, 3, 6, 9];
+
+// The gold centre: arms that each split into two legs. Only half of one is worked out, from the middle of an arm to the middle of the gap
+// beside it; the rest is mirrored and turned copies. Points are [x, radius, angle], and place on the sheet where the picture is not simply the view from the front.
 function centre(g, far) {
-  const { ringR, barrelR, ringX, top, back } = g, s = new Solid(), k = ringR / 0.211, H = Math.PI / SPOKES, mm = 0.001;
-  const nGap = far ? { nose: 3, side: [1, 1, 2], corner: 1, ring: 1 } : { nose: 7, side: [3, 4, 5], corner: 4, ring: 2 }, nFork = far ? { nose: 1, side: [2], corner: 1, ring: 1 } : { nose: 4, side: [5], corner: 4, ring: 2 };
-  const fork = 0.127 * k, gapO = outline({ nose: [0.077 * k, 0.018 * k, 0.0172 * k], end: 8.2 * RAD, lean: 6 * RAD, corner: 6 * mm, cuts: [fork - 0.003, fork + 0.006] }, ringR, nGap), forkO = outline({ nose: [fork, 0.0030, 0.0034], open: 31 * RAD, end: 8.1 * RAD, lean: 9 * RAD, corner: 5 * mm }, ringR, nFork);
-  const edge = far ? [[0, 2], [2.4, 0]] : [[0, 2.2], [0.4, 1.0], [1.1, 0.3], [2.2, 0]], w = edge.at(-1)[0] * mm; // the soft edge: [mm into the metal, mm below the face]
+  const { ringR, RO, ringX, top, back, T, HUB, k } = g, s = new Solid(), H = HALF, { nGap, fork, gapO, forkO } = openings(g, far), gapA = halfAngle(gapO), forkA = halfAngle(forkO);
   const gapP = o => o.map(([p, q]) => [Math.hypot(p, q), H - Math.atan2(q, p)]), forkP = o => o.map(([p, q]) => [Math.hypot(p, q), Math.atan2(q, p)]);
-  const rims = [...gapP(gapO).map(v => [v, 1]), ...forkP(forkO).map(v => [v, 0])].map(([[r, a], id]) => [r * Math.cos(a), r * Math.sin(a), id]);
-  const away = (r, a) => { const p = [r * Math.cos(a), r * Math.sin(a)]; let d = 1; for (let i = 1; i < rims.length; i++) { const A = rims[i - 1], B = rims[i]; if (A[2] !== B[2]) continue; const e = [B[0] - A[0], B[1] - A[1]], t = clamp(((p[0] - A[0]) * e[0] + (p[1] - A[1]) * e[1]) / (e[0] ** 2 + e[1] ** 2 || 1), 0, 1); d = Math.min(d, Math.hypot(p[0] - A[0] - t * e[0], p[1] - A[1] - t * e[1])); } return d; };
-  const crown = (r, a) => far ? 0 : CROWN * smooth(0, 1, clamp((away(r, a) - w) / (15 * mm), 0, 1)) * (1 - smooth(fork - 0.045, fork - 0.004, r)), face = ([r, a], drop = 0) => [top(r) + crown(r, a) - drop, r, a];
-  const copies = []; for (let i = 0; i < SPOKES; i++) for (const m of [1, -1]) copies.push(a => m * a + 2 * H * i);
-  const put = (A, B, C, D, out) => { for (const f of copies) { const q = [A, B, C, D].map(([x, r, a]) => [x, r * Math.cos(f(a)), r * Math.sin(f(a))]), [ox, or, oa] = out, c = f((A[2] + C[2]) / 2), t = f(1) > f(0) ? 1 : -1; s.quad(...q, [ox, or * Math.cos(c) - oa * t * Math.sin(c), or * Math.sin(c) + oa * t * Math.cos(c)]); } };
-  const strip = (A, B, out) => { for (let i = 1; i < A.length; i++) put(A[i - 1], A[i], B[i], B[i - 1], typeof out === 'function' ? out(i) : out); };
-  const zip = (A, B, out) => { let i = 0, j = 0; while (i < A.length - 1 || j < B.length - 1) if (j === B.length - 1 || i < A.length - 1 && A[i + 1][2] <= B[j + 1][2]) { put(A[i], A[i + 1], B[j], B[j], out); i++; } else { put(A[i], B[j], B[j + 1], B[j + 1], out); j++; } }; // rows with different point counts
-  const UP = [1, 0, 0], DOWN = [-1, 0, 0], under = 1.6 * mm;
-
-  // Edges and walls of the openings.
-  for (const [o, polar, sign] of [[gapO, gapP, -1], [forkO, forkP, 1]]) {
-    const rows = edge.map(([d, drop]) => polar(grown(o, d * mm)).map(p => face(p, drop * mm)));
-    for (let i = 1; i < rows.length; i++) strip(rows[i - 1], rows[i], UP);
-    const facing = i => { const t = unit(sub(o[i], o[i - 1])); return [0, t[1], -t[0] * sign]; }; // out of the metal
-    const foot = polar(o).map(([r, a]) => [Math.min(back(r) + (far ? 0 : under), top(r) - 3 * mm), r, a]); strip(rows[0], foot, facing);
-    if (!far) strip(foot, polar(grown(o, under)).map(([r, a]) => [back(r), r, a]), DOWN);
-  }
-  // Arm and legs: rungs from the arm's middle line, then the fork's edge, across to the gap's edge.
-  const across = far ? 1 : 3, ladder = (d, height, out, cells) => {
-    const R = gapP(grown(gapO, d)), Y = forkP(grown(forkO, d)), n = R.length - Y.length, f = (Y[0][0] - R[0][0]) / (R[n][0] - R[0][0]), L = [...R.slice(0, n).map(q => [R[0][0] + (q[0] - R[0][0]) * f, 0]), ...Y], m = R.length - 1 - nGap.ring;
-    const rows = R.slice(0, m + 1).map((q, i) => Array.from({ length: cells + 1 }, (_, c) => height([lerp(L[i][0], q[0], c / cells), lerp(L[i][1], q[1], c / cells)]))); for (let i = 1; i <= m; i++) strip(rows[i - 1], rows[i], out);
-    return [rows[0], [...L.slice(m + 1).reverse().map(q => height(q)), ...rows[m], ...R.slice(m + 1).map(q => height(q))]]; // the hub end, and everything along the ring
+  const once = (turn, whole) => ((turn % whole) + whole) % whole, chart = { // place on the sheet; mid is the angle in the middle of the face, so that no face reaches over a join
+    face: ([, r, a], m) => L.face(r * Math.cos(a) / k, m * r * Math.sin(a) / k), back: ([, r, a], m) => L.back(r * Math.cos(a) / k, m * r * Math.sin(a) / k), wall: v => [v[3], v[4]],
+    ring: ([, r, a], m, f, mid) => { const c = once(mid, Math.PI); return L.round(g.rear ? L.RECT.ring2 : L.RECT.ring, (c + f(a) - mid) / Math.PI, L.ringT((RO - r) * 1000)); },
+    bowl: ([, , a, t], m, f, mid) => L.round(L.RECT.bowl, (once(mid, TAU) + f(a) - mid) / TAU, t),
   };
-  const [hubRow, ringRow] = ladder(w, face, UP, across), arc = (r, x, m = across) => Array.from({ length: m + 1 }, (_, c) => [x, r, H * c / m]);
-  const [hubBack, ringBack] = ladder(far ? 0 : under, ([r, a]) => [back(r), r, a], DOWN, 1);
-  // Hub: a smooth cone with a rounded rim and a bore for the nut.
-  const T = flat0(g, far), r0 = hubRow[0][1], cone = far ? [0.062, HUB_R] : [0.080, 0.072, 0.064, 0.056, 0.050, HUB_R].filter(r => r < r0 - 0.003); let last = hubRow;
-  for (const r of cone) { const row = arc(r, 0).map(([, , a]) => face([r, a])); strip(last, row, UP); last = row; }
-  for (const [r, d] of far ? [[0.041, 0.014]] : [[HUB_R - 0.0016, 0.0006], [HUB_R - 0.0026, 0.0020], [HUB_R - 0.0030, 0.0040], [HUB_R - 0.0030, 0.0180]]) { const row = arc(r, T - d); strip(last, row, d > 0.003 ? [0, -1, 0] : UP); last = row; }
-  strip(last, arc(0, last[0][0]), UP); strip(hubBack, arc(0, back(0.05), 1), DOWN); zip(ringBack, arc(barrelR + 0.0004, back(ringR), 4), DOWN);
-  // Ring: a thin inner rim, a groove, then raised pads with a notch for a bolt at the middle of every opening.
-  if (far) { zip(ringRow, arc(barrelR, ringX - 0.001, 2), UP); return s; }
-  const rim = ringR + 4 * mm, floor = ringX - 3 * mm, pad = ringX - 0.4 * mm, dist = [0, 4.2, 5.4, 6.6, 7.8, 9.6, 18], cols = dist.map(d => d * mm / rim), angles = [...cols, H / 2, ...cols.map(a => H - a).reverse()];
-  const notch = a => lerp(ringR + 0.0162, ringR + 0.0075, smooth(4.2 * mm, 9.6 * mm, Math.min(a, H - a) * rim)), row = (r, x) => angles.map(a => [x, typeof r === 'function' ? r(a) : r, a]);
-  const rows = [row(rim, ringX), row(rim + 0.5 * mm, ringX - 0.6 * mm), row(rim + 0.7 * mm, floor), row(a => notch(a) - 0.5 * mm, floor), row(notch, pad - 0.7 * mm), row(a => notch(a) + 0.8 * mm, pad), row(barrelR - 2.7 * mm, pad), row(barrelR - 2 * mm, pad - 0.7 * mm), row(barrelR - 2 * mm, floor), row(barrelR, floor)];
-  zip(ringRow, rows[0], UP); [UP, [0, 1, 0], UP, [1, -1, 0], UP, UP, UP, [0, 1, 0], UP].forEach((o, i) => strip(rows[i], rows[i + 1], o));
+  const copies = []; for (let i = 0; i < SPOKES; i++) for (const m of [1, -1]) copies.push([a => m * a + 2 * H * i, m]);
+  const put = (A, B, C, D, out, uv) => { for (const [f, m] of copies) { const mid = f((A[2] + B[2] + C[2] + D[2]) / 4), q = [A, B, C, D].map(v => ({ p: [v[0], v[1] * Math.cos(f(v[2])), v[1] * Math.sin(f(v[2]))], uv: chart[uv](v, m, f, mid) })), [ox, or, oa] = out; s.quad(...q, [ox, or * Math.cos(mid) - oa * m * Math.sin(mid), or * Math.sin(mid) + oa * m * Math.cos(mid)], uv === 'wall' ? 'w' + m : uv); } };
+  const strip = (A, B, out, uv) => { for (let i = 1; i < A.length; i++) put(A[i - 1], A[i], B[i], B[i - 1], typeof out === 'function' ? out(i) : out, uv); };
+  const zip = (A, B, out, uv) => { let i = 0, j = 0; while (i < A.length - 1 || j < B.length - 1) if (j === B.length - 1 || i < A.length - 1 && A[i + 1][2] <= B[j + 1][2]) { put(A[i], A[i + 1], B[j], B[j], out, uv); i++; } else { put(A[i], B[j], B[j + 1], B[j + 1], out, uv); j++; } }; // rows with different point counts
+  const UP = [1, 0, 0], DOWN = [-1, 0, 0], e = (far ? 2 : 1.5) * mm, face = ([r, a], drop = 0) => [top(r) - drop, r, a], arc = (r, x, m, ...more) => Array.from({ length: m + 1 }, (_, c) => [x, r, H * c / m, ...more]);
+  const bevel = (far ? [0, 90] : [0, 30, 60, 90]).map(d => [e * (1 - Math.cos(d * RAD)), e * (1 - Math.sin(d * RAD))]); // the small round edge: [into the metal, below the face]
+
+  // Edges and side walls of the windows. The long window has a trough milled into its walls, all round the hub end and out to where the ring begins:
+  // below a straight edge the wall falls back into the arm, and its foot comes out again, most of all at the hub, like a spoon. At the ring end both windows have a ledge.
+  const feet = [];
+  for (const [o, polar, sign, rect, n, scoop] of [[gapO, gapP, -1, L.RECT.gapWall, nGap, 1], [forkO, forkP, 1, L.RECT.forkWall, null, 0]]) {
+    const edges = bevel.map(([d, drop]) => polar(grown(o, d)).map(p => face(p, drop))); for (let i = 1; i < edges.length; i++) strip(edges[i - 1], edges[i], UP, 'face');
+    const facing = i => { const t = unit(sub(o[i], o[i - 1])); return [0, t[1], -t[0] * sign]; }; // out of the metal
+    const run = [0]; for (let i = 1; i < o.length; i++) run.push(run[i - 1] + Math.hypot(o[i][0] - o[i - 1][0], o[i][1] - o[i - 1][1]));
+    const total = run.at(-1), into = inward(o), turn = run[o.length - 1 - nGap.ring - nGap.corner], rows = []; // turn: where the corner to the ring begins
+    const at = (i, t) => { // [into the metal, below the face] at t = 0 (under the straight edge) to 1 (foot) for outline point i
+      const r = Math.hypot(...o[i]), leg = r * (H - gapA(r) - forkA(r)), live = scoop * smooth(0, 24 * mm, turn - 7 * mm - run[i]), end = Math.sqrt(1 - (1 - live) ** 2), ledge = smooth(turn + 1 * mm, turn + 11 * mm, run[i]), foot = scoop * lerp(6 * mm, 2.0 * mm, smooth(4 * mm, 30 * mm, run[i])) * live;
+      const H0 = top(r) - back(Math.hypot(...o[i].map((v, c) => v - into[i][c] * (foot + ledge * 3.4 * mm)))), mid = (H0 + 1.5 * mm) / 2, half = Math.max(1 * mm, H0 / 2 - 3.6 * mm) * lerp(scoop ? 0.6 : 0.98, 1, end), deep = Math.min(lerp(7.0, 4.0, smooth(0.095 * k, 0.14 * k, r)) * mm, (r < fork ? 0.72 : 0.46) * leg) * Math.min(1, H0 / (26 * mm)); // leg: how wide the metal is here, half an arm or a whole leg
+      return [live * deep * 4 * t * (1 - t) - foot * smooth(0.45, 1, t) - ledge * 3.4 * mm * smooth(0.16, 0.42, t), mid + half * (2 * t - 1)];
+    };
+    const place = (i, d, x, v) => { const q = into[i], p = [o[i][0] + q[0] * d, o[i][1] + q[1] * d], [r, a] = polar([p])[0]; return [x === null ? back(r) + 0.8 * mm : x, r, a, ...L.on(rect, run[i] / total, v)]; };
+    const steps = far ? [] : scoop ? [0, 0.13, 0.3, 0.5, 0.7, 0.87, 1] : [0, 0.2, 0.32, 0.45, 1], last = o.map((_, i) => at(i, 1)[0]);
+    rows.push(edges[0].map(([x, r, a], i) => [x, r, a, ...L.on(rect, run[i] / total, 0)]));
+    for (const t of steps) rows.push(o.map((p, i) => { const [d, z] = at(i, t); return place(i, d, top(Math.hypot(...p)) - z, 0.10 + 0.80 * t); }));
+    if (far) rows.push(o.map((_, i) => place(i, 0, null, 1))); else rows.push(o.map((_, i) => place(i, last[i], null, 1)));
+    for (let i = 1; i < rows.length; i++) strip(rows[i - 1], rows[i], facing, 'wall');
+    const foot = polar(grown(o, far ? 0.8 * mm : last.map(d => d + 0.8 * mm))).map(([r, a]) => [back(r), r, a]); strip(rows.at(-1), foot, DOWN, 'back'); feet.push(foot.map(([, r, a]) => [r, a]));
+  }
+  // Arm and legs: rungs from the arm's middle line, then the fork's edge, across to the gap's edge. Returns the hub end, and everything along the ring.
+  const ladder = (R, Y, height, out, cells, uv) => {
+    const n = R.length - Y.length, f = (Y[0][0] - R[0][0]) / (R[n][0] - R[0][0]), A = [...R.slice(0, n).map(q => [R[0][0] + (q[0] - R[0][0]) * f, 0]), ...Y], m = R.length - 1 - nGap.ring;
+    const rows = R.slice(0, m + 1).map((q, i) => Array.from({ length: cells + 1 }, (_, c) => height([lerp(A[i][0], q[0], c / cells), lerp(A[i][1], q[1], c / cells)]))); for (let i = 1; i <= m; i++) strip(rows[i - 1], rows[i], out, uv);
+    return [rows[0], [...A.slice(m + 1).reverse().map(q => height(q)), ...rows[m], ...R.slice(m + 1).map(q => height(q))]];
+  };
+  const inner = bevel.at(-1)[0], [hubRow, ringRow] = ladder(gapP(grown(gapO, inner)), forkP(grown(forkO, inner)), face, UP, far ? 1 : 2, 'face');
+  const [hubBack, ringBack] = ladder(...feet, ([r, a]) => [back(r), r, a], DOWN, 1, 'back');
+  // Hub: the face runs up to the edge of the bowl, over it and down to the seat of the nut.
+  const cells = far ? 2 : 4, lens = [0]; for (let i = 0; i < BOWL.length; i++) lens.push(lens[i] + Math.hypot(BOWL[i][0] - (i ? BOWL[i - 1][0] : 0.0015), BOWL[i][1] - (i ? BOWL[i - 1][1] : 0.065)));
+  let last = arc(HUB + e, top(HUB + e), cells); zip(hubRow, last, UP, 'face');
+  for (const [d, drop] of [...bevel].reverse().slice(1)) { const row = arc(HUB + d, T - drop, cells); strip(last, row, UP, 'face'); last = row; }
+  last = arc(HUB, T - e, cells, 0); for (const i of far ? FARBOWL : BOWL.keys()) { const row = arc(BOWL[i][1], T - BOWL[i][0], cells, lens[i + 1] / lens.at(-1)); strip(last, row, [1, -1, 0], 'bowl'); last = row; }
+  let rear = hubBack; for (const r of [0.0705, 0.050]) { const row = arc(r, back(r), far ? 1 : 2); zip(rear, row, DOWN, 'back'); rear = row; } if (!far) strip(rear, arc(0.0365, Math.min(back(0.05) + 0.010, T - 0.049), 2), [-1, -1, 0], 'back');
+  // Ring: the raised rim that carries the legs, a round step down to the floor, then low pads with a wavy edge round each bolt, and a fine groove against the lip.
+  const { boltR, floor, bay } = ringParts(g), hi = floor + L.SECTION.at(-1)[1] * mm, cut = far ? [9, 6, 1] : [...L.SECTION.keys()].slice(1).reverse(), step = cut.map(i => [RO - L.SECTION[i][0] * mm, floor + L.SECTION[i][1] * mm]), few = far ? 1 : 5;
+  let rest = arc(step[0][0], hi, few); zip(ringRow, rest, UP, 'face'); for (const [r, x] of step.slice(1)) { const row = arc(r, x, few); strip(rest, row, [0.5, 1, 0], 'ring'); rest = row; }
+  zip(ringBack, arc(RO, back(ringR), far ? 1 : 3), DOWN, 'back'); if (far) { strip(rest, arc(RO, ringX, few), UP, 'ring'); return s; }
+  const cols = [0, 1.8, 3.4, 4.6, 5.7, 6.7, 7.8, 9.2, 11.2, 14.5].map(d => d * mm / boltR), angles = [...cols, H / 2, ...cols.map(d => H - d).reverse()], pad = ringX, end = RO - 2.2 * mm; // bolts at both ends of the piece: over the middle of an arm and over the middle of a gap
+  const row = f => angles.map(a => { const [r, x] = f(Math.min(a, H - a) * boltR); return [x, r, a]; });
+  const rows = [d => [bay(d) - 1.0 * mm, floor], d => [bay(d) - 0.1 * mm, floor + 0.25 * mm], d => [bay(d) + 0.6 * mm, pad - 0.25 * mm], d => [bay(d) + 1.4 * mm, pad], () => [end - 0.6 * mm, pad], () => [end, pad - 0.6 * mm], () => [end + 0.05 * mm, pad - 3.6 * mm], () => [RO, pad - 3.6 * mm]].map(row);
+  zip(rest, rows[0], UP, 'ring'); for (let i = 1; i < rows.length; i++) strip(rows[i - 1], rows[i], i === 6 ? [0, 1, 0] : UP, 'ring');
   return s;
 }
+// Shape of the ring's front: where the bolts sit, the floor they stand on, and where the pad begins at the distance d along the ring from the next bolt.
+function ringParts({ RO, ringX }) { return { boltR: RO - 12 * mm, floor: ringX - 1.2 * mm, bay: d => RO - 14.8 * mm + 9.4 * mm / (1 + (d / (7.2 * mm)) ** 3) }; }
 
-// The polished outer part, from the tyre's outer bead down the stepped dish and along the barrel to the inner bead.
-// The barrel only ever widens inboard: a narrowing step would show its culled back face from behind the car.
-function lipProfile(g, far) {
-  const { h, F, ringX, barrelR, rear } = g, d = h - ringX, bead = [[0.018, 0.004], [0.006, 0], [0.0022, 0.0004], [0.0006, 0.0014], [0, 0.0030], [0.0004, 0.0050], [0.0018, 0.0066], [0.0042, 0.0076]];
-  const step = rear ? [[0.0145, 0.0088], [0.0160, 0.0096], [0.0168, 0.0112], [0.0176, 0.0128], [0.0192, 0.0136], [0.55 * d, 0.0156], [0.55 * d + 0.0016, 0.0162], [0.55 * d + 0.0024, 0.0176], [0.55 * d + 0.0034, 0.0190], [0.55 * d + 0.0050, 0.0194]] : [[0.0110, 0.0086], [0.0124, 0.0092], [0.0132, 0.0106], [0.0140, 0.0122], [0.0156, 0.0129]];
-  const dish = [...bead, ...step].map(([x, r]) => [h - x, F - r]), e = barrelR - 0.0006, mid = lerp(ringX, -h, 0.6);
-  const barrel = [[ringX + 0.002, e], [ringX - 0.004, barrelR], [mid, barrelR + 0.0005], [mid - 0.006, barrelR + 0.0035], [-h + 0.02, barrelR + 0.005], [-h + 0.004, F - 0.009], [-h, F - 0.006], [-h, F - 0.002], [-h + 0.006, F], [-h + 0.018, F - 0.004]];
-  return far ? [...[1, 4, 7, ...(rear ? [10, 12, 15, 17] : [9, 12])].map(i => dish[i]), barrel[1], barrel[4], barrel[7], barrel[9]] : [...dish, ...barrel];
+// The polished lip, from the tyre's outer bead down the stepped dish to the seam at the gold ring. [depth below the lip, how much smaller than the rim flange].
+// A rolled bead, a broad softly crowned flange, a deep dark step behind it, a second band, another step, then the long slope to the ring. The same steps in front and at the rear, only the slope is longer.
+function lipProfile({ h, F, RO, ringX }) {
+  const D = (h - ringX) * 1000, Q = (F - RO) * 1000, slope = u => [lerp(19.4, D - 3, u), lerp(29.8, Q - 0.5, u ** 0.8)];
+  return [[18, 4], [6, 0], [2.4, 0.3], [0.9, 1.0], [0.2, 2.2], [0, 4.0], [0.05, 6.6], [0.5, 9.2], [1.2, 11.6], [2.1, 13.5], [3.0, 14.5], [4.4, 15.0], [7.2, 15.3], [8.3, 15.8], [8.8, 16.9], [8.6, 18.0], [7.6, 18.9], [7.0, 20.2], [6.9, 21.8], [7.4, 24.0], [8.4, 25.8], [9.8, 26.8], [16.0, 27.5], [17.6, 28.0], [18.6, 28.8],
+    slope(0), slope(0.12), slope(0.26), slope(0.42), slope(0.58), slope(0.74), slope(0.88), slope(1), [D + 5, Q + 0.3]].map(([x, r]) => [h - x * mm, F - r * mm]);
 }
-function lip(g, far) {
-  const m = new Mesh(), pts = lipProfile(g, far), run = [0]; for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  lathe(m, pts, far ? 40 : 76, { crease: 50, uv: (x, y, z, a, planar, j) => [a / TAU, run[j] / run.at(-1)] }); return m;
+const lengths = pts => { const run = [0]; for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return run.map(v => v / run.at(-1)); };
+const once = (m, rect, pts, seg, crease, place) => lathe(m, pts, seg, { crease, uv: (x, y, z, a, planar, j) => L.round(rect, a / TAU, place[j]) });
+const LIPV = lengths(lipProfile({ h: 0.21, F: 0.255, RO: 0.212, ringX: 0.131 })), FARLIP = [1, 5, 8, 11, 14, 17, 20, 22, 25, 29, 33]; // front and rear use the same place on the sheet for the same step
+function lip(g, far) { const m = new Mesh(), pts = lipProfile(g), pick = far ? FARLIP : pts.map((_, i) => i); once(m, L.RECT.lip, pick.map(i => pts[i]), far ? 40 : 128, 50, pick.map(i => LIPV[i])); return m; }
+
+// The inside of the barrel, from behind the gold ring to the inner bead. It only ever widens inboard: a narrowing step would show its culled back face from behind the car.
+function barrel(g, far) {
+  const { h, F, BR, RO, ringR, back } = g, x0 = back(ringR), mid = lerp(x0, -h, 0.55), m = new Mesh();
+  const pts = [[x0, RO - 0.001], [x0 - 0.0006, BR - 0.001], [x0 - 0.002, BR], [mid, BR + 0.0005], [mid - 0.005, BR + 0.0035], [-h + 0.020, BR + 0.005], [-h + 0.004, F - 0.009], [-h, F - 0.006], [-h, F - 0.002], [-h + 0.006, F], [-h + 0.018, F - 0.004]], pick = far ? [0, 1, 3, 5, 7, 9] : pts.map((_, i) => i), v = [0, 0.06, 0.08, 0.5, 0.54, 0.9, 0.95, 0.96, 0.975, 0.99, 1];
+  once(m, L.RECT.barrel, pick.map(i => pts[i]), far ? 24 : 72, 40, pick.map(i => v[i])); return m;
+}
+const spotUV = (name, k = 6) => { const [x, y, w, h] = L.RECT[name]; return (a, b) => [(x + w / 2 + clamp(a * k * 1000, -w / 2 + 6, w / 2 - 6)) / L.SIZE, (y + h / 2 + clamp(b * k * 1000, -h / 2 + 6, h / 2 - 6)) / L.SIZE]; }; // k pixels per mm around the middle of a plain square
+const pitUV = p => L.flat(L.RECT.pit, p[1], p[2], L.PIT);
+
+// Centre lock, at the bottom of the bowl: a narrow steel seat, a black hexagon nut, and over it the smooth round cap of the axle end with a bright bar.
+const NUT = { seat: 0.0386, face: 0.0325, end: 0.0258, flat: 0.0270, chamfer: 0.0263, cap: 0.0286, bar: [0.0160, 0.0020] }; // depths below the edge of the bowl, half width across the flats, start of the corner chamfer, radius of the cap, half length and width of the bar
+function centreLock({ T }, far) {
+  const steel = new Mesh(), nut = new Mesh(), black = new Mesh(), s = new Solid(), n = far ? 6 : 48, x = d => T - d, turns = Array.from({ length: n }, (_, i) => (i / n + (far ? 0.5 / 6 : 0)) * TAU + 0.2), uv = { uv: (px, y, z) => pitUV([px, y, z]) };
+  const wide = a => NUT.flat / Math.cos((((a - 0.2) / TAU * 6 % 1 + 1) % 1 - 0.5) * TAU / 6), ring = (d, r) => turns.map(a => { const q = typeof r === 'function' ? r(a) : r; return [x(typeof d === 'function' ? d(a) : d), q * Math.cos(a), q * Math.sin(a)]; }), drop = a => NUT.face + (wide(a) - NUT.chamfer) * 0.58;
+  const e = NUT.end, r = NUT.cap;
+  lathe(steel, far ? [[x(NUT.seat), 0.0332], [x(NUT.seat + 0.004), 0.0250]] : [[x(NUT.seat), 0.0332], [x(NUT.seat + 0.0003), 0.0326], [x(NUT.seat + 0.0022), 0.0318], [x(NUT.seat + 0.0026), 0.0250]], far ? 16 : 96, uv);
+  s.loops([ring(NUT.seat + 0.0022, wide), ring(drop, wide), ring(NUT.face, NUT.chamfer), ring(NUT.face, 0.0200)], [[0, 1], [1, 0.4], [1, 0]], (p, j, mid) => { const six = a => (a - 0.2) / TAU * 6, off = Math.atan2(p[2], p[1]) - mid; return j ? pitUV(p) : L.on(L.RECT.nutSide, clamp(six(mid + off - TAU * Math.round(off / TAU)) - Math.floor(six(mid)), 0, 1), clamp((T - NUT.face - p[0]) / 0.009, 0, 1)); });
+  lathe(nut, far ? [[x(NUT.face), r], [x(e), r - 0.0008], [x(e), 0]] : [[x(NUT.face + 0.0004), r - 0.0012], [x(NUT.face - 0.0008), r - 0.0012], [x(NUT.face - 0.0010), r], [x(e + 0.0021), r], [x(e + 0.0010), r - 0.0003], [x(e + 0.0003), r - 0.0010], [x(e), r - 0.0021], [x(e), r - 0.0052], [x(e + 0.0007), r - 0.0058], [x(e + 0.0007), 0]], far ? 16 : 60, uv); nut.stamp(s.mesh(20)); // the cap first: where both lie on the same spot of the picture, bake.js takes the first
+  if (!far) { const c = 0.42, [A, B] = NUT.bar, P = (a, b, d) => [x(d), a * Math.cos(c) - b * Math.sin(c), a * Math.sin(c) + b * Math.cos(c)], tint = p => spotUV('chrome', 1)(p[1], p[2]), q = [[-A, -B], [A, -B], [A, B], [-A, B]], at = d => q.map(v => P(...v, d)), lo = at(e + 0.0007), up = at(e - 0.0009); steel.flat(up, [1, 0, 0], tint); q.forEach((v, i) => { const j = (i + 1) % 4; steel.flat([lo[i], lo[j], up[j], up[i]], sub(P((v[0] + q[j][0]) / 2, (v[1] + q[j][1]) / 2, 0), P(0, 0, 0)), tint); }); } // the bright bar across the cap
+  return { steel, nut, black };
+}
+// A round wire along a list of points, closed at both ends.
+function wire(m, path, R, seg, uv) {
+  const P = path.map((p, i) => { const t = unit(sub(path[Math.min(i + 1, path.length - 1)], path[Math.max(i - 1, 0)])), u = unit(cross(t, Math.abs(t[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0])), v = cross(t, u); return { p, t, spoke: Array.from({ length: seg + 1 }, (_, k) => [0, 1, 2].map(q => u[q] * Math.cos(k / seg * TAU) + v[q] * Math.sin(k / seg * TAU))) }; });
+  const ring = ({ p, spoke }, n) => spoke.map((d, k) => m.vert(p.map((q, j) => q + d[j] * R), n || d, uv(k / seg - 0.5, 0))), rows = P.map(q => ring(q));
+  for (let i = 1; i < rows.length; i++) for (let k = 0; k < seg; k++) m.quad(rows[i - 1][k], rows[i - 1][k + 1], rows[i][k + 1], rows[i][k]);
+  for (const [q, s] of [[P[0], -1], [P.at(-1), 1]]) { const n = q.t.map(v => v * s), mid = m.vert(q.p, n, uv(0, 0)), edge = ring(q, n); for (let k = 0; k < seg; k++) m.tri(mid, edge[k], edge[k + 1]); }
+}
+// The safety clip, black like the nut: a spring wire round the foot of the cap whose two ends stand out side by side, so that the nut cannot turn loose.
+function clip({ T }) {
+  const m = new Mesh(), x = T - NUT.face + 0.0022, r = NUT.cap + 0.0009, gap = 0.13, turn = 2.2, at = (a, q) => [x, q * Math.cos(a + turn), q * Math.sin(a + turn)], n = 40, path = [at(gap * 0.82, r + 0.0052), at(gap * 0.86, r + 0.0018)];
+  for (let i = 0; i <= n; i++) path.push(at(lerp(gap, TAU - gap, i / n), r)); path.push(at(-gap * 0.86, r + 0.0018), at(-gap * 0.82, r + 0.0052)); wire(m, path, 0.0011, 6, spotUV('black', 0.03)); return m;
 }
 
-// Centre lock: a plain round nut sitting in the hub's bore, with a dark hollow in the middle.
-function centreLock(g, far) {
-  const x = flat0(g, far), m = new Mesh();
-  if (far) lathe(m, [[x - 0.012, 0.0385], [x - 0.002, 0.0375], [x + 0.002, 0.024], [x + 0.002, 0]], 12);
-  else lathe(m, [[x - 0.018, 0.0395], [x - 0.0050, 0.0395], [x - 0.0034, 0.0386], [x + 0.0006, 0.0330], [x + 0.0014, 0.0318], [x + 0.0020, 0.0250], [x + 0.0016, 0.0236], [x + 0.0004, 0.0228], [x - 0.0120, 0.0222]], 44, { crease: 32 });
+// One ring bolt with its washer, standing on x = 0: a twelve-point head with a small dish.
+function boltShape(far) {
+  const s = new Solid(), ring = (x, r, r2 = r, n = 24) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU, q = i % 2 ? r2 : r; return [x * mm, q * mm * Math.cos(a), q * mm * Math.sin(a)]; }), uv = p => L.flat(L.RECT.bolt, p[1], p[2], L.BOLT), out = [0, 1], up = [1, 0];
+  s.loops([ring(0, 4.3, 4.3, 12), ring(0.8, 4.3, 4.3, 12), ring(1.1, 4.0, 4.0, 12), ring(1.1, 2.4, 2.4, 12)], [out, [1, 1], up], uv);
+  s.loops([ring(1.1, 3.1, 2.65), ring(4.0, 3.1, 2.65), ring(4.5, 2.6, 2.3)], [out, [1, 1]], uv); s.loops([ring(4.5, 2.6, 2.3).filter((_, i) => i % 2 === 0), ring(4.5, 1.5, 1.5, 12), ring(3.9, 1.2, 1.2, 12), ring(3.9, 0.001, 0.001, 12)], [up, [1, -1], up], uv);
+  return s.mesh(35);
+}
+function bolts(g) {
+  const m = new Mesh(), one = boltShape(), { boltR, floor } = ringParts(g); for (let i = 0; i < 2 * SPOKES; i++) { const a = i * HALF, t = i * 0.37; m.stamp(one, ([x, y, z]) => [x, y * Math.cos(t) - z * Math.sin(t), y * Math.sin(t) + z * Math.cos(t)], [floor, boltR * Math.cos(a), boltR * Math.sin(a)]); } return m;
+}
+// Tyre valve on the slope of the lip, close to the ring: hexagon nut, stem, cap. Leans out like the real one.
+const VALVE = (SPOKES + 0.5) * HALF; // its angle: near the bottom, in the middle between two bolts
+function valve(g) {
+  const pts = lipProfile(g), [x, r] = pts[29], d = unit([0.80, -0.60]), nut = new Mesh(), stem = new Mesh(), cap = new Mesh(), metal = new Mesh();
+  const uv = name => (px, y, z) => spotUV(name)(z, px * 0.5);
+  lathe(nut, [[-0.004, 0.0062], [0.0030, 0.0062], [0.0040, 0.0050], [0.0040, 0.0030]], 6, { facet: true, uv: uv('steel') }); lathe(stem, [[0.0035, 0.0031], [0.0125, 0.0031], [0.0125, 0.0040]], 12, { uv: uv('steel') });
+  lathe(cap, [[0.0125, 0.0042], [0.0135, 0.0046], [0.0200, 0.0046], [0.0222, 0.0036], [0.0226, 0]], 14, { uv: uv('chrome') });
+  const to = ([a, b, c]) => { const ex = a * d[0] - b * d[1], er = a * d[1] + b * d[0]; return [ex, er * Math.cos(VALVE) - c * Math.sin(VALVE), er * Math.sin(VALVE) + c * Math.cos(VALVE)]; }, at = [x, r * Math.cos(VALVE), r * Math.sin(VALVE)];
+  for (const q of [nut, stem, cap]) metal.stamp(q, to, at); return metal;
+}
+// Stick-on balance weights inside the barrel, a row of five.
+function weights(g) {
+  const m = new Mesh(), uv = p => spotUV('weight', 2)(p[1] % 0.01, p[0] % 0.01), x1 = Math.min(0.02, g.back(g.ringR) - 0.012), x0 = x1 - 0.022, R = g.BR + 0.0005, r = g.BR - 0.0038;
+  for (let i = 0; i < 5; i++) { const a0 = 3.9 + i * 0.066, a1 = a0 + 0.060, P = (x, q, a) => [x, q * Math.cos(a), q * Math.sin(a)], c = (a0 + a1) / 2, inn = [0, -Math.cos(c), -Math.sin(c)], along = [0, -Math.sin(c), Math.cos(c)];
+    m.flat([P(x0, r, a0), P(x1, r, a0), P(x1, r, a1), P(x0, r, a1)], inn, uv); m.flat([P(x1, r, a0), P(x1, R, a0), P(x1, R, a1), P(x1, r, a1)], [1, 0, 0], uv); m.flat([P(x0, r, a0), P(x0, R, a0), P(x0, R, a1), P(x0, r, a1)], [-1, 0, 0], uv);
+    m.flat([P(x0, r, a0), P(x1, r, a0), P(x1, R, a0), P(x0, R, a0)], along.map(v => -v), uv); m.flat([P(x0, r, a1), P(x1, r, a1), P(x1, R, a1), P(x0, R, a1)], along, uv); }
   return m;
 }
-const bolt = (m, x, r, a, size, height) => { const at = [r * Math.cos(a), r * Math.sin(a)]; lathe(m, [[x, size], [x + height * 0.8, size], [x + height, size * 0.8], [x + height, size * 0.5], [x + height * 0.5, size * 0.45], [x + height * 0.5, 0]], 8, { at }); };
-function fasteners(g) {
-  const m = new Mesh(); for (let i = 0; i < 2 * SPOKES; i++) bolt(m, g.ringX - 0.003, g.ringR + 0.0103, i * Math.PI / SPOKES, 0.0034, 0.0036); return m;
-}
-function blackBits(g, far) { // the hollow of the nut, and the tyre valve standing on the ring close to the dish
-  const m = new Mesh(), c = flat0(g, far); if (far) { lathe(m, [[c + 0.0022, 0.0225], [c + 0.0022, 0]], 12); return m; }
-  lathe(m, [[c - 0.012, 0.0225], [c - 0.012, 0.0165], [c - 0.0075, 0.0160], [c - 0.0062, 0.0145], [c - 0.0056, 0]], 28, { crease: 40 });
-  const a = TAU * 0.6 + 0.02, r = g.barrelR - 0.0055, x = g.ringX - 0.001; lathe(m, [[x, 0.0034], [x + 0.016, 0.0034], [x + 0.016, 0.0044], [x + 0.024, 0.0044], [x + 0.0255, 0.003], [x + 0.0255, 0]], 10, { at: [r * Math.cos(a), r * Math.sin(a)] }); return m;
+// What is dark: the bore behind the nut, closed at the back so that nobody looks through it, and on the near wheel the ten bores for the drive pins in the back of the hub.
+function bores(g, far) {
+  const m = new Mesh(), uv = (x, y, z) => spotUV('dark', 1)(z % 0.02, y % 0.02), x = g.T - 0.046, b = g.back(0.05), end = Math.min(b + 0.010, g.T - 0.049); lathe(m, [[end, 0], [end, 0.0365]], far ? 12 : 4 * SPOKES, { uv }); if (far) return m;
+  lathe(m, [[x, 0.0365], [end, 0.0365]], 4 * SPOKES, { uv }); for (let i = 0; i < 10; i++) { const a = (i + 0.5) * TAU / 10; lathe(m, [[b - 0.0005, 0], [b - 0.0005, 0.0065]], 10, { at: [0.0600 * Math.cos(a), 0.0600 * Math.sin(a)], uv }); } return m;
 }
 
-// Baked shade, as stock wheels carry it: about 140 on open faces, 15 to 70 down in the barrel and behind the spokes.
-function shade(g, m, scale) {
-  const c = new Uint8Array(m.p.length / 3 * 4);
+// Baked shade, as stock wheels carry it: about 140 on open faces, 15 to 70 down in the barrel and behind the spokes. The fine shadows between the
+// arms are in our own textures, so here is only what depends on how deep the wheel is.
+function shade(g, m, scale, name) {
+  const c = new Uint8Array(m.p.length / 3 * 4), R = g.RO, bright = name === 'polish';
   for (let i = 0; i < m.p.length; i += 3) {
-    const [x, y, z] = m.p.slice(i, i + 3), r = Math.hypot(y, z), nx = m.n[i], R = g.barrelR, deep = Math.max(0, g.h - x), open = R * R / (R * R + deep * deep), behind = clamp((g.top(r) - 0.003 - x) / 0.022, 0, 1);
-    const corner = 1 - 0.45 * smooth(g.ringR - 0.01, g.barrelR, r) * deep / (deep + 0.05), light = r > R - 1e-3 ? open * (0.62 - 0.45 * smooth(g.ringX, g.ringX - 0.03, x)) + 0.38 * Math.exp(-deep / 0.02) : open * corner * (0.55 + 0.45 * Math.max(0, nx)) * (1 - 0.72 * behind) * (nx < -0.3 ? 0.4 : 1) * (r > g.ringR + 0.003 && r < R && x < g.ringX - 0.002 ? 0.4 : 1);
+    const [x, y, z] = m.p.slice(i, i + 3), r = Math.hypot(y, z), nx = m.n[i], deep = Math.max(0, g.h - x), open = R * R / (R * R + deep * deep), behind = clamp((g.top(r) - 0.003 - x) / 0.045, 0, 1);
+    const light = bright ? lerp(1, open, 0.35) : name === 'barrel' ? 0.10 + 0.42 * open * (1 - smooth(g.ringX - 0.02, -g.h, x) * 0.6) : name === 'weight' ? 0.35 : lerp(1, open, 0.8) * (1 - 0.40 * behind) * (nx < -0.3 ? 0.35 : 1);
     c.set([0, 1, 2].map(() => Math.round(146 * scale * clamp(light, 0.08, 1))).concat(255), i / 3 * 4);
   }
   return c;
 }
 
-const goldUV = g => p => [0.5 + 0.4925 * p[2] / g.barrelR, 0.5 - 0.4925 * p[1] / g.barrelR];
-const rim = (g, far) => [['LIP', 'polish', lip(g, far)], ['CENTRE', 'gold', centre(g, far).mesh(42, goldUV(g))], ['NUT', 'nut', centreLock(g, far)], ['BLACK', 'dark', blackBits(g, far)], ...(far ? [] : [['BOLTS', 'steel', fasteners(g)]])];
+// All pieces of a rim: [label, colour name, mesh].
+function rim(g, far) {
+  const { steel, nut, black } = centreLock(g, far), list = [['LIP', 'polish', lip(g, far)], ['BARREL', 'barrel', barrel(g, far)], ['CENTRE', 'gold', centre(g, far).mesh(35)], ['NUT', 'nut', far ? nut : nut.stamp(clip(g))], ['SEAT', 'steel', steel]];
+  list.push(['BLACK', 'dark', black.stamp(bores(g, far))]); return far ? list : [...list, ['BOLTS', 'steel', bolts(g)], ['VALVE', 'steel', valve(g)], ['WEIGHTS', 'weight', weights(g)]];
+}
 
-// The rim as the eye sees it at speed: hub, ring and dish unchanged, arms melted into a shallow disc, bolts into a ridge.
+// The rim as the eye sees it at speed: hub bowl, lip and nut unchanged, arms melted into a shallow disc, bolts and pads into a ridge.
 function rimBlur(g, far) {
-  const { ringX, ringR, barrelR, top, back } = g, seg = far ? 40 : 84, T = flat0(g, far), uv = (x, y, z) => goldUV(g)([x, y, z]), solid = new Mesh(), disc = new Mesh();
-  const wave = 0.078 * ringR / 0.211, flat = r => top(r) + (far ? 0 : CROWN) * (1 - smooth(ringR - 0.03, ringR, r)), nr = far ? 3 : 9, na = far ? 40 : 160;
-  lathe(solid, far ? [[flat(wave), wave], [flat(0.062), 0.062], [T, HUB_R], [T - 0.014, 0.041]] : [...[wave, 0.072, 0.064, 0.056, 0.050, HUB_R].map(q => [flat(q), q]), [T - 0.0006, HUB_R - 0.0016], [T - 0.002, HUB_R - 0.0026], [T - 0.004, HUB_R - 0.003], [T - 0.018, HUB_R - 0.003]], seg, { uv });
-  lathe(solid, (far ? [[ringX - 0.001, barrelR], [ringX, ringR]] : [[ringX - 0.003, barrelR], [ringX - 0.003, barrelR - 0.002], [ringX - 0.0011, barrelR - 0.002], [ringX - 0.0004, barrelR - 0.0027], [ringX - 0.0004, ringR + 0.0155], [ringX - 0.0012, ringR + 0.013], [ringX - 0.0012, ringR + 0.0075], [ringX - 0.0022, ringR + 0.0062], [ringX - 0.0022, ringR + 0.0048], [ringX, ringR + 0.004], [ringX, ringR]]), seg, { uv });
-  lathe(solid, [[back(0.05), 0.02], [back(0.08), 0.08], [back(0.1125), 0.1125], [back(ringR), ringR], [back(ringR), barrelR]], far ? 20 : 48, { uv }); // back
-  const X = (r, a) => { const t = clamp((r - wave) / (ringR - wave), 0, 1); return flat(r) - 0.0045 * Math.sin(Math.PI * t) - 0.0016 * Math.sin(Math.PI * t) * (1 - Math.cos(2 * SPOKES * a)); }, id = [], e = 1e-3;
+  const { ringX, ringR, RO, top, back, T, HUB, k } = g, seg = far ? 40 : 84, uv = (x, y, z) => L.flat(L.RECT.disc, y, z, g.RO * 1.012), solid = new Mesh(), disc = new Mesh(), hub = new Mesh(), wave = 0.079 * k, nr = far ? 3 : 9, na = far ? 40 : 160;
+  lathe(solid, far ? [[top(wave), wave], [T, HUB]] : [[top(wave), wave], [top(HUB + 0.0015), HUB + 0.0015], [T - 0.0004, HUB + 0.0004], [T - 0.0015, HUB]], seg, { uv });
+  const bowl = [[0.0015, HUB], ...(far ? FARBOWL : [...BOWL.keys()]).map(i => BOWL[i])], place = lengths([[0.0015, 0.065], ...BOWL]), pick = far ? [0, ...FARBOWL.map(i => i + 1)] : bowl.map((_, i) => i); once(hub, L.RECT.bowl, bowl.map(([d, r]) => [T - d, r]), seg, 35, pick.map(i => place[i]));
+  const foot = ringX - 1.2 * mm, step = L.SECTION.map(([d, up]) => [foot + up * mm, RO - d * mm]); lathe(solid, [...(far ? [[ringX, RO], ...[1, 6, 9].map(i => step[i])] : [[ringX - 0.0036, RO], [ringX - 0.0036, RO - 0.0021], [ringX - 0.0006, RO - 0.0022], [ringX, RO - 0.0028], [ringX, RO - 0.0075], ...step.slice(1)]), [top(ringR), ringR]], seg, { uv });
+  lathe(solid, [[back(0.05), 0.0365], [back(0.0705), 0.0705], [back(0.085), 0.085], [back(0.1125), 0.1125], [back(ringR), ringR], [back(ringR), RO]], far ? 20 : 48, { uv }); // back
+  const X = (r, a) => { const t = clamp((r - wave) / (ringR - wave), 0, 1); return top(r) - 0.0065 * Math.sin(Math.PI * t) - 0.0016 * Math.sin(Math.PI * t) * (1 - Math.cos(2 * SPOKES * a)); }, id = [], e = 1e-3;
   for (let j = 0; j <= nr; j++) for (let i = 0; i <= na; i++) { const r = lerp(wave, ringR, j / nr), a = i / na * TAU, dr = (X(Math.min(r + e, ringR), a) - X(Math.max(r - e, wave), a)) / (j && j < nr ? 2 * e : e), da = (X(r, a + e) - X(r, a - e)) / (2 * e * r), y = Math.cos(a), z = Math.sin(a), p = [X(r, a), r * y, r * z]; id.push(disc.vert(p, unit([1, -dr * y + da * z, -dr * z - da * y]), uv(...p))); }
   for (let j = 0; j < nr; j++) for (let i = 0; i < na; i++) { const q = j * (na + 1) + i; disc.quad(id[q], id[q + 1], id[q + na + 2], id[q + na + 1]); }
-  return [['LIP', 'polish', lip(g, far)], ['CENTRE', 'gold', solid], ['DISC', 'fan', disc], ['NUT', 'nut', centreLock(g, far)], ['BLACK', 'dark', blackBits(g, far)]];
+  const { steel, nut, black } = centreLock(g, far); black.stamp(bores(g, true)); return [['LIP', 'polish', lip(g, far)], ['BARREL', 'barrel', barrel(g, far)], ['CENTRE', 'gold', solid.stamp(hub)], ['DISC', 'fan', disc], ['NUT', 'nut', nut], ['SEAT', 'steel', steel], ['BLACK', 'dark', black]];
 }
 
 // ---- tyres ------------------------------------------------------------------------------------------------------
@@ -215,7 +305,7 @@ function tyreShape(w) {
 }
 
 function tyre(w, rear, far, tread) {
-  const g = tyreShape(w), { c, len, at, wall, bead, R } = g, side = new Mesh(), top = new Mesh(), seg = far ? 44 : 64, blocks = tread === 'blocks' && !far;
+  const g = tyreShape(w), { c, len, at, wall, bead, R } = g, side = new Mesh(), top = new Mesh(), seg = far ? 44 : 80, blocks = tread === 'blocks' && !far;
   const grooves = rear ? [[0.024, 0.0055], [0.073, 0.0065], [0.122, 0.0055]] : [[0.021, 0.005], [0.071, 0.006]], deep = 0.008;
   const run = []; // half of the tread, from the centre line outwards
   if (far) for (const s of [0, c * 0.6, c, lerp(c, len, 0.5), len]) run.push([at(s).x, at(s).r]);
@@ -226,7 +316,9 @@ function tyre(w, rear, far, tread) {
     for (const t of blocks ? [0.2, 0.4, 0.6] : [0, 0.2, 0.4, 0.6, 0.8]) put(lerp(c, len, t), blocks ? deep * (1 - t) : 0);
     put(len);
   }
-  const plain = [0.3, 0.7, 1].map(t => wall(t)), ringed = [[0.08], [0.11, 0.0022], [0.17, 0.0022], [0.20], [0.30], [0.34, 0.0026], [0.41, 0.0026], [0.425, 0.0012], [0.45, 0.0012], [0.465, 0.0026], [0.55, 0.0026], [0.565, 0.0012], [0.59, 0.0012], [0.605, 0.0026], [0.68, 0.0026], [0.72], [0.90], [1]].map(q => wall(...q));
+  // Outer wall, [place from shoulder 0 to bead 1, how far it stands out]: a step below the shoulder, a smooth field for the raised letters
+  // (they are in our tyre pictures, because the mesh does not turn), then the thick rib that guards the rim and runs down to it.
+  const plain = [0.3, 0.7, 1].map(t => wall(t)), ringed = [[0.05, 0.0014], [0.085, 0.0013], [0.105], [0.18], [0.30], [0.42], [0.54], [0.66], [0.76, 0.0004], [0.80, 0.0014], [0.835, 0.0026], [0.87, 0.0032], [0.93, 0.0032], [0.965, 0.0026], [1, 0.0014]].map(q => wall(...q));
   const neg = a => a.map(([x, r]) => [-x, r]).reverse(), out = [...(far ? [wall(0.5), wall(1)] : ringed), ...(far ? [bead[1], bead[3]] : bead)], inn = [...(far ? [wall(1)] : plain), ...(far ? [bead[3]] : bead)];
   const all = [...neg(inn), ...neg(run.slice(1)), ...run, ...out], first = inn.length, last = all.length - out.length - 1;
   lathe(k => k >= first && k < last ? top : side, all, seg, { crease: 40, uv: (x, y, z, a) => { const r = Math.hypot(y, z), n = Math.abs(x) >= g.at(len).x - 1e-6; return n ? discUV(y, z, 0.49 / R) : [0.5 + x, a / TAU * Math.round(TAU * R)]; } });
@@ -263,31 +355,30 @@ function spot(uvs, { at, size, perMetre }) {
   const range = k => { let lo = Infinity, hi = -Infinity; for (let i = k; i < uvs.length; i += 2) { lo = Math.min(lo, uvs[i]); hi = Math.max(hi, uvs[i]); } return [(lo + hi) / 2, hi - lo]; }, r = [range(0), range(1)], k = Math.min(perMetre, size / Math.max(r[0][1], r[1][1], 1e-9));
   return uvs.map((v, i) => at[i & 1] + k * (v - r[i & 1][0]));
 }
-// Our own sheet (wheel-material/make-textures.js): gold disc on the left half, polished strip top right, plain squares bottom right.
-const SQUARE = { steel: 0, nut: 1, dark: 3 };
-const ownUV = (name, uvs) => { const q = SQUARE[name], out = []; for (let i = 0; i < uvs.length; i += 2) { const [u, v] = [uvs[i], uvs[i + 1]]; out.push(...(name === 'polish' ? [0.502 + 0.496 * u, 0.005 + 0.49 * v] : q === undefined ? [u / 2, v] : [0.5625 + 0.125 * q, 0.625]), 0); } return out; };
-const paint = (name, uvs, finish) => finish === 'own' ? { material: name === 'fan' ? 'rimAlpha' : 'rim', streams: { uvw0: ownUV(name, uvs) } } : { material: 'metal', streams: { uv0: spot(uvs, FINISHES[name === 'fan' ? 'gold' : name]) } };
+// Our own sheet: the pieces lie where wheel-material/layout.js puts them. Stock sheet: a plain spot of the nearest colour.
+const NEAREST = { fan: 'gold', barrel: 'steel', weight: 'nut' };
+const paint = (name, uvs, finish) => finish === 'own' ? { material: name === 'fan' ? 'rimAlpha' : 'rim', streams: { uvw0: uvs.flatMap((v, i) => i & 1 ? [v, 0] : [v]) } } : { material: 'metal', streams: { uv0: spot(uvs, FINISHES[NEAREST[name] || name]) } };
+// Left and right share one shape. A right-hand rim is the left one turned round, not mirrored, so that its engraved figures can be read. Tyres are mirrored, for the V of the block tread.
 function toPart(slot, parent, dir, [label, material, m, skin]) {
-  const flip = a => a.map((v, i) => i % 3 ? v : v * dir), indices = [];
-  for (let t = 0; t < m.i.length; t += 3) indices.push(...(dir > 0 ? m.i.slice(t, t + 3) : [m.i[t], m.i[t + 2], m.i[t + 1]]));
-  const p = { name: `${slot}_${label}`, slot, parent, material, positions: flip(m.p), normals: flip(m.n), uvs: m.t.slice(), indices }; if (!skin) return p;
+  const turn = skin ? [dir, 1, dir] : [dir, 1, 1], move = a => a.map((v, i) => v * turn[i % 3]), indices = dir > 0 || skin ? m.i.slice() : m.i.map((_, i) => m.i[i % 3 ? i + 3 - 2 * (i % 3) : i]);
+  const p = { name: `${slot}_${label}`, slot, parent, material, positions: move(m.p), normals: move(m.n), uvs: m.t.slice(), indices }; if (!skin) return p;
   const { material: made, streams } = paint(material, p.uvs, skin.finish); return { ...p, material: made, finish: material, look: /gold|fan/.test(material) ? 'rim' : 'metal', streams: { ...streams, colour: skin.colour } };
 }
-function corners(stance, make) { // left and right share one shape
-  const done = new Map(), shape = rear => { if (!done.has(rear)) done.set(rear, make(rear ? stance.rear : stance.front, rear)); return done.get(rear); };
+const SHAPES = new Map(); // finished shapes, because the kit asks for the same wheels many times. Nobody changes them, toPart makes copies
+function corners(stance, what, make) {
+  const shape = rear => { const w = rear ? stance.rear : stance.front, key = JSON.stringify([what, rear, w]); if (!SHAPES.has(key)) SHAPES.set(key, make(w, rear)); return SHAPES.get(key); };
   return CORNERS.flatMap(([id, dir, rear]) => shape(rear).flatMap(([slot, list]) => list.filter(q => q[2].i.length).map(q => toPart(slot.replace('xx', id), 'wheel_' + id, dir, q))));
 }
 // The stock sheet's only real gold is a bright yellow one. Baked darker, more of what you see is its golden reflection and less is paint.
 const GOLD_SHADE = 0.48;
-const dressed = (g, list, finish) => list.map(([label, name, m]) => [label, name, m, { finish, colour: shade(g, m, finish === 'stock' && /gold|fan/.test(name) ? GOLD_SHADE : 1) }]), usual = TABLE.wheels.finish;
+const dressed = (g, list, finish) => list.map(([label, name, m]) => [label, name, m, { finish, colour: shade(g, m, finish === 'stock' && /gold|fan/.test(name) ? GOLD_SHADE : 1, name) }]), usual = TABLE.wheels.finish;
 
 function build({ stance, detail = 'near', tread = 'grooves', brakes = 'wheel', finish = usual }) {
-  const far = detail === 'far'; return corners(stance, (w, rear) => { const g = rimSpec(w, rear, brakes); return [['WHEEL_xx', dressed(g, rim(g, far), finish)], ['TIRE_xx', tyre(w, rear, far, tread)]]; });
+  const far = detail === 'far'; return corners(stance, ['rim', far, tread, brakes, finish], (w, rear) => { const g = rimSpec(w, rear, brakes); return [['WHEEL_xx', dressed(g, rim(g, far), finish)], ['TIRE_xx', tyre(w, rear, far, tread)]]; });
 }
 function buildBlur({ stance, detail = 'near', brakes = 'wheel', finish = usual }) {
-  return corners(stance, (w, rear) => { const g = rimSpec(w, rear, brakes); return [['WHEEL_xx_BLUR', dressed(g, rimBlur(g, detail === 'far'), finish)]]; });
+  const far = detail === 'far'; return corners(stance, ['blur', far, brakes, finish], (w, rear) => { const g = rimSpec(w, rear, brakes); return [['WHEEL_xx_BLUR', dressed(g, rimBlur(g, far), finish)]]; });
 }
-
 // Bones in the stock order, in car space, and four bone indices and weights per vertex.
 // mode 'rigid': everything follows the wheel. mode 'contact': only rubber near the ground hands over to the ground bones.
 function tyreSkin(part, stance, mode = 'rigid') {
@@ -302,14 +393,17 @@ function tyreSkin(part, stance, mode = 'rigid') {
   return { bones, indices, weights };
 }
 
-// The turning arms for the see-through blur disc, wheel centre in the middle, edge of the barrel at the rim of the picture.
-// Alpha is solid at the hub and ring, ten soft fans further in, twenty finer ones where the arms have split.
+// The turning arms for the see-through blur disc, wheel centre in the middle, the picture a little larger than the gold ring.
+// Alpha is solid at hub and ring. Between them it is the share of metal on that circle, plus what the sides of the arms hide, in soft fans, one for each arm, that split into two.
 function blurTexture(size = 256, rgb = [205, 170, 90]) {
-  const px = Buffer.alloc(size * size * 4);
+  const g = rimSpec(require('../stance.json').front, false, 'wheel'), { gapO, forkO, fork: at } = openings(g), px = Buffer.alloc(size * size * 4), reach = g.RO * 1.012;
+  const gap = halfAngle(gapO), fork = halfAngle(forkO);
+  const legs = (m, a) => { const mid = (HALF + fork(m) - gap(m)) / 2, d = Math.abs(a - 2 * HALF * Math.round(a / 2 / HALF)); return Math.max(0, 1 - Math.abs(d - mid) / (0.36 * HALF)) ** 1.2; }; // the two legs, where they really are on this circle
+  const share = Array.from({ length: size + 1 }, (_, i) => 1 - (gap(i / size * reach) + fork(i / size * reach)) / HALF);
   for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-    const u = (i + 0.5) / size * 2 - 1, v = 1 - (j + 0.5) / size * 2, r = Math.hypot(u, v), a = Math.atan2(u, v), split = smooth(0.52, 0.64, r), fan = lerp((0.5 + 0.5 * Math.cos(SPOKES * a)) ** 1.5, 0.5 - 0.5 * Math.cos(2 * SPOKES * a), split);
-    const solid = Math.max(1 - smooth(0.36, 0.46, r), smooth(0.86, 0.89, r)), alpha = Math.max(solid, lerp(0.52, 0.30, split) + 0.16 * fan), lit = 0.80 + 0.20 * Math.max(solid, fan);
-    rgb.forEach((c, k) => { px[(j * size + i) * 4 + k] = c * lit; }); px[(j * size + i) * 4 + 3] = 255 * alpha;
+    const u = (i + 0.5) / size * 2 - 1, v = 1 - (j + 0.5) / size * 2, r = Math.min(1, Math.hypot(u, v)), m = r * reach, a = Math.atan2(u, v), split = smooth(at, at + 0.022 * g.k, m), fan = lerp((0.5 + 0.5 * Math.cos(SPOKES * a)) ** 1.5, legs(m, a), split), metal = share[Math.round(r * size)];
+    const alpha = metal > 0.999 ? 1 : clamp(0.14 + 0.80 * metal + (0.24 * fan - 0.09) * (1 - metal), 0, 1), lit = lerp(0.74, 1, metal) + 0.10 * fan * (1 - metal);
+    rgb.forEach((c, k) => { px[(j * size + i) * 4 + k] = Math.min(255, c * lit); }); px[(j * size + i) * 4 + 3] = 255 * alpha;
   }
   return px;
 }

@@ -104,6 +104,46 @@ function moveStart(text, places) {
   return head + kept.map(block).join('');
 }
 
+// A lap of our own instead of the stock one, for an open lot. The file then has the shape of the smallest stock track
+// (Knockhill_Tri_Oval, 359 m, 67 + 12 waypoints): no pits, no extra lines, the lap first, then one waypoint for each start place.
+// `loop` = { pos, right, road, free } about every 5 m: ground position, unit vector to the right, and [left, right] widths of the
+// road and of the free space. Point 0 lies just before the start line, point 1 on it. `sectors` = the two points on the sector lines.
+function newLap(text, loop, places, sectors) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n', slots = gridPlaces(text), n = loop.length, num = (v, d) => v.map(q => (+q.toFixed(d) || 0).toFixed(d)).join(',');
+  if (places.length !== slots.length) throw new Error('the number of start places must stay as in stock');
+  const step = loop.map((p, i) => Math.hypot(...p.pos.map((v, k) => v - loop[(i + 1) % n].pos[k]))), lap = step.reduce((a, b) => a + b), at = [lap - step[0]];
+  for (let i = 1; i < n; i++) at[i] = i > 1 ? at[i - 1] + step[i - 1] : 0;
+  const cuts = sectors.map(i => at[i]), score = m => `${cuts.filter(s => m >= s).length},${m.toFixed(3)}`, point = (i, w) => [`\\\\${i}`, `wp_pos=(${num(w.pos, 4)})`, `wp_perp=(${num(w.right, 4)})`, `wp_width=(${num(w.road, 3)})`, `wp_dwidth=(${num(w.free, 3)})`,
+    'wp_path=(0.0000,0.0000)', 'wp_galpha=(0.0000)', `wp_score=(${w.score})`, 'wp_groove_lat=(0.000000)', 'wp_event=(1.000,0,0.000000)', `wp_branchID=(${w.branch})`, `wp_bitfields=(${w.branch ? 1 : 0})`, 'wpd_CornerType=(0)', 'wpd_CornerState=(0)', `WP_PTRS=(${w.ptr.join(',')})`, ''].join(eol);
+  const main = loop.map((p, i) => ({ ...p, pos: [p.pos[0], p.pos[1] + 0.1, p.pos[2]], score: score(at[i]), branch: 0, ptr: [(i + n - 1) % n, (i + 1) % n, -1, 0] })); // 10 cm above the ground, as in stock
+  const grid = places.map((p, k) => { // hangs on a lap waypoint of its own, 32 m or more behind it
+    const near = main.reduce((b, w, i) => Math.hypot(w.pos[0] - p.pos[0], w.pos[2] - p.pos[2]) < Math.hypot(main[b].pos[0] - p.pos[0], main[b].pos[2] - p.pos[2]) ? i : b, 0), branch = 2 + slots[k].index, own = n + k;
+    let link = near, back = 0; while (back < 32 || main[link].ptr[2] >= 0) { link = (link + n - 1) % n; back += step[link]; if (back > lap) throw new Error('no free waypoint behind a start place'); }
+    main[link].ptr[2] = own;
+    return { pos: [p.pos[0], p.pos[1] + 0.05, p.pos[2]], right: [0, 0, 0], road: [4, 4], free: [4, 4], score: main[near].score, branch, ptr: [link, own, -1, branch] };
+  });
+  const list = places.map((p, k) => [`GridIndex=${slots[k].index}`, `Pos=(${num(p.pos, 3)})`, `Ori=(${num(p.ori, 3)})`, ''].join(eol)).join(''), part = (a, b) => text.slice(text.indexOf(a), text.indexOf(b)), unknown = '340282346638528859811704183484516925440.0000';
+  const head = part('[Waypoint]', '\\\\0').replace(/^(trackstate=)(\d+)/m, (_, a, v) => a + (v & ~2))
+    .replace(/^(times|number_waypoints|lap_length|sector_1_length|sector_2_length)=[^\r\n]*/gm, (_, k) => `${k}=${{ times: `(${unknown},${unknown})`, number_waypoints: n + grid.length, lap_length: lap.toFixed(6), sector_1_length: cuts[0].toFixed(6), sector_2_length: cuts[1].toFixed(6) }[k]}`);
+  const rolling = part('[ROLLING START]', '[TELEPORT]').replace(/^(DistanceBehindGrid=)[\d.]+/gm, (_, a) => a + (lap * 0.75).toFixed(3)); // less than a lap, as in stock
+  return part('[Features]', '[GRID]') + `[GRID]${eol}${list}${eol}` + rolling + `[TELEPORT]${eol}${list}${eol}[CLIPPING POINTS]${eol}${eol}[PITS]${eol}${eol}${eol}` + head + [...main, ...grid].map((w, i) => point(i, w)).join('');
+}
+
+// triggers.xml: the boxes a car drives through at the start line and the two sector lines. Moves them to { pos, dir, length }.
+const LINES = { start: 4110219313, sector1: 2964580884, sector2: 2964580887 }; // "Material CRC"
+function moveTriggers(xml, lines) {
+  for (const [k, { pos, dir: [x, z], length: size }] of Object.entries(lines)) {
+    let found = 0;
+    xml = xml.replace(/<data class="ShapeDesc"[^]*?<prop name="Trigger"/g, box => {
+      if (!box.includes(`name="Material CRC" data="${LINES[k]}"`)) return box;
+      const set = (s, key, v) => s.replace(new RegExp(`(name="${key}" data=")[^"]*`), (_, a) => a + v), num = v => String(+v.toFixed(6) || 0); found++;
+      return set(set(set(box, 'Length', num(size)), 'Relative Position', pos.map(num).join(';')), 'Relative Orientation', [x, 0, z, 0, -1, 0, z, 0, -x].map(num).join(';'));
+    });
+    if (found !== 1) throw new Error(`triggers.xml has ${found} boxes for ${k}`);
+  }
+  return xml;
+}
+
 // .env.xml: one <data class="EnvironmentObject"> per prop; row-major matrix, translation in the last row.
 const PROP = /[ \t]*<data class="EnvironmentObject" id="(0x[0-9A-F]+)">\s*<prop name="Name" data="([^"]*)" \/>\s*<prop name="World Matrix" data="([^"]*)" \/>\s*<\/data>\r?\n/g;
 function parseEnv(text) {
@@ -199,4 +239,4 @@ function barriers(meshes, cell = 10) {
   return { blocked, distance, segments: S };
 }
 
-module.exports = { parseCsm, parseAiw, parseEnv, writeEnv, parseGroups, withParents, gridPlaces, moveStart, ground, barriers, onLine, curve, length, spaced, SURFACES, PAVED, WALLS };
+module.exports = { parseCsm, parseAiw, parseEnv, writeEnv, parseGroups, withParents, gridPlaces, moveStart, newLap, moveTriggers, LINES, ground, barriers, onLine, curve, length, spaced, SURFACES, PAVED, WALLS };

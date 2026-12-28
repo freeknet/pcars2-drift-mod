@@ -254,7 +254,7 @@ function prepare(ctx, old) {
 
   readArchives(sources, files);
   const has = p => fs.existsSync(path.join(ctx.build, p));
-  const parts = { A1: [], cars: ['cars'], all: ['cars', 'tracks'] }[ctx.stage].filter(has).flatMap(p => [p, 'menu/' + p]).filter(has);
+  const parts = { A1: [], cars: ['cars'], all: ['cars', 'tracks', 'maps'] }[ctx.stage].filter(has).flatMap(p => [p, 'menu/' + p]).filter(has);
   if (ctx.stage !== 'A1' && !parts.length) throw new Error('build/ holds nothing to install. Run the build first.');
   const replacedStock = parts.flatMap(p => readBuild(ctx, p, files));
   const lists = parts.length ? mergeLists(ctx, files) : [];

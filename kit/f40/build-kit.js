@@ -72,8 +72,8 @@ if (!isMainThread && workerData && workerData.kitRender) {
 const LODS = [['near', 'LODA'], ['far', 'LODB']], round = a => Array.from(a, v => +v.toFixed(6));
 const STOCK = { WHEEL_LF: 4, TIRE_LF: 5, TIRE_LR: 6, WHEEL_LR: 11, WHEEL_LF_BLUR: 14, WHEEL_LR_BLUR: 15, TIRE_RF: 17, TIRE_RR: 18, WHEEL_RF_BLUR: 19, WHEEL_RF: 20, WHEEL_RR_BLUR: 21, WHEEL_RR: 22 }; // matrix ids in ferrari_f40_lm.vhf
 function meshes(detail) { // [{ part, parent, slot, parts, skin }]
-  const all = body(detail), wheel = rolling(detail), spun = blur(detail), front = p => !/^(REAR|ROOF|FLARE_.R)/.test(p.name), out = [];
-  for (const [name, set] of [['KIT_FRONT', all.filter(front)], ['KIT_REAR', all.filter(p => !front(p))]]) M.split(set).forEach((parts, i) => out.push({ part: name + (i ? '_' + (i + 1) : ''), parent: 'body', parts }));
+  const all = body(detail), wheel = rolling(detail), spun = blur(detail), group = p => /^REAR/.test(p.name) ? 'KIT_REAR' : /^FLARE/.test(p.name) ? 'KIT_FLARES' : 'KIT_FRONT', out = []; // front, sills and roof in one mesh, tail and wing in one, the four fenders in one: each stays below 57,000 vertices
+  for (const name of ['KIT_FRONT', 'KIT_REAR', 'KIT_FLARES']) M.split(all.filter(p => group(p) === name)).forEach((parts, i) => out.push({ part: name + (i ? '_' + (i + 1) : ''), parent: 'body', parts }));
   for (const c of CORNERS) for (const slot of ['WHEEL_' + c, 'TIRE_' + c, `WHEEL_${c}_BLUR`]) out.push({ part: slot, parent: 'wheel_' + c, slot, parts: (slot.endsWith('BLUR') ? spun : wheel).filter(p => p.slot === slot), skin: slot.startsWith('TIRE') ? p => wheels.tyreSkin(p, stance, 'rigid') : null });
   return out;
 }

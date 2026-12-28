@@ -1,7 +1,9 @@
 // F40 drift kit, sides: painted sill that grows out of the front fender and swells into the rear one, one NACA duct per side, and a carbon blade that kicks up at the rear wheel.
+// Fittings: vanes and mesh in the duct, a gill panel, a jacking plate, screws. The undercut behind the plate stays plain: thin braces and a small arrow
+// were there and read as black slits and a stray triangle in the game.
 // Original shapes. The left side is built and the right side is its exact mirror.
 'use strict';
-const { add, sub, mul, norm, lerp, quad, part, mirrorPart, chamfer, loft, slab, sheet, rivet, along, gridNormals } = require('./front.js').kit, { leg, fender, SHAPES } = require('./flares.js');
+const { add, sub, mul, dot, cross, len, norm, lerp, quad, part, mirrorPart, chamfer, loft, slab, sheet, along, gridNormals, screw, pick, rings, face, box, spot, lattice, join, finished } = require('./front.js').kit, { leg, fender, SHAPES } = require('./flares.js');
 const RAD = Math.PI / 180, FLOOR = 0.069; // middle of the blade; its underside is 65 mm off the ground
 
 // Stations along the car. The wheels at full lock reach z -0.874 (front) and 0.88 (rear). The front end lies on the fender's heel, see ROOT.
@@ -94,6 +96,12 @@ function duct({ S, i0, i1, share }, far) {
   const back = p => add(p, [0.002, 0.008, DUCT.throat]), [u, v] = [U.at(-1), V.at(-1)].map(w => w.slice(-2)), mouth = [u[0], u[1], v[1], v[0]], end = mouth.map(back);
   const [p, q, n] = [S[i1][5], S[i1][6], norm(N[i1][5])], ahead = norm(sub(S[i1 - 1][5], p)), [L, H] = DUCT.nose, turns = far ? [90, 0] : [180, 150, 120, 90, 60, 30, 0];
   const lip = [[-0.035, -2 * H - 0.003], ...(far ? [[0, -2 * H]] : []), ...turns.map(w => [L * Math.sin(w * RAD), -H * (1 - Math.cos(w * RAD))])].map(([d, h]) => [p, q].map(o => add(add(o, ahead, d), n, h)));
+  // A mesh across the throat, just behind the lip, and two vanes that run back along the floor to it.
+  if (!far) {
+    const [a, b] = [u, v].map(([o, i]) => ({ o: add(o, [0, 0, 0.012]), d: norm(sub(i, o)), w: len(sub(i, o)) })), L = len(sub(b.o, a.o)), k = s => Math.min(1, Math.max(0, s / L)), wide = s => a.w + (b.w - a.w) * k(s);
+    duct.wires = lattice('SILL_MESH_L', (s, h) => add(add(a.o, sub(b.o, a.o), s / L), norm(lerp(a.d, b.d, k(s))), h), [0, L], wide, { pitch: 0.017, slope: 0.6, w: 0.0022 });
+    duct.vanes = [0.36, 0.68].flatMap((f, n) => { const from = Math.round((i1 - i0) * (n ? 0.34 : 0.48)), rows = floor.slice(from).map(([p, q], i) => { const o = lerp(U[from + i][0], V[from + i][0], f), g = lerp(p, q, f); return [0, 1].map(t => lerp(g, o, t * 0.90 * Math.min(1, 0.25 + i / 5))); }).filter((_, i, l) => i % 2 === 0 || i === l.length - 1); return slab(rows, { hi: 0.0014, lo: 0.0014, bevel: 0 }); });
+  }
   return { paint: [...sheet(U), ...sheet(V.map(c => c.toReversed())), ...sheet(lip)], dark: [...sheet(floor), ...sheet([mouth, end]), ...quad(...end.toReversed())] };
 }
 // The inner edge turns up into the floor. The outer edge has a small lip that folds up into a fin ahead of the rear wheel.
@@ -105,17 +113,48 @@ function blade(far) {
   }), { cut: 0.07, step: far ? 0.2 : 0.09, crown: far ? 0 : 0.008, round: far ? 1 : 3 });
 }
 
+// ---------- fittings on the sill ----------
+// The undercut between the sill's crease and the blade: spot at (z, v), v from 0 at the crease to 1 at the blade.
+const under = (S, z, v, hi = 0) => pick(S, 2, z, 8, v, hi);
+// Air exit behind the front wheel: a bolted carbon panel with a row of pressed gills. Each gill is a hood that rises towards the rear over a dark slot.
+const GILLS = { z: [-0.505, -0.165], v: [0.13, 0.87], n: 6, rise: 0.012 };
+function gills(S, far) {
+  const { z: [z0, z1], v: [v0, v1], n, rise } = GILLS, grid = (zs, vs, hi) => zs.map(z => vs.map(v => { const q = under(S, z, v, hi); return q.p; })), steps = (a, b, k) => Array.from({ length: k + 1 }, (_, i) => a + (b - a) * i / k);
+  const plate = slab(grid(steps(z0, z1, far ? 2 : 8), [v0, v1], 0.0032), { hi: 0, lo: 0.004, bevel: far ? 0 : 0.0014 }), carbon = [...plate], dark = [], gap = (z1 - z0 - 0.05) / n; if (far) return { carbon, dark, screws: [] };
+  for (let k = 0; k < n; k++) {
+    const a = z0 + 0.030 + gap * k, w = gap * 0.66, lean = 0.016, at = (t, v, h) => under(S, a + w * t + lean * (0.5 - v), 0.24 + 0.52 * v, 0.0032 + h).p, vs = [0, 0.10, 0.30, 0.70, 0.90, 1], dome = v => Math.min(1, Math.sin(Math.PI * Math.min(0.5, Math.min(v, 1 - v) * 3.2)));
+    const hood = steps(0, 1, 3).map(t => vs.map(v => at(t, v, rise * Math.sin(t * Math.PI / 2 * 0.92) * dome(v)))); carbon.push(...face(sheet(hood), under(S, a, 0.5).n));
+    const slot = [0.80, 1.34].map(t => vs.map(v => at(t, v, 0.0004))), back = [slot[0], vs.map(v => at(0.80, v, rise * dome(v)))]; dark.push(...face(sheet(slot), under(S, a, 0.5).n), ...face(sheet(back), [0, 0, 1]));
+  }
+  return { carbon, dark, screws: [z0 + 0.013, z1 - 0.013].flatMap(z => [v0 + 0.085, v1 - 0.085].map(v => under(S, z, v, 0.0032))) };
+}
+// Jacking point: a steel plate on the undercut with a tube socket.
+function jack(S, z) {
+  const q = under(S, z, 0.5), at = spot(q), o = box(0.112, 0.066, 0.010, 5), round = (r, h) => o.map((_, i) => { const a = (i + 0.5) / o.length * 2 * Math.PI; return at(r * Math.cos(a), r * Math.sin(a), h); });
+  const outer = [o.map(([u, v]) => at(u, v, -0.006)), o.map(([u, v]) => at(u, v, 0.0035)), o.map(([u, v]) => at(u * 0.975, v * 0.955, 0.0048)), round(0.0235, 0.0048), round(0.0235, 0.012), round(0.0215, 0.0135), round(0.0185, 0.0125), round(0.0175, 0.004)];
+  const steel = rings(outer).map(t => { const m = mul(add(add(t[0], t[1]), t[2]), 1 / 3), c = cross(sub(t[1], t[0]), sub(t[2], t[0])), r = sub(m, q.p), flat = add(r, q.n, -dot(r, q.n)), d = Math.abs(dot(norm(c), q.n)) > 0.5 ? q.n : len(flat) < 0.0205 ? mul(flat, -1) : flat; return dot(c, d) < 0 ? [t[0], t[2], t[1]] : t; });
+  return { steel, dark: face(rings([round(0.0178, 0.0045), round(0.0002, 0.0045)]), q.n), screws: [[-0.043, 0.021], [-0.043, -0.021], [0.043, 0.021], [0.043, -0.021]].map(([u, v]) => ({ p: at(u, v, 0.0048), n: q.n })) };
+}
+
 function build({ stance = require('../stance.json'), detail = 'near' } = {}) {
   const far = detail === 'far', cut = sill(far, stance), { S, i0, i1 } = cut, K = blade(far), lo = (i, j) => j ? 0.008 : 0.0035; // row 0 is the edge on the body
-  const L = [part('SKIRT_L', 'carbon', slab(K, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }))];
+  const vent = gills(S, far), carbon = [...vent.carbon], dark2 = [...vent.dark], screws = [...vent.screws], steel = []; let mesh = null;
+  const L = [];
   // Two dark bulkheads: one across the sill's open rear end, which would show body colour from behind, and one in the corner between sill and fin,
   // where paint would show past the arch lip. The second stands 12 mm further forward, clear of the lip's rivets.
   const tail = K.at(-1), fin = tail.slice(far ? 2 : 3), high = fin.at(-1)[1], finX = y => { const i = Math.max(1, fin.findIndex(p => p[1] >= y)), t = (y - fin[i - 1][1]) / (fin[i][1] - fin[i - 1][1]); return fin[i - 1][0] + (fin[i][0] - fin[i - 1][0]) * Math.min(1, Math.max(0, t)); };
   const wallAt = (z, [x0, x1], list) => slab([x0, x1].map(f => list.map(p => [f(p), p[1], z])), { hi: 0.001, lo: 0.001, bevel: 0 }), end = S.at(-1).slice(1), corner = p => finX(p[1]) - 0.002, inner = () => 1.0, heights = l => l.map(t => [0, FLOOR + (high - FLOOR) * t]);
   const caps = [...wallAt(0.8465, [inner, p => Math.max(1.002, p[0] - 0.0015)], end), ...wallAt(0.834, [inner, corner], heights([0.94, 0.5, 0.2, 0.08, 0.035, 0.02])), ...wallAt(0.8465, [inner, corner], heights([0.08, 0.05, 0.02]))]; // the last one closes the slit under the arch lip
-  const { paint, dark } = duct(cut, far);
-  L.push(part('SILL_L', 'paint', [...slab(S, { lo, bevel: far ? 0 : 0.0025, hole: (i, j) => j === 5 && i >= i0 && i < i1, walls: false }), ...paint]), part('SILL_VENT_L', 'plastic', [...dark, ...caps], 30));
-  if (!far) L.push(part('SKIRT_HARDWARE_L', 'metal', along(S.filter(c => c[0][2] > -0.60 && c[0][2] < 0.62), 2, 0.45).flatMap(rivet), 56));
+  const { paint, dark } = duct(cut, far); // also leaves its mesh and vanes, near version only
+  if (!far) {
+    const J = jack(S, 0.015);
+    carbon.push(...duct.vanes); steel.push(...J.steel); dark2.push(...J.dark); screws.push(...J.screws);
+    screws.push(...along(S.filter(c => c[0][2] > -0.60 && c[0][2] < 0.62), 2, 0.45, { gap: 0.13 }), ...along(K.filter(c => c[2][2] > -0.70 && c[2][2] < 0.62), 2, 0.80, { gap: 0.13, hi: 0.004 }));
+    mesh = finished(duct.wires, 'dark');
+  }
+  L.push(part('SKIRT_L', 'carbon', [...slab(K, { hi: 0.004, lo: 0.004, bevel: far ? 0 : 0.0025 }), ...carbon]));
+  L.push(part('SILL_L', 'paint', [...slab(S, { lo, bevel: far ? 0 : 0.0025, hole: (i, j) => j === 5 && i >= i0 && i < i1, walls: false }), ...paint]), part('SILL_VENT_L', 'plastic', [...dark, ...caps, ...dark2], 30, true));
+  if (!far) L.push(join(part('SKIRT_HARDWARE_L', 'metal', steel, 40, true), part('SKIRT_HARDWARE_L', 'metal', screws.flatMap(q => screw(q)), 75, true)), mesh);
   return [...L, ...L.map(p => mirrorPart(p, p.name.replace(/_L$/, '_R')))];
 }
 module.exports = { build };

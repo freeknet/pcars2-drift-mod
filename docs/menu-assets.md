@@ -2,7 +2,7 @@
 
 What the menus and the race display show for a car or track, which file feeds it, and `tools/menu-assets.js`, which makes the images.
 
-**The game has not been run.** Every claim has a label:
+**In the game** (27 December 2026) all eight cars show their name, picture, logo and liveries, and all four tracks are in the list and load. The rest of this page was worked out without the game. Every claim has a label:
 
 | Label | Meaning |
 |---|---|
@@ -10,6 +10,7 @@ What the menus and the race display show for a car or track, which file feeds it
 | [code] | Read in `pCARS2AVX.exe` (addresses are RVAs). Solid for what the code does, not for what you see on screen |
 | [ran] | Our own tool was run and gave this result |
 | [guess] | Likely, not shown |
+| [game] | Seen in the game |
 | [test n] | Open. Test n at the end settles it |
 
 How the game searches archives and loose files is in `docs/loader-notes.md`.
@@ -20,7 +21,7 @@ How the game searches archives and loose files is in `docs/loader-notes.md`.
 - A new track needs its own `.trd`, a logo and a tilted map, both named after the `ScenegraphFile` in the `.trd`. The photo comes from the `Track Group` and can be borrowed. [code]
 - `Drift` is a stock class. A car joins it through one field in its `.crd`; no member list has to be edited. [code]
 - No text database has to be edited: a name without an entry is shown as it is written. [code]
-- `build/menu/` holds 141 images for the 7 cars and 2 tracks, and the installer picks them up. [ran]
+- `build/menu/` holds 149 images for the eight cars and four tracks, and the installer picks them up. [ran]
 - New tracks have no map on screen while driving. `build/patch/` fixes that with one extra file. It is optional and not part of the main install. [code, test 4]
 - One command makes the car pictures use a render of the new body: save it as `cars/<id>/menu.png` and run the tool. [ran]
 
@@ -62,7 +63,7 @@ node --no-warnings --experimental-ffi tools/menu-assets.js check    is everythin
 - A picture without a car, a car cut off at any side, a missing or damaged file, or a wrong PNG kind stops the run with a message. [ran] On a transparent picture a cut-off car is not noticed.
 - A small picture is enlarged without a warning and looks blurred. [ran: 200 pixels wide]
 - `MENU_VIEW` in `kit/f40/standin.js` is the matching camera. `node kit/f40/build-kit.js --menu` uses it, opened up to `fov: 23` for version 3 of the kit, and writes `cars/Drift_F40/menu.png`. [ran]
-- **The three F40 liveries** from `kit/f40/livery/` have their own renders, `preview/menu_1.png` to `menu_3.png`. How to merge them is in the README there. Tried in a scratch folder with its livery list and renders: 11 F40 pictures, 1 to 3 with the kit, the eight stock liveries still with the donor's body. [ran]
+- **The three F40 liveries** from `kit/f40/livery/` have their own renders, `preview/menu_1.png` to `menu_3.png`. Copies of them lie in `cars/Drift_F40/`, where the tool finds them. Tried in a scratch folder with its livery list and renders: 11 F40 pictures, 1 to 3 with the kit, the eight stock liveries still with the donor's body. [ran]
 
 Other optional keys in a spec: `"menu": { "accent": [r, g, b], "tint": [r, g, b], "strength": 0.5 }`. `accent` colours the badge, logo and map. `tint` recolours the donor's picture and does nothing to a render. `tools/build-cars.js` accepts the `menu` key and ignores it. [code of the tool]
 
@@ -78,15 +79,15 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 | Track name, location, layout | `TrackName`, `ShortTrackName`, `Location`, `Track_Location`, `Track_Variation` | `General_TrackDetails` |
 | Livery names | the car's `.rcf` | `Game_VehicleLiveryNames`, holds only "Custom Livery" [data] |
 
-- **Cars:** 218 of the 234 stock cars have no entry for their name, so raw names are the normal case. [data] The 7 new names have none either and are shorter than the longest stock name (41 letters). [data]
-- **Tracks:** our track files now use names with spaces, "Drift Long Beach" and "Drift Silverstone". They have no entry, so expect them exactly like that. [code, test 2]
+- **Cars:** 218 of the 234 stock cars have no entry for their name, so raw names are the normal case. [data] The 8 new names have none either and are shorter than the longest stock name (41 letters). [data]
+- **Tracks:** our track files use names with spaces, such as "Drift Long Beach" and "Drift Yard". They have no entry, so expect them exactly like that. [code, test 2]
 - 52 stock tracks have a `ShortTrackName` with an underscore and no entry, such as `Azure_Coast_S1` or `Brands_GP`. **The stock game therefore already shows how such names look, wherever the short name is used.** [data, test 2]
 - The text lookup allows spaces [code], but no stock track has one in any of these fields [data], so other uses of the name are untested. Oulton Park has spaces only in the `Name` field. If a screen shows our names wrongly, go back to underscores in `tracks/*.json`.
 - The names that link files together (`Name`, `ScenegraphFile`, folder and file names) keep their underscores.
 
 ## Cars
 
-`<Car>` is the **file name of the `.crd`** without the ending, not the `Name` field. [code, 0x63AD60 and 0x646720] In all 234 stock cars and the 7 new ones both are the same. [data] Keep it so.
+`<Car>` is the **file name of the `.crd`** without the ending, not the `Name` field. [code, 0x63AD60 and 0x646720] In all 234 stock cars and the 8 new ones both are the same. [data] Keep it so.
 
 | Item | File | Stock archive | If missing |
 |---|---|---|---|
@@ -104,13 +105,13 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 - Spaces are taken out of names in paths. [code] Upper and lower case do not matter. [data: stock mixes them]
 - **One listed stock picture is missing:** Ford Capri Group 5, livery 72 "Turbolio Racing #82". The other 4,358 are there. [data] This is a free way to see what the game does (test 1).
 - Livery 99, "Custom Livery", is in every stock list. [data]
-- `XLASTID` is different for every stock car, up to 234. The 7 new cars use free numbers. [data]
+- `XLASTID` is different for every stock car, up to 234. The 8 new cars use free numbers. [data]
 - No stock file exists for `IconManufacturerLogos/` and `ManufacturerLogo_big/`, which the exe can also ask for. [data] The sheets `GUI/tracklogos.bspr` and `GUI/manufacturerlogos.bspr` lack many stock tracks and makers, so new ones cannot depend on them. [guess]
 
 ### Class "Drift"
 
-- Stock members: Ford Mustang RTR Spec-5D and Mazda MX-5 Radbul. `Vehicle Group` is `Drift`, `Grid Grouping` is 10. The 7 new cars match. [data]
-- At start the game goes through all listed cars, adds each new `Vehicle Class` to the class list, sorts it and adds "All". [code, 0x73BFB0] So the class filter should show Drift with 9 cars. [test 3]
+- Stock members: Ford Mustang RTR Spec-5D and Mazda MX-5 Radbul. `Vehicle Group` is `Drift`, `Grid Grouping` is 10. The 8 new cars match. [data]
+- At start the game goes through all listed cars, adds each new `Vehicle Class` to the class list, sorts it and adds "All". [code, 0x73BFB0] So the class filter should show Drift with ten cars: two stock ones and our eight. [test 3]
 - These files (in HRDFPERSISTENT) name classes or cars, and none contains the class Drift [data]:
 
 | File | Meaning for us [guess] |
@@ -137,9 +138,9 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 | Map in the race display | a `<Map name="<Track>">` entry in `GUI/HUD/hud_maps.xml` and its picture | IGPHASEHUD, Dir/GUI | 154 | No map during the race [code, 0xA03900]. See the next section |
 
 - The four without a flat map: Besos_Rx, Dynamik_Strecke, Fiorano, Short_ueber_Laguna. [data]
-- Photos are found by `Track Group`. Both drift tracks keep the donor's group, so `GUI/TrackPhotos/Drift_Long_Beach.dds` (8 MB) in `build/tracks` is not needed. [code]
+- Photos are found by `Track Group`. Drift Long Beach, Drift Silverstone and Drift Lot keep the donor's group, so `GUI/TrackPhotos/Drift_Long_Beach.dds` (8 MB) in `build/tracks` is not needed. [code] Drift Yard has a group and a photo of its own, made by `tools/map-build.js`.
 - For photos the game drops only the **first** space of the group name. [code, 0x755CA0] Use groups with at most one space, or underscores as stock does. The tool follows the same rule.
-- `XLASTID` is **not** unique in stock: 159 and 181 are each used by two listed tracks. Listed tracks go up to 181, unlisted ones up to 213. The new tracks use 170 and 171, which are free. [data]
+- `XLASTID` is **not** unique in stock: 159 and 181 are each used by two listed tracks. Listed tracks go up to 181, unlisted ones up to 213. The new tracks use 170 to 173, which are free. [data]
 - Way points in an `.aiw` are not always stored in driving order. Following the second number of `PTRS` gives steps under 25 m on all 154 tracks. In file order 122 tracks are fine too, but Long Beach jumps 769 m. [data]
 - The drawn maps are not mirrored: `hud_maps.xml` gives world positions for its map corners, and all 153 entries that could be compared have the same handedness as ours. [data] The tilted map of Long Beach lies like the stock one (seen side by side). Stock flat maps are often turned further, Long Beach by 45 degrees; ours are not.
 
@@ -176,14 +177,14 @@ Text comes from 11 `text/*.tdb` files in `BOOTFLOW.bff`, in 14 languages. [data]
 
 ### What we add
 
-Entries `drift_long_beach` and `drift_silverstone` with the four `Coord` lines of the donor, and copies of the donor's pictures with the course drawn on them: amber line 6 m wide, green dot at the start, red dot at the finish, white dots for cones. All of the line lies on the painted road. [ran] Previews: `build/patch/preview/`.
+Entries `drift_long_beach`, `drift_silverstone` and `drift_lot` with the four `Coord` lines of the donor, and copies of the donor's pictures with the course drawn on them: amber line 6 m wide, green dot at the start, red dot at the finish, white dots for cones. All of the line lies on the painted road. [ran] Previews: `build/patch/preview/`. Drift Yard has no entry, because its donor's map would be wrong for it.
 
 ### How it is delivered
 
 | Way | Verdict |
 |---|---|
 | Loose `GUI/HUD/hud_maps.xml` | **Does not work.** `IGPHASEHUD.bff` is read into memory first, and files in memory win [code, 0x98E0C0, 0x4037B0]. The archive is also registered at start, and registered archives come before the disk [code, 0x3B5CD0] |
-| **`Pakfiles/0000/patch.bff`** with the list and both pictures | **Plan A.** Adds one file and changes none. While reading `IGPHASEHUD.bff` the game checks each file against the patched ones and takes ours instead [code, 0xC70B30, 0xC71281] |
+| **`Pakfiles/0000/patch.bff`** with the list and the three pictures | **Plan A.** Adds one file and changes none. While reading `IGPHASEHUD.bff` the game checks each file against the patched ones and takes ours instead [code, 0xC70B30, 0xC71281] |
 | A rebuilt `IGPHASEHUD.bff` | Plan B. Replaces **two** stock files: the archive and `TOCFiles/DirPaks.toc`, see below. All files except the list have the stock content and place [ran] |
 
 - **Why plan B needs the second file:** `TOCFiles/DirPaks.toc` holds a byte copy of the header and file table of ten archives, `IGPHASEHUD.bff` among them. [data] At start the game registers those archives from the copy, not from the archive. [code, 0x3B5CD0, 0xC71F10, 0xC23A40] Our archive is not encrypted and the stock one is, so with the stock copy its files would be decrypted wrongly. The tool puts our table into a copy of `DirPaks.toc`, and `check` compares the two. [ran]
@@ -205,7 +206,7 @@ Entries `drift_long_beach` and `drift_silverstone` with the four `Coord` lines o
 
 ## Image formats
 
-Header and size of every image made here equal the most common stock kind. All 135 car pictures have the same header and length as their donor's. [ran]
+Header and size of every image made here equal the most common stock kind. All 140 car pictures have the same header and length as their donor's. [ran]
 
 | Image | Pixels | Format | Mip levels | Bytes |
 |---|---|---|---|---|
@@ -226,25 +227,25 @@ Stock is not strict. One listed car picture is 512 x 128 without mip levels (For
 |---|---|
 | Loose file, new name | All images above, the `.crd`, `.trd`, `.rcf` and `.cgp`. No stock archive holds these names [data] |
 | Changed stock file, by boot-file swap | `vehiclelist.lst`, `tracklist.lst`, `driveline.rg`, `ffb_specialize.rg` |
-| Changed stock file, by patch archive | `hud_maps.xml` and the two race display pictures (optional) |
+| Changed stock file, by patch archive | `hud_maps.xml` and the three race display pictures (optional) |
 | Not needed | Text databases, class lists, logos for Drift, presets |
 
-- `GUI/` already has 1,190 loose stock files (flags, posters, HUD class logos). [data] The loader also looks on disk after its archives. [code, `docs/loader-notes.md`] That the car and track images are found loose is likely, not proven. [test 3, test 4]
-- **If they are not:** put them into the car's own `Pakfiles/Vehicles/<Car>_Livery.bff`, written with `tools/bff-pack.js`. The game registers that archive at start for cars without a DLC index, and a registered archive serves any request. [code, 0x73EBC0; not tried] The name `<Car>_GUI.bff` also appears in the exe, but it is not registered and no stock car has one, so it is the weaker choice.
+- `GUI/` already has 1,190 loose stock files (flags, posters, HUD class logos). [data] The loader also looks on disk after its archives. [code, `docs/loader-notes.md`] The car pictures are found loose. [game]
+- If that ever fails, put them into the car's own `Pakfiles/Vehicles/<Car>_Livery.bff`, written with `tools/bff-pack.js`. The game registers that archive at start for cars without a DLC index, and a registered archive serves any request. [code, 0x73EBC0; not tried] The name `<Car>_GUI.bff` also appears in the exe, but it is not registered and no stock car has one, so it is the weaker choice.
 
 ## Install
 
 `tools/build-cars.js` and `tools/track-build.js` already copy the donor's images unchanged, so nothing is missing without `build/menu`. The images here replace those copies, so that a drift car or track can be told apart from its donor. [data]
 
-`tools/install.js` reads `build/menu/cars` and `build/menu/tracks` and lets them win. A dry run of stage "all" on 26 December (22:12) listed 135 car and 6 track pictures, four merged lists and no clash. `build/patch/` is not part of it: copy that by hand. [ran]
+`tools/install.js` reads `build/menu/cars` and `build/menu/tracks` and lets them win. A dry run of stage "all" on 26 December (22:12) listed 135 car and 6 track pictures, four merged lists and no clash. Now there are 140 and 9. `build/patch/` is not part of it: copy that by hand. [ran]
 
 ## Tests in the game
 
 | # | Do | Settles |
 |---|---|---|
 | 1 | **Stock game:** Ford Capri Group 5, look at livery "Turbolio Racing #82" | What a missing car picture looks like, and whether it is harmless |
-| 2 | With the mod: look at both drift tracks in track selection, on the loading screen and in the results. Compare with Azure Coast stage 1 and Brands Hatch GP, which have underscores in their files | Whether names with spaces show correctly everywhere |
-| 3 | With the mod: vehicle selection, filter by class Drift, step through all liveries of one car | Loose car pictures (DRIFT badge visible), livery list, class membership (9 cars expected). For the F40: the picture shows the kit and sits like the stock ones |
+| 2 | With the mod: look at the drift tracks in track selection, on the loading screen and in the results. Compare with Azure Coast stage 1 and Brands Hatch GP, which have underscores in their files | Whether names with spaces show correctly everywhere |
+| 3 | With the mod: vehicle selection, filter by class Drift, step through all liveries of one car | Loose car pictures (DRIFT badge visible), livery list, class membership (ten cars expected). The pictures and liveries are settled [game], the number in the filter is not. For the F40: the picture shows the kit and sits like the stock ones |
 | 4 | With the mod: select Drift Long Beach, open its details, then drive. Close the game, add plan A from `build/patch/README.md` and drive it again, then one stock track | Loose logo and tilted map, borrowed photo. No map at first, then a map with the course and the car on the road. The stock track still has its map |
 | 5 | With the mod: compare the car name on the selection page, loading screen and results | Raw names everywhere, nothing cut off |
 | 6 | With the mod: open the tuning page of one car | Which preset names appear |

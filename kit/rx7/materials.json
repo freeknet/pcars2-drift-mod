@@ -1,0 +1,50 @@
+{
+  "note": "Which stock material of the MX-5 Radbul each contract material uses, what tools/mesh.js writes for it, and which of our pictures stand in for the stock ones. Reasons: docs/own-body.md.",
+  "folder": "vehicles\\Mazda_MX5_Radbul\\",
+  "uvModes": {
+    "own": "the part's own UVs are final: they point at one of our sheets",
+    "patch, tread, sidewall": "as in kit/f40/materials.json"
+  },
+  "materials": {
+    "paint": {
+      "file": "MAZ_MX5_RADBUL_PAINT.mtx", "shader": "bodywork2.fx", "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"], "uv": { "mode": "own" },
+      "why": "The game puts the livery picture in place of common_paint.dds. That is our 4096 paint sheet. The stock roll cage inside uses the one spot u 0.01, v 0.99 of the same picture, so that corner of the sheet is the colour of the cage."
+    },
+    "glass": {
+      "file": "GENERIC_WINDOWS.mtx", "shader": "glass.fx", "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"],
+      "uv": { "mode": "patch", "at": [0.25, 0.25], "size": 0.2, "perMetre": 0.05, "restAsPatch": { "at": [0.5, 0.5], "size": 0.9, "perMetre": 0.3 } }, "light": { "left": [0, 0], "right": [0, 0] },
+      "why": "common_glass_combi_diffuse.dds has four plain fields: clear grey (used here), solid black at 0.75 0.25, red at 0.25 0.75, green-grey at 0.75 0.75. The second UV set is spread out, rain runs along it. Stock windows without wipers have zeros in the last set."
+    },
+    "glass_black": {
+      "file": "GENERIC_WINDOWS.mtx", "shader": "glass.fx", "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"],
+      "uv": { "mode": "patch", "at": [0.75, 0.25], "size": 0.2, "perMetre": 0.05, "restAsPatch": { "at": [0.5, 0.5], "size": 0.9, "perMetre": 0.3 } }, "light": { "left": [0, 0], "right": [0, 0] },
+      "why": "The solid black field, for the printed black border of the windows."
+    },
+    "wheel": { "file": "MAZ_MX5_RADBUL_RIM.mtx", "shader": "wheels.fx", "streams": ["alongV", "alongU", "uvw0"], "w": 0, "uv": { "mode": "own" }, "why": "Our wheel sheet. The same material changes to the spinning picture at speed." },
+    "wheel_alpha": { "file": "MAZ_MX5_RADBUL_ALPHA.mtx", "shader": "wheels_translucent.fx", "streams": ["alongV", "alongU", "uvw0"], "w": 0, "uv": { "mode": "own" }, "why": "See-through disc of the spinning wheel (parts with alpha: true)." },
+    "tyre": { "file": "MAZ_MX5_RADBUL_TIRE.mtx", "shader": "tyres.fx", "skin": true, "streams": ["alongV", "alongU", "uvw0", "bones", "weights"], "uv": { "mode": "sidewall", "turn": 1, "bead": 0.375, "edge": 0.49 }, "why": "Our tyre sheet: a circle, bead at radius 0.375, tread edge at 0.49." },
+    "tread": { "file": "MAZ_MX5_RADBUL_TREAD.mtx", "shader": "tyres.fx", "skin": true, "streams": ["alongV", "alongU", "uvw0", "bones", "weights"], "w": 0, "uv": { "mode": "tread", "turn": 1, "repeat": 8 }, "why": "Stock tread. The tyre chosen in the game changes the pattern." },
+    "chrome": { "as": "sheet" }, "plastic": { "as": "sheet" }, "rubber": { "as": "sheet" }, "metal": { "as": "sheet" }, "carbon": { "as": "sheet" }, "interior": { "as": "sheet" },
+    "lamp_white": { "as": "sheet", "light": { "left": [1, -1], "right": [2, -1] } },
+    "lamp_red": { "as": "sheet", "light": { "left": [7, -0.7], "right": [8, -0.7] } },
+    "lamp_amber": { "as": "sheet", "light": { "left": [1, -0.35], "right": [2, -0.35] } }
+  },
+  "sheet": {
+    "file": "MAZ_MX5_RADBUL_LIGHTS.mtx", "shader": "vehicles_basic.fx", "streams": ["alongV", "alongU", "uv0", "body", "uv4"], "uv": { "mode": "own" }, "light": { "left": [0, 1], "right": [0, 1] },
+    "why": "Everything that is neither paint, glass nor wheel is on one sheet of ours. The lamp material shows it, because only the stock lamps use these four pictures, and they are gone on this car. So the cockpit, which uses the pictures of the MISC material, stays as it is."
+  },
+  "lights": {
+    "note": "First number of uv4: which lamp of the car lights this spot. Second: how strongly (stock -4 for a bulb, -1 for the reflector, -0.05 to -0.35 for glass next to it). Counted over all stock cars: 1 2 front left and right, 3 4 brake, 5 6 tail, 7 8 tail and brake in one, 9 10 reverse, 12 middle brake lamp, 17 18 front extra lamps, 19 rear fog or rain light. 0 with strength 1 is no lamp.",
+    "head": { "left": [1, -4], "right": [2, -4] }, "side": { "left": [1, -0.35], "right": [2, -0.35] }, "fog": { "left": [17, -0.8], "right": [18, -0.8] }, "tail": { "left": [7, -0.7], "right": [8, -0.7] },
+    "brake": { "left": [3, -0.7], "right": [4, -0.7] }, "reverse": { "left": [9, -0.5], "right": [10, -0.5] }, "middle": { "left": [12, -0.7], "right": [12, -0.7] }, "none": { "left": [0, 1], "right": [0, 1] }
+  },
+  "liveries": [{ "name": "Efini #10 Lime" }],
+  "farSpots": { "wheel": "cage", "tyre": "rubber", "tread": "rubber" },
+  "textures": {
+    "note": "stock picture (folder vehicles/textures) : our picture. Ours are searched in kit/rx7/paint and kit/rx7/textures/dds; a name with 'stock:' in front is another stock picture. The builder writes these swaps into every livery of the car.",
+    "common_paint": "drift_rx7_paint", "common_paint_spec": "drift_rx7_paint_spec?",
+    "maz_mx5_radbul_lights_diff": "drift_rx7_parts_diff", "maz_mx5_radbul_lights_spec": "drift_rx7_parts_spec", "maz_mx5_radbul_lights_glow": "drift_rx7_parts_glow", "maz_mx5_radbul_lights_nmp8888": "stock:common_normal_dummy",
+    "maz_mx5_radbul_wheel_diff_00": "drift_rx7_wheel_diff", "maz_mx5_radbul_wheel_spec_00": "drift_rx7_wheel_spec", "maz_mx5_radbul_wheel_nmp8888": "drift_rx7_wheel_nmp8888", "maz_mx5_radbul_wheel_diff_01": "drift_rx7_wheel_blur_diff", "maz_mx5_radbul_wheel_spec_01": "drift_rx7_wheel_blur_spec",
+    "common_tire_diff": "drift_rx7_tyre_diff", "common_tire_blur_diff": "drift_rx7_tyre_diff", "common_tire_spec": "drift_rx7_tyre_spec", "common_tire_blur_spec": "drift_rx7_tyre_spec", "common_tire_nmp8888": "drift_rx7_tyre_nmp8888"
+  }
+}

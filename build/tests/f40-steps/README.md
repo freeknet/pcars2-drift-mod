@@ -16,7 +16,7 @@ Two folders are named below. `_DriftMod` is our folder. The **game folder** is t
 ## Before you start
 
 1. Tests A1 and A2 in `docs/testing.md` must have passed. If you can, also load one other drift car (test B), for example "Mazda MX-5 Radbul Drift Easy". If that car works and the F40 fails at step 1, the F40 files are to blame, not the method.
-2. Pause OneDrive (cloud icon in the taskbar, Pause syncing). Do not use the online modes while the mod is installed.
+2. Do not use the online modes while the mod is installed.
 3. In the game: damage off, one short track, clear weather, no AI cars. Keep the same track for all steps.
 
 ## For every step

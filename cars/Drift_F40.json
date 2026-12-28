@@ -28,16 +28,20 @@
       "SteerLockRange": [57, 0, 0],
       "SteerLockSetting": 0,
       "SteerLockAtMaxSpeed": -1.2,
-      "SpeedSensitiveSteeringStartSpeed": 2.5,
+      "SpeedSensitiveSteeringStartSpeed": 5.5,
       "RearBrakeRange": [0, 0.008, 100],
       "RearBrakeSetting": 42,
-      "HandbrakePressRange": [0.7, 0.05, 6],
-      "HandbrakePressSetting": 3
+      "HandbrakePressRange": [1.2, 0.05, 20],
+      "HandbrakePressSetting": 10,
+      "TractionControlSlipRange": [0.1, 0.4, 40],
+      "TractionControlSlipSetting": 4,
+      "TractionControlSlipBase": 6,
+      "TractionControlFallOffSpeed": 56
     },
     "[Suspension]": {
-      "RearAntiSwayRange": [0, 4000, 10],
+      "RearAntiSwayRange": [12000, 4000, 10],
       "RearAntiSwaySetting": 5,
-      "RearToeInRange": [-1.8, 0.1, 40],
+      "RearToeInRange": [-2, 0.1, 40],
       "RearToeInSetting": 20,
       "LeftCasterRange": [6.5, 0.5, 2],
       "LeftCasterSetting": 1,
@@ -94,7 +98,21 @@
       "SlowReboundSetting": 7
     }
   },
-  "engine": {},
+  "engine": {
+    "RPMBoost": [
+      [0, 1, 1, 1, 1, 1],
+      [1000, 1, 1.1, 1.15, 1.17, 1.18],
+      [1600, 1, 1.2, 1.35, 1.35, 1.35],
+      [2200, 1, 1.24, 1.7, 1.68, 1.65],
+      [2800, 1, 1.26, 2.1, 2.12, 2.15],
+      [3200, 1, 1.25, 2.33, 2.45, 2.55],
+      [3600, 1, 1.22, 2.4, 2.8, 3.2],
+      [4000, 1, 1.2, 2.42, 2.96, 3.5],
+      [7800, 1, 1.2, 2.4, 2.95, 3.5],
+      [8000, 1, 1.19, 2.39, 2.93, 3.47],
+      [12000, 1, 1.1, 1.5, 1.5, 1.5]
+    ]
+  },
   "gearbox": {
     "[FINAL_DRIVE]": {
       "bevel": [17, 27]
@@ -135,5 +153,5 @@
     "parts": "kit/f40/parts.json",
     "exhausts": "kit/f40/parts/rear.js"
   },
-  "notes": "Mid-engined, so the same push turns it faster than the front-engined drift cars. What holds it: 57 deg steering lock with a quick 8:1 rack, locked rear axle, weight moved from 60 to 56 percent rear, more yaw inertia, the highest yaw damping used in any stock car, softer rear springs and bar, half the turbo inertia. Shorter final drive: third gear runs to 184 km/h and is on boost from about 85. Power stays at the stock 715 hp. The tie rods are moved so that both front wheels turn almost equally; the inner wheel then reaches 59.6 deg, just inside the 60 deg the body kit allows. The tyre file is shared with the Radbul and must keep its stock name. Reasons and maths: docs/f40-handling.md."
+  "notes": "Mid-engined, so the same push turns it faster than the front-engined drift cars. What holds it: 57 deg steering lock, locked rear axle, weight moved from 60 to 56 percent rear, more yaw inertia, softer rear springs than stock. The boost comes 500 to 700 rpm earlier with the same power at the top (695 hp), so third gear can spin the wheels from about 60 km/h. Third gear runs to 184 km/h. Traction control is off by default: the garage slider starts far above 100 percent, and its left end only limits wheelspin above about 85 km/h. For the full aid of a stock car: node tools/tune.js Drift_F40 set traction-control on, then build and install. The handbrake beats the engine in third gear. More steering angle at speed on a pad. The tie rods are moved so that both front wheels turn almost equally; the inner wheel then reaches 59.6 deg (measured in the game), just inside the 60 deg the body kit allows. The tyre file is shared with the Radbul and must keep its stock name. Reasons and maths: docs/f40-handling.md."
 }

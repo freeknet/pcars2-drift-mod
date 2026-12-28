@@ -44,13 +44,13 @@
         "dark": { "at": [0.4600, 0.5986], "size": 0.05, "perMetre": 0.05 },
         "champagne": { "at": [0.4902, 0.7617], "size": 0.028, "perMetre": 0.05 }
       },
-      "why": "The stock parts sheet. The patch is neutral grey with a flat normal map. It is mid-grey, not polished. finishes holds other plain spots on the same sheet for parts/wheels.js: gold (216,175,10, reflection 241,201,41, half gloss), polish (near black, reflection 214, full gloss: chrome), steel, nut and dark. So a whole wheel is one material, as in stock meshes, which never list a material twice. champagne (145,137,115) is the first version's spoke colour."
+      "why": "The stock parts sheet. The patch is neutral grey with a flat normal map. It is mid-grey, not polished. finishes holds other plain spots on the same sheet for parts/wheels.js: gold (216,175,10, reflection 241,201,41, half gloss), polish (near black, reflection 214, full gloss: chrome), steel, nut and dark. Pieces without a spot of their own take the nearest one (NEAREST in parts/wheels.js). So a whole wheel is one material, as in stock meshes, which never list a material twice. champagne (145,137,115) is the first version's spoke colour."
     },
     "rim": {
       "file": "FERRARI_F40LM_WHEEL.mtx", "shader": "wheels.fx",
       "streams": ["alongV", "alongU", "uvw0"], "w": 0,
       "uv": { "mode": "patch", "at": [0.6836, 0.3984], "size": 0.055, "perMetre": 0.1, "sets": ["uvw0"] },
-      "livery": "Grey on six liveries, white on Pilot Aldix #34 (it swaps the wheel texture).",
+      "livery": "Grey on six liveries, white on Pilot Aldix #34 (it swaps the wheel texture). With our own gold, way 1, every livery gets our wheel textures.",
       "why": "The stock wheel material. The patch is plain in both the sharp and the motion-blur texture, so nothing pops at speed."
     },
     "rimAlpha": {
@@ -64,7 +64,7 @@
       "file": "FERRARI_F40LM_TYRE.mtx", "shader": "tyres.fx", "skin": true,
       "streams": ["alongV", "alongU", "uvw0", "bones", "weights"],
       "uv": { "mode": "sidewall", "turn": 1, "bead": 0.375, "edge": 0.49, "sets": ["uvw0"] },
-      "livery": "Tyre brand lettering follows the livery (Michelin or Pirelli).",
+      "livery": "The stock liveries put a tyre brand here (Michelin or Pirelli). With our own gold, way 1, every livery gets our plain lettering instead, see kit/f40/wheel-material.",
       "why": "The only stock sidewall material. Every stock tyre mesh has bones, so ours must too."
     },
     "tread": {

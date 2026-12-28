@@ -12,7 +12,6 @@ They are separate because menu images and physics files may be loaded in differe
 ## Before you start
 
 - Use the stock game, with none of our other mods installed. Stay offline.
-- Pause OneDrive.
 - Check that `Pakfiles/0000` does not exist in the game folder. It did not on 26 December 2026.
 
 ## Steps

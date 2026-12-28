@@ -1,8 +1,8 @@
 # Add-on cars: how a clone is built
 
-`tools/build-cars.js` turns each `cars/<id>.json` into a complete extra car: whole copies of the donor's three archives under the new name, plus 17 to 51 small new files (84 for the F40 with its kit and liveries). No stock file is replaced. This is the layout of the stock car `ferrari_488_challenge_apac`.
+`tools/build-cars.js` turns each `cars/<id>.json` into a complete extra car: whole copies of the donor's three archives under the new name, plus 17 to 51 small new files (97 each for the F40 with its kit and the RX-7 with its own body). No stock file is replaced. This is the layout of the stock car `ferrari_488_challenge_apac`.
 
-**The game has not been run.** "Checked" below means checked on files. "Static" means read from `pCARS2AVX.exe`.
+**The recipe works in the game:** all eight cars load and drive (`docs/game-results.md`). "Checked" below means checked on files. "Static" means read from `pCARS2AVX.exe`.
 
 ```
 node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose] [--gold <1|2>]
@@ -23,7 +23,7 @@ node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out
 | `donor` | A car from the stock vehicle list |
 | `driveline` | `contents` = a group some stock car uses, plus `dl:` numbers |
 | `physicsFrom` | `{ "gearbox": "<car>" }`: take that part from another listed car. Parts: chassis, engine, gearbox, suspension, turbo, hybrid, tyre |
-| `chassis`, `engine`, `gearbox`, `suspension`, `turbo` | Section, then parameter, then value, named as `tools/shcb.js` prints them without the outer brackets |
+| `chassis`, `engine`, `gearbox`, `suspension`, `turbo` | Section, then parameter, then value, named as `tools/shcb.js` prints them without the outer brackets. Two examples: `suspension`, `[BAR]#5` and `[BAR]#10` are the tie rods; `chassis`, `[CONTROLS]`, `UpshiftAlgorithm` is the shift point of the automatic gearbox |
 | `torqueScale` | Multiplies full-throttle torque (last column, where positive) and `TorqueAverage`. Engine braking stays |
 | `menuPower` | Horsepower shown in the menu, for a car whose torque curve changed shape. Without it: the donor's figure times `torqueScale` |
 | `menuTopSpeed`, `menuSixty` | Top speed in mph and seconds from 0 to 60 mph shown in the menu. Without them: an estimate, see "Menu figures" below |
@@ -39,6 +39,7 @@ Rules for values:
 - A name that occurs several times needs a number, counted from 1: `"Ratio#2"`, `"[Body]#4"`. Or give a list with one entry for each.
 - An unknown key, section or parameter, a wrong list length, text, or a number that does not fit is an error.
 - Empty fields can be set to a number. Zero is written as "empty", because stock stores every single zero that way (15,112 of 15,112).
+- **A steering lock that the front suspension cannot follow is refused**: at the car's lock the wheels may move at most 3 times as fast as straight ahead. Otherwise the car stops dead near full lock. Why, and how to fix it: `docs/handling.md`, "The steering dead point".
 - `tyre` values are refused. The game loads the tyres listed in `tyreshd.xml` and `tire.bin`, which stay in stock archives. Take another stock tyre with `physicsFrom.tyre`.
 
 Set for you:
@@ -77,6 +78,7 @@ The fixed numbers were chosen to fit the 234 stock cars. Half of those come out 
 | Drift_Escort | 116 -> 124 | 10.7 -> 5.9 | rev limit in top gear |
 | Drift_Mustang66 | 140 -> 139 | 7.4 -> 6.1 | rev limit in top gear |
 | Drift_F40 | 230 -> 183 | 3.8 -> 4.1 | rev limit in top gear |
+| Drift_RX7 | 191 -> 131 | 3.9 -> 4.8 | rev limit in top gear |
 
 The numbers follow the specs, so they change by themselves with the power or the gears. The build log shows them.
 
@@ -142,16 +144,18 @@ Renaming a file is not always enough:
 
 ## Checks run
 
+Most of these were made with the seven cars before the RX-7.
+
 | Check | Result |
 |---|---|
 | Rebuild stock `.vdfm` from parsed parts (`node tools/vdfm.js --test extracted/PHYSICSPERSISTENT`) | 249 of 249 byte-identical |
-| All 7 specs | build without a warning, 291 MB. Two runs give the same bytes |
+| All 7 specs of that time | build without a warning, 291 MB. Two runs give the same bytes. With the RX-7 and the newer F40 it is 440 MB |
 | The other six cars, made by the builder from before the kit and by today's from the same specs | 227 files, byte-identical except the one menu figure that the newer key `menuPower` sets |
 | Top speed and 0 to 60 for the menu: the builder from before and today's, same specs | 321 files, byte-identical except those two numbers (8 bytes) in each of the 7 `.mrdf` files |
 | Rebuild every stock `.vhf` from its parsed parts (`tools/vdfm.js --test-vhf`) | 468 of 468 byte-identical. All 234 exteriors pass `checkVhf` |
 | F40 with kit, by a third checker with its own readers for `.crd`, `.vhf`, `.vdfm`, `.rcf` and mesh headers | 3,436 checks, 0 wrong. Every mesh, material, texture, livery and physics file is found where the game looks: archives in memory, archives registered at start, disk. The `.vhf` uses only structures that stock files have. All test steps pass too, loose and packed. 8 planted faults were all found |
 | Our own gold wheels: the builder from before `--gold` and today's, normal build and all F40 test steps, loose and packed | byte-identical, all 7 cars. With `--gold` the other six cars are byte-identical too |
-| F40 with our own gold, both ways, loose and packed, by `kit/f40/wheel-material/check-build.js` with its own readers | every named file found, only the files for the wheels differ from the normal build. 18 of 18 planted faults found |
+| F40 with our own gold, both ways, loose and packed, by `kit/f40/wheel-material/check-build.js` with its own readers | every named file found, only the files for the wheels differ from the normal build. 20 of 20 planted faults found |
 | Broken kits refused | 18 of 18, nothing written. Later also: a rim, tyre or blur wheel that does not sit with the others |
 | Second checker (before the kit) with its own path hash, container and `.vdfm` reader | 3,347 checks on the 7 cars, 0 failed |
 | The same checker on 17 planted faults | all 17 found |
@@ -162,18 +166,21 @@ Renaming a file is not always enough:
 | Bad specs refused | 14 of 14 |
 | `tools/install.js --stage cars --dry-run` | accepts all 7 cars and 21 archives, at every F40 test step, loose and packed |
 
-## Not proven until the game runs
+## What the game has shown
 
-In order of risk:
+Settled on 27 December 2026:
 
-1. The game accepts the renamed archive copies and finishes loading. If loading never ends, close the game with the Task Manager and check the three archive names first.
-2. The car appears in the menu with its names and images.
-3. Loose physics parts are used, and the driveline record is found.
-4. A car number of 235 or more works in saves and records.
-5. A car `.vhf` works without its `.bml`, and the game shows loose meshes with plain positions. Every stock car has the `.bml`, and no stock car mesh has plain positions. `build/tests/f40-steps/` settles it.
-6. Pit stop and pre-race camera files list stock cars by name. A clone is not in them. Three listed stock cars are not in them either, so expect default cameras at worst.
+1. The game accepts the renamed archive copies and finishes loading.
+2. The cars appear in the menu with their names, pictures and liveries.
+3. Loose physics parts are used, and the driveline record is found. The F40's steering lock was measured at the planned 59.6 degrees.
+4. A car `.vhf` works without its `.bml`, and the game shows loose meshes with plain positions (F40 kit, RX-7).
 
-First test: one car with `physicsFrom`, values, `torqueScale` and `wheels` left out. If it drives like its donor, the recipe works. Then add the values.
+Still open:
+
+1. Whether a car number of 235 or more works in saves and records.
+2. Pit stop and pre-race camera files list stock cars by name. A clone is not in them. Three listed stock cars are not in them either, so expect default cameras at worst.
+
+For a car from a new donor, start with `physicsFrom`, values, `torqueScale` and `wheels` left out. If it drives like its donor, the recipe works for it. Then add the values.
 
 ## Experiments, not the default
 
@@ -194,7 +201,7 @@ The build stops if a mesh or material is not in the car's archives or in the kit
 
 **Loose or packed.** The normal build puts the `.vhf` and the meshes loose into `vehicles/<F>/` (B1 in `docs/loader-notes.md`). With `--packed`, or `"packed": true` in the spec, they go into our own `<N>_livery.bff` (B2), and the paint files come from the donor's livery archive. Our kit uses only materials of the donor, so no loose `.bmt` is needed either way. Use packed if the loose version does not show up in the game.
 
-**Our own gold wheels.** The F40's spec has `"gold": 1`, which works in the game. Without it the rims get a plain gold spot of the donor's parts sheet, which looks yellow in sunlight. `--gold 1`, `--gold 2` or `"gold"` in the spec put our own brushed gold on them, in one of two ways: through the livery lists, or with two materials of our own. Only the 16 rim and blur wheel meshes, five textures and either the two lists or the two materials are different. It works for a kit that has a folder `wheel-material` next to its `parts.json`, so only for the F40. What the ways are, and what is still unknown: `kit/f40/wheel-material/README.md`.
+**Our own gold wheels.** The F40's spec has `"gold": 1`, which works in the game. Without it the rims get a plain gold spot of the donor's parts sheet, which looks yellow in sunlight. `--gold 1`, `--gold 2` or `"gold"` in the spec put our own brushed gold on them, in one of two ways: through the livery lists, or with two materials of our own. Only the 16 rim and blur wheel meshes, ten textures (five for the rims, five for the tyres) and either the two lists or the two materials are different. It works for a kit that has a folder `wheel-material` next to its `parts.json`, so only for the F40. What the ways are, and what is still unknown: `kit/f40/wheel-material/README.md`.
 
 ### Rules of a car `.vhf`
 
@@ -231,7 +238,7 @@ By this a wheel with two levels would disappear at 12.5 m. The kit makes only LO
 - FWD cannot be swapped with RWD or AWD: `FRONT` has another length than `REAR` and `FOUR`.
 - Gears cannot be added or removed, only changed.
 - Default setups come from the donor's `.cgp`, which stores percentages of each range. Put wanted values in the `...Range`, see `docs/handling.md`.
-- Each car costs 30 to 49 MB of disk space.
+- A car costs 30 to 46 MB of disk space, the F40 and the RX-7 about 105 MB.
 - **Cockpit view shows no kit.** It has its own `.vhf` and meshes, with the stock front wheels at the stock width.
 - Kit parts have no dented version. The stock body dents, ours should not.
 - The collision shape is the donor's, so the wider arches do not touch anything.

@@ -1,0 +1,92 @@
+# All pages
+
+New here? The [player README](../README.md) shows the cars and tracks and how to install them.
+
+## Play
+
+| Page | What is in it |
+|---|---|
+| [play.md](play.md) | First drift lesson on Drift Yard, controls, garage sliders, which car next |
+| [tuning.md](tuning.md) | Change a car by saying what is wrong with it |
+| [install.md](install.md) | Install, uninstall, backups, and what to do if something fails |
+| [window.md](window.md) | The desktop icon, and why Alt+Tab turned the screen black |
+| [STATUS.md](STATUS.md) | What works, what is open |
+| [game-results.md](game-results.md) | Everything measured in the real game |
+
+## Make cars
+
+| Page | What is in it |
+|---|---|
+| [car-cloning.md](car-cloning.md) | How a new car is made from one of the game's cars |
+| [own-body.md](own-body.md) | A car with a complete body of our own: the RX-7 |
+| [handling.md](handling.md) | Why the cars drive as they do: power, handbrake, traction control, steering |
+| [f40-handling.md](f40-handling.md) | The same for the F40 |
+| [F40 body kit](../kit/f40/README.md) | Wide body, wheels, room around the tyres |
+| [Kit rules](../kit/CONTRACT.md) | The format of our body parts |
+
+## Make tracks
+
+| Page | What is in it |
+|---|---|
+| [track.md](track.md) | A cone course on one of the game's tracks: Lot, Silverstone, Long Beach |
+| [own-map.md](own-map.md) | A map from nothing: Drift Yard |
+| [menu-assets.md](menu-assets.md) | Pictures in the menu, map in the race display |
+
+## Test
+
+| Page | What is in it |
+|---|---|
+| [testing.md](testing.md) | The test driver, recording a drive, the guided test, what to do after a crash |
+
+## How the game works inside
+
+| Page | What is in it |
+|---|---|
+| [engine.md](engine.md) | Boot files, file formats, shared memory |
+| [loader-notes.md](loader-notes.md) | Where the game looks for its files |
+| [archive-writer.md](archive-writer.md) | The archive format and our packer |
+| [mesh-format.md](mesh-format.md) | The format of the 3D models |
+
+## For whoever works on this
+
+Read the [house rules](engine.md#house-rules) first. The most important one: never delete `backup/` and never run `git clean` while the mod is installed, because `backup/` can hold the only copy of two original game files.
+
+`extracted/` and `build/` are not in git. They are made from the game's own files:
+
+### Unpack the game files once
+
+Node.js 26, in the `_DriftMod` folder. The tools read these files.
+
+```powershell
+node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/BOOTFLOW.bff extracted/BOOTFLOW
+node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/PHYSICSPERSISTENT.bff extracted/PHYSICSPERSISTENT
+node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/PHYSICSMENU.bff extracted/PHYSICSMENU
+node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/PHYSICSBOOTFLOW.bff extracted/PHYSICSBOOTFLOW
+node tools/test-shcb.js
+```
+
+Do this with the original game files. While the mod is installed, `BOOTFLOW.bff` is a stand-in and `PHYSICSPERSISTENT.bff` is gone.
+
+### Build everything
+
+The order matters.
+
+1. **F40 body:** `node kit/f40/build-kit.js`, then `node kit/f40/sweep/sweep.js`. It must say "room OK".
+2. **F40 liveries:** `node --no-warnings --experimental-ffi tools/livery.js`. Copy `menu_1.png` to `menu_3.png` from `kit/f40/livery/preview/` to `cars/Drift_F40/`. Then `node kit/f40/build-kit.js --menu`.
+3. **RX-7 body:** the four `kit/rx7` commands in [own-body.md](own-body.md#build-it). Without them the car builder leaves the RX-7 out.
+4. **Cars, tracks, map and pictures:**
+
+   ```powershell
+   node --no-warnings --experimental-ffi tools/build-cars.js
+   node --no-warnings --experimental-ffi tools/track-build.js
+   node --no-warnings --experimental-ffi tools/map-build.js Drift_Yard --list
+   node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard
+   node --no-warnings --experimental-ffi tools/menu-assets.js cars
+   node --no-warnings --experimental-ffi tools/menu-assets.js tracks
+   node --no-warnings --experimental-ffi tools/menu-assets.js check
+   ```
+
+5. **Tests:** [testing.md](testing.md). Run `tools/test-telemetry.js` alone, because it measures times.
+6. **Look before you install:** `.\install.cmd --stage all --dry-run` shows what would change.
+
+Changed only one car? `node tools/tune.js <car> build` is enough. Changed only a track or the map? Its own builder, then the `menu-assets.js` lines.

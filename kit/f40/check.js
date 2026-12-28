@@ -37,7 +37,7 @@ function samples(parts, step, keep) { // points no more than `step` apart on eve
   } });
   return out;
 }
-// One exception. The black arch liners (FLARE_.._LINER) are a cover right on the stock skin, and that skin is in the way of the new wheels:
+// Two exceptions. First, the black arch liners (FLARE_.._LINER) are a cover right on the stock skin, and that skin is in the way of the new wheels:
 // solved with the real suspension (sweep/sweep.js), the tyre runs up to 78 mm through the stand-in's skin in front and 76 mm at the rear, at full
 // bump. We cannot move the stock skin, so a cover on it cannot clear the tyre either. It goes at most about 5 mm deeper than the skin itself.
 // Without the cover the same spots show body colour inside the arch. So a liner point does not count while it lies within 8 mm of the stand-in's
@@ -84,7 +84,12 @@ function joints(detail = 'near') { // left half only
   }
   return [...found.values()].sort((a, b) => b.cuts - a.cuts);
 }
-const linerOnSkin = (name, q, w) => LINER.test(name) && onSkin(q, w); // also used by sweep/sweep.js
+// Second, the front lining (FLARE_.F_LINING): a flat black sheet that hides the stock skin between wheel house and tyre. In the game that skin stands about 5 cm
+// further out than in the stand-in, so the first exception does not fit it. The wheel house already ends where the tyre's room ends, so whatever closes the window
+// inside it is in the path of the turned tyre, just like the stock skin right behind the sheet. Only this part is excused, in front, and only between these two
+// planes: if the sheet moves further out than x 0.961, or its turned edge further in than 0.924, it counts like every other part.
+const LINING = { part: /^FLARE_[LR]F_LINING$/, from: 0.924, to: 0.961 }, onSheet = q => Math.abs(q[0]) >= LINING.from && Math.abs(q[0]) <= LINING.to;
+const linerOnSkin = (name, q, w) => LINER.test(name) && onSkin(q, w) || LINING.part.test(name) && onSheet(q); // also used by sweep/sweep.js
 module.exports = { gaps, joints, linerOnSkin };
 if (require.main === module) for (const detail of ['near', 'far']) {
   for (const g of gaps(detail)) console.log(detail.padEnd(5), g.axle.padEnd(6), g.model.padEnd(8), g.part.padEnd(20), (g.gap * 1000).toFixed(1).padStart(6), 'mm  steer', g.deg, 'travel', g.travel, 'at', g.at.join(' '));

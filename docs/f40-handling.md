@@ -1,44 +1,63 @@
 # F40 drift handling
 
-Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. Nothing here has been driven. The numbers come from the stock files and from a small drift model (script at the end).
+Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. The car drives in the game (`docs/game-results.md`). The pad tuning of 27 December 2026 is marked "new" below. It has been driven by a script on keys, see "Measured". A person on a pad or wheel has not driven it for long yet. The other numbers come from the stock files, the game program and a small drift model.
 
 ## Result
 
 - The stock F40 LM cannot drift: 20 degrees of steering lock, and a 40 degree slide at 90 km/h needs about 34.
 - **Steering lock and steering speed do most of the work.** In the model they take the largest catchable kick at a 25 degree slide from 2 to 54 deg/s. The factory cars reach 36 (Mustang RTR FD) and 64 (Radbul).
 - Weight and yaw inertia matter less than expected. They mainly help if the tyres turn out grippier than assumed.
+- **On a pad, traction control, handbrake and Speed Sensitivity mattered more than all of the above.** What the game does there and what was changed: `docs/handling.md`, section 3.
+- In the pad model the new values widen the throttle range that holds a 30 degree slide from 34-48 to 32-73 percent (second gear, 60 km/h) and from 45-50 to 39-76 percent (third, 80 km/h). The largest swing he can catch grows from 60 to 80 and from 40 to 70 degrees per second.
 - The F40 should land between the two factory drift cars. It will still rotate faster than them: 45 deg/s2 per 1 kN of front force, against 38 and 36 (stock F40 LM: 60).
+
+## Measured in the game
+
+27 December 2026, Drift Lot if nothing else is said, with the tuning on this page. The test driver worked the keys (`docs/testing.md`).
+
+| Test | Result |
+|---|---|
+| From standstill | 60 km/h in 2.84 s, 60 mph in 4.29 s |
+| Handbrake and full steering at 70 km/h | rear wheels stand still after 0.26 to 0.29 s, 30 degrees after 0.70 s, 60 degrees after 0.99 s. In the evening on Drift Yard 0.19, 0.70 and 0.97 s |
+| Full throttle and full steering at 70 km/h, no handbrake | 15 degrees after 0.57 s, 45 degrees after 1.09 s. From 55 degrees on, at 80 km/h, traction control still cut the throttle, because this car had the old fall-off speed of 45 |
+| The same in the evening on Drift Yard, fall-off speed 56 | 15 degrees after 0.90 s, 45 degrees after 1.79 s. The throttle stayed fully open to the end, 70 degrees of slide. It came round later most likely because the script no longer starts with spinning wheels (`docs/game-results.md`) |
+| Share of the steering lock on keys | 0.36 at 72 km/h, 0.40 at 63 km/h, as calculated |
+| Holding a slide | 4.75 s without a break in both runs, steady at about 20 degrees. After the change to second gear, at 80 km/h, it grew to 27 degrees, the script lifted and the car went straight. Then it hit the wall behind the grandstand of Drift Lot, in both runs. The spins after that do not count. In the evening on Drift Yard 4.6 s, ended by the script lifting at 80 km/h |
+| Steering near full lock | clean, no jump there. The gain is 1.6 (`docs/handling.md`, "The steering dead point") |
+
+So the F40 lets go easily now. It asks for a careful foot when it changes from first to second in a slide.
 
 ## What was changed and why
 
 | Item | Stock F40 LM | Drift F40 | Reason |
 |---|---|---|---|
 | Steering lock | 20 | 57 | Room to catch slides. Limited by the body kit, see below |
-| Steer ratio | 11.5 | 8 | 456 degrees of steering wheel each way, close to a 900 degree wheel. The front wheels move 44 percent faster |
-| Steering points | stock | rack 40 mm forward, tie rod ends 10 mm outward | Stock points turn the inner wheel 12 degrees more than the outer at this lock; now 5. Toe change over bumps gets smaller too |
-| Speed-sensitive steering | 6.6 / -1 | 2.5 / -1.2 | Over 242 stock cars the start speed is about 152 divided by the lock. Meaning of the second value unknown, taken from the drift-lock range |
+| Steer ratio | 11.5 | 8 | For a steering wheel: 456 degrees each way, close to a 900 degree wheel. The front wheels move 44 percent faster |
+| Steering points | stock | rack 40 mm forward, tie rod ends 10 mm outward | Stock points turn the inner wheel 12 degrees more than the outer at this lock; now 5. Toe change over bumps gets smaller too. It also keeps the front wheels farther from the steering dead point |
+| Steering start speed (new) | 6.6 | 5.5 m/s | A pad reaches 38 percent of the lock at 70 km/h, it was 20 with 2.5 |
+| Traction control (new) | on | off by default | The left end of the garage slider brings it back |
 | Rear weight | 60 % | 56 % | Matches the tyre widths: 7.6 kN per metre of tyre width at both ends (stock 7.5 front, 9.3 rear) |
 | Yaw inertia | 1400 | 1750 | The same push gives 20 percent less rotation |
-| Yaw damping | 0.01 | 0.03 | Highest value in any stock car. The other two that use it are the Porsche 917/10 and the Audi S1 |
 | Rear axle | clutch diff | locked | Same method as the stock Falcon V8. The default setups of both factory drift cars also lock it |
-| Handbrake | none | 0.70 to 1.00 | Both garage setups use 0.85: 2890 Nm per rear wheel. Locking it needs about 1480 in the model, 2200 with the grip in the tyre file |
+| Handbrake (new) | none | 1.7, slider 1.2 to 2.2 | 5780 Nm per rear wheel in both garage setups, it was 2890. That beats the tyres and the engine in third gear, so it also locks with the throttle held |
 | Final drive | 3.87 | 4.61 | Third gear ends at 184 km/h (was 218) |
 | Power | 695 hp (menu 715) | the same | Third-gear push per rear weight is then 2.06, the Mustang RTR FD has 2.15 |
 | Turbo inertia | 12000 | 6000 | Half the lag, same full boost. Lowest stock value is 5000 |
-| Rear springs, bar | 100 / 50 kN/m | 60 / 20 kN/m | 2.2 Hz rear, 2.8 Hz front. 67 percent of the roll stiffness is at the front (was 53) |
+| Boost (new) | full at 4500 rpm | full at 4000 rpm | Same peak and same 695 hp. Third gear can spin the wheels from about 60 km/h instead of 70 |
+| Rear springs, bar (bar new) | 100 / 50 kN/m | 60 / 32 kN/m | 2.2 Hz rear, 2.8 Hz front. 63 percent of the roll stiffness is at the front (stock 53). The bar was 20: a little stiffer lets the rear go sooner |
 | Rear dampers | 6000 / 10000 | 4500 / 7000 | Keeps the damping ratio at 0.5 / 0.8 with the softer springs |
 | Front springs | 150 kN/m | 130 kN/m | Same reason, smaller step |
-| Rear camber, toe | -1.9, 0 | -1.0, +0.2 | Flat contact for the 420 mm tyre, calmer in a straight line |
+| Rear camber, toe (toe new) | -1.9, 0 | -1.0, 0 | Flat contact for the 420 mm tyre. Toe-in was 0.2 and pulled the car straight |
 | Caster | 5.2 | 7.0 | More self-steering into the slide (Mustang RTR FD: 12.2) |
 | Tyre | racing slick of the 300ZX | drift tyre of the Radbul | See below |
 | Fuel | 95 l | 41 l in the file | Less weight. **The range now ends lower, so file and both garage setups give about 40 l** (changed 22:30) |
 | Gearbox group | `RWD_FORMULA_HEWLAND` | `RWD_MODERN_SEQUENTIAL_HIGHPOWER` | Used by both factory drift cars. Clutch 1500 Nm, engine about 801 Nm |
 
-**Default setups.** The builder copies the donor's setup file, and that stores settings as percentages. So I moved the ranges and kept the donor's positions. File and both default setups then agree, caster included. The exceptions are rear brake balance (34 or 36 percent), handbrake (0.70 in the file, 0.85 in the setups), fuel (41 and 95 l) and front tyre pressure (161 and 162 kPa). This relies on the reading of that file in `docs/handling.md`.
+**Default setups.** The builder copies the donor's setup file, and that stores settings as percentages. So I moved the ranges and kept the donor's positions. File and both default setups then agree, caster included. The exceptions are rear brake balance (34 or 36 percent), fuel (41 and 95 l) and front tyre pressure (161 and 162 kPa). This relies on the reading of that file in `docs/handling.md`.
 
 ## Power, checked again
 
-An earlier note gave 826 Nm, and the engine formula seemed to give 931. The formula was missing two things (`docs/handling.md`, section 3):
+An earlier note gave 826 Nm, and the engine formula seemed to give 931. The formula was missing two things (`docs/handling.md`, section 4):
 
 - Both garage setups of the F40 LM run 75 percent boost. 931 Nm is full boost.
 - The air intake costs a little, less than 1 percent here.
@@ -53,7 +72,7 @@ Correct figures: **801 Nm at 4500 rpm, 695 hp at 7500 rpm**. The menu says 826 a
 **No change to the spec is needed.** The power is where it was meant to be. Two things to know:
 
 - Setting boost to 100 percent in the garage gives about 930 Nm and 810 hp. Leave it at 75 until the car feels right.
-- Below about 60 km/h in second the slide needs a steady foot, because the turbo pushes harder as the revs rise. In the model of `docs/handling.md` the usable throttle range there is about as narrow as on the factory cars. If that annoys you, use first gear, or try slightly shorter gears: `node tools/tune.js f40 set gearing 173`.
+- Below about 60 km/h in second the slide needs a steady foot, because the turbo pushes harder as the revs rise. In the pad model the usable throttle at 50 km/h is 37 to 49 percent. If that annoys you, use first gear, or try slightly shorter gears: `node tools/tune.js f40 set gearing 173`.
 
 ## Tyres: what cannot be tuned
 
@@ -69,6 +88,8 @@ At 57 degrees the inner wheel stands at 59.6 and the outer at 54.4. The kit allo
 `build-cars.js` moves the wheels and their suspension bodies out to the kit position from `wheels`. That raises the scrub radius from 27 to 107 mm (Radbul 87). Expect heavier steering and more kick over kerbs.
 
 ## Model results
+
+These are older numbers, for a steering wheel and the first tuning. For a pad and today's values see `docs/handling.md`, sections 3 and 6.
 
 90 km/h, third gear. The tyre in the model is a stand-in and the same for all cars, so compare the columns and ignore the absolute values.
 
@@ -91,16 +112,17 @@ One change after the other, largest kick caught at 25 / 33 / 40 / 50 degrees:
 
 I repeated this with 25 percent more grip, with a sharper drop after the peak and with none. The F40 stayed between the factory cars or level with one of them each time. With 25 percent more grip, the yaw inertia step alone raised the first column from 30 to 54.
 
-Not in the model: yaw damping (unit unknown), turbo lag, tyre heat, lifting off the throttle, aerodynamics.
+Not in the model: turbo lag, tyre heat, lifting off the throttle, aerodynamics.
 
 ## Only the game can settle
 
-1. Whether "lock 57" means the average of both front wheels, as assumed. Measure it with the slow circles in `docs/testing.md`.
-2. Whether the front wheels clear the arches at full lock.
-3. How grippy the Radbul tyre is at 330 and 420 mm width. This decides whether the power is right.
-4. What yaw damping 0.03 feels like.
-5. Whether lifting off mid-drift snaps the car round. This is the typical mid-engine fault.
-6. Whether the suspension behaves with the moved tie rods and wheel bodies.
+Settled in the game: the inner front wheel reaches 59.6 degrees, so "lock 57" is the average of both wheels. In a handbrake turn the tyres grip with about 1.2 to 1.25.
+
+Still open:
+
+1. The open points in `docs/handling.md`, section 9: feel for a person, higher speeds, engine figures.
+2. Grip of the 420 mm rear tyre under power. This decides whether the power is right.
+3. Whether lifting off mid-drift snaps the car round. This is the typical mid-engine fault.
 
 ## Tuning by symptom
 
@@ -110,7 +132,7 @@ Only by hand, because they belong to this car alone:
 
 | Symptom | Change in `cars/Drift_F40.json` |
 |---|---|
-| Shakes or explodes at full lock | Remove `[BAR]#5` and `[BAR]#10`, lock 54. If it stays, caster back to 5.2 |
+| Jumps, shakes or stops dead at full lock (not seen so far) | Run `node tools/steering.js f40` first. The gain must stay under 3. If the number is fine and it still shakes, put the caster back to 5.2 |
 | Grips and then snaps | No change here. Choose the medium compound in the garage |
 
 ## Script

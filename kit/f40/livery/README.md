@@ -10,7 +10,7 @@ Three liveries, all shapes, words and numbers our own, drawn by code:
 
 **The idea of the set:** the kit wears one loud plain colour, because the game gives it no other choice (see "The kit square" below), and the body between the kit parts carries the graphics. A painted field either runs under the kit as a whole field or ends in a point before it. No stripe is cut off by a fender.
 
-They come first in the list, in front of the eight stock ones. **The game has not been run**, so everything about how they look there is untested.
+They come first in the list, in front of the eight stock ones. All three show up in the game, in the menu and on the car (27 December 2026, `docs/game-results.md`). The finer points at the end of this page have not been looked at one by one.
 
 ```
 node --no-warnings --experimental-ffi tools/livery.js                 build, check, redraw the pictures (about 1 minute)
@@ -22,22 +22,15 @@ node --no-warnings --experimental-ffi tools/livery.js check           test what 
 - `preview/` has the flat sheets, five views of each livery, and `menu_1.png` to `menu_3.png` for the menu. The preview uses the simplified car body from `kit/f40/standin.js`, not the game's mesh.
 - `build/livery/files/` holds the finished files by game path, `build/livery/manifest.json` lists them with sizes and sha256.
 
-## Merging into the build
+## In the build
 
-`tools/build-cars.js` needs one line changed and two added, where it copies `.csdbin`, `.rcf` and `_hr.rcf`:
-
-```js
-const own = require('./livery.js').forCar(id);   // null for every car but Drift_F40
-for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, own && x.endsWith('.rcf') ? b => own.list(b, x === '_hr.rcf') : undefined);
-if (own) for (const [p, data] of own.files) add(p, data);
-```
+`tools/build-cars.js` takes the liveries in by itself, through `forCar(id)` in `tools/livery.js`. It gives nothing for every car but `Drift_F40`.
 
 - `own.list` takes the donor's `.rcf` and returns it with our entries added. It stops with an error if a number is taken or the file looks different than expected.
 - `own.files` are 13 new files: ten textures and three menu pictures. They stay loose files, also with `--packed`.
 - The two `.rcf` files in `build/livery/files/` are the finished result, for comparison. They **replace** the plain copies in `build/cars`; everything else is new. Do not point the installer at `build/livery` as well, because it refuses two build files with the same path.
-- These lines were tried on a copy of the builder in memory, with the real kit, normal and `--packed`. Both builds worked.
 
-Then the menu pictures. `tools/menu-assets.js` reads the numbers from the built `.rcf`, and its pictures win over the ones in `build/cars`. Without a PNG it shows the stock #40 car for numbers 1 to 3. So:
+The menu pictures need a copy by hand. `tools/menu-assets.js` reads the numbers from the built `.rcf`, and its pictures win over the ones in `build/cars`. Without a PNG it shows the stock #40 car for numbers 1 to 3. So after a change of a livery:
 
 1. Run `tools/livery.js`.
 2. Copy `kit/f40/livery/preview/menu_1.png`, `menu_2.png` and `menu_3.png` to `cars/Drift_F40/`.
@@ -84,7 +77,9 @@ The map was read by eye from the seven stock sheets. As a test, a stock livery w
 
 ## What only the game can settle
 
-1. Numbers 1 to 3 come first and load as loose files, with normal and with high texture detail.
+Settled: numbers 1 to 3 show up and load as loose files. Not looked at one by one:
+
+1. The same with normal and with high texture detail.
 2. Kit parts have the same colour as the body, and the black car has a matt body with a shiny roof and a shiny lime kit. If only the black car is white, invisible or has no texture, the shared material was not found: take the three `REPLACE MATERIAL` lines out of `Drift_F40.rcf` and `Drift_F40_hr.rcf` in the game folder. It is then shiny, but complete.
 3. The graphics sit where the preview shows them, and small parts have a sensible colour. Look at the inner side of the stock wing posts: black, or still in the body colour?
 4. On the black car the body is another colour than the kit, so stock skin that pokes through a fender would show as a black spot.

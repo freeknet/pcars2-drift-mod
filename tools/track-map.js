@@ -6,8 +6,8 @@ const T = require('./track-lib.js'), { MOD, readSpec, loadVenue, build } = requi
 
 const CLASS = s => T.WALLS.has(s) ? null : [10, 25, 40, 41].includes(s) ? 'kerb' : s === 46 || s === 21 ? 'runoff' : T.PAVED.has(s) ? 'road' : [8, 9, 15, 16].includes(s) ? 'gravel' : null;
 
-function map(spec, venue, course) {
-  const m = spec.map || {}, near = m.box || (p => { const xs = p.map(c => c.x), zs = p.map(c => c.z); return [Math.min(...xs) - 45, Math.min(...zs) - 25, Math.max(...xs) + 45, Math.max(...zs) + 25]; })(course.line);
+function map(given, venue, course) {
+  const spec = course.spec, lot = !!course.lap, m = spec.map || {}, near = m.box || (p => { const xs = p.map(c => c.x), zs = p.map(c => c.z); return [Math.min(...xs) - 45, Math.min(...zs) - 25, Math.max(...xs) + 45, Math.max(...zs) + 25]; })(course.line);
   const [x0, z0, x1, z1] = near, k = m.scale || Math.min(5, 1300 / (x1 - x0), 1900 / (z1 - z0)), W = (x1 - x0) * k, H = (z1 - z0) * k, top = 64, side = 330;
   const P = (x, z) => [+((x - x0) * k).toFixed(1), +((z1 - z) * k).toFixed(1)], inside = v => v.some(p => p[0] > x0 - 5 && p[0] < x1 + 5 && p[2] > z0 - 5 && p[2] < z1 + 5);
   // Half-pixel whole numbers keep the file small.
@@ -19,11 +19,13 @@ function map(spec, venue, course) {
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${(W + side).toFixed(0)} ${(H + top).toFixed(0)}" font-family="Segoe UI, Arial, sans-serif">
 <style>.t{font-size:13px;fill:#1c2430}.h{font-size:22px;font-weight:600;fill:#1c2430}.b{font-size:13px;font-weight:600;fill:#1c2430}.id{font-size:13px;font-weight:700;fill:#10151d;stroke:#fff;stroke-width:3.5px;paint-order:stroke}.g{stroke:#8a93a3;stroke-width:.5;stroke-dasharray:2 5}.gl{font-size:10px;fill:#5d6675}</style>
 <rect width="100%" height="100%" fill="#f7f8fa"/>`);
-  text(16, 28, spec.title, 'h'); text(16, 50, `On stock ${venue.stock}, drift line ${course.length} m, ${course.added.length} props added, ${course.kept.length} stock props kept, ${course.removed} removed. Grid in metres.`);
+  text(16, 28, spec.title, 'h'); text(16, 50, `On stock ${venue.stock}, ${lot ? 'lap round the lot' : 'drift line'} ${course.length} m, ${course.added.length} props added, ${course.kept.length} stock props kept, ${course.removed} removed. Grid in metres.`);
   o.push(`<svg x="0" y="${top}" width="${W.toFixed(0)}" height="${H.toFixed(0)}"><rect width="100%" height="100%" fill="#dbe7d4"/>`);
   const fill = { gravel: '#e6d8b0', runoff: '#9ba2b4', road: '#7b808a', kerb: '#e39a4c' };
   for (const c in areas) if (areas[c].length) o.push(`<path d="${areas[c].join('')}" fill="${fill[c]}" stroke="${fill[c]}" transform="scale(.5)"/>`);
   o.push(`<path d="${walls.join('')}" fill="none" stroke="#b3261e" stroke-width="1.1"/>`);
+  for (const g of spec.seen || []) o.push(`<path d="M${g.corners.map(c => P(...c).join(' ')).join('L')}Z" fill="#6d4aa0" fill-opacity=".35" stroke="#6d4aa0"/>`);
+  for (const g of spec.rings || []) { const [x, y] = P(...g.at); o.push(`<circle cx="${x}" cy="${y}" r="${g.r * k}" fill="none" stroke="#fff" stroke-dasharray="6 6"/>`); }
   const step = k > 3 ? 20 : 50;
   for (let x = Math.ceil(x0 / step) * step; x < x1; x += step) { const [a] = P(x, 0); o.push(`<path class="g" d="M${a} 0V${H.toFixed(0)}"/>`); text(a + 3, 11, x, 'gl'); }
   for (let z = Math.ceil(z0 / step) * step; z < z1; z += step) { const b = P(0, z)[1]; o.push(`<path class="g" d="M0 ${b}H${W.toFixed(0)}"/>`); text(3, b - 3, z, 'gl'); }
@@ -44,9 +46,9 @@ function map(spec, venue, course) {
   o.push('</svg>');
   let y = top + 14; const X = W + 18, row = (mark, s, c) => { o.push(mark.replace('@', y - 4)); text(X + 22, y, s, c); y += 20; };
   const dot = (f, s = '#fff') => `<circle cx="${(X + 7).toFixed(0)}" cy="@" r="5" fill="${f}" stroke="${s}"/>`, dash = (c, e = '') => `<path d="M${X.toFixed(0)} @h15" stroke="${c}" stroke-width="3" ${e}/>`;
-  row(dash('#ffd338'), 'drift line, arrows show direction'); row(dash('#2f6fde', 'stroke-dasharray="3 3"'), 'stock AI line'); row(dash('#b3261e'), 'barrier');
+  row(dash('#ffd338'), lot ? 'lap round the lot, arrows show direction' : 'drift line, arrows show direction'); row(dash('#2f6fde', 'stroke-dasharray="3 3"'), 'stock AI line'); row(dash('#b3261e'), 'barrier');
   if (course.places.length) row(dot('#fff', '#8a93a3'), 'start places, the car stands on the filled one');
-  row(dot('#0b7a3b'), 'gate'); row(dot('#d1007a'), 'inner clipping point (3 cones)'); row(dot('#5b2bd9'), 'outer zone, cones on its far side'); if (spec.groups.some(g => g.kind === 'marker')) row(dot('#0b5fa5'), 'practice post'); row(dot('#fff', '#c2410c'), 'stock prop, kept');
+  row(dot('#0b7a3b'), 'gate'); row(dot('#d1007a'), lot ? 'inner cones' : 'inner clipping point (3 cones)'); row(dot('#5b2bd9'), lot ? 'outer cones, slalom, edge' : 'outer zone, cones on its far side'); if (spec.groups.some(g => g.kind === 'marker')) row(dot('#0b5fa5'), 'practice post'); row(dot('#fff', '#c2410c'), 'stock prop, kept'); if (spec.seen) row(dash('#6d4aa0'), 'seen, but the car drives through it');
   y += 10;
   for (const g of spec.groups) {
     const q = course.added.filter(p => p.group === g.id); text(X, y, `${g.id}  (${q.length})`, 'b'); y += 16;

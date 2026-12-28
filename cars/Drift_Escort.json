@@ -15,16 +15,20 @@
       "SteerLockRange": [60, 0, 0],
       "SteerLockSetting": 0,
       "SteerLockAtMaxSpeed": -1.2,
-      "SpeedSensitiveSteeringStartSpeed": 2.4,
+      "SpeedSensitiveSteeringStartSpeed": 5.5,
       "SteerRatioRange": [6, 0.5, 8],
       "SteerRatioSetting": 5,
-      "HandbrakePressRange": [0, 0.05, 40],
-      "HandbrakePressSetting": 20,
+      "HandbrakePressRange": [1.8, 0.05, 20],
+      "HandbrakePressSetting": 10,
       "TCstandard": 0,
-      "SCstandard": 0
+      "SCstandard": 0,
+      "TractionControlSlipRange": [0.1, 0.4, 40],
+      "TractionControlSlipSetting": 4,
+      "TractionControlSlipBase": 6,
+      "TractionControlFallOffSpeed": 56
     },
     "[Suspension]": {
-      "FrontAntiSwayRange": [27000, 3500, 6],
+      "FrontAntiSwayRange": [23500, 3500, 6],
       "FrontAntiSwaySetting": 1
     },
     "[driveline]": {
@@ -48,6 +52,16 @@
       "BrakeTorque": 1500
     }
   },
+  "suspension": {
+    "[BAR]#5": {
+      "Pos": [0.303, -0.02, -1.321],
+      "nEg": [0.605, -0.058, -1.346]
+    },
+    "[BAR]#10": {
+      "Pos": [-0.303, -0.02, -1.321],
+      "nEg": [-0.605, -0.058, -1.346]
+    }
+  },
   "torqueScale": 2.4,
-  "notes": "Light old car on narrow period tyres: slides at low speed with little power. Torque x2.4 gives about 290 hp, the third-gear push per tyre grip of the Mustang RTR FD. H-pattern gearbox kept. Rear brake torque 1500 so the handbrake can lock the rear wheels. Slightly stiffer front bar for a calmer rear."
+  "notes": "Light old car on narrow period tyres: slides at low speed with little power. Torque x2.4 gives about 290 hp, the third-gear push per tyre grip of the Mustang RTR FD. H-pattern gearbox kept. Rear brake torque 1500 with high handbrake pressure. Traction control is off by default: the garage slider starts far above 100 percent, and its left end only limits wheelspin above about 85 km/h. For the full aid of a stock car: node tools/tune.js Drift_Escort set traction-control on, then build and install. The handbrake beats the engine in third gear. More steering angle at speed on a pad. The tie rods are moved: with the stock ones the front wheels reach a dead point near full lock and the car stops dead (tools/steering.js)."
 }

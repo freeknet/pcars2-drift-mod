@@ -1,7 +1,7 @@
 # The .meb mesh format, and how the kit uses it
 
 Tool: `tools/mesh.js`. Tests: `tools/test-mesh.js`. Material table: `kit/f40/materials.json`.
-Nothing here has been run in the game. The last section lists what only the game can settle.
+Our meshes work in the game: the F40 kit and the whole RX-7 are written with this tool. The last section lists what is still open.
 
 ## Use
 ```js
@@ -102,7 +102,7 @@ One mesh has one layout for all its materials. Mixing paint, carbon, plastic, me
 | Table | every material exists with the stated shader; the paint square is one colour on 7 liveries |
 
 ## Only the game can settle
-1. **Plain positions on a car.** No stock car mesh has them. 42,606 props, crowd figures and helicopters do, and the section describes itself, so it should load. Test this first with one flare.
+1. ~~Plain positions on a car.~~ **Settled: they load.** No stock car mesh has them, but our kit and the RX-7 do, and both show in the game (27 December 2026).
 2. Tyre spin direction. If lettering or tread runs backwards, set `turn` to -1 in the table (tread and tyre separately).
 3. Tyre bones: start with `rigid`, then try `contact` (see kit/f40/wheels-notes.md).
 4. Whether paint, dirt and rain on the kit match the panel next to it.

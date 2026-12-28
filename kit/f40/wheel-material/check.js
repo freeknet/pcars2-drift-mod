@@ -1,7 +1,7 @@
 // Checks our own wheel textures and materials. Reads only.
 //   node --no-warnings --experimental-ffi kit/f40/wheel-material/check.js
 'use strict';
-const fs = require('fs'), path = require('path'), assert = require('assert/strict'), bmt = require('./bmt.js'), dds = require('./dds.js'), A = require('./apply.js'), M = require('../../../tools/mesh.js'), wheels = require('../parts/wheels.js'), { open, GAME } = require('../../../tools/bff.js');
+const fs = require('fs'), path = require('path'), assert = require('assert/strict'), bmt = require('./bmt.js'), dds = require('./dds.js'), A = require('./apply.js'), L = require('./layout.js'), M = require('../../../tools/mesh.js'), wheels = require('../parts/wheels.js'), { open, GAME } = require('../../../tools/bff.js');
 const ROOT = path.join(__dirname, '..', '..', '..'), stance = require('../stance.json'), lc = s => s.toLowerCase();
 const all = (d, re) => fs.readdirSync(d, { recursive: true }).filter(f => re.test(f)).map(f => path.join(d, f)), stock = all(path.join(ROOT, 'extracted'), /\.bmt$/i);
 
@@ -27,18 +27,22 @@ for (const m of A.MATERIALS) {
 }
 
 // 3. The textures: same kind and header as the stock ones, all smaller levels there, and names no stock file has.
-const pic = {}; for (const t of A.TEXTURES) {
-  const b = fs.readFileSync(A.files('livery')[t.ours]), old = all(path.join(ROOT, 'extracted/Ferrari_F40_LM'), /\.dds$/i).find(f => lc(f).endsWith('\\' + t.stock)), p = pic[t.ours.match(/wheel_(\w+)/)[1]] = dds.read(b);
+const pic = {}; for (const t of [...A.TEXTURES, ...A.TYRES]) {
+  const b = fs.readFileSync(A.files('livery')[t.ours]), old = all(path.join(ROOT, 'extracted/Ferrari_F40_LM'), /\.dds$/i).find(f => lc(f).endsWith('\\' + t.stock)), p = pic[t.ours.match(/f40_(\w+)/)[1]] = dds.read(b);
   assert.equal(p.mips, Math.log2(Math.max(p.w, p.h)) + 1); dds.read(b, p.mips - 1); if (old) { const s = fs.readFileSync(old); for (const at of [0, 4, 8, 76, 80, 84, 108]) assert.equal(b.readUInt32LE(at), s.readUInt32LE(at), `${t.ours}: header differs from stock at ${at}`); }
   console.log(`${t.ours}: ${p.w} x ${p.h} ${p.kind}, ${p.mips} levels${old ? ', header like stock' : ', no stock file at hand to compare'}`);
 }
 
-// 4. The meshes with these textures: each piece lands on its own part of the sheet, and with way 2 every material they name is ours and exists.
-const look = (p, u, v) => { const x = Math.min(p.w - 1, Math.floor(u * p.w)), y = Math.min(p.h - 1, Math.floor(v * p.h)); return [...p.px.subarray(4 * (y * p.w + x), 4 * (y * p.w + x) + 4)]; };
+// 4. The meshes with these textures: every triangle lies inside one piece of the sheet, and that piece has its colour. With way 2 every material they name is ours and exists.
+const PLACE = { gold: ['face', 'back', 'gapWall', 'forkWall', 'ring', 'ring2', 'bowl', 'disc'], fan: ['disc'], polish: ['lip'], barrel: ['barrel'], nut: ['pit', 'nutSide', 'black'], steel: ['pit', 'bolt', 'steel', 'chrome'], dark: ['dark'], weight: ['weight'] };
+const mean = (p, name) => { const [x, y, w, h] = L.RECT[name].map(v => v * p.w / L.SIZE), s = [0, 0, 0]; let n = 0; for (let j = Math.ceil(y); j < y + h; j += 3) for (let i = Math.ceil(x); i < x + w; i += 3, n++) for (let k = 0; k < 3; k++) s[k] += p.px[4 * (j * p.w + i) + k]; return s.map(v => Math.round(v / n)); };
+for (const s of ['wheel_spec', 'wheel_blur_spec']) for (const [n, test] of [['face', ([r, , b]) => r > 200 && r - b > 80 && b > 90], ['disc', ([r, , b]) => r > 180 && r - b > 70], ['bowl', ([r, , b]) => r > 160 && r - b > 80], ['lip', ([r, , b]) => r > 200 && r - b < 30], ['barrel', ([r, , b]) => r < 170 && r - b < 20], ['dark', ([r]) => r < 40], ['chrome', ([r]) => r > 210]]) assert(test(mean(pic[s], n)), `${s}: ${n} has the colour ${mean(pic[s], n)}`);
+const inside = ([x, y, w, h], u, v) => u >= x - 0.01 && u <= x + w + 0.01 && v >= y - 0.01 && v <= y + h + 0.01;
 let seen = {}; for (const detail of ['near', 'far']) for (const p of [...wheels.build({ stance, detail, finish: 'own' }), ...wheels.buildBlur({ stance, detail, finish: 'own' })]) {
-  if (/TIRE/.test(p.slot)) continue; const uv = p.streams.uvw0, c = p.finish; seen[c] = (seen[c] || 0) + 1;
-  for (let i = 0; i < uv.length; i += 3) for (const s of ['spec', 'blur_spec']) { const [r, g, b] = look(pic[s], uv[i], uv[i + 1]), gold = r > 180 && r - b > 100, bright = b > 190 && r - b < 12; assert(/gold|fan/.test(c) ? gold : c === 'polish' ? bright : !gold, `${p.name}: ${c} lands on ${[r, g, b]} at ${uv.slice(i, i + 2)}`); }
+  if (/TIRE/.test(p.slot)) continue; const uv = p.streams.uvw0, c = p.finish; seen[c] = (seen[c] || 0) + 1; assert(PLACE[c], 'no place for ' + c);
+  for (let t = 0; t < p.indices.length; t += 3) { const q = p.indices.slice(t, t + 3).map(i => [uv[3 * i] * L.SIZE, uv[3 * i + 1] * L.SIZE]); assert(PLACE[c].some(n => q.every(([u, v]) => inside(L.RECT[n], u, v))), `${p.name}: a ${c} triangle lies across ${q.map(a => a.map(Math.round))}`); }
 }
+{ const r = Object.entries(L.RECT); for (const [i, [n, a]] of r.entries()) for (const [m, b] of r.slice(i + 1)) assert(a[0] + a[2] + 7 < b[0] || b[0] + b[2] + 7 < a[0] || a[1] + a[3] + 7 < b[1] || b[1] + b[3] + 7 < a[1], n + ' and ' + m + ' are too close on the sheet'); for (const [n, [x, y, w, h]] of r) assert(x >= 0 && y >= 0 && x + w <= L.SIZE && y + h <= L.SIZE, n); }
 console.log('pieces on the right spots:', JSON.stringify(seen)); let meshes = 0;
 for (const detail of ['near', 'far']) for (const [k, list] of Object.entries(Object.groupBy([...wheels.build({ stance, detail, finish: 'own' }), ...wheels.buildBlur({ stance, detail, finish: 'own' })].filter(p => !/TIRE/.test(p.slot)), p => p.slot))) {
   const m = M.parse(M.write(list, { name: 'DRIFT_F40_' + k })), w = M.parse(M.build(A.ownMaterials(m))); meshes++; assert.equal(new Set(w.materials.map(t => t.path)).size, w.materials.length); assert.equal(w.vertexCount, m.vertexCount);
@@ -46,9 +50,9 @@ for (const detail of ['near', 'far']) for (const [k, list] of Object.entries(Obj
 }
 console.log(`${meshes} wheel meshes written with our textures, read back, and pointed at our materials`);
 
-// 5. The livery file: five lines more in each livery, the white wheels of livery 56 gone, nothing else touched, and doing it twice changes nothing.
+// 5. The livery file: ten lines of ours in each livery, the white wheels of livery 56 and the tyre brands gone, nothing else touched, and doing it twice changes nothing.
 for (const f of all(path.join(ROOT, 'extracted/Ferrari_F40_LM/vehicles'), /\.rcf$/i)) {
-  const old = fs.readFileSync(f, 'latin1'), now = A.liveryText(old), n = (old.match(/<CONDITION LIVERY="/g) || []).length, line = /drift_f40_wheel_|ferrari_f40lm_wheel_(diff|spec|blur|white)/i, rest = t => t.split(/\r?\n/).filter(l => !line.test(l)).join('\n');
-  assert.equal((now.match(/drift_f40_wheel_/g) || []).length, 5 * n); assert(!/wheel_white/i.test(now)); assert.equal(rest(now), rest(old)); assert.equal(A.liveryText(now), now); console.log(`${path.basename(f)}: ${n} liveries, ${5 * n} lines`);
+  const old = fs.readFileSync(f, 'latin1'), now = A.liveryText(old), n = (old.match(/<CONDITION LIVERY="/g) || []).length, line = /drift_f40_(wheel|tire)_|ferrari_f40lm_wheel_(diff|spec|blur|white)|common_tire_/i, rest = t => t.split(/\r?\n/).filter(l => !line.test(l)).join('\n');
+  assert.equal((now.match(/drift_f40_(wheel|tire)_/g) || []).length, 10 * n); assert(!/pirelli|michelin/i.test(now), 'a tyre brand is left'); assert(!/wheel_white/i.test(now)); assert.equal(rest(now), rest(old)); assert.equal(A.liveryText(now), now); console.log(`${path.basename(f)}: ${n} liveries, ${10 * n} lines`);
 }
 console.log('all passed');

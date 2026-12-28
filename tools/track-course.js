@@ -38,13 +38,27 @@ function loadVenue(stock) {
   return v;
 }
 
-function build(spec, venue) {
+// A course may have axes of its own: `frame` = { at: [x, z], turn }, degrees from the x axis. Its points are then metres along and
+// across the lot. `arc` and `row` are short ways to write the points of a group. Returns the course in the game's x and z.
+const DEG = Math.PI / 180;
+function inWorld(spec) {
+  if (!spec.frame) return spec;
+  const { at: [x, z], turn } = spec.frame, c = Math.cos(turn * DEG), s = Math.sin(turn * DEG), W = ([a, b]) => [x + a * c - b * s, z + a * s + b * c], P = v => Array.isArray(v) ? W(v) : v;
+  const arc = ({ at, r, from, to, n }) => Array.from({ length: n }, (_, i) => (from + (to - from) * i / (n - 1)) * DEG).map(t => [at[0] + r * Math.cos(t), at[1] + r * Math.sin(t)]);
+  const row = ({ from: [a, b], to: [d, e], n }) => Array.from({ length: n }, (_, i) => [a + (d - a) * i / (n - 1), b + (e - b) * i / (n - 1)]);
+  return { ...spec, frame: undefined, line: spec.line.flatMap(p => Array.isArray(p) ? [W(p)] : arc(p.arc).map(W)),
+    groups: spec.groups.map(g => { const q = { ...g }; for (const k of ['gate', 'near', 'from', 'to']) if (k in g) q[k] = P(g[k]); if (g.points || g.arc || g.row) q.points = (g.points || (g.arc ? arc(g.arc) : row(g.row))).map(W); return q; }),
+    rings: (spec.rings || []).map(g => ({ ...g, at: W(g.at) })), seen: (spec.seen || []).map(g => ({ ...g, corners: g.corners.map(W) })) };
+}
+
+function build(given, venue) {
+  const spec = inWorld(given);
   const { ai, ground, walls, edge } = venue, lineY = (x, z) => ai.reduce((b, w) => { const d = (w.pos[0] - x) ** 2 + (w.pos[2] - z) ** 2; return d < b[0] ? [d, w.pos[1]] : b; }, [Infinity, 0])[1];
 
   // 1. The drift line: fixed points, or stretches of the AI line pulled towards the middle of the road.
   const pts = [], onRoad = (i, mid, w = 9) => { const a = T.onLine(ai, i), R = Math.min(w, edge(a.x, a.z, a.y, a.right)), L = Math.min(w, edge(a.x, a.z, a.y, a.right.map(v => -v))), o = (R - L) / 2 * mid; return [a.x + a.right[0] * o, a.z + a.right[1] * o]; };
   for (const p of spec.line) if (Array.isArray(p)) pts.push(p); else for (let i = p.wps[0]; i <= p.wps[1]; i += p.step || 4) pts.push(onRoad(i, p.mid ?? 0.6, p.max));
-  const line = T.curve(pts, 1).map(([x, z]) => { const h = ground.near(x, z, lineY(x, z)); return { x, z, y: h ? h.y : NaN, surface: h && h.surface }; });
+  const line = T.curve(spec.lap ? [...pts, pts[0]] : pts, 1).slice(0, spec.lap ? -1 : undefined).map(([x, z]) => { const h = ground.near(x, z, lineY(x, z)); return { x, z, y: h ? h.y : NaN, surface: h && h.surface }; });
   const dir = i => { const a = line[Math.max(0, i - 2)], b = line[Math.min(line.length - 1, i + 2)], l = Math.hypot(b.x - a.x, b.z - a.z); return [(b.x - a.x) / l, (b.z - a.z) / l]; };
   const spot = p => { const q = Array.isArray(p) ? p : (a => [a.x, a.z])(T.onLine(ai, p.wp)); let best = 0; line.forEach((c, i) => { if (Math.hypot(c.x - q[0], c.z - q[1]) < Math.hypot(line[best].x - q[0], line[best].z - q[1])) best = i; }); return best; };
 
@@ -105,15 +119,16 @@ function build(spec, venue) {
   const places = [];
   if (spec.start) {
     const gate = spec.groups.find(g => g.id === 'START'), near = ai.reduce((b, w, i) => Math.hypot(w.pos[0] - line[0].x, w.pos[2] - line[0].z) < Math.hypot(ai[b].pos[0] - line[0].x, ai[b].pos[2] - line[0].z) ? i : b, 0);
-    const road = []; for (let i = near - 100; i < near - 1; i += 3) road.push(onRoad(i, 1));
-    const way = T.spaced(T.curve([...road, ...line.slice(0, spot(gate.gate) + 1).map(c => [c.x, c.z])], 1), 0.5), step = T.length(way) / (way.length - 1), from = way.length - 1 - Math.round(spec.start / step);
+    const road = [], to = spot(gate.gate) + 1; if (spec.lap) road.push(...line.slice(to + 5).map(c => [c.x, c.z])); else for (let i = near - 100; i < near - 1; i += 3) road.push(onRoad(i, 1));
+    const way = T.spaced(T.curve([...road, ...line.slice(0, to).map(c => [c.x, c.z])], 1), 0.5), step = T.length(way) / (way.length - 1), from = way.length - 1 - Math.round(spec.start / step);
     const n = T.gridPlaces(venue.aiw).length, stands = props.map(at);
     for (let k = 0, i = from; k < n && i > 8; i--) {
       const a = way[i - 6], b = way[i + 6], l = Math.hypot(b[0] - a[0], b[1] - a[1]), f = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], r = [f[1], -f[0]], y0 = lineY(...way[i]);
       const [R, L] = [edge(...way[i], y0, r, 10), edge(...way[i], y0, r.map(v => -v), 10)], side = k ? (R - L) / 2 + (k % 2 ? 1 : -1) * Math.min(3.2, (R + L) / 2 - 2) : 0;
       const x = way[i][0] + r[0] * side, z = way[i][1] + r[1] * side, h = ground.near(x, z, y0), up = d => -(h.n[0] * d[0] + h.n[2] * d[1]) / h.n[1];
       const why = !h || [-2.4, 2.4].some(u => [-1.1, 1.1].some(w => { const c = ground.near(x + f[0] * u + r[0] * w, z + f[1] * u + r[1] * w, h.y); return !c || !T.PAVED.has(c.surface) || Math.abs(c.y - h.y) > 0.4; })) ? 'is not on paving'
-        : walls.distance(x, z, h.y) < 2 ? 'is next to a barrier' : stands.some(([px, pz]) => Math.abs((px - x) * f[0] + (pz - z) * f[1]) < 3.5 && Math.abs((px - x) * r[0] + (pz - z) * r[1]) < 1.6) ? 'stands on a prop' : null;
+        : walls.distance(x, z, h.y) < 2 ? 'is next to a barrier' : stands.some(([px, pz]) => Math.abs((px - x) * f[0] + (pz - z) * f[1]) < 3.5 && Math.abs((px - x) * r[0] + (pz - z) * r[1]) < 1.6) ? 'stands on a prop'
+        : places.some(q => Math.hypot(q.pos[0] - x, q.pos[2] - z) < 5.2) ? 'is next to another one' : null;
       if (why && k) continue;
       if (why) errors.push('the first start place ' + why);
       places.push({ pos: [x, h.y + 0.05, z], ori: [Math.atan(up(f)), Math.atan2(-f[0], -f[1]), -Math.atan(up(r))] });
@@ -121,7 +136,18 @@ function build(spec, venue) {
     }
     if (places.length < n) errors.push(`room for only ${places.length} of ${n} start places`);
   }
-  return { line, dir, spot, radius, places, added, kept, props, removed: venue.props.length - kept.length, errors, tight, narrowest: width[0], length: T.spaced(line.map(c => [c.x, c.z]), 1).length - 1 };
+  // 5. A lap round the lot, where the course asks for one: the whole line, with the start line at the START gate. The road reaches 5 m to each side.
+  let lap = null;
+  if (spec.lap) {
+    const g = spot(spec.groups.find(q => q.id === 'START').gate), loop = [...line.slice(g), ...line.slice(0, g)].map(c => [c.x, c.z]), P = T.spaced([...loop, loop[0]], 5).slice(0, -1), n = P.length, part = T.length([...P, P[0]]) / n;
+    const point = i => {
+      const [x, z] = P[(i + n) % n], [a, b] = [P[(i + n - 1) % n], P[(i + 1) % n]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dir = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], r = [dir[1], -dir[0]], h = ground.near(x, z, lineY(x, z)), up = -(h.n[0] * r[0] + h.n[2] * r[1]) / h.n[1], k = Math.hypot(1, up);
+      return { pos: [x, h.y, z], dir, right: [r[0] / k, up / k, r[1] / k], road: [5, 5], free: [r.map(v => -v), r].map(d => edge(x, z, h.y, d)) };
+    };
+    const mark = f => { const i = Math.round(n * f), p = point(i); return { point: i + 1, pos: [p.pos[0], p.pos[1] + 2, p.pos[2]], dir: p.dir, length: 12 }; }, [start, sector1, sector2] = [0, spec.lap[0], spec.lap[1]].map(mark);
+    lap = { loop: Array.from({ length: n }, (_, i) => point(i - 1)), sectors: [sector1.point, sector2.point], lines: { start, sector1, sector2 }, length: part * n };
+  }
+  return { spec, lap, line, dir, spot, radius, places, added, kept, props, removed: venue.props.length - kept.length, errors, tight, narrowest: width[0], length: T.spaced(line.map(c => [c.x, c.z]), 1).length - 1 };
 }
 
 module.exports = { MOD, readSpec, readArchive, loadVenue, build };

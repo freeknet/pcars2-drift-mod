@@ -1,8 +1,8 @@
-// Tests tools/tune.js and the car specs. node tools/test-tune.js [scratch folder]   about a minute, changes nothing in cars/ or build/
+// Tests tools/tune.js and the car specs. node tools/test-tune.js [scratch folder]   a few minutes, changes nothing in cars/ or build/
 'use strict';
 process.removeAllListeners('warning');
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { spawnSync } = require('child_process');
-const T = require('./tune.js'), vdfm = require('./vdfm.js');
+const T = require('./tune.js'), vdfm = require('./vdfm.js'), shcb = require('./shcb.js'), builder = require('./build-cars.js'), { steering } = require('./steering.js');
 const MOD = path.resolve(__dirname, '..'), CARS = path.join(MOD, 'cars'), root = path.resolve(process.argv[2] || path.join(os.tmpdir(), 'tune-test')), SPECS = path.join(root, 'specs'), OUT = path.join(root, 'out');
 let good = 0; const bad = [];
 const ok = (yes, what) => { if (yes) good++; else { bad.push(what); console.log('  FAILED: ' + what); } };
@@ -37,7 +37,7 @@ console.log('Engine formula against the menu figures of the stock cars');
 console.log('Garage setups: in nearly every stock car one of the setups has the same value as the plain file');
 {
   const cars = stockNames.map(n => T.loadCar({}, n)).filter(c => c.setups.length);
-  for (const [sec, name] of [['[CONTROLS]', 'SteerRatio'], ['[CONTROLS]', 'HandbrakePress'], ['[GENERAL]', 'CGRear'], ...['LeftCaster', 'RearToeIn', 'FrontAntiSway', 'RearAntiSway'].map(n => ['[Suspension]', n]), ...['[FrontLeft]', '[RearLeft]'].flatMap(s => ['Pressure', 'Camber', 'Spring'].map(n => [s, n]))]) {
+  for (const [sec, name] of [['[CONTROLS]', 'SteerRatio'], ['[CONTROLS]', 'HandbrakePress'], ['[CONTROLS]', 'TractionControlSlip'], ['[GENERAL]', 'CGRear'], ...['LeftCaster', 'RearToeIn', 'FrontAntiSway', 'RearAntiSway'].map(n => ['[Suspension]', n]), ...['[FrontLeft]', '[RearLeft]'].flatMap(s => ['Pressure', 'Camber', 'Spring'].map(n => [s, n]))]) {
     const used = cars.filter(c => c.chassis[sec][name + 'Range']?.[2] > 0 && c.chassis[sec][name + 'Setting'] > 0), step = c => { const r = c.chassis[sec][name + 'Range']; return Math.abs(r[1]) * Math.max(0.5, r[2] / 100) * 1.01; };
     const same = used.filter(c => { const plain = T.valueOf({ ...c, setups: [] }, 'chassis', sec, name); return c.setups.some((_, i) => Math.abs(T.valueOf(c, 'chassis', sec, name, i) - plain) <= step(c)); });
     ok(used.length > 40 && same.length / used.length > 0.9, `setup byte for ${sec} ${name}: ${same.length} of ${used.length}`);
@@ -51,7 +51,28 @@ console.log('Roles');
   for (const [id, [f]] of rest) { ok(grip(f, 1) > 1.3 && grip(f, 1) < 1.6 && grip(f, 2) > 0.95 && grip(f, 2) < 1.2, `${id} push in second and third`); ok(grip(easy[0], 1) < 0.8 * grip(f, 1) && grip(easy[0], 2) < 0.9 * grip(f, 2), `the easy car pushes less than ${id}`); ok(easy.every(e => e.ratio <= f.ratio && e.lock >= f.lock), `the easy car steers as quickly as ${id}`); }
   ok(easy.every(e => grip(e, 1) > 0.9), 'the easy car can still hold wheelspin in second');
   ok(easy.every(e => near(e.engine.hp, easy[0].engine.hp, 1e-6)), 'both setups of the easy car have the same power');
-  for (const [id, fs_] of Object.entries(all)) for (const f of fs_) ok(f.clutchNm >= 1.1 * f.engine.Nm && f.handbrakeNm > 1.2 * f.tyreGrip * f.rearLoad / 2 * T.loadCar(specOf(id)).rearRadius, `${id} clutch and handbrake`);
+  for (const [id, fs_] of Object.entries(all)) for (const f of fs_) ok(f.clutchNm >= 1.1 * f.engine.Nm && f.handbrakeHold > 1.2 && f.handbrakeHold < 2, `${id} clutch and handbrake`);
+  // Traction control on High allows 0.8 x slider (at most 1) + SlipBase x (1 - speed / FallOffSpeed) of wheelspin, see docs/handling.md, section 3.
+  // The game compares the wheels with the car's whole speed, so in a slide of 55 degrees they already "spin" by 1 - cos 55 = 0.43 more. Measured in the game: 27 December 2026.
+  for (const id of ids) { const car = T.loadCar(specOf(id)), c = car.chassis['[CONTROLS]'], [, second, third] = T.figures(car).gears.map(g => g.kmh), wheels = (slider, kmh, angle = 0) => kmh * (Math.cos(angle / 57.3) + Math.min(1, 0.8 * slider) + c.TractionControlSlipBase * Math.max(0, 1 - kmh / (1.60934 * c.TractionControlFallOffSpeed)));
+    for (const i of car.setups.keys()) { const at = T.valueOf(car, 'chassis', '[CONTROLS]', 'TractionControlSlip', i); ok([10, 20].every(v => wheels(at, v) >= 5 * v) && [30, 40, 50, 60, 80, 100].every(v => wheels(at, v) >= Math.min(150, third)), `${id}, setup ${i + 1}: traction control never cuts by default`); ok([30, 50, 70, 80, 90].every(v => wheels(at, v, 55) >= Math.min(130, second)) && wheels(at, 80, 45) >= Math.min(170, third), `${id}, setup ${i + 1}: nor in a wide slide`); }
+    ok(wheels(c.TractionControlSlipRange[0], 95) < 105, `${id}: at the left end of the slider traction control limits wheelspin at speed`); }
+}
+
+console.log('Steering: no car comes close to a dead point of its front suspension');
+{
+  // The rods as the builder makes them. "wheels" in a spec moves a whole axle, which does not change the shape.
+  const quiet = Object.assign(() => {}, { warn() {} }), rodsOf = (spec, values = spec.suspension) => {
+    const from = spec.physicsFrom?.suspension, physics = from ? builder.carInfo(from).ref('Vehicle Physics Model') : T.loadCar(spec).donor.physics, doc = shcb.parse(builder.read(`vehicles\\physics\\suspension\\${T.stockVdfm(physics).parts.suspension}.sdfbin`));
+    if (values) builder.applyValues(doc, 'suspension', values, quiet); return steering(shcb.toText(doc));
+  }, gain = (rods, lock) => rods.at(lock)?.gain ?? Infinity; // Infinity: the wheels cannot turn that far
+  for (const id of ids) {
+    const spec = specOf(id), car = T.loadCar(spec), f = T.figures(car), rods = rodsOf(spec), most = T.limitsOf(id, 'lock', car, f)[1];
+    ok(gain(rods, f.lock) <= 3, `${id}: gain ${gain(rods, f.lock).toFixed(2)} at its lock of ${f.lock} degrees`); ok(gain(rods, most) <= 3, `${id}: gain ${gain(rods, most).toFixed(2)} at the highest lock tune.js allows, ${most} degrees`);
+  }
+  for (const id of ['Drift_BMW_1M', 'Drift_Escort', 'Drift_Mustang66', 'Drift_R34']) { const spec = specOf(id); ok(gain(rodsOf(spec, null), T.figures(T.loadCar(spec)).lock) > 3, `${id} with the stock tie rods is judged as bad`); }
+  fs.rmSync(SPECS, { recursive: true, force: true }); fs.mkdirSync(SPECS, { recursive: true }); const stock = specOf('Drift_BMW_1M'); delete stock.suspension; fs.writeFileSync(path.join(SPECS, 'Drift_BMW_1M.json'), JSON.stringify(stock));
+  const r = node('build-cars.js', '--specs', SPECS, '--out', OUT, '--check'); ok(r.status === 1 && /Drift_BMW_1M.*stop dead at full lock/.test(r.stderr), 'the builder refuses the BMW with the stock tie rods: ' + r.stderr);
 }
 
 console.log('Every value of every car, one step and all the way');
@@ -85,7 +106,7 @@ for (const dir of [1, -1]) {
 
 console.log('Symptoms');
 for (const s of T.SYMPTOMS) for (const t of s.say) ok(T.findSymptom(t) === s, `"${t}" is understood`);
-for (const [said, first] of [['the car spins when I lift off the throttle', 'engine-braking'], ['wont hold the angle', 'power'], ['It straightens much too fast', 'rear-toe'], ['too snappy on lift off', 'engine-braking'], ['it understeers a lot', 'front-bar'], ['not enough lock', 'lock']]) ok(T.findSymptom(said)?.fix[0][1] === first, `"${said}" is understood`);
+for (const [said, first] of [['the car spins when I lift off the throttle', 'engine-braking'], ['wont hold the angle', 'power'], ['It straightens much too fast', 'rear-toe'], ['too snappy on lift off', 'engine-braking'], ['it understeers a lot', 'front-bar'], ['not enough lock', 'lock'], ['handbrake does nothing', 'handbrake'], ['the car wont break loose', 'traction-control'], ['steering dies at speed', 'fast-steering']]) ok(T.findSymptom(said)?.fix[0][1] === first, `"${said}" is understood`);
 for (const said of ['', 'spins', 'banana', 'the car']) ok(T.findSymptom(said) === null, `"${said}" is not guessed`);
 for (const s of T.SYMPTOMS) for (const [dir, name, why] of s.fix) ok(T.KNOBS[name] && ['more', 'less'].includes(dir) && why.endsWith('.'), `fix for "${s.say[0]}"`);
 
@@ -95,9 +116,10 @@ fresh();
   const file = path.join(SPECS, 'Drift_F40.json'), text = () => fs.readFileSync(file, 'utf8'), first = text();
   ok(tune().text.includes('Drift_F40') && tune('f40').text.includes('front-bar'), 'help and show'); ok(text() === first && !fs.existsSync(path.join(SPECS, 'history')), 'show changes nothing');
   for (const args of [['f40', 'set', 'lock', '60'], ['f40', 'set', 'power', '5000'], ['f40', 'set', 'power'], ['f40', 'set', 'power', 'lots'], ['f40', 'more', 'magic'], ['f40', 'constructor'], ['f40', 'more', 'constructor'], ['drift', 'show'], ['volvo', 'show'], ['f40', 'undo'], ['f40', 'build']]) ok(tune(...args).code === 1 && text() === first, 'refused: ' + args.join(' '));
-  const steps = [['set', 'ratio', '7'], ['more', 'power'], ['less', 'engine-braking'], ['set', 'gearing', '170'], ['less', 'lag'], ['set', 'front-camber', '-3'], ['spins on entry'], ['less', 'inertia']], seen = [first];
+  const steps = [['set', 'ratio', '7'], ['more', 'power'], ['less', 'engine-braking'], ['set', 'gearing', '170'], ['less', 'lag'], ['set', 'front-camber', '-3'], ['spins on entry'], ['less', 'inertia'], ['set', 'traction-control', 'on'], ["won't break loose"], ['handbrake too weak']], seen = [first];
   for (const s of steps) { const r = tune('f40', ...s); ok(r.code === 0 && text() !== seen.at(-1), s.join(' ')); seen.push(text()); }
   ok(near(readings(JSON.parse(text()))['front-camber'], 3, 1e-6), 'camber may be typed with a minus');
+  ok(readings(JSON.parse(text()))['traction-control'] === 0 && readings(JSON.parse(seen.at(-3)))['traction-control'] === 1, "traction control: on, and off again after \"won't break loose\"");
   for (const s of [...steps].reverse()) { seen.pop(); tune('f40', 'undo'); ok(text() === seen.at(-1), 'undo ' + s.join(' ')); }
   ok(text() === first && tune('f40', 'undo').code === 1, 'undo ends at the first file, byte for byte');
   ok(tune('f40', 'history').text.trim().split('\n').length === 2 * steps.length, 'history shows changes and undos');
