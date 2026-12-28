@@ -1,4 +1,4 @@
-# Status, 27 December 2026
+# Status, 28 December 2026
 
 **The mod is installed and runs in the game.** Nine cars and four tracks load and drive. The two faults we found are fixed. What was measured, with all numbers: [game-results.md](game-results.md).
 
@@ -6,7 +6,9 @@
 
 | Part | Who | Since |
 |---|---|---|
-| Everything | free. Codex has finished the DeLorean | 27 December, 22:30 |
+| **DeLorean**: `kit/delorean/`, `cars/Drift_DeLorean.json`, its files in `build/` | Codex | 28 December, 12:00 |
+| F40 and RX-7: `kit/f40/`, `kit/rx7/`, `cars/Drift_RX7.json`. Tyre smoke and marks: `visuals/fx/`, `build/fx/`. Next test in the game | Claude Code | 28 December, 12:00 |
+| Everything else | free | |
 
 Took something over, or finished? Change this table in the same commit.
 
