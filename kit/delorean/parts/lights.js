@@ -121,4 +121,4 @@ function name(d) {
 
 const cache = new Map();
 function build({ detail = 'near' } = {}) { if (!cache.has(detail)) cache.set(detail, [...headlamps(detail), ...field(detail), ...grille(detail), ...badge(detail), ...indicators(detail), ...markers(detail), ...inlet(detail), ...tail(detail), ...name(detail)]); return cache.get(detail); }
-module.exports = { build, tailWindows };
+module.exports = { build, tailWindows, letter };

@@ -133,8 +133,8 @@ function nodes(list) { // [{ name, slot, corner, levels: [[pieces]] }]
   return out;
 }
 
-// What the driver sees of our own car from inside: bonnet, fenders, lamps, and the inner side of roof and pillars. Dashboard, seats and gauges
-// stay the donor's. Its roof is part of the body node, which goes, so ours is the skin round the cabin, turned inside out and dark.
+// Close the cabin around the custom dashboard. The cockpit camera looks
+// through the windscreen opening, and the inner skin faces back into the car.
 function lining(near) {
   const { spot } = require('./textures/sheet.js'), at = spot('black'), T = 0.006, o = { name: 'LINING', parent: 'body', material: 'sheet', colour: 'interior', node: 'BODY', positions: [], normals: [], uvs: [], indices: [], streams: {} };
   for (const p of near.filter(p => SKIN.test(p.colour))) {
@@ -148,8 +148,26 @@ function lining(near) {
   return o.indices.length ? [{ ...o, streams: { uv4: lightOf({ ...o, material: 'interior', lamp: 'none' }) } }] : [];
 }
 function cockpit(list) {
-  const near = pieces(list, 'near').filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node)), split = M.split([...near.filter(p => !/^glass/.test(p.material)).map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p), ...lining(near)]);
-  return split.map((parts, i) => ({ name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts }));
+  const near = pieces(list, 'near');
+  const exterior = near.filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node));
+  const panels = exterior.filter(p => !/^glass/.test(p.material))
+    .map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p);
+  const inside = M.split([...panels, ...lining(exterior)]).map((parts, i) => ({
+    name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts
+  }));
+  const room = near.filter(p => p.node === 'INTERIOR');
+  if (room.length) {
+    // The donor's INTERIOR1 slot owns the stationary cabin. Keep the steering
+    // matrix for the driver's hands and the simulated steering rotation.
+    const sections = M.split(room);
+    for (const [i, parts] of sections.entries()) {
+      inside.push({ name: i ? 'CABIN_' + (i + 1) + '_CPIT' : 'INTERIOR1_CPIT',
+        slot: i ? null : 'INTERIOR1', parts });
+    }
+    inside.push({ name: 'STEERINGWHEEL_CPIT', slot: 'STEERINGWHEEL',
+      parts: near.filter(p => p.node === 'STEERINGWHEEL') });
+  }
+  return inside;
 }
 RECIPES.materials.paint_inside = { ...TABLE.materials.paint, file: 'FERRARI_288GTO_PAINT_CPIT.mtx' };
 
@@ -193,7 +211,10 @@ function write(out, { placeholder = false } = {}) {
   const inside = cockpit(list).map(n => ({ part: PREFIX + n.name, slot: n.slot, ...mesh(PREFIX + n.name, n.parts) }));
   const textures = pictures(placeholder).map(({ data, ...t }) => { if (data) files.set(t.file, data); return t; }), slots = new Set(made.map(n => n.slot));
   // Stock parts that stay, as long as we have none of our own: they sit inside the car or behind the wheels. Everything else of the donor goes.
-  const keep = ['STEERINGWHEEL', 'INTERIOR', ...CORNERS.map(c => 'DISC_' + c)].filter(s => !slots.has(s)), keepInside = ['STEERINGWHEEL', 'GEARSHIFT', 'INTERIOR1', 'INTERIOR2', 'INTANIM', 'GAUGEGLASS', ...['SPEED', 'TACHO', 'OILP', 'OILT', 'WATER', 'BOOST', 'FUEL'].map(n => 'NEEDLE_' + n)];
+  const keep = ['STEERINGWHEEL', 'INTERIOR', ...CORNERS.map(c => 'DISC_' + c)].filter(s => !slots.has(s)), keepInside = placeholder
+    ? ['STEERINGWHEEL', 'GEARSHIFT', 'INTERIOR1', 'INTERIOR2', 'INTANIM', 'GAUGEGLASS',
+      ...['SPEED', 'TACHO', 'OILP', 'OILT', 'WATER', 'BOOST', 'FUEL'].map(n => 'NEEDLE_' + n)]
+    : [];
   const info = { note: 'Written by kit/delorean/build-body.js, do not edit. Read by tools/build-cars.js, see docs/own-body.md.', wholeCar: true, placeholder, folder: FOLDER, nodes: made, keep, cockpit: { nodes: inside, keep: keepInside, needed: ['BODY', 'STEERINGWHEEL', 'INTERIOR1'] }, textures, materials: TABLE.swaps, liveries: TABLE.liveries || [{ name: placeholder ? 'Plain car' : 'Steel' }], exhausts: list.flatMap(m => m.EXHAUSTS || []) };
   files.set('parts.json', JSON.stringify(info, null, 1).replace(/\[\s+(-?[\d.e-]+,?\s+)+\]/g, s => s.replace(/\s+/g, ' ')) + '\n');
   fs.rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); fs.mkdirSync(out, { recursive: true }); for (const [n, data] of files) fs.writeFileSync(path.join(out, n), data);

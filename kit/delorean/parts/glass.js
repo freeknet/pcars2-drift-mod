@@ -40,7 +40,9 @@ function build({ detail = 'near' } = {}) {
   one('WINDSCREEN_BORDER', 'glass_black', 'top', [[L.screenFoot, s], [L.screenSide, s], [back(L.screenTop), s], [middle(t, b), 'mid'], [back(E.screen), s], [middle(a, f), 'mid']]);
   one('WINDSCREEN', 'glass', 'top', [[E.screen, s], [middle(b, a), 'mid']]);
   one('DOOR_BORDER', 'glass_black', 'flank', [[L.doorWindow, s]], [[[E.door, s]]]); one('DOOR_GLASS', 'glass', 'flank', [[E.door, s]]);
-  one('QUARTER_BORDER', 'glass_black', 'flank', [[L.quarterWindow, s]], [[[E.quarter, s]]]); one('QUARTER_GLASS', 'glass', 'flank', [[E.quarter, s]]);
+  // The rear quarter openings expose the electrical hardware on the time machine.
+  one('QUARTER_BORDER', 'glass_black', 'flank', [[L.quarterWindow, s]], [[[E.quarter, s]]]);
+  one('QUARTER_BACK', 'plastic', 'flank', [[E.quarter, s]], [], -0.142);
   if (near) out.push(...out.filter(p => p.material === 'glass_black').map(inwards));
   // Dark glass under the louvres, 40 mm down, with a black wall round it.
   one('REAR_GLASS', 'glass_black', 'top', [[L.deckFront, s], [back(L.deckSide), s], [back(L.deck), s], [middle(L.deck[0], L.deckFront[0]), 'mid']], [], -0.040);

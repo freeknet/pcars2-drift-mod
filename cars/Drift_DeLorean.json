@@ -1,8 +1,8 @@
 {
   "id": "Drift_DeLorean",
-  "vehicleName": "DeLorean DMC-12 Drift",
-  "shortName": "DMC-12 Drift",
-  "model": "DeLorean DMC-12 Drift",
+  "vehicleName": "DeLorean DMC-12 Time Machine",
+  "shortName": "DMC-12 Part III",
+  "model": "DeLorean DMC-12 Time Machine",
   "donor": "Ferrari_288_GTO",
   "vehicleClass": "Drift",
   "vehicleGroup": "Drift",
@@ -18,8 +18,8 @@
     "Blown Engine Smoke Position": "0.0;0.86;1.62",
     "Left Mirror Pos": "0.96;0.86;-0.33",
     "Right Mirror Pos": "-0.96;0.86;-0.33",
-    "AABBMin": "-1.0;0.0;-2.13",
-    "AABBMax": "1.0;1.15;2.12"
+    "AABBMin": "-1.04;-0.06;-2.16",
+    "AABBMax": "1.04;1.59;2.24"
   },
   "chassis": {
     "[GENERAL]": {
@@ -62,14 +62,14 @@
   "wheels": {
     "front": {
       "centreX": 0.785,
-      "y": 0.3,
+      "y": 0.24,
       "z": -1.204,
       "width": 0.215,
       "radius": 0.3
     },
     "rear": {
       "centreX": 0.785,
-      "y": 0.325,
+      "y": 0.265,
       "z": 1.204,
       "width": 0.245,
       "radius": 0.325
@@ -84,5 +84,5 @@
       "bevel": [3, 4]
     }
   },
-  "notes": "A DMC-12 body of our own (kit/delorean) on the chassis of the Ferrari 288 GTO: rear drive, left-hand drive, H-pattern gearbox, nearly the same wheelbase and tyre widths. The axles move 21.5 mm inwards each, to the 2.408 m of the real car. The real car carries 62 percent of its weight on the rear axle and lets go like a pendulum, so this one starts at 56 percent (garage 54 to 58) with more yaw inertia than the donor. Lock 48 degrees; the inner front wheel then stands at 51, which is what the arches are built for (stance.json). Torque x1.42 gives about 570 hp, and a third shorter final drive lets third gear nearly hold wheelspin. The locked rear axle, handbrake and traction control settings are those of the other drift cars. All handling values are calculated start values: the lap script drove a clean lap on Drift Yard with torque x1.3 on 27 December 2026 (47.7 s, no cone, 32 percent of it sideways). The bare steel needs two material swaps in the livery list, which kit/delorean/build-body.js writes into parts.json. Builds only after: node kit/delorean/build-body.js. See kit/delorean/REFERENCE.md and docs/own-body.md."
+  "notes": "Back to the Future Part III drive-in car. The raised body, deep whitewalls and painted steel wheels follow the desert car. See kit/delorean/PARTS.md for references. The drift setup uses the Ferrari 288 GTO donor, 2.408 m wheelbase, 56 percent rear weight, locked differential, 48 degrees of lock, torque x1.42 and a shorter final drive. Build the kit before running tools/build-cars.js."
 }

@@ -18,7 +18,7 @@ The cone course on Drift Yard, 937 m, driven by `tools/lap.js` with the game's d
 | RX-7 | clean | 52.6 s | 0 | 0 % | | 1.0 m |
 | F40 | clean | 54.0 s | 0 | 0 % | | 0.9 m |
 | DeLorean, torque x1.3, without the kit | sliding | 47.7 s | 0 | 32 % | 28 degrees | 4.7 m |
-| DeLorean, as it is now | sliding | 48.0 s | 0 | 30 % | 31 degrees | 5.5 m |
+| DeLorean, earlier body with torque x1.42 | sliding | 48.0 s | 0 | 30 % | 31 degrees | 5.5 m |
 | RX-7 | sliding | 53.8 s | 6 | 35 % | 30 degrees | 11.1 m |
 | F40, two laps | sliding | 54.8 and 53.3 s | 4 and 5 | 28 and 37 % | 28 and 27 degrees | 4.8 m |
 | Escort | sliding | 50.9 s | 7 | 40 % | 29 degrees | 6.0 m |
