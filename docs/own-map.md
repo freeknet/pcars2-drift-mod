@@ -81,7 +81,7 @@ It needs what `tools/test-driver.js` needs: keyboard controls, Shared Memory "Pr
 | `--speed 0.4` to `1.2` | share of the planned speed |
 | `--car auto` | whose numbers to use, for example `F40`. `auto` goes by the name of the car in the game |
 | `--restart 0` | drives on from where the car stands |
-| `--tune off=0.7,edge=9` | other numbers of `COST` for this run, see the last table of this part |
+| `--tune off=1.2,edge=15` | other numbers of `COST` for this run, see the last table of this part |
 | `--simple 1` | a plain driver without the model of the car, for finding faults and for cars without numbers. Only with `--style clean --speed 0.6`: at 0.7 it loses the RX-7 in the simulation |
 
 **How it drives.** `tools/map-line.js` works out one point per metre from the map: place, direction, speed and slide angle (`maps/Drift_Yard.line.json`). There are no key times anywhere. The game turns the wheels slowly when a key is held, 0.55 s from the middle to full lock, so a slide can only be held by looking ahead. The driver carries a small model of the car (`tools/map-car.js`), tries about 100 ways of working the keys for the next 1.3 seconds, does the start of the best one, and does that again with every new sample. It also learns while sliding how much the tyres hold.
@@ -97,32 +97,22 @@ It needs what `tools/test-driver.js` needs: keyboard controls, Shared Memory "Pr
 
 The real front tyres hold less than the model thought, and the side force comes later. The model of these two cars was fitted again with the laps, and the driver now counts on that delay. With the new tyres and the old driver the simulation shows the same fault as the game. With the new driver both cars slide about 60 % of the lap there. 
 
-The RX-7 then drove a lap with the new driver: 50.16 s, 33 % sideways, but about 17 cones and up to 8.4 m off the line. [game] So it slides more and is less exact. In that lap the slides reach 25 to 30 degrees and then fall back to zero, while the model holds them: it slides 4 to 9 degrees too far after one second, in both cars. More side grip of the spinning rear tyres was tried as the reason; the fit says no. **The reason is not found**, and the simulated laps below are kinder than the game.
+The RX-7 then drove a lap with the new driver: 50.16 s, 33 % sideways, but about 17 cones and up to 8.4 m off the line. [game] So it slides more and is less exact. After that lap staying on the line was made twice as important (`off` 0.4 to 0.8, `edge` 5 to 10); that is not driven in the game yet. In that lap the slides reach 25 to 30 degrees and then fall back to zero, while the model holds them: it slides 4 to 9 degrees too far after one second, in both cars. More side grip of the spinning rear tyres was tried as the reason; the fit says no. **The reason is not found**, and the simulated laps below are kinder than the game.
 
 **Simulated laps** of the new driver, with noise, late data, late keys and a grip he does not know about:
 
-| Car, style | Grip against what he expects | Finished | Lap | Cones a lap | Sideways | Turned round |
-|---|---|---|---|---|---|---|
-| F40, drift | 20 % less | 50 of 50 | 54.5 s | 0.02, at most 1 | 37 % | 0 |
-| F40, drift | 20 % more | 50 of 50 | 53.1 s | 1.92, at most 7 | 38 % | 0 |
-| RX7, drift | 20 % less | 25 of 25 | 56.6 s | 0.00, at most 0 | 44 % | 0 |
-| RX7, drift | 20 % more | 25 of 25 | 51.5 s | 2.60, at most 8 | 50 % | 0 |
-| BMW, drift | 20 % more | 10 of 10 | 47.7 s | 0.60, at most 2 | 46 % | 0 |
-| F40, clean | 20 % less | 10 of 10 | 57.5 s | 0.00, at most 0 | 0 % | 0 |
-| RX7, clean | as expected | 10 of 10 | 55.5 s | 0.00, at most 0 | 0 % | 0 |
-
-With the grip he expects, 3 laps each: F40 58 % sideways, RX-7 62 %, no spins.
+SIMTABLE
 
 "Cones" are worked out from the place of the car. The game does not tell.
 
 **If the real car behaves differently**, look at the recording first (`off`, `want`, `angle`), then try other numbers with `--tune`. What works goes into `COST` in `tools/lap.js`:
 
-For fewer cones start with `--tune off=0.8,edge=10`, then `--speed 0.92`.
+For fewer cones start with `--speed 0.92`, then `--tune off=1.2,edge=15`. For more slide `--tune slide=20`.
 
 | What you see | Change |
 |---|---|
 | Runs wide in all bends | `--speed 0.9`, then lower `side` under `drift.limits` in the map (9.2 m/s2) and make the line again |
-| Slides too little, tidy but dull | `slide` up (14 to 20), `off` down |
+| Slides too little, tidy but dull | `slide` up (14 to 20), `off` down (0.8 to 0.5) |
 | Slides too far, nearly turns round | `over` up (40 to 80), or `angle` in `drift.limits` down (32 degrees) |
 | Steering looks nervous on video | `shake` and `move` up |
 | Crawls in the bends | `slow` up |

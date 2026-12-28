@@ -2,7 +2,7 @@
 // side markers in the rub strips, air inlet with wire mesh, tail lamps behind their black grid, plate lights, and the name pressed into the rear bumper.
 // `lamp` on a part says which lamp of the car lights it (materials.json, "lights"). Places were read from the photos, see REFERENCE.md.
 'use strict';
-const T = require('../textures/shapes.js'), S = require('../shape/surface.js'), { L } = require('../shape/lines.js'), { M } = require('../shape/more.js'), B = require('./body.js'), U = require('../shape/under.js'), { Part, evenly } = require('../shape/mesh.js'), { spot, place, picture, tailLamp, TAIL_LAMP } = require('../textures/sheet.js');
+const T = require('../textures/shapes.js'), S = require('../shape/surface.js'), { stripTop, stripHeight } = require('../shape/lines.js'), B = require('./body.js'), U = require('../shape/under.js'), { Part, evenly } = require('../shape/mesh.js'), { spot, place, picture, tailLamp, TAIL_LAMP } = require('../textures/sheet.js');
 const { lerp, clamp, range, Shape } = T, pick = (d, near, mid, far) => ({ near, mid, far })[d], open = { closed: true, caps: [false, false] };
 const both = (name, material, shape, o) => { const s = Array.isArray(shape) ? new Shape().add(shape) : shape; return [T.part(name + '_L', material, s, o), T.part(name + '_R', material, s.map(T.mirror), o)]; };
 
@@ -68,10 +68,10 @@ function indicators(d) {
   const face = T.sheet([y0, y0 + 0.003, y1 - 0.003, y1].map((y, j) => range(nx + 1, i => { const x = lerp(x0, x1, i / nx); return [x, y, z(x, y, j === 0 || j === 3 ? 0.002 : 0)]; })), { out: [0, 0, -1] }), ring = q => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x, y, z(x, y, q)]);
   const out = both('TURN_LENS', 'lamp_amber', d === 'far' ? face : [face, T.loft([ring(0.002), ring(0.032)], open).facing(p => [p[0] - 0.59, p[1] - 0.474, 0])], { crease: 40, uv: picture('turnLens', p => [(x1 - Math.abs(p[0])) / (x1 - x0), (y1 - p[1]) / (y1 - y0)]), lamp: 'side' }); return out;
 }
-// Markers in the rub strips: the same section as the strip, a little lower.
+// Markers in the rub strips: the same section as the strip, a little flatter.
 function markers(d) {
-  const section = d === 'near' ? B.SECTION : B.SECTION.filter((_, i) => [0, 3, 5, 8].includes(i)), one = (name, material, area, lamp, a, b) => { const P = new Part(name, material, { uvOf: p => { const y = S.side(clamp(p[2], -1.9, 1.95), 0.58); void y; const t = 0.582 + 0.0145 * p[2]; return place(area, clamp((p[2] - a) / (b - a), 0, 1), clamp((t - p[1] + 0.001) / 0.038, 0, 1)); }, lamp }); return B.strip(P, a, b, { h: pick(d, 0.03, 0.12, 0.3), section, out: 0.92 }).both(); };
-  return [...one('MARKER_FRONT', 'lamp_amber', 'markerFront', 'side', -1.8005, -1.5775), ...one('MARKER_REAR', 'lamp_red', 'markerRear', 'tail', 1.6605, 1.8825)];
+  const section = d === 'near' ? B.SECTION : B.SECTION.filter((_, i) => [0, 3, 5, 8].includes(i)), one = (name, material, area, lamp, a, b) => { const P = new Part(name, material, { uvOf: p => place(area, clamp((p[2] - a) / (b - a), 0, 1), clamp((stripTop(p[2]) - p[1] + 0.0005) / (stripHeight(p[2]) + 0.001), 0, 1)), lamp }); return B.strip(P, a, b, { h: pick(d, 0.03, 0.12, 0.3), section, out: 0.92 }).both(); };
+  return [...one('MARKER_FRONT', 'lamp_amber', 'markerFront', 'side', -1.7925, -1.5805), ...one('MARKER_REAR', 'lamp_red', 'markerRear', 'tail', 1.6660, 1.8845)];
 }
 function inlet(d) { // wire mesh 3 cm behind the opening in the spoiler, with black walls to it
   const z = x => skinZ(x, 0.30) + 0.032, nx = pick(d, 8, 4, 2), mesh = T.sheet([0.255, 0.357].map(y => range(nx + 1, i => { const x = lerp(0, 0.508, i / nx); return [x, y, z(x)]; })), { out: [0, 0, -1] }), out = both('INLET_MESH', 'plastic', mesh, { uv: picture('grille', p => [Math.abs(p[0]) / 0.508, (0.357 - p[1]) / 0.102]) });
@@ -121,4 +121,4 @@ function name(d) {
 
 const cache = new Map();
 function build({ detail = 'near' } = {}) { if (!cache.has(detail)) cache.set(detail, [...headlamps(detail), ...field(detail), ...grille(detail), ...badge(detail), ...indicators(detail), ...markers(detail), ...inlet(detail), ...tail(detail), ...name(detail)]); return cache.get(detail); }
-module.exports = { build, tailWindows }; void L; void M;
+module.exports = { build, tailWindows };

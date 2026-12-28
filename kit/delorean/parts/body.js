@@ -2,13 +2,13 @@
 // arch liners, floor and dark strips. The skin is a function (../shape/surface.js), the lines on it are in ../shape/lines.js and ../shape/more.js,
 // ../shape/panels.js cuts the panels. Glass: glass.js. Lamps and grille: lights.js. Louvres, mirrors and other loose pieces: trim.js.
 'use strict';
-const S = require('../shape/surface.js'), { panel, backing, EDGE, CHART } = require('../shape/panels.js'), { L, STRIP, stripTop, back, join, ends } = require('../shape/lines.js'), { M, cut, over, ahead, behind, bonnetSkin } = require('../shape/more.js'), { Part, evenly } = require('../shape/mesh.js'), U = require('../shape/under.js'), { spot, plainPaint } = require('../textures/sheet.js'), { add, sub, dot, cross, unit, mix, step } = require('../shape/maths.js');
+const S = require('../shape/surface.js'), { panel, backing, EDGE, CHART } = require('../shape/panels.js'), { L, stripTop, stripHeight, back, ends } = require('../shape/lines.js'), { M, cut, over, ahead, behind, bonnetSkin } = require('../shape/more.js'), { Part, evenly } = require('../shape/mesh.js'), U = require('../shape/under.js'), { spot } = require('../textures/sheet.js'), { add, sub, dot, cross, unit, mix } = require('../shape/maths.js');
 const LEVEL = { near: { k: 1, line: 0.010, edge: EDGE.near }, mid: { k: 2.0, line: 0.032, edge: EDGE.mid }, far: { k: 4.2, line: 0.085, edge: null } };
-const F = L.lampField, T = L.tailField, black = { uvOf: spot('black') }, zero = p => [0, p[1], p[2]];
+const F = L.lampField, T = L.tailField, black = { uvOf: spot('black') };
 // The lamp fields are open to the middle of the car, so nose and tail go round them like a C: [from the middle outwards and back to the middle].
 const open = l => { let a = l.slice(0, -1); const on = p => p[0] < 1e-6, i = a.findIndex((p, k) => on(p) && !on(a[(k + 1) % a.length])); a = [...a.slice(i), ...a.slice(0, i)]; a = a.slice(0, a.findIndex((p, k) => k > 0 && on(p)) + 1); return a[0][1] > a.at(-1)[1] ? a.reverse() : a; }; // the upper edge comes last
 const lampC = open(F), tailC = open(T);
-const roofCut = L.roofJoint[0], seamTop = M.tailSeam[0], seamAt = (l, p) => cut(l, l[0], p, false).at(-1), nT = M.bandFrontTop.at(-1), nL = M.bandFrontLow.at(-1), rT = M.bandRearTop.at(-1), rL = M.bandRearLow.at(-1);
+const roofCut = L.roofJoint[0], seamTop = M.tailSeam[0], nT = M.bandFrontTop.at(-1), nL = M.bandFrontLow.at(-1), rT = M.bandRearTop.at(-1), rL = M.bandRearLow.at(-1);
 
 const LONG = { to: p => [p[2], p[0]], from: (u, v, f) => CHART.top.from(v, u, f) }; // seen from above, first coordinate along the car: the points on the creases then stand side by side
 // name: chart, size of the triangles, outline, holes. How the kinds of edge look: panels.js.
@@ -31,20 +31,21 @@ const PANELS = {
 };
 const mouthC = open(M.mouth);
 
-// ---- rub strips: black rubber, 36 mm high and 11 mm thick, with a slanted upper face, a flat front and closed ends ----
-const PIECES = { FRONT_1: [-1.8365, -1.803], FRONT_2: [-1.575, -1.500], FENDER: [-0.950, -0.5795], DOOR_1: [-0.5725, 0.3265], DOOR_2: [0.3295, 0.4565], DOOR_3: [0.4595, 0.5935], QUARTER: [0.6065, 0.900], REAR_1: [1.530, 1.658], REAR_2: [1.885, 1.9205] };
-const SECTION = [[0, -0.006, [0, 1]], [0, 0.0035, [0, 1]], [-0.0015, 0.0060, [0.5, 0.9]], [-0.008, 0.0098, [1, 0.55]], [-0.0115, 0.0110, [1, 0.12]], [-0.0325, 0.0104, [1, -0.05]], [-0.0350, 0.0088, [0.7, -0.7]], [-0.0360, 0.0060, [0.1, -1]], [-0.0360, -0.006, [0, -1]]]; // [below the upper edge, out of the skin, normal: outwards and up]
-function strip(P, z0, z1, { h = 0.03, out = 1, slant = 0, section = SECTION } = {}) { // slant: the ends lean with the door gap, z per metre of height
+// ---- rub strips: black rubber, 22 mm high and 11 mm thick, with a slanted upper face, a flat front and closed ends ----
+// [start, end, lean of the start, lean of the end]: z at half height, and metres of z per metre of height. At the wheels the upper edge is the longer one,
+// at the door the ends follow the gap.
+const PIECES = { FRONT_1: [-1.834, -1.7945, 0, 0], FRONT_2: [-1.5785, -1.4865, 0, 0.74], FENDER: [-0.9405, -0.5700, -0.74, -0.31], DOOR_1: [-0.5640, 0.3265, -0.31, 0], DOOR_2: [0.3295, 0.4565, 0, 0], DOOR_3: [0.4595, 0.5890, 0, 0.75], QUARTER: [0.5970, 0.8940, 0.75, 0.78], REAR_1: [1.5240, 1.6640, -0.60, 0], REAR_2: [1.8865, 1.9205, 0, 0] };
+const SECTION = [[0, -0.006, [0, 1]], [0, 0.0035, [0, 1]], [-0.0012, 0.0060, [0.5, 0.9]], [-0.0050, 0.0098, [1, 0.55]], [-0.0070, 0.0110, [1, 0.12]], [-0.0187, 0.0106, [1, -0.05]], [-0.0210, 0.0090, [0.7, -0.7]], [-0.0220, 0.0060, [0.1, -1]], [-0.0220, -0.006, [0, -1]]]; // [below the upper edge, out of the skin, normal: outwards and up]
+function strip(P, z0, z1, { h = 0.03, out = 1, lean = [0, 0], section = SECTION } = {}) {
   const n = Math.max(1, Math.ceil((z1 - z0) / h)), e = 0.0025, zs = [z0, z0 + e, ...Array.from({ length: n - 1 }, (_, i) => mix(z0, z1, (i + 1) / n)), z1 - e, z1], last = zs.length - 1;
-  const rows = zs.map((z, i) => { const edge = i === 0 || i === last ? 0.78 : 1; return section.map(([dy, d, [a, b]]) => { const y = stripTop(z) + dy, zz = z + slant * (y - stripTop(z) + 0.018), p = S.side(zz, y), o = S.normal(...p); return [add(p, o, d > 0 ? d * edge * out : d), unit([a * o[0] - b * o[1] * 0, a * o[1] + b, a * o[2] + (i === 0 ? -0.8 : i === last ? 0.8 : 0)])]; }); });
+  const rows = zs.map((z, i) => { const edge = i === 0 || i === last ? 0.78 : 1, high = stripHeight(z), slant = mix(...lean, (z - z0) / (z1 - z0)); return section.map(([dy, d, [a, b]]) => { const y = stripTop(z) + dy * high / 0.022, zz = z + slant * (dy + 0.011), p = S.side(zz, y), o = S.normal(...p); return [add(p, o, d > 0 ? d * edge * out : d), unit([a * o[0], a * o[1] + b, a * o[2] + (i === 0 ? -0.8 : i === last ? 0.8 : 0)])]; }); });
   const id = rows.map(r => r.map(([p, m]) => P.add(p, m))); for (let i = 0; i < last; i++) P.strip(id[i], id[i + 1]);
   for (const [i, s] of [[0, -1], [last, 1]]) { const c = rows[i].map(([p]) => P.add(p, [0, 0, s])); for (let k = 1; k < c.length - 1; k++) P.facing(c[0], c[k], c[k + 1]); }
   return P;
 }
-const doorLean = z => z < 0 ? -0.18 : 0.80; // z per metre of height of the door gaps where the strip crosses them
 function strips(detail) {
   const h = { near: 0.03, mid: 0.12, far: 0.5 }[detail], section = detail === 'near' ? SECTION : detail === 'mid' ? SECTION.filter((_, i) => [0, 1, 3, 4, 5, 7, 8].includes(i)) : SECTION.filter((_, i) => [0, 3, 5, 8].includes(i)), P = new Part('STRIP', 'rubber', { uvOf: spot('black') });
-  for (const [n, [a, b]] of Object.entries(PIECES)) strip(P, a, b, { h, section, slant: 0 }); void doorLean; void join;
+  for (const [a, b, ...lean] of Object.values(PIECES)) strip(P, a, b, { h, section, lean });
   return P;
 }
 
@@ -60,9 +61,9 @@ const reversed = (p, name, d = 0) => ({ ...p, name, positions: p.positions.map((
 // Dark lining behind roof, pillars and doors: through the glass nobody sees the steel from its inner side.
 function lining(k) {
   const out = [], s = 'seam', opt = { material: 'plastic', h: 0.05 * k, line: 0.03 * k, edge: null, lift: -0.0175, more: { uvOf: spot('dash') } }, one = (name, chart, legs, holes = []) => out.push(...panel({ name, chart, legs, holes, ...opt }).both().map(p => reversed(p, p.name)));
-  const low = S.side(-0.61, 0.70), end = S.side(0.90, 0.70), belt = Array.from({ length: 40 }, (_, i) => S.side(mix(-0.61, 0.90, i / 39), 0.70)), rear = Array.from({ length: 30 }, (_, i) => S.side(mix(0.90, 1.88, i / 29), 0.70));
-  const post = cut(L.doorFront, L.doorFront[0], low), up = L.quarterWindow; void up;
-  one('CABIN_WALL', 'flank', [[L.screenSide, s], [cut(L.screenTop, L.roofSide[0], L.screenTop.at(-1)).slice().reverse(), s], [L.roofSide, s], [L.roofRear.filter(p => p[0] <= roofCut[0] + 1e-9), s], [ends(L.roofJoint, L.roofRear.filter(p => p[0] <= roofCut[0] + 1e-9).at(-1)), s], [back(L.deckSide).filter(p => p[2] < 1.88), s], [[back(L.deckSide).filter(p => p[2] < 1.88).at(-1), S.side(1.88, 0.80), rear.at(-1)], s], [[...rear].reverse(), s], [[...belt].reverse(), s], [back(ends(post, null, belt[0])), s]], [[[L.doorWindow, s]], [[L.slot, s]], [[L.quarterWindow, s]]]); void end;
+  const low = S.side(-0.61, 0.70), belt = Array.from({ length: 40 }, (_, i) => S.side(mix(-0.61, 0.90, i / 39), 0.70)), rear = Array.from({ length: 30 }, (_, i) => S.side(mix(0.90, 1.88, i / 29), 0.70));
+  const post = cut(L.doorFront, L.doorFront[0], low);
+  one('CABIN_WALL', 'flank', [[L.screenSide, s], [cut(L.screenTop, L.roofSide[0], L.screenTop.at(-1)).slice().reverse(), s], [L.roofSide, s], [L.roofRear.filter(p => p[0] <= roofCut[0] + 1e-9), s], [ends(L.roofJoint, L.roofRear.filter(p => p[0] <= roofCut[0] + 1e-9).at(-1)), s], [back(L.deckSide).filter(p => p[2] < 1.88), s], [[back(L.deckSide).filter(p => p[2] < 1.88).at(-1), S.side(1.88, 0.80), rear.at(-1)], s], [[...rear].reverse(), s], [[...belt].reverse(), s], [back(ends(post, null, belt[0])), s]], [[[L.doorWindow, s]], [[L.slot, s]], [[L.quarterWindow, s]]]);
   one('ROOF_IN', 'top', [[cut(L.screenTop, L.screenTop[0], L.roofSide[0]), s], [L.roofSide, s], [cut(L.roofRear, L.roofRear[0], roofCut), s], [L.roofJoint, s], [back(L.deckFront), s], [over(L.deckFront[0], L.screenTop[0]), 'mid']]);
   // A dark wall from the foot of the windscreen down behind the dashboard.
   const wall = U.dark('FIREWALL'), foot = evenly(L.screenFoot, 0.05 * k, false).map(p => [0, 0.13, 0.42].map((d, i) => wall.add([p[0] * (i ? 0.985 : 0.995), p[1] - 0.006 - d, p[2] + 0.004 + (i ? 0.02 : 0)], [0, 0, 1]))); for (let i = 1; i < foot.length; i++) wall.strip(foot[i], foot[i - 1]); out.push(...wall.both());
@@ -94,10 +95,12 @@ function shell(detail) {
     for (const p of U.tub('TURN_TUB', M.turn, { depth: 0.045, dir: [0, 0, 1], h: 0.02 * kn, wallColour: 'black', face: 'black' })) out.push(...p.both());
     M.slots.forEach((l, i) => { for (const p of U.tub('SLOT_TUB_' + (i + 1), l, { depth: 0.030, dir: [0, 0, -1], h: 0.012 * kn, start: 0.010 })) out.push(...p.both()); });
     for (const p of U.tub('SIDE_SLOT', L.slot, { depth: 0.040, h: 0.02 * kn, wallColour: 'black', face: 'dark' })) out.push(...p.both());
+    // Behind the rear axle there is no floor: dark inner faces, so that nobody looks out through the tail from below.
+    for (const name of ['QUARTER', 'TAIL_APRON', 'BAND_REAR', 'SKIRT']) { const p = PANELS[name]; out.push(...panel({ name: name + '_INSIDE', material: 'plastic', chart: p.chart, h: 0.06 * kn, line: 0.035 * kn, edge: null, lift: -0.008, more: { uvOf: spot('dark') }, legs: p.legs(), holes: p.holes ? p.holes(detail) : [] }).both().map(q => reversed(q, q.name))); }
     out.push(...lining(near ? 1 : 2), ...sills(near ? 1 : 2.5).both());
   }
   out.push(...strips(detail).both()); const liner = U.arches(detail).both(); out.push(...liner, ...U.floor(detail).flatMap(p => p.both())); if (detail !== 'far') out.push(...liner.map(p => reversed(p, p.name.replace('LINER', 'BACK'), 0.002)));
-  void plainPaint; void step; void zero; cache.set(detail, out); return out;
+  cache.set(detail, out); return out;
 }
 function build({ detail = 'near' } = {}) { return shell(detail); }
 module.exports = { build, PANELS, LEVEL, strip, SECTION, lampC, tailC, mouthC };

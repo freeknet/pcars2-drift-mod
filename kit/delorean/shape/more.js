@@ -4,7 +4,7 @@
 //   cut(line, a, b)      the piece of a line between the points nearest to a and b (either way round), its ends moved onto a and b if they are given with `true`
 //   around(which, y, from, to)   a line round the nose or the tail at the height y(s), s = metres along the outline from the middle of the car
 'use strict';
-const S = require('./surface.js'), A = require('./arches.js'), { L, side, top, front, rear, ends, back, join, ring, run, dist } = require('./lines.js'), { CHART, ringChart, outline } = require('./panels.js'), { mix, clamp } = require('./maths.js');
+const S = require('./surface.js'), A = require('./arches.js'), { L, side, top, front, rear, ends, back, join, ring, dist } = require('./lines.js'), { CHART, ringChart, outline } = require('./panels.js'), { mix, clamp } = require('./maths.js');
 const nearest = (l, p) => l.reduce((b, q, i) => dist(q, p) < dist(l[b], p) ? i : b, 0);
 const cut = (l, a, b, exact = true) => { const i = nearest(l, a), j = nearest(l, b), o = i <= j ? l.slice(i, j + 1) : l.slice(j, i + 1).reverse(); if (exact) { o[0] = a; o[o.length - 1] = b; } return o; };
 // Under the bumper bands the skin steps back by up to 20 cm. The charts of nose and tail follow the bands, so their rays would cross there: these two follow the pieces below.
@@ -51,7 +51,7 @@ M.apron = [...M.apron.filter(p => p[0] < notch[0][0] - 0.003), ...notch, ...M.ap
 for (const n of ['bandRearTop', 'bandRearLow', 'apron']) M[n][0] = [0, M[n][0][1], M[n][0][2]];
 M.slots = [0, 1, 2, 3].map(i => 0.3478 - 0.0991 * i).map(x => rear(ring([[x - 0.039, 0.4340, 0.006], [x + 0.039, 0.4340, 0.006], [x + 0.039, 0.4470, 0.006], [x - 0.039, 0.4470, 0.006]], 3)));
 // ---- side ----
-M.handle = side(ring([[0.337, 0.5405, 0.004], [0.337, 0.527, 0.009], [0.446, 0.5275, 0.009], [0.451, 0.5405, 0.004], [0.451, 0.5600], [0.337, 0.5600]])); // recess for the fingers, its upper part hides behind the rub strip
+M.handle = side(ring([[0.337, 0.5405, 0.004], [0.337, 0.527, 0.009], [0.446, 0.5275, 0.009], [0.451, 0.5405, 0.004], [0.451, 0.5760], [0.337, 0.5760]])); // recess for the fingers, its upper part hides behind the rub strip
 M.toll = side(ring([[0.392, 0.9405, 0.022], [0.094, 0.9335, 0.040], [-0.186, 0.7955, 0.006], [0.478, 0.8105, 0.010]], 6)); // the small window that opens
 M.cap = ends(S.top && top([[0.755, -0.726], [0.774, -0.692], [0.787, -0.651]], true), L.bonnetSide.at(-1), L.screenFoot.at(-1)); // end of the fender beside the windscreen
 // ---- bonnet of an early car: a groove along each side, and the fuel flap on the left at the rear ----
@@ -64,4 +64,6 @@ const bonnetSkin = (x, y, z) => S.field(x, y, z) + groove(x, z);
 // points on them the net follows the bend and the light runs along it without teeth.
 M.tailBends = [0.93, 0.76, 0.55, 0.36, 0.20].map(level => { const C = CHART.tailFan, c = C.to(S.rear(0.34, 0.75)), out = []; for (let x = 0.004; x < 0.33; x += 0.012) { const y = [...Array(60)].map((_, i) => 0.85 + i * 0.001).find(y => { const p = S.rear(x, y); return !p || S.normal(...p)[2] < level; }), p = y && S.rear(x, y); if (p) out.push(p); }
   for (let a = 88; a > -24; a -= 1.2) { const dx = Math.cos(a * Math.PI / 180), dy = Math.sin(a * Math.PI / 180); for (let r = 0.06; r < 0.75; r += 0.001) { const p = C.from(c[0] + dx * r, c[1] + dy * r, S.field); if (!p) break; if (S.normal(...p)[2] < level) { if (p[1] > 0.615) out.push(p); break; } } } return out; });
+// The same for the ledge under the lamps: level lines across the back and round the corner.
+for (const y of [0.6115, 0.6230, 0.6295, 0.6365, 0.6440]) { const out = []; for (let x = 0.004; x < 0.78; x += 0.012) { const p = S.rear(x, y); if (p && S.normal(...p)[2] > 0.5) out.push(p); } for (let z = out.at(-1)[2] - 0.01; z > 1.90; z -= 0.012) { const p = S.side(z, y); if (p) out.push(p); } M.tailBends.push(out); }
 module.exports = { M, cut, around, middle, over, ahead, behind, foot, nearest, alongAt, bonnetSkin, CREASE };

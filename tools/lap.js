@@ -83,8 +83,8 @@ class Driver {
 // A plan: three steering positions, two throttle positions and the length of a pull on the handbrake.
 const PLAN = { ahead: 1.3, step: 0.02, times: [0.3, 0.7], pedal: 0.45, first: 54, second: 32 };
 const COST = { // what counts how much
-  off: 0.4,    // metres off the line, squared
-  edge: 5,     // and more from 2.5 m on
+  off: 0.8,    // metres off the line, squared
+  edge: 10,    // and more from 2.5 m on
   way: 9,      // travelling in another direction than the line
   slide: 14,   // another slide angle than planned
   over: 40,    // more than 45 degrees of slide

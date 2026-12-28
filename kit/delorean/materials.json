@@ -37,7 +37,7 @@
     "brake": { "left": [3, -0.7], "right": [4, -0.7] }, "reverse": { "left": [9, -0.5], "right": [10, -0.5] }, "glow": { "left": [1, -0.8], "right": [2, -0.8] }, "none": { "left": [0, 1], "right": [0, 1] }
   },
   "liveries": [{ "name": "Brushed Steel" }],
-  "farSpots": { "wheel": "cream", "tyre": "rubber", "tread": "rubber" },
+  "farSpots": { "wheel": "black", "tyre": "rubber", "tread": "rubber" },
   "swaps": [
     { "stock": "vehicles\\ferrari_288_gto\\ferrari_288gto_paint", "ours": "vehicles\\_generic_materials\\livery_standard_paint_chrome.mtx" },
     { "stock": "vehicles\\ferrari_288_gto\\ferrari_288gto_paint_cpit", "ours": "vehicles\\_generic_materials\\livery_standard_paint_chrome_autocpit.mtx" }

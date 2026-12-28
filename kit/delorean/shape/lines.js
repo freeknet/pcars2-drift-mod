@@ -2,10 +2,11 @@
 // Places are car metres, solved from the photos (REFERENCE.md). A line is given where one sees it best: from the side as [z, y], from above as
 // [x, z], from the front or the rear as [x, y]. Two lines that meet share the same end point, so that panels fit without a gap.
 //   L.<name>        the lines        side(points) top(points) front(points) rear(points)   lay more lines on the skin
-//   stripTop(z)     height of the upper edge of the rub strip: it falls by 1.45 cm per metre towards the nose, like the whole belt of the car
+//   stripTop(z)     height of the upper edge of the rub strip: it falls by 1.45 cm per metre towards the nose, like the whole belt of the car. In front of
+//                   the front wheel it falls faster. stripHeight(z): 22 mm, a little more at the marker lamps. Read off three photos, plus or minus 3 mm.
 'use strict';
 const S = require('./surface.js'), A = require('./arches.js'), { curve, sub, add } = require('./maths.js');
-const STRIP = { height: 0.036, out: 0.011 }, stripTop = z => 0.582 + 0.0145 * z;
+const STRIP = { height: 0.022, out: 0.011 }, stripTop = z => z < -1.3 ? 0.6135 + 0.0425 * z : (z > 1.3 ? 0.579 : 0.582) + 0.0145 * z, stripHeight = z => z < -1.3 ? 0.025 : z > 1.3 ? 0.023 : STRIP.height;
 const dist = (a, b) => Math.hypot(...sub(a, b)), mid = p => Math.abs(p[0]) < 0.004 ? [0, p[1], p[2]] : p;
 // Points `h` apart. `soft`: a smooth curve through them, otherwise straight pieces with their corners.
 function run(points, h = 0.008, soft = false) {
@@ -65,4 +66,4 @@ L.stripMiddle = strip(-0.950, 0.900); L.stripFront = strip(-1.840, -1.500); L.st
 // ---- wheel openings: from the front lower end over the top to the rear lower end ----
 const arch = (which, low) => { const a = A.angleAt(which, low, -1), b = A.angleAt(which, low, 1); return Array.from({ length: 121 }, (_, i) => S.side(...A.point(which, a + (b - a) * i / 120))); };
 L.archFront = arch('front', 0.315); L.archRear = arch('rear', 0.315);
-module.exports = { L, STRIP, stripTop, side, top, front, rear, ring, run, ends, back, join, mid, dist, add, loop };
+module.exports = { L, STRIP, stripTop, stripHeight, side, top, front, rear, ring, run, ends, back, join, mid, dist, add, loop };
