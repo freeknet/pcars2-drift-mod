@@ -135,7 +135,7 @@ const adjustable = (sec, name) => ({ has: car => car.chassis[sec][name + 'Range'
 const TURBOS = ['Turbo1 Inertia', 'Turbo2 Inertia'], yawPerIndex = f => f.yawInertia / f.yawIndex;
 
 // Range = allowed wheelspin (start, step, count): 0.1 is 10 percent. The garage setups stand at 9 or 29 percent of the count, so 1.7 or 4.9 when off. SlipBase and FallOffSpeed allow more at low speed.
-const TC_OFF = { SlipRange: [0.1, 0.4, 40], SlipSetting: 4, SlipBase: 6, FallOffSpeed: 45 }, TC_ON = { SlipRange: [0.01, 0.01, 99], SlipSetting: 9, SlipBase: 3, FallOffSpeed: 40 };
+const TC_OFF = { SlipRange: [0.1, 0.4, 40], SlipSetting: 4, SlipBase: 6, FallOffSpeed: 56 }, TC_ON = { SlipRange: [0.01, 0.01, 99], SlipSetting: 9, SlipBase: 3, FallOffSpeed: 40 };
 
 const KNOBS = {
   power: { unit: 'hp', min: 200, max: (car, f) => Math.min(1200, f.engine.hp / f.engine.Nm * 0.9 * car.clutchRating), step: { times: 1.08 }, more: 'more push: holds wheelspin and angle, spins more easily', read: (car, f) => f.engine.hp,

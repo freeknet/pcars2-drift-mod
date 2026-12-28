@@ -15,6 +15,7 @@
   },
   "chassis": {
     "[GENERAL]": {
+      "CollisionOffset": [0, 0, 0],
       "inertia": [1250, 1750, 400],
       "CGRearRange": [0.54, 0.01, 4],
       "CGRearSetting": 2,
@@ -36,7 +37,7 @@
       "TractionControlSlipRange": [0.1, 0.4, 40],
       "TractionControlSlipSetting": 4,
       "TractionControlSlipBase": 6,
-      "TractionControlFallOffSpeed": 45
+      "TractionControlFallOffSpeed": 56
     },
     "[Suspension]": {
       "RearAntiSwayRange": [12000, 4000, 10],

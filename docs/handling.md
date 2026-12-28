@@ -68,29 +68,29 @@ Read from the machine code of `pCARS2AVX.exe` (27 December 2026) and checked aga
 | Handbrake does little | It fights the engine: 4,700 Nm at the rear axle, against about 2,700 Nm of tyre and up to 4,500 Nm of engine in third (F40) | Twice the force or more. It wins with the throttle held |
 | Hard to hold | At 70 km/h the stick reaches only a fifth of the steering lock | Two fifths, and more as the slide grows |
 
-### Traction control (0xFA2280, read)
+### Traction control (0xFA2280, sure)
 
-- Slip = how much faster the driven wheels turn than the car moves. 1.0 means twice as fast.
+- Slip = (wheel speed - forward speed of the car) / total speed of the car. 1.0 means twice as fast when driving straight. **In a slide the forward part shrinks with the angle**, so the same wheel speed counts as more slip: at 55 degrees the rear wheels only need to turn 1.6 times as fast as the car moves.
 - Low: limit = slider. High: limit = 0.8 x slider, but never more than 1.0.
 - Below `TractionControlFallOffSpeed` (mph) the limit grows: + `TractionControlSlipBase` x (1 - speed / fall-off speed).
 - Above the limit the throttle drops by 25 x (slip - limit), so 4 percent too much shuts it completely.
 - Slider = `TractionControlSlipRange` start + step x setting. The garage shows it as percent ("Traction Control 10%", seen in the game). The start setup stores it as byte 66: 9 percent of the count in all our donors, 29 percent in the first setup of the Radbul. That byte fits 531 of 550 stock setups exactly.
-- In the game High did cut the throttle in slides. The exact limits have not been measured.
+- Measured in the game on 27 December with fall-off speed 45: the F40 kept full throttle with the wheels at three times road speed, then High shut the throttle at 55 degrees and 80 km/h, at a slip of 1.03. That is the calculated limit of 1.0.
 - The aid works before the engine, on the throttle only. It never opens the clutch or brakes a wheel.
 
-**Our cars: range (0.1, 0.4, 40), SlipBase 6, FallOffSpeed 45.** Default 170 percent (the easy MX-5's first setup 490). The left end of the slider is 10 percent, the stock value. The next steps are 50 and 90 percent, a mild aid. From 130 up it is off.
+**Our cars: range (0.1, 0.4, 40), SlipBase 6, FallOffSpeed 56** (90 km/h; it was 45 until the measurement above). Default 170 percent (the easy MX-5's first setup 490). The left end of the slider is 10 percent, the stock value. The next steps are 50 and 90 percent, a mild aid. From 130 up it is off.
 
 Fastest rear wheels that High allows, in km/h:
 
 | Road speed | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 100 | 120 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Stock cars | 36 | 63 | 80 | 89 | 87 | 77 | 76 | 86 | 108 | 130 |
-| Ours, default | 72 | 127 | 165 | 187 | 193 | 182 | 154 | 160 | 200 | 240 |
-| Ours, slider at the left end | 63 | 108 | 138 | 151 | 147 | 126 | 90 | 86 | 108 | 130 |
+| Ours, default | 73 | 133 | 180 | 213 | 234 | 240 | 234 | 214 | 200 | 240 |
+| Ours, slider at the left end | 64 | 115 | 152 | 177 | 188 | 185 | 169 | 140 | 108 | 130 |
 
-- Second gear ends at 100 to 132 km/h and third at 143 to 184, so the default is out of reach. The one exception is third gear near the limiter at 65 to 90 km/h, where the F40 could touch it.
+- Second gear ends at 100 to 132 km/h and third at 143 to 184, so in normal drifting the default stays out of the way. It can still cut in above 90 km/h in a very wide slide.
 - "Wheels at five times road speed at any speed" is **not possible on High**, because the game stops at 1.0. It holds below about 30 km/h, where it matters for donuts.
-- **At the left end the aid is weaker than in a stock car below about 70 km/h.** Above that it is the same. A larger SlipBase makes the default safer and the left end weaker, so 6 is a compromise.
+- **The left end of the slider only limits wheelspin above about 85 km/h.** Both ends share the same extra below the fall-off speed, so "never in the way" and "fully on at the left end" cannot both be had in one car. For the full aid of a stock car use the command below.
 - `node tools/tune.js <car> set traction-control on` gives a car the stock aid back for good, `off` removes it again.
 - The game also has a key that switches the aid in the car (K on the owner's keyboard).
 

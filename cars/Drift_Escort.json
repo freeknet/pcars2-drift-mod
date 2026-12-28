@@ -11,6 +11,9 @@
     "dl:minhz": 3000
   },
   "chassis": {
+    "[GENERAL]": {
+      "CollisionOffset": [0, 0, 0]
+    },
     "[CONTROLS]": {
       "SteerLockRange": [60, 0, 0],
       "SteerLockSetting": 0,
@@ -25,7 +28,7 @@
       "TractionControlSlipRange": [0.1, 0.4, 40],
       "TractionControlSlipSetting": 4,
       "TractionControlSlipBase": 6,
-      "TractionControlFallOffSpeed": 45
+      "TractionControlFallOffSpeed": 56
     },
     "[Suspension]": {
       "FrontAntiSwayRange": [23500, 3500, 6],

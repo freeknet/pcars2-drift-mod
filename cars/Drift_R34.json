@@ -33,7 +33,7 @@
       "TractionControlSlipRange": [0.1, 0.4, 40],
       "TractionControlSlipSetting": 4,
       "TractionControlSlipBase": 6,
-      "TractionControlFallOffSpeed": 45
+      "TractionControlFallOffSpeed": 56
     },
     "[Suspension]": {
       "FrontAntiSwayRange": [40000, 5000, 12],

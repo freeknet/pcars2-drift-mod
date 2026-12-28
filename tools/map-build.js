@@ -64,14 +64,15 @@ function liveTrack(donor, from, to, [w, l]) {
   h.sections[0].data = d; return restamp(buildHrdf(h), from, to);
 }
 
-// Nine cameras for replays, one over each ninth of the lot. The donor's first camera gives all other settings.
+// Nine cameras for replays, one over each ninth of the lot. Dimensions are HALF sizes. The game looks for the point where the lap leaves
+// an area and hangs while loading if the whole lap lies inside one (seen 27 December 2026, call 0x4C43F0 for ever). The donor's first camera gives all other settings.
 function cameras(xml, [w, l]) {
   const eol = xml.includes('\r\n') ? '\r\n' : '\n', block = k => { const a = xml.indexOf(`<data class="${k}"`), b = xml.indexOf('</data>', a) + 7; return xml.slice(a, b); }, cam = block('CTrackingCamData'), area = block('COBBArea'), put = (s, k, v) => s.replace(new RegExp(`(name="${k}" data=")[^"]*`), (_, a) => a + v), list = [], areas = [];
   for (let i = 0; i < 9; i++) {
     const x = (i % 3 - 1) * w / 3, z = (Math.floor(i / 3) - 1) * l / 3, ex = x + (x < 0 ? -1 : 1) * w / 7, ez = z + (z < 0 ? -1 : 1) * l / 7, a = Math.atan2(x - ex, z - ez), id = k => `id="0x${(0x20000000 + k * 0x1000 + i * 0x100).toString(16).toUpperCase()}"`;
     let c = cam.replace(/id="[^"]*"/, id(1)); c = put(put(put(c, 'Name', `TrackingCam00${i + 1}`), 'Pos', `${+ex.toFixed(2)};6;${+ez.toFixed(2)}`), 'QuatOri', `0;${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)}`);
     list.push(c.replace(/<prop name="ActiveAreas"[^]*?<\/prop>/, s => s.replace(/elements="\d+"/, 'elements="1"').replace(/<funcpropdata[^>]*>/, `<funcpropdata areaIndex1="${i}" />`)));
-    areas.push(put(put(put(area.replace(/id="[^"]*"/, id(2)), 'Name', `Lot_${i + 1}`), 'XForm', `1;0;0;0;0;1;0;0;0;0;1;0;${+x.toFixed(2)};5;${+z.toFixed(2)};1`), 'Dimensions', `${+(w / 3).toFixed(2)};30;${+(l / 3).toFixed(2)}`));
+    areas.push(put(put(put(area.replace(/id="[^"]*"/, id(2)), 'Name', `Lot_${i + 1}`), 'XForm', `1;0;0;0;0;1;0;0;0;0;1;0;${+x.toFixed(2)};5;${+z.toFixed(2)};1`), 'Dimensions', `${+(w / 6).toFixed(2)};30;${+(l / 6).toFixed(2)}`));
   }
   const fill = (s, name, items) => { const a = s.indexOf(`<prop name="${name}" elements="`), first = s.indexOf('<data class', a), last = s.lastIndexOf('</data>', name === 'Areas' ? s.lastIndexOf('</data>') - 1 : s.indexOf('<prop name="Splines" elements=', a)) + 7; if (a < 0 || first < a || last < first) throw new Error('unexpected camera file'); return (s.slice(0, first) + items.join(eol + ' '.repeat(16)) + s.slice(last)).replace(new RegExp(`(name="${name}" elements=")\\d+`), (_, q) => q + items.length); };
   return fill(fill(xml, 'Areas', areas), 'Trackside Cams', list);

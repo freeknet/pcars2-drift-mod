@@ -12,7 +12,7 @@ Wild on purpose, but still an F40: the wedge, the light covers, the four round t
 - **Front:** a wedge nose. Two painted fangs run from the bumper down onto one large splitter that folds up at its ends into the fenders. One canard per side.
 - **Sides:** the sill grows out of the front fender's flank, climbs into the rear one and has a sunk duct with a dark floor. A carbon blade under it starts as a point. The sill covers the F40's low side intake.
 - **Rear:** a painted frame around the stock tail lights with four slots, a carbon lip along its lower edge, three polished exhaust pipes in one carbon surround, and a diffuser with hanging fins. Below the lip everything is dark.
-- **Inside the arches:** a black cover on the stock skin, so that no body colour shows behind the wheels, also at full lock. At the rear it runs on to the bumper, behind the open corner.
+- **Inside the arches:** a black cover on the stock skin, so that no body colour shows behind the wheels, also at full lock. At the rear it runs on to the bumper, behind the open corner. In the game the real skin stood further out than our stand-in and showed red above the tyres, so a second black part, the wheel house (`FLARE_LF_HOUSE`, `FLARE_LR_HOUSE` and their twins), goes from the carbon lip to close above the tyre. In front it cannot close everything, see Clearance.
 - **Wheels:** three-piece mesh in gold with a deep polished lip, see `wheels-notes.md`.
 
 ## Build
@@ -72,16 +72,18 @@ Checked against the real tyre and rim shape, steering 60 degrees each way, 50 mm
 
 | | Near | Far |
 |---|---|---|
-| Front, about the wheel centre | 7.8 mm, carbon arch lip | 5.6 mm |
+| Front, about the wheel centre | 7.2 mm, wheel house | 5.6 mm, carbon arch lip |
 | Front, about the stock ball joints | 3.8 mm, inner foot of the fender | 2.4 mm |
 | Front, about the ball joints, arch lip | 8.6 mm | 5.8 mm |
+| Rear, wheel house | 6.8 mm | 6.7 mm |
 | Rear, front end of the carbon arch lip | 13.4 mm | 11.5 mm |
-| **Front, real suspension solved** (`sweep.js`, limit 5 mm) | 10.6 mm, arch lip | 9.6 mm, inner foot |
-| **Rear, real suspension solved** | 12.0 mm, arch lip | 10.3 mm, arch lip |
+| **Front, real suspension solved** (`sweep.js`, limit 5 mm) | 7.1 mm, wheel house | 6.8 mm, wheel house |
+| **Rear, real suspension solved** | 7.2 mm, wheel house | 6.6 mm, wheel house |
 
 - **One exception: the black covers inside the arches** (`FLARE_LF_LINER`, `FLARE_LR_LINER` and their twins). They lie on the stock skin, and the new tyres run through that skin: by up to 78 mm in front and 76 mm at the rear at full bump, measured on the stand-in body. We cannot move it. The cover goes at most about 5 mm deeper, so both checks leave out the cover points that lie within 8 mm of the skin. `sweep.js` lists them in brackets. The clash is there with or without the cover. Without it the same spots would be body colour.
   - The rear cover also closes the open corner behind the wheel. That part (behind z 1.6) keeps 30 mm or more from the tyre.
   - It happens in normal driving, not only at full bump. At ride height the front tyre touches the cover from about 5 degrees of steering and goes 22 to 50 mm through it between 10 and 60 degrees. At full bump the cover itself is cut by up to 81 mm in front (89 mm about the ball joints) and 57 mm at the rear. In our pictures this is black on black and hard to see.
+- **The wheel house has no exception:** both checks count all of it. Its shape is the free space round the moving tyre plus about 7 mm (table `HOUSE` in `parts/flares.js`), so a change of `stance.json` or of the tyre needs new numbers there. In front the turned tyre sweeps through the window at the top of the arch, so a strip of body colour can stay visible there, mostly from low or slanting angles. Covering it would need a part in the tyre's path.
 - The ball joint rows matter. The joints stay where they are when the wheel moves out, so the tyre swings fore and aft as it steers. Which rows are right depends on the finished suspension.
 - The arch follows the tyre's rounded shoulder. A square-edged cylinder of the full rim width would overlap the front lip by 8 mm.
 - At 50 mm front bump with the rear unmoved, the splitter's edge would dip about 12 mm into the road. It only looks wrong: the car's collision shape is unchanged. If it shows, raise `FLOOR` in `parts/front.js`.

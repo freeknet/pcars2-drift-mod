@@ -2,7 +2,7 @@
 // It reads speed, angle and wheels from the shared memory and works the driving keys from that. Every move starts
 // at an exact speed, every run starts from the same place (session restart), every test is done several times.
 //   node --no-warnings --experimental-ffi tools/test-driver.js <test[,test]> [--runs 3] [--speed 70] [--side right] [--label name]
-//   tests: straight handbrake power flick hold donut brake steer      also: "keys <name>.." and "restart" to try single steps
+//   tests: straight handbrake power flick hold donut brake steer      also: "keys <name>.." or "keys w:500 look:300:0" (held 500 ms, camera turned; for photo mode) and "restart" for single steps
 // Needs: Options > Controls > Type "Keyboard", Shared Memory "Project CARS 2", a session on track, the game window in front.
 // It lets go of all keys and stops at once when another window comes to the front. Writes runs/<time>-<label>.csv and .json.
 'use strict';
@@ -13,7 +13,9 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(M
 
 // ---------- keys ----------
 // Scan codes of the game's own keyboard layout. e = extended key (arrows).
-const KEY = { up: [0x48, 1], down: [0x50, 1], left: [0x4B, 1], right: [0x4D, 1], hb: [0x36, 0], enter: [0x1C, 0], esc: [0x01, 0], tc: [0x25, 0], c: [0x2E, 0], f: [0x21, 0] };
+const KEY = { up: [0x48, 1], down: [0x50, 1], left: [0x4B, 1], right: [0x4D, 1], hb: [0x36, 0], enter: [0x1C, 0], esc: [0x01, 0], tc: [0x25, 0], c: [0x2E, 0], f: [0x21, 0],
+  w: [0x11, 0], a: [0x1E, 0], s: [0x1F, 0], d: [0x20, 0], q: [0x10, 0], e: [0x12, 0], z: [0x2C, 0], x: [0x2D, 0], h: [0x23, 0], y: [0x15, 0], v: [0x2F, 0], space: [0x39, 0], tab: [0x0F, 0],
+  np1: [0x4F, 0], np2: [0x50, 0], np3: [0x51, 0], np4: [0x4B, 0], np5: [0x4C, 0], np6: [0x4D, 0], np7: [0x47, 0], np8: [0x48, 0], np9: [0x49, 0], np0: [0x52, 0], home: [0x47, 1], end: [0x4F, 1], ins: [0x52, 1], del: [0x53, 1], pgup: [0x49, 1], pgdn: [0x51, 1] };
 let user, gamePid; const held = new Set();
 function open() {
   const { ffi } = T.windows();
@@ -24,11 +26,20 @@ function open() {
   const m = /"pCARS2[^"]*","(\d+)"/i.exec(execFileSync('tasklist', ['/FI', 'IMAGENAME eq pCARS2*', '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true }));
   if (!m) throw new Error('the game is not running'); gamePid = +m[1];
 }
-const inFront = () => { const b = Buffer.alloc(4), h = user.GetForegroundWindow(); if (!h) return false; user.GetWindowThreadProcessId(h, b); return b.readUInt32LE(0) === gamePid; };
+let lastFront = 0; // for a moment Windows may name no front window at all
+const inFront = () => { const b = Buffer.alloc(4), h = user.GetForegroundWindow(); if (!h) return Date.now() - lastFront < 250; user.GetWindowThreadProcessId(h, b); const yes = b.readUInt32LE(0) === gamePid; if (yes) lastFront = Date.now(); return yes; };
 function send(name, down) {
   const [scan, e] = KEY[name], b = Buffer.alloc(40);
   b.writeUInt32LE(1, 0); b.writeUInt16LE(scan, 10); b.writeUInt32LE(8 | (e ? 1 : 0) | (down ? 0 : 2), 12); // 8 = scan code, 2 = key up
   user.SendInput(1, b, 40);
+}
+// Mouse movement in steps, with a mouse button held if wanted (photo mode turns its camera that way).
+async function drag(dx, dy, button = '') {
+  const put = (x, y, flags) => { const b = Buffer.alloc(40); b.writeInt32LE(x, 8); b.writeInt32LE(y, 12); b.writeUInt32LE(flags, 20); user.SendInput(1, b, 40); }, B = { right: [8, 16], left: [2, 4], middle: [32, 64] }[button];
+  if (!inFront()) throw new Error('the game is not in front, stopped');
+  if (B) { put(0, 0, B[0]); await sleep(80); }
+  const n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 8) || 1; for (let i = 0; i < n; i++) { put(Math.round(dx * (i + 1) / n) - Math.round(dx * i / n), Math.round(dy * (i + 1) / n) - Math.round(dy * i / n), 1); await sleep(12); }
+  if (B) { await sleep(80); put(0, 0, B[1]); }
 }
 function press(name, on) { if (on === held.has(name)) return; if (on && !inFront()) throw new Error('the game is not in front, stopped'); send(name, on); on ? held.add(name) : held.delete(name); }
 const releaseAll = () => { for (const k of [...held]) { send(k, false); held.delete(k); } };
@@ -50,7 +61,7 @@ class Car {
     const { k } = T.windows(), end = Date.now() + ms;
     for (let n = 1; Date.now() < end; n++) {
       const r = T.readFrame(this.map, this.buf, this.seq);
-      if (r === 'ok') { this.seq = get(this.buf, 'mSequenceNumber'); const s = decode(this.buf); s.t = performance.now() / 1000; s.state = get(this.buf, 'mGameState'); s.angle = T.driftAngle(s, -1); s.yaw = s.yawRate * DEG; s.kmh = s.speed * 3.6; return s; }
+      if (r === 'ok') { this.seq = get(this.buf, 'mSequenceNumber'); const s = decode(this.buf); s.t = performance.now() / 1000; s.state = get(this.buf, 'mGameState'); s.angle = T.driftAngle(s, -1); s.roll = get(this.buf, 'mOrientation', 2) * DEG; s.yaw = s.yawRate * DEG; s.kmh = s.speed * 3.6; return s; }
       if (n % 5 === 0) await new Promise(setImmediate); k.Sleep(1);
     }
     return null;
@@ -120,12 +131,12 @@ async function drive(car, test, o) {
     if (s.state !== DRIVING) throw new Error('left the track: ' + T.GAME_STATE[s.state]);
     if (!inFront()) throw new Error('the game is not in front, stopped');
     let c;
-    if (t0 === null && s.kmh < goal) c = { throttle: 1, steer: keepLine(s, m) };
+    if (t0 === null && s.kmh < goal) c = { throttle: Math.abs(s.angle) > 6 && s.kmh > 15 ? 0.35 : 1, steer: keepLine(s, m) }; // a car that breaks away on the run-up gets less throttle
     else { if (t0 === null) { t0 = s.t; m.h1 = s.heading; m.start = { kmh: s.kmh, gear: s.gear, x: s.x, z: s.z }; } s.dt = s.t - t0; c = test.move(s, m, s.dt); if (!c) break; rows.push(s); }
     all.push(s); apply(c, s);
   }
   for (let i = 0; i < 240 && s.speed > 1; i++) { apply(stopCar(s), s); s = await car.next(); if (!s) break; }
-  releaseAll();
+  releaseAll(); if (t0 === null) throw new Error(`the car did not reach ${goal} km/h`);
   return { all, rows, m, res: test.result(new Result(rows, m)), crash: rows.some(r => r.crash > 0), start: m.start };
 }
 const f2 = v => Number.isFinite(v) ? (Math.abs(v) >= 20 ? v.toFixed(0) : v.toFixed(2)) : 'never';
@@ -141,16 +152,16 @@ async function main() {
   open(); const car = new Car();
   try {
     if (!inFront()) throw new Error('bring the game to the front first');
-    if (names[0] === 'keys') { for (const k of names.slice(1)) { await tap(k); await sleep(600); } return console.log('state', T.GAME_STATE[car.state()]); }
+    if (names[0] === 'keys') { for (const n of names.slice(1)) { const [k, ms, dy] = n.split(':'); if (k === 'look') { await drag(+ms, +dy || 0, 'right'); await sleep(250); continue; } if (k === 'wait') { await sleep(+ms); continue; } if (!KEY[k]) throw new Error('unknown key ' + k); await tap(k, +ms || 90); await sleep(ms ? 200 : 500); } return console.log('state', T.GAME_STATE[car.state()]); }
     if (names[0] === 'restart') { await restart(car); return console.log('ready, state', T.GAME_STATE[car.state()]); }
     const bad = names.filter(n => !TESTS[n]); if (bad.length || !names.length) throw new Error('tests: ' + Object.keys(TESTS).join(' '));
     const name = T.text(car.buf, 'mCarName') || (car.state(), T.text(car.buf, 'mCarName')), base = path.join(T.RUNS, `${T.stamp(new Date())}-${T.tidy(String(o.label))}`), sum = { car: name, track: T.text(car.buf, 'mTrackLocation'), options: o, started: new Date().toISOString(), tests: {} };
-    fs.mkdirSync(T.RUNS, { recursive: true }); const lines = ['test,run,' + 't,' + COLUMNS.map(c => c[0]).join(',') + ',angle,dt'];
+    fs.mkdirSync(T.RUNS, { recursive: true }); const lines = ['test,run,' + 't,' + COLUMNS.map(c => c[0]).join(',') + ',angle,roll,dt'];
     console.log(`${name} on ${sum.track}, ${o.runs} runs each`);
     try {
       for (const n of names) {
         const runs = [];
-        for (let i = 1; i <= o.runs; i++) { const r = await drive(car, TESTS[n], o); runs.push(r); const z = r.all[0].t; for (const s of r.all) lines.push([n, i, cell(s.t - z), ...COLUMNS.map(c => cell(s[c[0]])), cell(s.angle), s.dt === undefined ? '' : cell(s.dt)].join(',')); }
+        for (let i = 1; i <= o.runs; i++) { const r = await drive(car, TESTS[n], o); runs.push(r); const z = r.all[0].t; for (const s of r.all) lines.push([n, i, cell(s.t - z), ...COLUMNS.map(c => cell(s[c[0]])), cell(s.angle), cell(s.roll), s.dt === undefined ? '' : cell(s.dt)].join(',')); }
         sum.tests[n] = table(n, runs);
       }
     } finally { fs.writeFileSync(base + '.csv', lines.join('\n') + '\n'); fs.writeFileSync(base + '.json', JSON.stringify(sum, null, 2)); console.log(`\nSaved ${path.relative(process.cwd(), base)}.csv`); }

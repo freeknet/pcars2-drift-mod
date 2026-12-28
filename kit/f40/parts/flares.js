@@ -140,6 +140,37 @@ const LINER = { off: 0.005,
 // with the dark panel that runs on round the corner behind the bumper (rear.js). [y, x at the wheel end, x at the seam]
 // OUT moves its front part further out, because the real body may be fatter than our stand-in; it fades to nothing at the seam.
 const COVER = { from: 1.630, out: 0.010, rows: [[0.150, 0.913, 0.900], [0.180, 0.921, 0.906], [0.205, 0.929, 0.911], [0.250, 0.951, 0.920], [0.300, 0.965, 0.930], [0.360, 0.965, 0.942], [0.430, 0.963, 0.9535], [0.500, 0.962, 0.9535], [0.580, 0.959, 0.950], [0.640, 0.953, 0.943], [0.700, 0.941, 0.930], [0.745, 0.921, 0.905]] };
+// Inner wheel house: matt black, closes the gap between tyre and carbon lip. The liner above lies on the stock skin as our stand-in has it, and the real
+// skin stands further out in places, so there it shows. This part does not depend on the skin: it stands as close to the tyre as steering and springs
+// allow, and check.js and sweep.js count all of it, without the liner's exception.
+// Its cross-section starts behind the lip. The band goes on from the lip's edge, outside the tyre's side wall; in front it leans out by `proud` round the
+// top, clear of the turned tyre. From its free edge the roof runs inwards to the stock skin at x = end.
+// room: [angle, radius of the band's free edge, radius of the roof at each `depth`, the part of its way in]; angles in degrees round the wheel centre, 0 = straight up,
+// minus = ahead. The radii are the free space round the moving tyre plus about 7 mm, solved for all three wheel models of check.js and sweep.js.
+// Behind the rear wheel, past `leave`, where the lip leaves the circle, the band goes on alone and ends in a point, and the roof shrinks to a low ring
+// on the liner, so that the wide tyre still shows from behind.
+const HOUSE = { thick: 0.002,
+  front: { from: -121, to: 121, end: 0.85, depth: [0, 0.15, 0.3, 0.5, 0.75, 1], proud: 0.03,
+    room: [
+      [-130, 0.348, 0.37, 0.39, 0.413, 0.435, 0.453], [-120, 0.328, 0.344, 0.368, 0.394, 0.422, 0.442], [-110, 0.324, 0.324, 0.35, 0.381, 0.409, 0.431], [-100, 0.321, 0.321, 0.336, 0.366, 0.397, 0.418],
+      [-90, 0.317, 0.317, 0.328, 0.36, 0.388, 0.412], [-80, 0.314, 0.314, 0.332, 0.364, 0.395, 0.418], [-70, 0.311, 0.318, 0.342, 0.373, 0.404, 0.429], [-60, 0.309, 0.327, 0.348, 0.382, 0.415, 0.435],
+      [-50, 0.312, 0.33, 0.35, 0.386, 0.419, 0.445], [-40, 0.312, 0.334, 0.35, 0.39, 0.444, 0.481], [-30, 0.312, 0.335, 0.375, 0.422, 0.458, 0.454], [-20, 0.312, 0.336, 0.374, 0.403, 0.41, 0.404],
+      [-10, 0.314, 0.338, 0.368, 0.384, 0.386, 0.382], [0, 0.315, 0.339, 0.36, 0.377, 0.376, 0.372], [10, 0.314, 0.339, 0.356, 0.378, 0.376, 0.374], [20, 0.312, 0.336, 0.355, 0.383, 0.387, 0.384],
+      [30, 0.312, 0.334, 0.352, 0.39, 0.414, 0.404], [40, 0.313, 0.334, 0.351, 0.384, 0.418, 0.448], [50, 0.312, 0.33, 0.35, 0.381, 0.411, 0.432], [60, 0.309, 0.327, 0.346, 0.376, 0.407, 0.428],
+      [70, 0.311, 0.318, 0.338, 0.372, 0.397, 0.419], [80, 0.314, 0.314, 0.33, 0.36, 0.388, 0.41], [90, 0.317, 0.317, 0.326, 0.356, 0.384, 0.404], [100, 0.321, 0.321, 0.332, 0.362, 0.388, 0.411],
+      [110, 0.324, 0.324, 0.346, 0.374, 0.402, 0.424], [120, 0.328, 0.34, 0.362, 0.389, 0.414, 0.431], [130, 0.346, 0.364, 0.383, 0.404, 0.425, 0.442],
+    ] },
+  rear: { from: -126, to: 100, end: 0.90, depth: [0, 0.045, 0.15, 0.3, 0.5, 1], proud: -0.005, leave: 33, ring: 0.992,
+    room: [
+      [-130, 0.389, 0.389, 0.388, 0.39, 0.39, 0.39], [-120, 0.378, 0.38, 0.38, 0.38, 0.381, 0.383], [-110, 0.362, 0.367, 0.368, 0.369, 0.37, 0.371], [-100, 0.35, 0.35, 0.356, 0.358, 0.359, 0.361],
+      [-90, 0.341, 0.341, 0.355, 0.352, 0.352, 0.354], [-80, 0.331, 0.331, 0.348, 0.359, 0.358, 0.36], [-70, 0.323, 0.323, 0.353, 0.371, 0.37, 0.37], [-60, 0.311, 0.311, 0.36, 0.382, 0.379, 0.378],
+      [-50, 0.3, 0.313, 0.367, 0.388, 0.388, 0.386], [-40, 0.291, 0.319, 0.372, 0.397, 0.396, 0.395], [-30, 0.288, 0.324, 0.379, 0.403, 0.402, 0.4], [-20, 0.288, 0.328, 0.383, 0.407, 0.408, 0.404],
+      [-10, 0.29, 0.33, 0.386, 0.409, 0.411, 0.408], [0, 0.29, 0.334, 0.387, 0.411, 0.412, 0.409], [10, 0.291, 0.33, 0.385, 0.409, 0.411, 0.407], [20, 0.293, 0.328, 0.383, 0.406, 0.408, 0.403],
+      [30, 0.296, 0.325, 0.378, 0.403, 0.401, 0.399], [40, 0.301, 0.324, 0.373, 0.394, 0.395, 0.393], [50, 0.307, 0.322, 0.368, 0.386, 0.387, 0.384], [60, 0.314, 0.323, 0.364, 0.378, 0.376, 0.376],
+      [70, 0.322, 0.322, 0.359, 0.367, 0.367, 0.368], [80, 0.331, 0.331, 0.352, 0.357, 0.358, 0.358], [90, 0.341, 0.344, 0.35, 0.352, 0.352, 0.354], [100, 0.35, 0.354, 0.356, 0.357, 0.358, 0.359],
+      [110, 0.366, 0.367, 0.368, 0.368, 0.37, 0.37],
+    ] },
+};
 const T = 0.008, THIN = 0.0035, TRIM = 0.036, RIVET_IN = 0.016; // skin thickness, flange edge, carbon strip width, rivet distance from an edge
 
 // ---------- mesh builder, one per material ----------
@@ -349,6 +380,26 @@ function liner(m, rows, zc, yc) { // one skin that looks outwards, with its inne
   for (let i = 0; i + 1 < G.length; i++) { for (let j = 1; j < 5; j++) m.quad(V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]); const f = [G[i][0], G[i + 1][0], G[i + 1][1], G[i][1]]; m.flat(f, [0, yc - f[0][1], zc - f[0][2]]); }
 }
 
+function house(m, F, H, near) {
+  const { zc, yc, R } = F, curve = spline(H.room.map(r => r.slice(1))), room = g => curve((g - H.room[0][0]) / 10), split = H.leave ?? H.to, n = Math.round((H.to - H.from) / (near ? 5 : 9));
+  const skinOf = (rows, side) => m.band(rows.map((r, i) => r.map((p, k) => { // smooth skin through rows of points; side(i) says which way it looks
+    const along = sub(rows[Math.min(rows.length - 1, i + 1)][k], rows[Math.max(0, i - 1)][k]), n = unit(cross(sub(r[Math.min(r.length - 1, k + 1)], r[Math.max(0, k - 1)]), along)); return { p, n: dot(n, side(i)) < 0 ? mul(n, -1) : n, uv: [p[2], p[1]] };
+  })));
+  const cuts = uniq([split, ...Array.from({ length: n + 1 }, (_, i) => H.from + (H.to - H.from) * i / n).filter(g => Math.abs(g - split) > 1.5)]).map(g => {
+    const a = g * Math.PI / 180, dir = [Math.sin(a), Math.cos(a)], edge = Math.abs(g) > 90 ? R / Math.abs(dir[0]) : R, at = (r, x) => [x, yc + dir[1] * r, zc + dir[0] * r], X = r => F.X(zc + dir[0] * r, yc + dir[1] * r);
+    const off = H.proud > 0 ? (H.proud + 0.002) * (1 - step((Math.abs(g) - 12) / 58)) - 0.002 : H.proud, r = room(g), shut = g > split ? step((g - 60) / (H.to - 60)) : 0, r0 = r[0], r1 = Math.max(r0 + 0.001, edge + 0.003 + (r0 - edge - 0.002) * shut);
+    const face = (near ? [0, 0.4, 0.75, 1] : [0, 1]).map(t => at(r1 + (r0 - r1) * t, X(edge) + (H.proud > 0 ? off * t ** 1.5 : off))), x0 = face.at(-1)[0] - HOUSE.thick;
+    return { g, out: [0, dir[1], dir[0]], face, roof: H.depth.map((t, k) => at(r[k], x0 + (H.end - x0) * t)), ring: [0, 1].map(t => at(r[3], H.ring + (H.end - H.ring) * t)) };
+  });
+  const box = cuts.filter(c => c.g <= split), tail = cuts.filter(c => c.g >= split), inwards = l => i => mul(l[i].out, -1), outwards = l => i => l[i].out, back = c => c.face.map(p => add(p, [-HOUSE.thick, 0, 0]));
+  skinOf(cuts.map(c => c.face), () => [1, 0, 0]); skinOf(cuts.map(c => [c.face.at(-1), back(c).at(-1)]), inwards(cuts)); skinOf(box.map(c => c.roof), inwards(box));
+  if (H.leave) { // both sides show where the arch is open
+    const end = box.slice(near ? -5 : -3), low = cuts.filter(c => c.g > split - 8), up = c => c.ring.map(p => add(p, c.out, HOUSE.thick));
+    skinOf(end.map(c => c.roof), outwards(end)); skinOf(tail.map(back), () => [-1, 0, 0]); skinOf(tail.map(c => [c.face[0], back(c)[0]]), outwards(tail));
+    skinOf(low.map(c => c.ring), inwards(low)); skinOf(low.map(up), outwards(low)); skinOf(low.map(c => [c.ring[0], up(c)[0]]), () => [1, 0, 0]);
+  }
+}
+
 const coverX = (r, t) => r[1] + (r[2] - r[1]) * step(t) + (SHAPES.rear.width - SEAM.half) * SEAM.taper / DRAW * (SEAM.z - COVER.from) * t * t * (1 - t) + COVER.out * (1 - step(Math.max(0, (t - 0.35) / 0.65)));
 const coverAt = (y, t) => { const r = COVER.rows, i = Math.min(r.length - 2, Math.max(0, r.findIndex(q => q[0] > y) - 1)), k = (y - r[i][0]) / (r[i + 1][0] - r[i][0]); return [coverX(r[i], t) * (1 - k) + coverX(r[i + 1], t) * k, y, COVER.from + (SEAM.z - COVER.from) * t]; }; // a point on it, for the gills in rear.js
 function cover(m, near) { // one smooth skin that looks outwards, its front, top and bottom edges turned in; at the seam it runs in the direction of the bumper's corner
@@ -362,9 +413,9 @@ function cover(m, near) { // one smooth skin that looks outwards, its front, top
 // ---------- assembly ----------
 function buildLeft(end, stance, near) {
   const shape = SHAPES[end], holes = shape.holes.filter(h => near || h.kind !== 'louvre'), // the far version lays its louvres on a closed skin
-     F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh(), liner: new Mesh(), rubber: new Mesh() };
+     F = fender(shape, stance[end]), M = { paint: new Mesh(), plastic: new Mesh(), carbon: new Mesh(), metal: new Mesh(), liner: new Mesh(), house: new Mesh(), rubber: new Mesh() };
   const us = stations(F, near ? 0.045 : 0.13, near ? 7 : 24, holes.flatMap(h => [h.u0, h.u1])); shell(M.paint, M.plastic, F, us, holes, near, shape.flankColumns);
-  archLip(M.carbon, M.rubber, F, shape, near); liner(M.liner, LINER[end], F.zc, F.yc); if (F.path.tail) cover(M.liner, near);
+  archLip(M.carbon, M.rubber, F, shape, near); liner(M.liner, LINER[end], F.zc, F.yc); if (F.path.tail) cover(M.liner, near); house(M.house, F, HOUSE[end], near);
   for (const h of shape.holes) {
     if (h.kind === 'mouth') { duct(M.plastic, F, h); grille(M.carbon, F, h, { vanes: 2, chord: [0, 0.018, 0.07], near }); if (near) gauze(M.metal, F, h, -0.030, -0.001); }
     if (h.kind === 'louvre') { for (const b of blades(h)) { louvre(M.carbon, F, b, near); if (near) slotFloor(M.plastic, F, b); } if (near) bezel(M.carbon, M.metal, F, h); }
@@ -374,7 +425,7 @@ function buildLeft(end, stance, near) {
     const { screws, bake } = hardware(), [a, b] = shape.rivets, edge = us.filter(u => u >= a - 0.1 && (F.path.tail || u <= b + 0.1)); welt(M.rubber, F, edge);
     M.metal.graft(screws(screwRow(0.10, a, b, u => { const s = F.section(u); return F.at(u, 'flange', Math.max(0, 1 - 0.0145 / len(sub(s.E, s.flange(0))))); }), { ring: 'dark', size: 0.9 }));
     const line = F.path; M.metal.graft(screws(screwRow(0.075, 0, line.total, s => { const { p, r } = line.at(s), [z, y] = add(p, r, 0.0185), q = F.on([z, y]); q[0] += 0.008; return { p: q, n: F.flankN(z, y) }; })));
-    const list = Object.entries(M).filter(([, m]) => m.indices.length), look = k => k === 'liner' || k === 'rubber' ? 'plastic' : k;
+    const list = Object.entries(M).filter(([, m]) => m.indices.length), look = k => /liner|house|rubber/.test(k) ? 'plastic' : k;
     bake(list.map(([k, m]) => ({ ...m, material: look(k) }))).forEach((p, i) => { list[i][1].streams = { ...(p.material === 'metal' ? { uv0: p.uvs } : {}), colour: p.streams.colour }; });
   }
   return M;
@@ -383,7 +434,7 @@ const mirror = a => a.map((v, i) => i % 3 ? v : -v), reverse = a => a.map((_, i)
 function build({ stance, detail = 'near' }) {
   return [['front', 'F'], ['rear', 'R']].flatMap(([end, tag]) => Object.entries(buildLeft(end, stance, detail !== 'far')).filter(([, m]) => m.indices.length).flatMap(([material, { positions, normals, uvs, indices, streams }]) => {
     const name = side => `FLARE_${side}${tag}${material === 'paint' ? '' : '_' + material.toUpperCase()}`;
-    const look = /liner|rubber/.test(material) ? 'plastic' : material, more = streams ? { streams } : {}; return [{ name: name('L'), parent: 'body', material: look, positions, normals, uvs, indices, ...more }, { name: name('R'), parent: 'body', material: look, positions: mirror(positions), normals: mirror(normals), uvs: [...uvs], indices: reverse(indices), ...more }];
+    const look = /liner|house|rubber/.test(material) ? 'plastic' : material, more = streams ? { streams } : {}; return [{ name: name('L'), parent: 'body', material: look, positions, normals, uvs, indices, ...more }, { name: name('R'), parent: 'body', material: look, positions: mirror(positions), normals: mirror(normals), uvs: [...uvs], indices: reverse(indices), ...more }];
   }));
 }
 // For rear.js: the seam plane, the side lean, and the fender's last cross-section, so that bumper and ducktail start exactly where it ends.

@@ -11,7 +11,7 @@ The picture comes from `tools/map-view.js`. Ground, paint, walls, lamps and cone
 ## Build it
 ```
 node --no-warnings --experimental-ffi tools/map-build.js Drift_Yard            build/maps/Drift_Yard, half a minute
-node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard            21 checks on the finished files, 2 seconds
+node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard            22 checks on the finished files, 2 seconds
 node --no-warnings --experimental-ffi tools/map-view.js Drift_Yard out.png --top 0,0,660
 node --no-warnings --experimental-ffi tools/map-view.js Drift_Yard out.png --eye -120,45,60 --at -240,0,160
 ```
@@ -27,7 +27,7 @@ node --no-warnings --experimental-ffi tools/map-view.js Drift_Yard out.png --eye
 | `--list` | Writes `build/lists/tracklist.<Name>.add.txt`, so the game lists the map after the next install. Delete the file to take the map out |
 | `--out <dir>` | Builds somewhere else |
 
-**`tools/install.js` needs one word more** to install maps. In `prepare`: `all: ['cars', 'tracks']` becomes `all: ['cars', 'tracks', 'maps']`. A changed copy in a dry run took all 332 files, merged the list line and reported no clash. [ran] Do not use `--list` before that change, or the installer stops with "the listed file is not in the build".
+`tools/install.js` installs every map in `build/maps` with the choice `all`.
 
 ## Make the next map
 1. Copy `maps/Drift_Yard.json` to `maps/<Name>.json`. Change `name`, `ownGroup`, the names under `trd` and `XLASTID` (a free number; the check says if it is taken).
@@ -69,7 +69,7 @@ Props and materials to choose from are in `maps/donors/Chesterfield.json`. The g
 | `Tracks/_Data/AIW/<N>.aiw`, `triggers.xml` | lap, start places, timing lines | ours, `newLap` and `moveTriggers` in `tools/track-lib.js` |
 | `Tracks/_Data/Dynamic/Physics/<N>.env.xml` | cones that fall over | ours, weight 10 kg |
 | `Tracks/_Data/LiveTrack/<N>.mrdf` | grid for rain, puddles and rubber | ours |
-| `Cameras/<N>.xml` | nine replay cameras | ours |
+| `Cameras/<N>.xml` | nine replay cameras, each with its zone (see below) | ours |
 | `<N>.trd`, `GUI/` | track entry and menu pictures | ours. No kart filter, no track limits, all times of day from stage B |
 | `<N>.gcl`, `.xcl`, `.enx`, `trackproperties.bin`, start cameras, others | track area, grass, sky | donor's. The track area is not used while track limits are off |
 
@@ -81,6 +81,9 @@ Parts: `FLAT` box tree, `SUMM` objects, `STR1` texts, `OCCL`, `END`, `STR2`. Sto
 
 ### Paint and tarmac
 Paint is a strip 12 mm above the road, as in stock. The brightness of tarmac is the vertex colour: stock roads use 44 to 110, we use 74 plus or minus 26. The picture sizes were measured on stock meshes and are written down in the donor file.
+
+### Replay cameras, `Cameras/<N>.xml`
+Each camera works while the car is in its zone, a box. `Dimensions` are **half** sizes. While loading, the game follows the lap to find where it leaves each zone. If the whole lap lies inside one zone it searches for ever: the picture is there, the loading bar stops at a quarter, and the game stops responding. That happened on 27 December 2026 because full sizes were written. `map-check.js` now tests it.
 
 ### Weather grid, `.mrdf`
 At most 250,000 cells of 6 bytes, here 1.04 m wide. The header is explained in `liveTrack` in `tools/map-build.js`. The number at 0x48 is a guess.

@@ -12,6 +12,7 @@
   },
   "chassis": {
     "[GENERAL]": {
+      "CollisionOffset": [0, 0, 0],
       "inertia": [1610, 2150, 420]
     },
     "[CONTROLS]": {
@@ -28,7 +29,7 @@
       "TractionControlSlipRange": [0.1, 0.4, 40],
       "TractionControlSlipSetting": 4,
       "TractionControlSlipBase": 6,
-      "TractionControlFallOffSpeed": 45
+      "TractionControlFallOffSpeed": 56
     },
     "[driveline]": {
       "ClutchTorque": 1300,

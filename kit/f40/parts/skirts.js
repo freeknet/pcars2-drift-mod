@@ -1,8 +1,9 @@
 // F40 drift kit, sides: painted sill that grows out of the front fender and swells into the rear one, one NACA duct per side, and a carbon blade that kicks up at the rear wheel.
-// Fittings: vanes and mesh in the duct, a gill panel, a jacking plate with its arrow, braces to the blade, screws.
+// Fittings: vanes and mesh in the duct, a gill panel, a jacking plate, screws. The undercut behind the plate stays plain: thin braces and a small arrow
+// were there and read as black slits and a stray triangle in the game.
 // Original shapes. The left side is built and the right side is its exact mirror.
 'use strict';
-const { add, sub, mul, dot, cross, len, norm, lerp, quad, part, mirrorPart, chamfer, loft, slab, sheet, along, gridNormals, screw, pick, rings, face, box, pad, spot, lattice, join, finished } = require('./front.js').kit, { leg, fender, SHAPES } = require('./flares.js');
+const { add, sub, mul, dot, cross, len, norm, lerp, quad, part, mirrorPart, chamfer, loft, slab, sheet, along, gridNormals, screw, pick, rings, face, box, spot, lattice, join, finished } = require('./front.js').kit, { leg, fender, SHAPES } = require('./flares.js');
 const RAD = Math.PI / 180, FLOOR = 0.069; // middle of the blade; its underside is 65 mm off the ground
 
 // Stations along the car. The wheels at full lock reach z -0.874 (front) and 0.88 (rear). The front end lies on the fender's heel, see ROOT.
@@ -134,11 +135,6 @@ function jack(S, z) {
   const steel = rings(outer).map(t => { const m = mul(add(add(t[0], t[1]), t[2]), 1 / 3), c = cross(sub(t[1], t[0]), sub(t[2], t[0])), r = sub(m, q.p), flat = add(r, q.n, -dot(r, q.n)), d = Math.abs(dot(norm(c), q.n)) > 0.5 ? q.n : len(flat) < 0.0205 ? mul(flat, -1) : flat; return dot(c, d) < 0 ? [t[0], t[2], t[1]] : t; });
   return { steel, dark: face(rings([round(0.0178, 0.0045), round(0.0002, 0.0045)]), q.n), screws: [[-0.043, 0.021], [-0.043, -0.021], [0.043, 0.021], [0.043, -0.021]].map(([u, v]) => ({ p: at(u, v, 0.0048), n: q.n })) };
 }
-// Small carbon brace between undercut and blade, standing across the car.
-function brace(S, K, z) {
-  const foot = under(S, z, 0.97).p, high = under(S, z, 0.42).p, lie = pick(K, 2, z, 2, 0.62, 0.004).p, o = [[foot[0] - 0.004, foot[1] + 0.002], [lie[0], lie[1]], [lie[0], lie[1] + 0.005], lerp([lie[0], lie[1] + 0.005], high, 0.35).slice(0, 2).map((v, k) => v - (k ? 0.010 : 0.006)), lerp([lie[0], lie[1] + 0.005], high, 0.70).slice(0, 2).map((v, k) => v - (k ? 0.010 : 0.007)), [high[0] + 0.004, high[1]], [high[0] - 0.004, high[1]]];
-  return rings([-0.0018, 0.0018].map(d => o.map(([x, y]) => [x, y, z + d])), true);
-}
 
 function build({ stance = require('../stance.json'), detail = 'near' } = {}) {
   const far = detail === 'far', cut = sill(far, stance), { S, i0, i1 } = cut, K = blade(far), lo = (i, j) => j ? 0.008 : 0.0035; // row 0 is the edge on the body
@@ -151,9 +147,8 @@ function build({ stance = require('../stance.json'), detail = 'near' } = {}) {
   const caps = [...wallAt(0.8465, [inner, p => Math.max(1.002, p[0] - 0.0015)], end), ...wallAt(0.834, [inner, corner], heights([0.94, 0.5, 0.2, 0.08, 0.035, 0.02])), ...wallAt(0.8465, [inner, corner], heights([0.08, 0.05, 0.02]))]; // the last one closes the slit under the arch lip
   const { paint, dark } = duct(cut, far); // also leaves its mesh and vanes, near version only
   if (!far) {
-    const J = jack(S, 0.015), arrow = [[0, 0.013], [0.0165, -0.011], [-0.0165, -0.011]];
-    carbon.push(...duct.vanes, ...[-0.105, 0.125, 0.265, 0.405].flatMap(z => brace(S, K, z))); steel.push(...J.steel); dark2.push(...J.dark); screws.push(...J.screws);
-    { const q = pick(S, 2, 0.015, 6, 0.55), at = spot(q); dark2.push(...pad(arrow.map(([u, v]) => [-u, -v]), at, { t: 0.0012, b: 0.0004, down: 0.0004 })); } // points down at the jacking plate
+    const J = jack(S, 0.015);
+    carbon.push(...duct.vanes); steel.push(...J.steel); dark2.push(...J.dark); screws.push(...J.screws);
     screws.push(...along(S.filter(c => c[0][2] > -0.60 && c[0][2] < 0.62), 2, 0.45, { gap: 0.13 }), ...along(K.filter(c => c[2][2] > -0.70 && c[2][2] < 0.62), 2, 0.80, { gap: 0.13, hi: 0.004 }));
     mesh = finished(duct.wires, 'dark');
   }

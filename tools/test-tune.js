@@ -53,9 +53,10 @@ console.log('Roles');
   ok(easy.every(e => near(e.engine.hp, easy[0].engine.hp, 1e-6)), 'both setups of the easy car have the same power');
   for (const [id, fs_] of Object.entries(all)) for (const f of fs_) ok(f.clutchNm >= 1.1 * f.engine.Nm && f.handbrakeHold > 1.2 && f.handbrakeHold < 2, `${id} clutch and handbrake`);
   // Traction control on High allows 0.8 x slider (at most 1) + SlipBase x (1 - speed / FallOffSpeed) of wheelspin, see docs/handling.md, section 3.
-  for (const id of ids) { const car = T.loadCar(specOf(id)), c = car.chassis['[CONTROLS]'], third = T.figures(car).gears[2].kmh, wheels = (slider, kmh) => kmh * (1 + Math.min(1, 0.8 * slider) + c.TractionControlSlipBase * Math.max(0, 1 - kmh / (1.60934 * c.TractionControlFallOffSpeed)));
-    for (const i of car.setups.keys()) { const at = T.valueOf(car, 'chassis', '[CONTROLS]', 'TractionControlSlip', i); ok([10, 20].every(v => wheels(at, v) >= 5 * v) && [30, 40, 50, 60, 80, 100].every(v => wheels(at, v) >= Math.min(150, third)), `${id}, setup ${i + 1}: traction control never cuts by default`); }
-    ok(wheels(c.TractionControlSlipRange[0], 80) < 90, `${id}: the left end of the slider brings traction control back`); }
+  // The game compares the wheels with the car's whole speed, so in a slide of 55 degrees they already "spin" by 1 - cos 55 = 0.43 more. Measured in the game: 27 December 2026.
+  for (const id of ids) { const car = T.loadCar(specOf(id)), c = car.chassis['[CONTROLS]'], [, second, third] = T.figures(car).gears.map(g => g.kmh), wheels = (slider, kmh, angle = 0) => kmh * (Math.cos(angle / 57.3) + Math.min(1, 0.8 * slider) + c.TractionControlSlipBase * Math.max(0, 1 - kmh / (1.60934 * c.TractionControlFallOffSpeed)));
+    for (const i of car.setups.keys()) { const at = T.valueOf(car, 'chassis', '[CONTROLS]', 'TractionControlSlip', i); ok([10, 20].every(v => wheels(at, v) >= 5 * v) && [30, 40, 50, 60, 80, 100].every(v => wheels(at, v) >= Math.min(150, third)), `${id}, setup ${i + 1}: traction control never cuts by default`); ok([30, 50, 70, 80, 90].every(v => wheels(at, v, 55) >= Math.min(130, second)) && wheels(at, 80, 45) >= Math.min(170, third), `${id}, setup ${i + 1}: nor in a wide slide`); }
+    ok(wheels(c.TractionControlSlipRange[0], 95) < 105, `${id}: the left end of the slider brings traction control back`); }
 }
 
 console.log('Every value of every car, one step and all the way');

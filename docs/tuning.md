@@ -6,7 +6,7 @@ Open PowerShell in the `_DriftMod` folder. A part of the car's name is enough: `
 
 ## On a gamepad, check these first
 
-- **Traction control is off in our cars**, even with the game setting on High. To turn it on in one car, open the garage and move the Traction Control slider all the way to the **left**. 10 percent is the aid of the stock cars, 50 and 90 are a mild one, 130 and more is off (it starts at 170). The other cars are not touched. To make it permanent: `node tools/tune.js f40 set traction-control on`, or `off`.
+- **Traction control is off in our cars**, even with the game setting on High. To have it back in one car: `node tools/tune.js f40 set traction-control on`, then build and install; `off` takes it out again. The Traction Control slider in the garage is a weaker way: all the way to the **left** it only limits wheelspin above about 85 km/h.
 - **Speed Sensitivity** (controls options): leave it at 95. Our cars are tuned for that. Lower values give more steering, but Opposite Lock Assist then helps less.
 - **Handbrake:** a tap of 0.2 to 0.3 seconds is enough. Holding it longer spins the car. The garage has a slider for its force.
 

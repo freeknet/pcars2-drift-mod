@@ -45,7 +45,7 @@
       "TractionControlSlipRange": [0.1, 0.4, 40],
       "TractionControlSlipSetting": 4,
       "TractionControlSlipBase": 6,
-      "TractionControlFallOffSpeed": 45,
+      "TractionControlFallOffSpeed": 56,
       "SpeedSensitiveSteeringStartSpeed": 5.5
     },
     "[Suspension]": {
