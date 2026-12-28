@@ -7,7 +7,7 @@
 // Positions are relative to the wheel centre, the axle is x. Every part has `slot`, the stock mesh it stands in for: WHEEL_LF, TIRE_LF,
 // WHEEL_LF_BLUR, DISC_LF, CALIPER_LF ... Rims are one material on our wheel sheet (textures/sheet.js), so they take their uvs as they are.
 'use strict';
-const S = require('../textures/shapes.js'), { spot, picture } = require('../textures/sheet.js');
+const S = require('../textures/shapes.js'), { spot, picture, TYRE } = require('../textures/sheet.js');
 const { RAD, TAU, lerp, clamp, smooth, range, Shape } = S;
 const SPOKES = 5, HALF = Math.PI / SPOKES, LUG_R = 0.0572, HUB_R = 0.0300; // lug circle 114.3 mm, edge of the open centre
 const LIP_R = 0.250, STAR_R = 0.236; // outer edge of the rim, measured on photos 01, 02 and 04; half width of the star's picture
@@ -26,12 +26,13 @@ function rimSpec(w, rear) {
 // inner bead: [x, radius, v]. Every one of the four pieces has its own band of 128 lines on the wheel sheet, v says where in it.
 function lipProfile(g, far) {
   const { h, F, step: D } = g, d = (x, r) => [h - x, F - r], pick = mid ? 1 : far ? 2 : 0;
-  const lip = [d(0.016, 0.004), d(0.005, 0), d(0.0020, 0.0006), d(0.0006, 0.0022), d(0, 0.0046), d(0.0002, 0.0095), d(0.0012, 0.0145), d(0.0032, 0.0180), d(0.0062, 0.0197)], wall = [d(0.0095, 0.0202), d(D * 0.5, 0.0210), d(D - 0.0160, 0.0216)];
+  const lip = [d(0.016, 0.004), d(0.0062, 0), d(0.0034, 0.0006), d(0.0016, 0.0022), d(0.0004, 0.0050), d(0, 0.0085), d(0.0005, 0.0120), d(0.0020, 0.0152), d(0.0042, 0.0178), d(0.0074, 0.0197)], // a round bead, not a flat ring: some line on it always mirrors the sky
+    wall = [d(0.0095, 0.0202), d(D * 0.5, 0.0210), d(D - 0.0160, 0.0216)];
   const ring = [d(D - 0.0010, 0.0222), d(D + 0.0006, 0.0238), d(D - 0.0010, 0.0262), d(D - 0.0030, 0.0302), d(D - 0.0040, 0.0345), d(D - 0.0032, 0.0390), d(D - 0.0008, 0.0428), d(D + 0.0050, 0.0458)], barrel = [d(D + 0.0110, 0.0470), [lerp(h - D, -h, 0.6), F - 0.0464], [lerp(h - D, -h, 0.6) - 0.008, F - 0.0400], [-h + 0.022, F - 0.0350], [-h + 0.004, F - 0.010], [-h, F - 0.006], [-h, F - 0.002], [-h + 0.006, F], [-h + 0.018, F - 0.004]];
-  const keep = [[lip, [0, 1, 3, 4, 6, 8], [1, 8]], [wall, [0, 2], [2]], [ring, [0, 1, 3, 4, 5, 7], [4]], [barrel, [0, 1, 2, 4, 7, 8], [0, 8]]];
+  const keep = [[lip, [0, 1, 3, 5, 7, 9], [1, 5, 9]], [wall, [0, 2], [2]], [ring, [0, 1, 3, 4, 5, 7], [4]], [barrel, [0, 1, 2, 4, 7, 8], [0, 8]]];
   return keep.flatMap(([all, ...less], k) => { const p = pick ? less[pick - 1].map(i => all[i]) : all, n = Math.max(1, p.length - 1); return p.map(([x, r], i) => [x, r, 0.125 * k + 0.012 + 0.101 * (p.length > 1 ? i / n : 0.5)]); });
 }
-const lip = (g, far) => { const p = lipProfile(g, far); return S.lathe(p, far ? 14 : mid ? 40 : 96, { uv: (j, t) => [0.502 + 0.496 * t, p[j][2]] }); };
+const lip = (g, far) => { const p = lipProfile(g, far); return S.lathe(p, far ? 40 : mid ? 60 : 96, { uv: (j, t) => [0.502 + 0.496 * t, p[j][2]] }); };
 
 // ---- the star ----------------------------------------------------------------------------------------------------------
 // Half a spoke, from the middle of the gap beside it to its own middle line. Points are [along the spoke, across it].
@@ -40,9 +41,9 @@ function halfSpoke(g, far) {
   const valley = 0.0715, w0 = 0.0212, w1 = 0.0142, r0 = 0.10, r1 = 0.199, slope = (w1 - w0) / (r1 - r0), edge = r => w0 + slope * (r - r0);
   const cos = Math.cos(HALF), sin = Math.sin(HALF), L = Math.hypot(1, slope), off = p => (p[1] - edge(p[0])) / L; // distance from the straight edge
   let lo = valley, hi = 0.3; for (let i = 0; i < 50; i++) { const c = (lo + hi) / 2; if (off([c * cos, c * sin]) > c - valley) lo = c; else hi = c; }
-  const C = [lo * cos, lo * sin], R = lo - valley, a0 = HALF + Math.PI, a1 = Math.atan2(-1, slope) + TAU, nA = far ? 1 : mid ? 6 : 8, nS = far ? 1 : mid ? 2 : 4, touch = [C[0] + R * Math.cos(a1), C[1] + R * Math.sin(a1)];
+  const C = [lo * cos, lo * sin], R = lo - valley, a0 = HALF + Math.PI, a1 = Math.atan2(-1, slope) + TAU, nA = far ? 3 : mid ? 6 : 8, nS = far ? 1 : mid ? 2 : 4, touch = [C[0] + R * Math.cos(a1), C[1] + R * Math.sin(a1)];
   const out = [...range(nA, i => { const a = lerp(a0, a1, i / nA); return [C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]; }), ...range(nS + 1, i => { const r = lerp(touch[0], r1, i / nS); return [r, edge(r)]; })];
-  const k = far ? 1 : mid ? 3 : 5, hub = a => { const r = 0.0625 + 0.0125 * smooth(HALF, 0, a); return [r * Math.cos(a), r * Math.sin(a)]; }, r00 = hub(0)[0];
+  const k = far ? 2 : mid ? 3 : 5, hub = a => { const r = 0.0625 + 0.0125 * smooth(HALF, 0, a); return [r * Math.cos(a), r * Math.sin(a)]; }, r00 = hub(0)[0];
   const inner = out.map((p, i) => { if (i <= k) return hub(HALF * (1 - i / k)); const t = (i - k) / (nA + 1 - k); return [t < 1 ? lerp(r00, out[nA + 1][0], t) : p[0], 0]; });
   // The foot: past the inner ring the spoke bends up along the dark wall and runs out just under the lip, as in photos 01, 02 and 05.
   // [along, half width, height above the face, angle by which its face has turned towards the axle].
@@ -79,7 +80,7 @@ function star(g, far) {
 // Everything small on the hub: nuts, floor of the nut holes, the black cap in its polished ring, the tyre valve.
 function hubBits(g, far) {
   const T = g.top(0), turned = f => range(SPOKES, i => f.map(S.turn('x', i * 360 / SPOKES)));
-  const cap = S.lathe(far ? [[T + 0.002, 0.0245], [T + 0.003, 0]] : [[T + 0.0010, 0.0236], [T + 0.0022, 0.0228], [T + 0.0032, 0.0160], [T + 0.0036, 0]], far ? 8 : 32), ring = S.lathe(far ? [[T - 0.010, HUB_R], [T + 0.002, 0.0265], [T + 0.002, 0.0240]] : [[T - 0.0150, HUB_R - 0.0016], [T - 0.0100, 0.0276], [T + 0.0008, 0.0272], [T + 0.0024, 0.0262], [T + 0.0026, 0.0246], [T + 0.0010, 0.0236]], far ? 8 : 32);
+  const cap = S.lathe(far ? [[T + 0.002, 0.0245], [T + 0.003, 0]] : [[T + 0.0010, 0.0236], [T + 0.0022, 0.0228], [T + 0.0032, 0.0160], [T + 0.0036, 0]], far ? 14 : 32), ring = S.lathe(far ? [[T - 0.010, HUB_R], [T + 0.002, 0.0265], [T + 0.002, 0.0240]] : [[T - 0.0150, HUB_R - 0.0016], [T - 0.0100, 0.0276], [T + 0.0008, 0.0272], [T + 0.0024, 0.0262], [T + 0.0026, 0.0246], [T + 0.0010, 0.0236]], far ? 14 : 32);
   if (far) return { cap, ring };
   const floor = turned(S.lathe([[T - 0.0195, 0.0108], [T - 0.0195, 0]], 16).map(S.move(0, LUG_R, 0)));
   const nut = turned(new Shape().add(S.loft([[T - 0.0195, 0.0079], [T - 0.0068, 0.0079], [T - 0.0052, 0.0066]].map(([x, r]) => S.circle(r, 6).map(([a, b]) => [x, a, b])), { caps: [false, true] }).facing(p => [0.2, p[1], p[2]]), S.lathe([[T - 0.0054, 0.0058], [T - 0.0030, 0.0050], [T - 0.0018, 0.0028], [T - 0.0015, 0]], 12)).map(S.move(0, LUG_R, 0)));
@@ -123,22 +124,31 @@ function tyreShape(w) {
   return { R, F, c, L, at, wall, bead: [[h - 0.0036, F + 0.0088], [h - 0.0032, F + 0.0050], [h - 0.0075, F + 0.0012], [h - 0.014, F - 0.004]] };
 }
 function tyre(w, rear, far) {
-  const { R, c, L, at, wall, bead } = tyreShape(w), seg = far ? 16 : mid ? 36 : 80, run = [], put = (s, d = 0) => { const p = at(s); run.push([p[0], p[1] - d]); };
+  const { R, c, L, at, wall, bead } = tyreShape(w), seg = far ? 40 : mid ? 60 : 80, run = [], put = (s, d = 0) => { const p = at(s); run.push([p[0], p[1] - d]); };
   if (far) for (const s of [0, c, L]) put(s); else { // rings only: they look right whether or not the game turns the mesh
     put(0); for (const [s, hw] of rear ? [[0.030, 0.0048], [0.078, 0.0052]] : [[0.026, 0.0045], [0.068, 0.0048]]) { put(s - hw); put(s - hw + 0.0010, 0.0065); put(s + hw - 0.0010, 0.0065); put(s + hw); } for (const t of [0.05, 0.4, 0.75, 1]) put(lerp(c, L, t)); }
   const out = far ? [bead[1], bead[3]] : [wall(0.08), wall(0.11, 0.0016), wall(0.21, 0.0016), wall(0.25), wall(0.6), wall(0.86), wall(0.89, 0.0014), wall(1), ...bead.slice(1)], inn = far ? [bead[1], bead[3]] : [wall(0.5), wall(1), ...bead.slice(2)];
-  const flip = a => a.map(([x, r]) => [-x, r]).reverse(), side = [...run.slice(-1), ...out], lo = side.at(-1)[1], hi = side[0][1], ringUV = p => { const r = Math.hypot(p[1], p[2]), k = (0.375 + 0.115 * (r - lo) / (hi - lo)) / r, s = p[0] < 0 ? -1 : 1; return [0.5 + s * k * p[2], 0.5 - k * p[1]]; };
+  const flip = a => a.map(([x, r]) => [-x, r]).reverse(), side = [...run.slice(-1), ...out], ringUV = p => [p[2], p[1]]; // sizes() below puts the real ones in
   return [['TREAD', S.lathe([...flip(run.slice(1)), ...run], seg), 40, p => [Math.atan2(p[2], p[1]) / TAU, p[0]], 'tread'], ['WALL', new Shape().add(S.lathe([...flip([run.at(-1), ...inn])], seg), S.lathe(side, seg)), 40, ringUV, 'tyre']];
+}
+
+// Where each point of a wall lies on the tyre sheet: front and rear have a ring of their own there (textures/sheet.js), because they carry different
+// sizes. tools/mesh.js knows one ring for all, so the walls bring their finished numbers. The third one is the side of the tyre: the letters
+// read the right way round on both faces.
+function sizes(p) {
+  if (p.material !== 'tyre') return p; const [bead, edge] = /^TIRE_[LR]R$/.test(p.slot) ? TYRE.rear : TYRE.front, n = p.positions.length / 3, rad = range(n, i => Math.hypot(p.positions[3 * i + 1], p.positions[3 * i + 2])), lo = Math.min(...rad), hi = Math.max(...rad), uvs = [], uvw0 = [];
+  rad.forEach((r, i) => { const s = p.positions[3 * i] < 0 ? -1 : 1, k = lerp(bead, edge, (r - lo) / (hi - lo)) / r; uvs.push(0.5 + s * k * p.positions[3 * i + 2], 0.5 - k * p.positions[3 * i + 1]); uvw0.push(...uvs.slice(-2), s); });
+  return { ...p, uvs, streams: { ...p.streams, uvw0 } };
 }
 
 // ---- brakes ----------------------------------------------------------------------------------------------------------------
 // The caliper sits behind the axle and reaches a little above it, as in the pictures. It steers with the wheel but must not spin.
 function brake(g, w, far) {
-  const out = g.back(0.12) - 0.010, x0 = out - (g.rear ? 0.034 : 0.038), R = 0.172, half = 0.0145, n = far ? 10 : mid ? 28 : 64, face = picture('discFace', p => [0.5 + 0.5 * p[2] / 0.176, 0.5 - 0.5 * p[1] / 0.176]);
+  const out = g.back(0.12) - 0.010, x0 = out - (g.rear ? 0.034 : 0.038), R = 0.172, half = 0.0145, n = far ? 24 : mid ? 36 : 64, face = picture('discFace', p => [0.5 + 0.5 * p[2] / 0.176, 0.5 - 0.5 * p[1] / 0.176]);
   const disc = S.lathe(far ? [[x0 - half, R], [x0 + half, R], [x0 + half, 0.1]] : [[x0 - half, 0.10], [x0 - half, R - 0.001], [x0 - half + 0.001, R], [x0 - 0.0045, R], [x0 - 0.0040, R - 0.012], [x0 + 0.0040, R - 0.012], [x0 + 0.0045, R], [x0 + half - 0.001, R], [x0 + half, R - 0.001], [x0 + half, 0.106], [x0 + half - 0.004, 0.103]], n);
   const bell = S.lathe(far ? [[x0 + half - 0.004, 0.103], [out - 0.004, 0.080], [out - 0.004, 0]] : [[x0 + half - 0.004, 0.103], [x0 + half - 0.002, 0.092], [out - 0.008, 0.088], [out - 0.004, 0.084], [out - 0.004, 0.040], [out + 0.004, 0.036], [out + 0.004, 0]], n);
   const list = [['DISC', disc, 30, face, 'metal'], ...(far ? [] : [['DISC_BELL', bell, 30, spot('dark'), 'metal']])], back = S.lathe([[x0 - half - 0.022, 0.2005], [x0 - half - 0.022, 0]], n), xs = [x0 - 0.043, x0 + 0.036], a0 = 44 * RAD, a1 = 138 * RAD; // angles from straight up towards the tail: a long slim crescent, as in photos 04 and 05
-  const sect = far ? [[xs[0], 0.128], [xs[1], 0.128], [xs[1], 0.190], [xs[0], 0.190]] : S.rounded([[xs[0], 0.126, 0.008], [xs[1] - 0.004, 0.126, 0.008], [xs[1], 0.156, 0.02], [xs[1] - 0.010, 0.191, 0.014], [xs[0] + 0.010, 0.191, 0.012], [xs[0], 0.176, 0.01]], 3), na = far ? 3 : mid ? 8 : 26;
+  const sect = far ? [[xs[0], 0.128], [xs[1], 0.128], [xs[1], 0.190], [xs[0], 0.190]] : S.rounded([[xs[0], 0.126, 0.008], [xs[1] - 0.004, 0.126, 0.008], [xs[1], 0.156, 0.02], [xs[1] - 0.010, 0.191, 0.014], [xs[0] + 0.010, 0.191, 0.012], [xs[0], 0.176, 0.01]], 3), na = far ? 6 : mid ? 8 : 26;
   const body = S.loft(range(na + 1, i => { const t = i / na, a = lerp(a0, a1, t), k = Math.abs(2 * t - 1), e = far || mid ? 1 - 0.40 * smooth(0.55, 1, k) ** 1.6 : 1 - 0.13 * smooth(0.55, 0.93, k) - 0.24 * smooth(0.93, 1, k) ** 2; return sect.map(([x, r]) => { const q = 0.176 + (r - 0.176) * e; return [lerp(x0 - 0.004, x, 0.35 + 0.65 * e), q * Math.cos(a), q * Math.sin(a)]; }); }));
   list.push(['CALIPER', body, 40, spot('lime'), 'metal'], ['CALIPER_COVER', far ? back : new Shape().add(back, back.map(S.move(-0.001, 0, 0)).flip()), 30, spot('dark'), 'metal']); // a black plate closes the barrel behind the disc
   if (far) return list;
@@ -175,7 +185,7 @@ function corners(stance, make) { // left and right share one shape
   }));
 }
 const make = (slot, g, list) => list.map(([label, shape, crease, uv, material = 'wheel']) => { const p = S.part(label, material, shape, { crease, uv, slot }); if (material === 'wheel') p.streams = { colour: shade(g, p) }; return p; });
-function build({ stance, detail = 'near' }) { mid = detail === 'mid'; const far = detail === 'far'; return corners(stance, (g, w, rear) => [...make('WHEEL_xx', g, rim(g, far)), ...make('TIRE_xx', g, tyre(w, rear, far))]); }
+function build({ stance, detail = 'near' }) { mid = detail === 'mid'; const far = detail === 'far'; return corners(stance, (g, w, rear) => [...make('WHEEL_xx', g, rim(g, far)), ...make('TIRE_xx', g, tyre(w, rear, far))]).map(sizes); }
 function buildBlur({ stance, detail = 'near' }) { mid = detail === 'mid'; return corners(stance, g => make('WHEEL_xx_BLUR', g, rimBlur(g, detail === 'far')).map(p => ({ ...p, blur: true, ...(p.name === 'DISC' ? { alpha: true } : {}) }))); }
 function buildBrakes({ stance, detail = 'near' }) { mid = detail === 'mid'; return corners(stance, (g, w) => brake(g, w, detail === 'far').flatMap(q => make(q[0].startsWith('DISC') ? 'DISC_xx' : 'CALIPER_xx', g, [q]))); }
 

@@ -3,7 +3,7 @@
 //   build({ stance, detail, driver })   driver: 'right' (default, Japanese car) or 'left'
 // Everything is inside the car, so nothing here is painted in the car's colour. The lining lies 25 mm behind the body's skin (shape/surface.js).
 'use strict';
-const S = require('../textures/shapes.js'), { spot, picture } = require('../textures/sheet.js');
+const S = require('../textures/shapes.js'), { spot, picture, place } = require('../textures/sheet.js');
 const K = require('../textures/skin.js'), { L } = require('../shape/lines.js');
 const { Shape, lerp, range, smooth, move, turn, chain, scale, mirror, box, loft, tube, lathe, plate, roundRect, curve, sheet } = S;
 const DRIVER_X = 0.365, FLOOR = 0.215, BELT = 0.735; // middle of a seat, height of the floor, lower edge of the side windows
@@ -22,9 +22,17 @@ function dashLine(x) {
   const hood = smooth(0.23, 0.11, Math.abs(x + DRIVER_X)), mid = smooth(0.20, 0.14, Math.abs(x + 0.02)), side = smooth(0.58, 0.70, Math.abs(x));
   const foot = screenFoot(Math.abs(x)); return [[foot + 0.010, 0.764], [Math.max(foot + 0.06, -0.610), 0.732 + 0.010 * hood], [-0.440, 0.722 + 0.040 * hood], [-0.330, 0.722 + 0.050 * hood], [-0.290 + 0.02 * mid, 0.708 + 0.044 * hood], [-0.284 + 0.02 * mid - 0.050 * hood, 0.680 + 0.020 * hood], [-0.300 + 0.03 * mid - 0.050 * hood, 0.585], [-0.330 + 0.09 * mid, 0.500 + 0.004 * hood], [-0.420 + 0.18 * mid, 0.420 - 0.02 * side], [-0.560 + 0.16 * mid, 0.380]];
 }
+// A net of points with its own place on one of the drawn areas for each: at(i, j) gives [s, t] for row i, column j.
+function drawn(rows, name, at) {
+  const s = new Shape(), uv = rows.map((r, i) => r.map((_, j) => place(name, ...at(i, j).map(v => S.clamp(v, 0, 1))))); for (let i = 1; i < rows.length; i++) for (let j = 1; j < rows[i].length; j++) { const q = [[i - 1, j - 1], [i - 1, j], [i, j], [i, j - 1]]; s.quad(...q.map(([a, c]) => rows[a][c]), ...q.map(([a, c]) => uv[a][c])); }
+  return s;
+}
+// The same for a finished shape: at(p) gives [s, t] for a point.
+function withPicture(shape, name, at) { const f = picture(name, at); shape.t = shape.t.map(([a, b, c]) => [a, b, c, f(a), f(b), f(c)]); return shape; }
 function dash(b, far) {
   const xs = far ? [-0.70, -0.54, -0.36, -0.20, -0.10, 0.08, 0.30, 0.70] : [-0.71, -0.66, -0.60, -0.55, -0.505, -0.47, -0.43, -0.365, -0.30, -0.26, -0.225, -0.18, -0.15, -0.10, -0.02, 0.06, 0.11, 0.14, 0.20, 0.30, 0.42, 0.56, 0.64, 0.71];
-  b.put('interior', 'dash', sheet(xs.map(x => dashLine(x).map(([z, y]) => [x, y, z])), { out: [0, 0.4, 1] }));
+  const way = [0]; { const l = dashLine(0.40); l.slice(1).forEach((p, i) => way.push(way[i] + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]))); }
+  b.put('interior', 'dash', drawn(xs.map(x => dashLine(x).map(([z, y]) => [x, y, z])), 'dashTop', (i, j) => [0.5 + xs[i] / 1.42, way[j] / 0.62]).facing([0, 0.4, 1]));
   if (far) return [];
   // Instruments under the hood, and the middle of the dashboard with vents, screen and knobs.
   const at = (cx, w, h, [z0, y0], [z1, y1]) => { const p = (s, t) => [cx + w / 2 - s * w, lerp(y1, y0, t), lerp(z1, z0, t)]; return [sheet([[p(0, 0), p(1, 0)], [p(0, 1), p(1, 1)]], { out: [0, 0.3, 1] }), q => [(cx + w / 2 - q[0]) / w, (y1 - q[1]) / (y1 - y0)]]; };
@@ -52,23 +60,27 @@ function steering(b, far) { // a round 33 cm wheel with three dark spokes, in th
 // ---- seat: one shell bent along a line from the front of the cushion to the top of the back ------------------------------------
 // Each row: [z, y, half width, height of the side walls].
 const SEAT = [[-0.175, 0.385, 0.205, 0.040], [-0.120, 0.372, 0.222, 0.075], [-0.020, 0.345, 0.232, 0.105], [0.080, 0.325, 0.238, 0.125], [0.150, 0.330, 0.240, 0.140], [0.200, 0.375, 0.240, 0.150], [0.235, 0.450, 0.242, 0.145], [0.275, 0.560, 0.252, 0.130], [0.310, 0.665, 0.262, 0.115], [0.335, 0.745, 0.250, 0.105], [0.350, 0.800, 0.200, 0.100], [0.362, 0.850, 0.160, 0.095], [0.374, 0.900, 0.146, 0.075], [0.384, 0.940, 0.115, 0.040]];
+// Two rows for one, on a smooth line through the given ones: the outline of the shell stands against the light and must not have corners.
+const finer = r => r.flatMap((p, i) => { const q = k => r[Math.max(0, Math.min(r.length - 1, i + k))]; return i === r.length - 1 ? [p] : [p, p.map((v, k) => (9 * (v + q(1)[k]) - q(-1)[k] - q(2)[k]) / 16)]; });
 function seat(b, x, far) {
-  const rows = far ? [0, 2, 4, 6, 8, 11, 13].map(i => SEAT[i]) : SEAT, n = rows.length, put = p => [p[0] + x, p[1], p[2]], dir = i => { const a = rows[Math.max(0, i - 1)], c = rows[Math.min(n - 1, i + 1)], d = [c[0] - a[0], c[1] - a[1]], l = Math.hypot(...d); return [-d[1] / l, d[0] / l]; }; // out of the seat, towards the driver
+  const rows = far ? [0, 2, 4, 6, 8, 11, 13].map(i => SEAT[i]) : finer(SEAT), n = rows.length, put = p => [p[0] + x, p[1], p[2]], dir = i => { const a = rows[Math.max(0, i - 1)], c = rows[Math.min(n - 1, i + 1)], d = [c[0] - a[0], c[1] - a[1]], l = Math.hypot(...d); return [-d[1] / l, d[0] / l]; }; // out of the seat, towards the driver
   const line = far ? [[-1, 1], [-0.7, 0.1], [0.7, 0.1], [1, 1]] : [[-1, 1], [-0.97, 0.72], [-0.86, 0.36], [-0.66, 0.10], [-0.34, 0.012], [0, 0], [0.34, 0.012], [0.66, 0.10], [0.86, 0.36], [0.97, 0.72], [1, 1]];
   const point = (i, u, h, d = 0, w = 0) => { const [z, y, hw, wall] = rows[i], [nz, ny] = dir(i), q = h * wall - d; return [u * (hw + w), y + ny * -q * -1, z + nz * q]; };
   const inner = range(n, i => line.map(([u, h]) => point(i, u, h))), outer = range(n, i => line.map(([u, h]) => point(i, u, h * 0.985, h > 0.9 ? 0 : 0.030, h > 0.9 ? 0.012 : 0.022)));
-  const towards = p => [0, 0, 0], face = loft(inner, { closed: false }), back = loft(outer, { closed: false }); face.facing(p => [x * 0 - p[0] * 0.2, 0.55 - p[1] + 0.25, 0.02 - p[2]]); back.facing(p => [p[0] * 0.2, p[1] - 0.80, p[2] - 0.02]);
+  // The cover of the seat is one drawn picture, the back of the shell is woven carbon. Both follow the seat, so nothing gets stretched.
+  const way = [0]; rows.slice(1).forEach((r, i) => way.push(way[i] + Math.hypot(r[0] - rows[i][0], r[1] - rows[i][1]))); const long = i => way[i] / way[n - 1], round = [0]; line.slice(1).forEach((_, j) => round.push(round[j] + Math.hypot(...S.sub(outer[n >> 1][j + 1], outer[n >> 1][j]))));
+  const face = drawn(inner, 'seat', (i, j) => [0.5 + 0.5 * line[j][0], long(i)]), back = drawn(outer, 'carbon', (i, j) => [round[j] / round.at(-1), long(i)]); face.facing(p => [x * 0 - p[0] * 0.2, 0.55 - p[1] + 0.25, 0.02 - p[2]]); back.facing(p => [p[0] * 0.2, p[1] - 0.80, p[2] - 0.02]);
   const edge = new Shape(), rim = g => [...g.map(r => r[0]), ...g.at(-1).slice(1), ...g.slice(0, -1).reverse().map(r => r.at(-1)), ...g[0].slice(1, -1).reverse()], A = rim(inner), B = rim(outer); for (let i = 0; i < A.length; i++) { const j = (i + 1) % A.length; edge.quad(A[i], A[j], B[j], B[i]); }
-  const mid = [0, 0.6, 0.1]; edge.facing(p => S.sub(p, [0, 0.52, 0.16])); b.put('interior', 'cloth', face.map(put)); b.put('interior', 'shell', back.map(put), edge.map(put)); if (far) return;
+  const mid = [0, 0.6, 0.1]; edge.facing(p => S.sub(p, [0, 0.52, 0.16])); b.put('interior', 'cloth', face.map(put)); b.put('carbon', 'shell', back.map(put)); b.put('interior', 'shell', edge.map(put)); if (far) return;
   // Raised cushions, holes for the belts, rails on the floor.
-  const pad = (i0, i1, w, up, colour) => { const g = range(i1 - i0 + 1, k => { const i = i0 + k, e = k === 0 || k === i1 - i0 ? 0 : 1; return [-1, -0.86, 0, 0.86, 1].map((u, j) => { const p = point(i, u * w * (rows[i][2] > 0.2 ? 1 : 0.9), 0.012), [nz, ny] = dir(i), q = up * e * (j % 4 ? 1 : 0); return [p[0], p[1] + ny * q, p[2] + nz * q]; }); }); const s = loft(g, { closed: false }).facing(p => [0, 0.80 - p[1], 0.02 - p[2]]); b.put('interior', colour, s.map(put)); };
-  pad(0, 4, 0.60, 0.020, 'trim'); pad(5, 9, 0.58, 0.020, 'trim'); pad(11, 13, 0.62, 0.016, 'trim');
+  const pad = (from, to, w, up) => { const i0 = 2 * from, i1 = 2 * to, U = [-1, -0.86, 0, 0.86, 1], g = range(i1 - i0 + 1, k => { const i = i0 + k, e = Math.sin(Math.PI / 2 * Math.min(1, k / 2, (i1 - i0 - k) / 2)); return U.map((u, j) => { const p = point(i, u * w * (rows[i][2] > 0.2 ? 1 : 0.9), 0.012), [nz, ny] = dir(i), q = up * e * (j % 4 ? 1 : 0); return [p[0], p[1] + ny * q, p[2] + nz * q]; }); }); const s = drawn(g, 'seat', (k, j) => [0.5 + 0.5 * U[j] * w, long(i0 + k)]).facing(p => [0, 0.80 - p[1], 0.02 - p[2]]); b.put('interior', 'cloth', s.map(put)); };
+  pad(0, 4, 0.60, 0.020); pad(5, 9, 0.60, 0.020); pad(11, 13, 0.60, 0.016);
   for (const s of [-1, 1]) { const q = move(s * 0.082, 0.786, 0.3465); b.put('interior', 'dark', plate(roundRect(0.070, 0.030, 0.012, 3), 0.002, { place: chain(p => [p[0], p[1], -p[2]], turn('x', -12), q, put) })); b.put('interior', 'stitch', tube(curve(range(n, i => point(i, s, 1, -0.0015)), 3), 0.0028, { seg: 6 }).map(put)); } // piping along the edge of the shell
   b.put('interior', 'iron', [-1, 1].map(s => box(0.030, 0.060, 0.40, { place: move(s * 0.19 + x, FLOOR + 0.030, 0.03) })));
 }
-function belts(b, x) { // two shoulder straps, two lap straps, a round buckle
+function belts(b, x) { // two shoulder straps, two lap straps, a round buckle. The third number of a shoulder strap must not lie along any part of its way, or the strap turns over there
   const put = p => [p[0] + x, p[1], p[2]], red = [];
-  for (const s of [-1, 1]) red.push(strap(curve([[s * 0.062, 0.782, 0.7095], [s * 0.062, 0.812, 0.7110], [s * 0.063, 0.8215, 0.6920], [s * 0.068, 0.815, 0.60], [s * 0.076, 0.806, 0.46], [s * 0.080, 0.802, 0.40], [s * 0.081, 0.786, 0.338], [s * 0.078, 0.720, 0.302], [s * 0.066, 0.600, 0.246], [s * 0.044, 0.480, 0.196], [s * 0.018, 0.408, 0.160]], 2), 0.050, [0, 0.45, -0.9]), strap(curve([[s * 0.236, 0.440, 0.215], [s * 0.190, 0.392, 0.170], [s * 0.110, 0.386, 0.120], [s * 0.022, 0.396, 0.128]], 2), 0.046, [0, 0.8, -0.6]));
+  for (const s of [-1, 1]) red.push(strap(curve([[s * 0.062, 0.782, 0.7095], [s * 0.062, 0.812, 0.7110], [s * 0.063, 0.8215, 0.6920], [s * 0.068, 0.815, 0.60], [s * 0.076, 0.806, 0.46], [s * 0.080, 0.802, 0.40], [s * 0.081, 0.786, 0.338], [s * 0.078, 0.720, 0.302], [s * 0.066, 0.600, 0.246], [s * 0.044, 0.480, 0.196], [s * 0.018, 0.408, 0.160]], 2), 0.050, [0, 0.974, 0.225]), strap(curve([[s * 0.236, 0.440, 0.215], [s * 0.190, 0.392, 0.170], [s * 0.110, 0.386, 0.120], [s * 0.022, 0.396, 0.128]], 2), 0.046, [0, 0.8, -0.6]));
   b.put('interior', 'beltGreen', red.map(q => q.map(put))); b.put('interior', 'alu', lathe([[0, 0.028], [0.012, 0.026], [0.014, 0.020], [0.014, 0]], 12).map(chain(turn('z', 90), turn('x', -55), move(0, 0.398, 0.138), put)), [-1, 1].map(s => box(0.058, 0.026, 0.008, { bevel: 0.002, place: chain(turn('x', -20), move(s * 0.070, 0.640, 0.256), put) })));
 }
 
@@ -129,7 +141,8 @@ function lining(b, far) {
   const z = 1.739, h = sink(K.top(0.62, z).p), w = sink(K.side(z, Math.min(Math.min(0.86, K.top(0.62, z).p[1]) - 0.05, 0.76)).p), up = x => sink(K.top(x, z).p), row = r => [...r.map(mirror).reverse(), ...r];
   put('carpet', sheet([row([[0.25, 0.575, z], [edge(z), 0.575, z], [w[0], Math.min(w[1], 0.72), z]]), row([up(0.25), up(0.48), h])], { out: [0, 0, -1] }));
 }
-function mirrorInside(b) { b.put('interior', 'black', plate(roundRect(0.220, 0.056, 0.018, 3), 0.024, { bevel: 0.008, steps: 2, place: chain(p => [p[0], p[1], -p[2]], turn('x', 12), move(0, 1.040, -0.045)) }), tube([[0, 1.060, -0.065], [0, 1.100, -0.050]], 0.006, { seg: 6 })); b.put('interior', 'mirrorGlass', plate(roundRect(0.206, 0.044, 0.014, 3), 0.001, { place: chain(turn('x', 12), move(0, 1.040, -0.0445)) })); }
+// The mirror under the roof shows the road behind, without the green flank that is on the same picture.
+function mirrorInside(b) { b.put('interior', 'black', plate(roundRect(0.220, 0.056, 0.018, 3), 0.024, { bevel: 0.008, steps: 2, place: chain(p => [p[0], p[1], -p[2]], turn('x', 12), move(0, 1.040, -0.045)) }), tube([[0, 1.060, -0.065], [0, 1.100, -0.050]], 0.006, { seg: 6 })); b.put('interior', 'mirrorGlass', withPicture(plate(roundRect(0.206, 0.044, 0.014, 3), 0.001, { place: chain(turn('x', 12), move(0, 1.040, -0.0445)) }), 'mirror', p => [0.32 - p[0] / 0.206 * 0.56, 0.42 - (p[1] - 1.040) / 0.044 * 0.60])); }
 
 function build({ stance, detail = 'near', driver = 'right' } = {}) {
   const far = detail === 'far', b = bag(), own = [...dash(b, far), ...steering(b, far)]; tub(b, far); doors(b, far); lining(b, far); cage(b, far); for (const s of [-1, 1]) { seat(b, s * DRIVER_X, far); if (!far) belts(b, s * DRIVER_X); }

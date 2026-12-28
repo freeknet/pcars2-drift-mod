@@ -57,11 +57,12 @@ class Part {
   quad(a, b, c, d) { this.T.push([a, b, c], [a, c, d]); }
   // Strip between two rows of points. The outside is where the first row's normal looks; the winding follows it.
   strip(a, b, closed) { const n = a.length; for (let i = 0; i < (closed ? n : n - 1); i++) { const j = (i + 1) % n; for (const t of [[a[i], a[j], b[j]], [a[i], b[j], b[i]]]) this.facing(...t); } }
-  facing(a, b, c) { const { P, N } = this, m = cross(sub(P[b], P[a]), sub(P[c], P[a])); if (Math.hypot(...m) < 1e-10) return; const s = dot(m, add(add(N[a], N[b]), N[c])); this.T.push(s >= 0 ? [a, b, c] : [a, c, b]); }
+  // `like`: points whose normals choose the view of the paint sheet, in place of the triangle's own (see panels.js, round edges).
+  facing(a, b, c, like) { const { P, N } = this, m = cross(sub(P[b], P[a]), sub(P[c], P[a])); if (Math.hypot(...m) < 1e-10) return; const s = dot(m, add(add(N[a], N[b]), N[c])); const t = s >= 0 ? [a, b, c] : [a, c, b]; if (like) t.like = like; this.T.push(t); }
   export(side = 1) { // side -1: the mirrored copy for the right half
     const o = { name: this.name + (side > 0 ? '_L' : '_R'), parent: 'body', material: this.material, positions: [], normals: [], uvs: [], indices: [], ...this.more }, seen = new Map(), { P, N } = this;
     for (const t of this.T) {
-      let v = 0; if (this.material === 'paint') { const low = t.reduce((q, a) => q + P[a][1], 0) / 3 < 0.27, m = [0, 1, 2].map(k => t.reduce((q, a) => q + N[a][k], 0) * (k ? 1 : side)); v = typeof this.view === 'function' ? this.view(m, t.map(a => P[a])) || facing(m, low) : this.view || facing(m, low); if (v === 'left' && side < 0) v = 'right'; }
+      let v = 0; if (this.material === 'paint') { const low = t.reduce((q, a) => q + P[a][1], 0) / 3 < 0.27, m = [0, 1, 2].map(k => (t.like || t).reduce((q, a) => q + N[a][k], 0) * (k ? 1 : side)); v = typeof this.view === 'function' ? this.view(m, t.map(a => P[a])) || facing(m, low) : this.view || facing(m, low); if (v === 'left' && side < 0) v = 'right'; }
       const r = t.map(a => { const key = v ? v + a : a; let i = seen.get(key); if (i === undefined) { i = o.positions.length / 3; seen.set(key, i); const p = P[a], q = [p[0] * side, p[1], p[2]]; o.positions.push(...q); o.normals.push(N[a][0] * side, N[a][1], N[a][2]); o.uvs.push(...(v ? uv(v, ...q) : this.uvOf ? this.uvOf(q) : [q[2], q[1]])); } return i; });
       o.indices.push(...(side > 0 ? r : [r[0], r[2], r[1]]));
     }

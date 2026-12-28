@@ -61,6 +61,10 @@ Kept from the donor without a change: collision hull, driver, animations, tyre p
 
 ### From the driver's seat
 
+**Which material may be used in the cockpit view.** A lamp material with the switch `BROKEN_LIGHT` shows nothing there, although it is fine from outside. The Ferrari 288 GTO has it, the Radbul has not. In the first version of the DeLorean cabin only the painted edges were to be seen, no dashboard and no floor. The donor's dashboard material (`…_COCKPIT_GLOW`) has the same pictures and lamp numbers without that switch, so `kit/delorean/build-body.js` uses it for everything in the cockpit model. **[game]**
+
+**The bonnet camera** is in the donor's `.cgp`, 0x5C in its data: x, y, z. If something of ours stands there, move it with `"bonnetCamera": [0, 1.22, -0.8]` in the `kit` block of the car. **[game]**
+
 The cockpit archive stays the donor's: dashboard, gauges, cage, gear lever, handbrake and hands are those of the Radbul. Its cockpit model also holds a stock bonnet, front bumper, body and chassis, and those would show. So the car has a cockpit model of its own, `Drift_RX7_Cockpit.vhf`, in which **BODY_CPIT is our body** and those stock parts are gone. The driver looks over our bonnet, from a Radbul's seat: the eye point in the donor's file is x -0.373, y 0.942, z 0.480, about 20 cm under our roof. The Radbul is an open car, so its cockpit has no roof. `build-body.js` makes one: the painted skin round the cabin, turned inside out and dark, with the windows left open. `Drift_RX7_Cockpit.bin` is the donor's settings file with the new name written into it.
 
 - The donor's cage takes its colour from one spot of the paint sheet: pixel (41, 4055) of 4096. The painter fills that corner with silver. **[files]**
@@ -123,5 +127,6 @@ Never take over a stock body mesh. Their sideways positions are scrambled on pur
 - Not looked at in the game yet: the cockpit view, the car from more than 60 m away, the lamp glow in the dark, and the tyres against the fenders on hard bumps.
 - The glow corners: in stock they were read as "all four corners sit on the lamp". That is a guess.
 - No damage and no opening parts. The wipers one sees from outside do not move, and the pop-up lamps are always up. This is as planned. **[game]**
-- At full compression (50 mm) the tyres reach up to 5 mm into the front fenders and 14 mm into the rear ones. At rest and at any steering angle the front is free. **[files]**
+- Front tyres and fenders of the RX-7: straight ahead the wheel can use its whole 50 mm of travel. Steered by 20 degrees or more, 29 to 33 mm are free (at least 28 at the middle detail level), measured along the real path of the wheel, from the rods in `build/cars`. At the full 50 mm the tyre would stand up to 22 mm in the edge of the fender. The rear tyres keep 2 mm there. `kit/rx7/shape/check.js` prints the gaps. **[files]**
+- How far the front wheels really press in is only calculated: the recordings hold no suspension travel. With the forces of nine recorded runs, the springs and the weight it is 21 mm at most, and 30 mm if the anti-roll bars did nothing. At no moment was it more than what was free at that steering angle, so the arch stays as low as on the photos. The calculation knows no kerbs and no bumps: a hard one at full lock can still push the tyre through the edge. **[guess]**
 - `tools/tune.js` works out the yaw figure with the donor's 2.33 m wheelbase, so it reads about 8 percent high for this car.

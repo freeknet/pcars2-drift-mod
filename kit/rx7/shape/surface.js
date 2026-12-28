@@ -26,7 +26,7 @@ function near(x, z, plan) { // closest place on the outline: [distance, outside 
   const w = u / (1 - bend * side); return [side - bend * w * w / 2, P[b][2] + w * (plan.END / 1500) / (l / 2)];
 }
 const spread = plan => { const X = [-0.12, 1.16, 86], Z = [-2.36, 2.44, 321], memo = new Map(), get = (x, z) => { const k = x.toFixed(4) + z.toFixed(4); if (!memo.has(k)) memo.set(k, near(x, z, plan)); return memo.get(k); }; return { d: bake((x, z) => get(x, z)[0], ...X, ...Z), s: bake((x, z) => get(x, z)[1], ...X, ...Z) }; };
-const place = spread(plan), placeTail = spread(planTail), upper = curve([[0.3, 0], [0.4, 0], [0.45, 0.015], [0.49, 0.28], [0.52, 0.66], [0.55, 0.96], [0.59, 1.005], [0.66, 1], [0.8, 1]]), shelf = y => y < 0.44 ? 0 : y > 0.6 ? 1 : M.clamp(upper(y), 0, 1);
+const place = spread(plan), placeTail = spread(planTail), upper = curve([[0.40, -0.24], [0.43, -0.10], [0.455, 0.015], [0.49, 0.28], [0.52, 0.66], [0.55, 0.95], [0.58, 1.10], [0.62, 1.22]]), shelf = y => y < 0.41 ? 0 : y > 0.61 ? 1 : 1 - K.ramp(1 - K.ramp(upper(y), 0.05), 0.06); // it leaves 0 and reaches 1 without a kink: a kink is a hard line in the reflection
 const along = px => { let b = 0, best = 1e9; const z = D.rawZ(px); for (let i = 40; i < plan.pts.length - 40; i++) { const d = Math.abs(plan.pts[i][1] - z); if (d < best) { best = d; b = i; } } return plan.pts[b][2]; }; // length along the outline at a place of the side view
 
 // ---- how far the body stands inside that outline, by height ----
@@ -115,8 +115,8 @@ function field(x, y, z, open = true) {
   if (z < 1.5 || y > 0.54) return body(x - wide, y, z, open);
   // The apron behind the rear wheel: the side moved out and cut off flat behind. The round end of the bumper stands out of that flat face.
   const round = bumper(x, y, z, open); if (x < 0.5) return round;
-  const fin = Math.max(smax(body(x - wide - K.APRON.side(y, z), y, z, open), K.APRON.rear(y, z), 0.014), 0.59 - x);
-  return smin(fin, round, 0.0001 + 0.010 * step(0.46, 0.40, y)); // higher up both are the same skin
+  const fin = Math.max(smax(body(x - wide - K.APRON.side(y, z), y, z, open), K.APRON.rear(y, z), K.APRON.edge(y)), 0.59 - x);
+  return smin(fin, round, K.APRON.valley(y, z)); // higher up and further forward both are the same skin, and a soft join would swell it
 }
 const bumper = (x, y, z, open = true) => body(x, y, z, open, K.belly(x, y, z)) + 0.05 * step(2.008, 1.93, z) * step(0.55, 0.65, x) * step(0.40, 0.30, y); // the rear bumper alone, with its round end
 const closed = (x, y, z) => field(x, y, z, false);

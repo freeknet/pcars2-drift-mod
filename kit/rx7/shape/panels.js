@@ -3,6 +3,9 @@
 //   panel({ name, chart, legs, holes, h, edge, ... })  returns a Part (mesh.js), left half of the car
 //   legs: [[line, kind, own distance of points], ...]. kind: 'gap' half a gap wide, round edge, flange   'lip' the same without the half gap   'arch' edge of a wheel opening
 //                                    'seam' joins a neighbour without a groove   'mid' the middle of the car
+//   ridges: lines on the skin that get points of their own, for sharp bends (`line.apart`: how near they may come to a point that is there already)
+//   strips: [{ line, d: [...], leg, only }, ...]. Rows of points beside a line, d apart from it on the map (a function (s, v) gives the place itself), each
+//           point next to one of the line. Where the skin bends along a seam, only such rows in step give a straight reflection; `leg`: it is a leg of this panel, `only`: (s, v) => where on the map
 'use strict';
 const S = require('./surface.js'), D = require('./drawing.js'), K = require('./kit.js'), { fill, inside, evenly, Part } = require('./mesh.js'), { sub, add, dot, cross, unit, step } = require('./maths.js'), { facing } = require('./sheet.js');
 
@@ -55,9 +58,10 @@ function inRows(l, step, shift = 0) {
   return [...out, end];
 }
 // Walls inside the wheel openings take the paint of the edge they start at: seen straight from the front or the rear they would share a place
-// on the sheet with the bumpers. The side of the apron belongs to the side view up to its flat rear end.
-const sideways = (m, points) => { const z = points.reduce((s, p) => s + p[2], 0) / 3, y = points.reduce((s, p) => s + p[1], 0) / 3, x = Math.abs(points[0][0]), v = facing(m, y < 0.27); return x > 0.6 && (v === 'rear' && z < 1.98 && y < 0.6 || v === 'front' && z > -0.95) ? 'left' : null; };
-function panel({ name, material = 'paint', chart, legs, holes = [], h = 0.024, line = 0.012, edge = EDGE.near, field = S.field, lift = 0, deep = 0, more = {}, part = null, stretch = 1.5, round = 0.0015, ridges = [], ridgeStep = h * 0.62, rows = false }) {
+// on the sheet with the bumpers. The side of the apron belongs to the side view up to its flat rear end, and above that end over the valley and onto the
+// round bumper: with two changes of view there, a stripe would break in the valley.
+const sideways = (m, points) => { const z = points.reduce((s, p) => s + p[2], 0) / 3, y = points.reduce((s, p) => s + p[1], 0) / 3, x = Math.abs(points[0][0]), v = facing(m, y < 0.27); return x > 0.6 && (v === 'rear' && (z < 1.98 && y < 0.6 || z < 2.06 && y > 0.28 && y < 0.5 && Math.abs(m[0]) > 0.5 * Math.hypot(...m)) || v === 'front' && z > -0.95) ? 'left' : null; };
+function panel({ name, material = 'paint', chart, legs, holes = [], h = 0.024, line = 0.012, edge = EDGE.near, field = S.field, lift = 0, deep = 0, more = {}, part = null, stretch = 1.5, round = 0.0015, ridges = [], ridgeStep = h * 0.62, rows = false, strips = [] }) {
   const C = typeof chart === 'string' ? CHART[chart] : chart, f = lift ? (x, y, z) => field(x, y, z) - lift : field, P = part || new Part(name, material, material === 'paint' ? { view: sideways, ...more } : more), loops = [], rims = [], place = new Map();
   for (const [li, list] of [legs, ...holes].entries()) {
     // Points of the loop with the kind of the leg that starts at each of them.
@@ -77,7 +81,11 @@ function panel({ name, material = 'paint', chart, legs, holes = [], h = 0.024, l
     loops.push(rim.map(r => C.to(r.q))); rims.push(rim);
   }
   // ---- the net ----
-  const fixed = ridges.flatMap(l => (rows ? inRows(l.map(C.to), ridgeStep) : evenly(l, ridgeStep, false).map(C.to)).map(p => [...p, ridgeStep * (rows ? 0.2 : 0.32)])), net = fill(loops, h, fixed), ids = new Array(net.points.length), lines = net.loops.flat(), flat = net.points.slice(); rims.flat().forEach((r, i) => ids[lines[i]] = r.id);
+  const beside = strips.flatMap(({ line: l, d, leg = true, only = () => true }) => {
+    const m = evenly(l, leg ? line : ridgeStep, false).map(C.to), out = m.map((p, i) => { const a = m[Math.max(0, i - 1)], b = m[Math.min(m.length - 1, i + 1)], q = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / q, (a[0] - b[0]) / q]; }), k = m.length >> 1, way = !leg || inside(loops, m[k][0] + out[k][0] * 0.004, m[k][1] + out[k][1] * 0.004) ? 1 : -1;
+    return d.flatMap((w, j) => m.map((p, i) => typeof w === 'function' ? w(...p) : [p[0] + out[i][0] * w * way, p[1] + out[i][1] * w * way]).filter(p => p && only(...p)).map(p => [...p, 0.0045]));
+  });
+  const fixed = [...beside, ...ridges.flatMap(l => (rows ? inRows(l.map(C.to), ridgeStep) : evenly(l, ridgeStep, false).map(C.to)).map(p => [...p, l.apart || ridgeStep * (rows ? 0.2 : 0.32)]))], net = fill(loops, h, fixed), ids = new Array(net.points.length), lines = net.loops.flat(), flat = net.points.slice(); rims.flat().forEach((r, i) => ids[lines[i]] = r.id);
   const put = (u, v) => { const p = C.from(u, v, f); if (!p) return -1; if (Math.abs(p[0]) < 1e-5) p[0] = 0; const n = S.normal(...p, round, f); return P.add(p, n); };
   for (let i = 0; i < flat.length; i++) if (ids[i] === undefined) ids[i] = put(...flat[i]);
   let T = net.triangles.filter(t => t.every(i => ids[i] >= 0)); const long = h * stretch, far = (a, b) => Math.hypot(...sub(P.P[ids[a]], P.P[ids[b]]));
@@ -97,8 +105,8 @@ function panel({ name, material = 'paint', chart, legs, holes = [], h = 0.024, l
       for (let s = 1; s <= edge.steps; s++) { const a = s / edge.steps * Math.PI / 2, m = add(n.map(v => v * Math.cos(a)), w, Math.sin(a)), mm = m; list.push(P.add(add(add(c, n, R * Math.cos(a)), out, R * Math.sin(a)), unit(mm))); }
       const e = add(c, out, R); if (r.stop) { place.set(key, list); return list; }
       if (kind === 'arch') for (const [p, m] of underArch(e, w)) list.push(P.add(p, m));
-      else list.push(P.add(add(e, n, -(deep || edge.deep)), w)); place.set(key, list); return list; };
-    for (let i = 0; i < rim.length; i++) { const a = rim[i], b = rim[(i + 1) % rim.length], k = a.kind; if (k !== 'gap' && k !== 'lip' && k !== 'arch' || !a.out || !b.out) continue; const A = rows(a, k), B = rows(b, k); for (let s = 1; s < A.length; s++) { const v = [A[s - 1], B[s - 1], B[s], A[s]]; P.facing(v[0], v[1], v[2]); P.facing(v[0], v[2], v[3]); } }
+      else list.push(P.add(add(e, n, -(r.kind === 'arch' || r.before === 'arch' ? 0.005 : deep || edge.deep)), w)); place.set(key, list); return list; }; // at a wheel opening the wall behind the skin is only 5 mm deep, a deeper flange would stand out of it as a spike
+    for (let i = 0; i < rim.length; i++) { const a = rim[i], b = rim[(i + 1) % rim.length], k = a.kind; if (k !== 'gap' && k !== 'lip' && k !== 'arch' || !a.out || !b.out) continue; const A = rows(a, k), B = rows(b, k); for (let s = 1; s < A.length; s++) { const v = [A[s - 1], B[s - 1], B[s], A[s]], like = k === 'gap' && s <= edge.steps ? [a.id, b.id] : null; P.facing(v[0], v[1], v[2], like); P.facing(v[0], v[2], v[3], like); } } // a round edge takes its paint from the view of the panel, or its triangles change views one by one and the gap looks like a saw
   }
   return P;
 }

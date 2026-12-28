@@ -1,10 +1,12 @@
 // The white writing on the rear glass, read from behind: the four brush characters in the middle and the model name near the upper edge.
 // Paint cannot be see-through, so there is no picture on a sheet of film here: every stroke and letter is a thin shape of its own on the glass.
+// The model name gets simpler letters at the middle level, which starts at 7 m, just where the chase camera follows the car: without it the line went
+// out there. From 30 m on it is less than 2 pixels high and stays away.
 // banner.js hands this part to the builder. at(x, z): the glass below that place, { p, n }, or null.
 'use strict';
 const S = require('./sheet.js'), K = require('./shapes.js'), LIFT = .003;
 const BRUSH = { x: 0, z: 1.365, width: .45 }, NAME = { x: .011, z: 1.0, words: [['efini', -.066, .075, .025], ['rx7', .0125, .077, .027], ['typer', .0835, .054, .016]] }; // places and sizes measured on photos 01 and 03
-const LEVEL = { near: { step: 24, round: 10, rows: 14 }, mid: { step: 60, round: 6 }, far: { step: 130, round: false } };
+const LEVEL = { near: { step: 24, round: 10, rows: 14 }, mid: { step: 60, round: 6, rows: 7 }, far: { step: 130, round: false } };
 
 // A word as four-cornered pieces, one row below the other.
 function rows(rings, count) {

@@ -27,9 +27,12 @@ const fin = z => { const u = clamp((z - 1.82) / 0.19, 0, 1.2); return 0.022 * u 
 const ridgeOut = curve([[1.60, 0], [1.62, 0.006], [1.64, 0.026], [1.66, 0.043], [1.68, 0.0455], [1.72, 0.0405], [1.78, 0.034], [1.85, 0.035], [1.90, 0.037], [1.97, 0.036], [2.05, 0.030]]); // keeps the ridge straight
 const APRON = {
   foot: apronFoot, fold: FOLD, joint: { x: 0.615, low: 0.207, mid: 0.238, top: 0.270 }, // the end of the apron at the cut-out, where the lower lip goes on
-  side: (y, z) => z < 1.55 || y > 0.55 ? 0 : (fin(z) - mix(0.022, 0.012, step(1.8, 2.05, z)) * step(0.36, FOLD, y) * step(1.60, 1.67, z)) * step(0.475, 0.385, y) + ridgeOut(z) * flare(y, z), // how far the side moves out
+  side: (y, z) => z < 1.55 || y > 0.55 ? 0 : (fin(z) - mix(0.022, 0.012, step(1.8, 2.05, z)) * step(0.36, FOLD, y) * step(1.60, 1.67, z)) * step(0.52, 0.36, y) + ridgeOut(z) * flare(y, z), // how far the side moves out
   end: y => 2.012 + 0.2 * clamp(0.37 - y, 0, 0.134),                         // z of the flat rear face
   rear: (y, z) => z - APRON.end(y) - 0.010 * flare(y, z),                                  // above zero behind it
+  // How softly side and rear face meet, and how softly the rear face runs into the round bumper: on the photos one flows into the other, only the
+  // flared foot keeps a clear corner.
+  edge: y => mix(0.020, 0.060, step(0.20, 0.31, y)), valley: (y, z) => 0.0001 + mix(0.034, 0.060, step(0.24, 0.33, y)) * step(0.52, 0.37, y) * step(1.84, 2.00, z),
 };
 // ---- rear bumper: the shallow field for the number plate, and the round belly that rolls in to its lower edge ----
 const plate = (x, y, z) => z < 1.9 ? 0 : -0.016 * step(0.192, 0.176, x) * bump(0.20, 0.215, 0.432, 0.448, y);
@@ -60,6 +63,6 @@ const ARCH = {
 function swell(which, stock) {
   const { at: [cz, cy], r, out, wide } = ARCH[which], rows = []; for (let a = -180; a <= 180; a += 7.5) { const q = clamp(a, -128, 128), t = q * Math.PI / 180, R = r(q), x = stock(cz + R * Math.sin(t), cy + R * Math.cos(t)); rows.push([a, Math.max(0, out(q) - x)]); }
   const amount = curve(rows);
-  return (x, y, z) => { const dz = z - cz, dy = y - cy, l = Math.hypot(dz, dy); if (l > 0.70 || x < 0.5) return 0; const a = Math.atan2(dz, dy) * 180 / Math.PI, r0 = Math.max(which === 'rear' && a > 60 ? 0.35 : 0.375, r(clamp(a, -128, 128)) + 0.004); return Math.max(0, amount(a)) * (1 - step(r0, r0 + wide(a), l)) * step(0.52, 0.86, x) * step(0.05, 0.25, l); };
+  return (x, y, z) => { const dz = z - cz, dy = y - cy, l = Math.hypot(dz, dy); if (l > 0.70 || x < 0.5) return 0; const a = Math.atan2(dz, dy) * 180 / Math.PI, r0 = Math.max(which === 'rear' ? mix(0.375, 0.35, step(35, 75, a)) : 0.375, r(clamp(a, -128, 128)) + 0.004); return Math.max(0, amount(a)) * (1 - step(r0, r0 + wide(a), l)) * step(0.52, 0.86, x) * step(0.05, 0.25, l); };
 }
-module.exports = { out, lip, vent, skirt, belly, APRON, bellyFoot, lipTop, RIM, ARCH, SLOT, swell };
+module.exports = { ramp, out, lip, vent, skirt, belly, APRON, bellyFoot, lipTop, RIM, ARCH, SLOT, swell };
