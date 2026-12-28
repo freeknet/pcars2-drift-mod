@@ -23,6 +23,23 @@ function delaunay(pts) { // pts: [x, y]. Points are added one by one; returns tr
   }
   return T.filter((t, k) => alive[k] && t[0] < n && t[1] < n && t[2] < n);
 }
+// A point that lies close beside a long edge of the outline draws the net round that edge: the triangle there reaches over the outline, is thrown away,
+// and a three-cornered hole stays open in the skin. So every edge of the outline that the net has left out is put back: the triangles it cuts
+// make room for new ones on both of its sides. Where two outlines cross each other that cannot be done, and the net stays as it is.
+function keepEdges(pts, triangles, ids) {
+  const turn = (a, b, c) => (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0]), cuts = (a, b, c, d) => a !== c && a !== d && b !== c && b !== d && turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0;
+  const round = (a, b, c, d) => { const [p, q, r] = [a, b, c].map(i => [pts[i][0] - pts[d][0], pts[i][1] - pts[d][1]]), l = ([x, y]) => x * x + y * y; return l(p) * (q[0] * r[1] - r[0] * q[1]) - l(q) * (p[0] * r[1] - r[0] * p[1]) + l(r) * (p[0] * q[1] - q[0] * p[1]) > 0; };
+  const outline = ids.flatMap(l => l.map((a, i) => [a, l[(i + 1) % l.length]])), has = new Set(triangles.flatMap(t => t.map((a, e) => a + ' ' + t[(e + 1) % 3])));
+  let T = triangles; for (const [a, b] of outline) {
+    if (a === b || has.has(a + ' ' + b) || has.has(b + ' ' + a) || outline.some(([c, d]) => cuts(a, b, c, d))) continue;
+    const cut = new Set(T.filter(t => t.some((c, e) => cuts(a, b, c, t[(e + 1) % 3])))), next = new Map(), sides = new Set([...cut].flatMap(t => t.map((c, e) => c + ' ' + t[(e + 1) % 3]))); let simple = cut.size > 1;
+    for (const t of cut) t.forEach((c, e) => { const d = t[(e + 1) % 3]; if (sides.has(d + ' ' + c)) return; if (next.has(c)) simple = false; next.set(c, d); });
+    const way = (from, to) => { const l = [from]; while (l.at(-1) !== to && l.length <= next.size) l.push(next.get(l.at(-1))); return l; }, up = simple && next.has(a) && next.has(b) ? [way(a, b), way(b, a)] : []; if (!up.length || up[0].length + up[1].length - 2 !== next.size) continue;
+    const made = [], fan = l => { if (l.length < 3) return; const p = l[0], q = l.at(-1); let k = 1; for (let i = 2; i < l.length - 1; i++) if (turn(p, l[k], q) <= 0 || turn(p, l[i], q) > 0 && round(p, l[k], q, l[i])) k = i; made.push([p, l[k], q]); fan(l.slice(0, k + 1)); fan(l.slice(k)); };
+    up.forEach(fan); if (made.some(t => turn(...t) <= 0)) continue; T = T.filter(t => !cut.has(t)).concat(made); has.clear(); for (const t of T) t.forEach((c, e) => has.add(c + ' ' + t[(e + 1) % 3]));
+  }
+  return T;
+}
 // loops: outlines (first the outer one, then holes) as [x, y]; h: wanted size of a triangle. Returns { points, triangles, loops: indices of the outlines }.
 // `fixed`: points that must be in the net, for example along a sharp edge in the skin.
 function fill(loops, h, fixed = []) {
@@ -32,7 +49,7 @@ function fill(loops, h, fixed = []) {
   const free = (x, y, r) => { const a = Math.floor(x / cell), b = Math.floor(y / cell); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of grid.get((a + i) * 100003 + b + j) || []) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 < r * r) return false; return true; };
   for (const p of fixed) if (free(p[0], p[1], p[2] || h * 0.3) && inside(loops, p[0], p[1])) { pts.push([p[0], p[1]]); put(p); }
   let row = 0; for (let y = y0; y <= y1; y += h * 0.866, row++) for (let x = x0 + (row & 1) * h / 2; x <= x1; x += h) if (free(x, y, h * 0.6) && inside(loops, x, y)) pts.push([x, y]);
-  const triangles = delaunay(pts).filter(([a, b, c]) => { const u = pts[a], v = pts[b], w = pts[c]; return Math.abs((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])) > 1e-9 && inside(loops, (u[0] + v[0] + w[0]) / 3, (u[1] + v[1] + w[1]) / 3); });
+  const triangles = keepEdges(pts, delaunay(pts), ids).filter(([a, b, c]) => { const u = pts[a], v = pts[b], w = pts[c]; return Math.abs((v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])) > 1e-9 && inside(loops, (u[0] + v[0] + w[0]) / 3, (u[1] + v[1] + w[1]) / 3); });
   return { points: pts, triangles, loops: ids };
 }
 

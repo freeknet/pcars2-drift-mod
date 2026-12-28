@@ -119,14 +119,16 @@ const nose = require('./panels.js').CHART.nose, RIDGES = { nose: [...along(K.RIM
   bumper: [0.176, 0.184, 0.192].flatMap(x => [rear([[x, 0.27], [x, 0.36], [x, 0.448]])]).concat([0.432, 0.440, 0.448].map(y => rear([[0, y], [0.09, y], [0.176, y]]))) };
 // Where the paint changes from the side view to the view from above (facing in sheet.js). The big triangles of the mid level reach further over this
 // border than the two drawings overlap, and a stripe would break there. With points along the border every triangle stays on its side.
+// On the fender the line starts in front of the bumper gap: points outside a panel are left out, and a line that ends too early gives a kink in the stripe.
 const viewBorder = (z0, z1) => { const { from } = require('./panels.js').CHART.flank, n = Math.ceil((z1 - z0) / 0.02); return Array.from({ length: n + 1 }, (_, i) => { const z = z0 + (z1 - z0) * i / n; let lo = 0.10, hi = 0.36; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2, q = S.normal(...from(z, m, S.field)); if (q[1] * 1.05 < q[0]) lo = m; else hi = m; } return from(z, (lo + hi) / 2, S.field); }); };
-const VIEW_BORDER = { FENDER_FRONT: viewBorder(-1.68, -0.61), SHELL: viewBorder(1.0, 1.86) };
+const VIEW_BORDER = { FENDER_FRONT: viewBorder(-1.80, -0.61), SHELL: viewBorder(1.0, 1.86) };
 // Rows of points beside the seams of the tail (see `strips` in panels.js): over the bend above the bumper at fixed heights, and on both sides of the soft
-// valley between bumper and apron.
+// valley between bumper and apron. The top row on the tail panel stands where the bend has run out (0.600): right on the bend (0.584) the uneven net above it
+// showed as a faint comb in the reflection.
 const creaseLine = join(L.tailCrease, L.bellyCrease), level = (chart, y) => s => { const c = require('./panels.js').CHART[chart]; let v = y; for (let i = 0; i < 8; i++) { const p = c.from(s, v, S.field); if (!p) return null; v += y - p[1]; } return [s, v]; };
 const STRIPS = {
   apron: [{ line: creaseLine, d: [0.010, 0.020, 0.031, 0.044, 0.060] }, { line: apronCorner(), d: [0, -0.008, 0.008, -0.018, 0.018], leg: false }],
   bumper: [{ line: L.shelf, d: [0.516, 0.496, 0.480, 0.468, 0.459, 0.450, 0.441].map(y => level('tail', y)) }, { line: creaseLine, d: [0.010, 0.021, 0.036], only: (s, v) => v < 0.428 }],
-  tail: [{ line: L.shelf, d: [0.562, 0.569, 0.576, 0.584].map(y => level('lamps', y)) }],
+  tail: [{ line: L.shelf, d: [0.562, 0.569, 0.578, 0.600].map(y => level('lamps', y)) }],
 };
 module.exports = { RIDGES, STRIPS, VIEW_BORDER, L, A, FOOT, SEAM, arch, smooth, fromSide, fromTop, fromRear, side, top, rear, front, metres, onto, straight, join, back, split, nearest };
