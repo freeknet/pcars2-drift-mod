@@ -69,7 +69,7 @@ If you hold the handbrake longer, the car goes on turning until it looks backwar
 4. Then link them: let the car swing from one bend straight into the slide of the next.
 5. **The lap ends where it began.** Coming out of bend 7 you drive over the word FINISH, and 16 m later over the white line with the checkered band. The next lap begins there at once. To stop, brake on the long straight behind it.
 
-Our script needs about 48 to 54 seconds for a lap, sideways for about a third of it. To watch it: [own-map.md](own-map.md#driving-a-lap-by-itself).
+Our script needs about 45 seconds for a lap and is sideways for half of it, without touching a cone. To watch it: [own-map.md](own-map.md#driving-a-lap-by-itself).
 
 The distances come from the map file and the times from our test driver. Nobody has gone through this lesson as a pupil yet.
 

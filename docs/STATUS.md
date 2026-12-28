@@ -6,8 +6,7 @@
 
 | Part | Who | Since |
 |---|---|---|
-| **DeLorean:** `kit/delorean/`, `cars/Drift_DeLorean.json` | Codex. Everybody else leaves these files alone | 27 December, 21:05 |
-| Everything else | free | |
+| Everything | free. Codex has finished the DeLorean | 27 December, 22:30 |
 
 Took something over, or finished? Change this table in the same commit.
 
@@ -15,13 +14,13 @@ Took something over, or finished? Change this table in the same commit.
 
 | What | Now |
 |---|---|
-| **DeLorean DMC-12** | A whole body of our own, with a time-machine kit of our own design. Loads, looks right from outside, drives laps |
+| **DeLorean** | The Part III drive-in car with its own cabin, built by Codex. Seen in the game by day and in the dark, outside and inside, and driven for a lap |
 | **Cone course "Seven Swings"** on Drift Yard | 937 m, seven linked bends, about 48 s |
-| **A script drives the lap** (`tools/lap.js`) | Finished every lap in the game so far. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
-| **F40 liveries** | Six new ones for the wide body. Numbers and words are whole, stripes run on over the kit. All six seen in the game |
-| **RX-7 and F40** | More detail: lamps, trim, paint, body kit |
+| **A script drives the lap** (`tools/lap.js`) | New driver: 12 laps with six cars, no cone, sideways for about half of the lap. The replay films it with the map's own cameras. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
+| **F40 liveries** | Six new ones for the wide body. Numbers and words are whole on doors and bonnet, stripes run on over the kit. All six seen in the game |
+| **RX-7 and F40** | More detail, and the faults from an independent check repaired: headlights, fangs and exhaust of the F40, rear end, lamps and tyre sizes of the RX-7. Seen in the game by day and in the dark |
 | **Better picture** | ReShade with a look for driving and one for photos. 144 frames per second with and without the driving look |
-| **Traction control switch** (`traction-control.cmd`) | Double-click, on or off for all cars. Checked on a copy of the build, not in the game |
+| **Traction control switch** (`traction-control.cmd`) | Double-click, on or off for all cars. Seen in the game with the F40: on, the rear wheels hardly spin, off, it goes sideways. It is off |
 | **Direct start** (`tools/go.js`) | Any car on any track in about 25 seconds, without clicking through menus |
 
 ## Fixed and tested again today
@@ -64,20 +63,15 @@ One run of each test per car, to the left. After that the owner's own case was d
 ## Still open
 
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
-- Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way. To the right only the BMW was driven.
-- F40: the thin red strip inside the front arch is closed. In a replay picture the arch was dark; not yet looked at up close.
+- Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way.
+- F40: the thin red strip inside the front arch is closed. Seen from close up in the replay. Not yet looked at: the black covers behind the rear wheel of the white car, and the black walls of the nose vent on #32.
 - F40: whoever had chosen the stock red "Team France #40" should get "Drift Classic #48". Read from the files, not tried.
-- Drift Yard: the twelve film cameras in the replay.
-- DeLorean: the cockpit view, the wheels at speed, and how much of the view the copper ring takes away.
-- The lap script slides only about a third of the lap. In our simulation it is more than half. We do not know yet why.
+- The lap script has not driven the Mustang, the BMW and the easy MX-5 yet.
 - Drift Long Beach: the hairpin and FINISH.
 - Drift Lot: the lap time, and cones after a restart.
-- F40: the cockpit. Look also behind the rear wheel of the white car: the arches must be black there.
-- RX-7: cockpit view, glow of the lights in the dark.
-- For the owner to decide: the black F40 has a lime green kit on purpose, because a black one could not be seen. A calm grey is one line in `kit/f40/livery/designs.js`: `kit: { colour: [120, 124, 130], gloss: 110 }`.
 
 ## Tests that pass today
 
-Tuning 9,015 checks. Installer 26. Liveries 472. Menu pictures 147. Drift Yard, meshes, archives and tracks: all. Guided session: all groups.
+Tuning 9,015 checks. Installer 26. Liveries 496. Menu pictures 147. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

@@ -30,6 +30,8 @@ N tools/test-driver.js handbrake,power,hold --runs 3 --label f40-check
 N tools/lap.js --style clean --countdown 1 --label f40-clean
 ```
 
+- Several cars in a row: `--close --front`. Windows keeps a new window behind the others for 200 seconds after our key presses, and then every test stops with "bring the game to the front".
+- Watch or film the lap afterwards: Esc, down, down, Enter opens the replay, `y` hides the bar, Enter plays it again (`test-driver.js keys down:200`). No photo mode.
 - `go.js` comes back with "ready after 25 s" and leaves the game running. Wait 9 more seconds before `lap.js`, the camera is still moving.
 - Tracks: `yard`, `lot`, `silverstone`, `"long beach"`. Cars: part of the name or of the file name. `Mustang` and `MX5` fit several cars, so write `Mustang66`, `MX5_Easy`.
 - Several in one go: `--list rx7:yard,F40:yard:52 --stay 5` (car:track:livery, at least 5 seconds each). The last session stays open.

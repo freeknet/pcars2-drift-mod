@@ -3,13 +3,17 @@
 Everything on this page was seen or measured in the real game, version 7.1.0.1.1108 (AVX). There were three rounds on the same day. All were driven with the keyboard, by the assistant and by a script. What is still open is in the last section.
 
 ## In short
-- All nine cars load in the game. The eight older ones have been driven in all tests, the DeLorean in the donut test and in laps.
+- All nine cars load in the game. The eight older ones have been driven in all tests, the DeLorean in the donut test, in laps and in the tests to the right.
 - All four drift tracks load and can be driven: Drift Lot, Drift Yard, Drift Long Beach, Drift Silverstone.
 - Alt+Tab works when the game is started with the "PCARS2 Drift" icon.
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
 
 ## Laps on Seven Swings
+
+**Night of 28 December 2026, new driver:** 12 laps with six cars, no cone touched. Sliding laps take 43 to 45 s and are 38 to 68 % sideways, clean laps take 56 s. The table is in [own-map.md](own-map.md#driving-a-lap-by-itself). The replay of these laps, filmed by the map's own cameras, shows the car on the whole lap.
+
+What follows are the laps of the evening before, **with the old driver**:
 
 The cone course on Drift Yard, 937 m, driven by `tools/lap.js` with the game's driving keys. Dry, one lap per line, from a standing start. The script times the lap itself. Cones are worked out from the place of the car, because the game does not tell. Nobody spun or got stuck.
 
@@ -25,7 +29,6 @@ The cone course on Drift Yard, 937 m, driven by `tools/lap.js` with the game's d
 | RX-7, `--speed 0.92 --tune off=1.2,edge=15` | sliding | 58.4 s | 14 | 22 % | 29 degrees | 8.6 m |
 | F40, same options | sliding | 65.1 s | 9 | 24 % | 30 degrees | 11.7 m |
 
-- **For a video without touched cones:** any car clean, or the DeLorean sliding.
 - **Slower is worse.** With less speed the slides collapse, the car straightens and runs wide.
 - An earlier version of the driver took the RX-7 round in 46.5 s with no cone, but only 23 % sideways. The same version touched 9 cones with the F40.
 - The cones at x 208, z -83 and at x 199, z -10 were touched most often, by three cars.
@@ -44,6 +47,23 @@ Between 22:30 and 23:15, Drift Yard, by day (16:00) and in the dark (22:00). Loo
 - **Traction control switch**, F40, test `power`, one run each. Off: 45 degrees after 1.68 s, rear wheels at 1.45 times slip. On: never reached 15 degrees, 0.26. So the switch works. It is off again.
 - **Two picture patches** (`visuals/patch.js`): finer reflections made no difference one can see, other colours made the sky a little bluer. The game's data then came 137 times a second instead of 142. Both stay out.
 - **Drift Yard:** the chequered band, START, and the green and red cones at the line are clean and easy to read.
+
+**After midnight:** the blue line on the door of #48 is gone. The front arch of the F40 is clean from close up, seen in the replay: even gap, rivets, vents, no red strip. The RX-7 keeps its banner, stripes and front lip at a distance. On #32 the walls of the small nose vent were red in the black stripe. They are painted black now, not yet seen in the game. The rib in the big bonnet opening stays in the base colour, because our wide fender uses the same place of the paint sheet.
+
+### To the right
+
+Handbrake, throttle and steering tests to the right, one run each from 70 km/h. No car stopped dead. Seconds until the rear wheels lock and until the car stands at an angle:
+
+| Car | Rear wheels locked | Handbrake 30° | Handbrake 60° | Throttle 15° | Throttle 45° |
+|---|---|---|---|---|---|
+| Escort | 0.19 | 0.67 | 0.94 | 1.14 | 2.63 |
+| R34 | 0.18 | 0.74 | 1.02 | 0.71 | 1.37 |
+| Mustang | 0.11 | 0.70 | 0.97 | 0.64 | 1.27 |
+| GT86 | 0.22 | 0.70 | 0.97 | 0.56 | 1.07 |
+| MX-5, easy | 0.24 | 0.73 | 1.01 | 0.98 | never |
+| RX-7 | 0.30 | 0.78 | 1.08 | 0.72 | 1.57 |
+| F40 | 0.19 | 0.69 | 0.97 | 0.85 | 1.67 |
+| DeLorean | 0.24 | 0.66 | 0.92 | 0.71 | never |
 
 ## Loading, evening round
 
@@ -208,8 +228,9 @@ The F40 turns in like the stock Radbul, and quicker than the stock Mustang. The 
 
 ## Still open in the game
 - Long drifts by a person, on a pad or a steering wheel.
-- Full lock above 65 km/h in the Escort, R34 and Mustang, and the tests to the right in all cars but the BMW.
-- F40: the front arch without the red strip from close up (dark in a replay picture), the black covers in the arches of the white car.
-- RX-7: cockpit view, the car from far away, the lamp glow at night, stiff bumps.
-- Drift Yard at night and in the replay. Drift Lot: lap time, restart with all cones up.
+- Full lock above 65 km/h in the Escort, R34 and Mustang.
+- F40: the black covers in the rear arches of the white car, the nose vent of #32.
+- RX-7: stiff bumps.
+- Laps by the script with the Mustang, the BMW and the easy MX-5.
+- Drift Lot: lap time, restart with all cones up.
 - Drift Long Beach: the hairpin and FINISH.

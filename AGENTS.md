@@ -47,6 +47,7 @@ Below, `N` stands for `node --no-warnings --experimental-ffi`.
 | What is installed | `node tools/install.js status` |
 | Install (game closed) | `node tools/install.js install --stage all`, with `--dry-run` to look first |
 | Start the game in a car on a track, no clicks | `N tools/go.js F40 yard --short-intro`, afterwards `N tools/go.js --clean` |
+| The same for several cars one after the other | add `--close --front`: closes the old game, brings the new one to the front (`tools/front.ps1`) |
 | Settings for scripted driving, and the owner's own back | `node tools/profile.js test`, afterwards `node tools/profile.js restore` (`status`), game closed |
 | Look at a body without the game | `node --no-warnings kit/rx7/studio.js --view hero --out <folder>` (the DeLorean has the same) |
 

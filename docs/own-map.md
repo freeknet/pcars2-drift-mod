@@ -97,32 +97,45 @@ It needs what `tools/test-driver.js` needs: keyboard controls, Shared Memory "Pr
 
 **The model of the car** has the masses, gears, engine and steering of our own car files, and tyres fitted to the recordings in `runs/`. After up to one second on its own it is off by 2 to 3 km/h, 3 to 9 degrees of slide and 10 to 20 degrees per second of turning. [ran] So it is good enough to plan one second, not to foretell a lap. New recordings of `lap.js` make it better: `node tools/map-car.js fit f40` reads them too and prints new numbers for `FITS`.
 
-**First real laps**, with the driver as it was at that time [game]:
+**Laps in the game**, night of 28 December 2026, one lap each, no cone touched in any of them [game]:
 
-| Car | Lap | Cones | Sideways | What went wrong |
+| Car | Lap | Sideways | Mean angle | Off the line, mean and most |
 |---|---|---|---|---|
-| RX-7 | 46.46 s | 0 | 23 % | tidy and on the line, but hardly slid in bends 1 and 4 |
-| F40 | 51.25 s | about 9 | 39 % | pushed wide on full lock, nearly stopped in bends 2 and 7 |
+| F40, three laps | 44.5 to 45.1 s | 46 to 56 % | 26 degrees | 0.8 to 0.9 m, 3.2 m |
+| RX-7, two laps | 44.3 s | 53 and 57 % | 25 degrees | 0.3 to 0.4 m, 1.8 m |
+| DeLorean, two laps | 44.7 and 45.1 s | 54 and 49 % | 24 degrees | 0.5 m, 2.3 m |
+| Escort | 45.1 s | 65 % | 29 degrees | 0.5 m, 1.6 m |
+| GT86 | 43.2 s | 68 % | 29 degrees | 0.7 m, 2.3 m |
+| R34 | 45.1 s | 38 % | 26 degrees | 0.9 m, 3.7 m |
+| F40 and RX-7, clean | 56.4 and 55.8 s | 0 | | 0.3 to 0.4 m, 1.2 m |
 
-The real front tyres hold less than the model thought, and the side force comes later. The model of these two cars was fitted again with the laps, and the driver now counts on that delay. With the new tyres and the old driver the simulation shows the same fault as the game. With the new driver both cars slide about 60 % of the lap there. 
+The driver before it took the same F40 round in 52.0 s with 13 cones. The Mustang, the BMW and the easy MX-5 have numbers but have not driven this lap yet.
 
-The RX-7 then drove a lap with the new driver: 50.16 s, 33 % sideways, but about 17 cones and up to 8.4 m off the line. [game] So it slides more and is less exact. After that lap staying on the line was made twice as important (`off` 0.4 to 0.8, `edge` 5 to 10). With that the DeLorean drove 47.67 s, 0 cones, 32 % sideways, at most 4.7 m off. [game] The F40 and the RX-7 have not driven with it yet. In that lap the slides reach 25 to 30 degrees and then fall back to zero, while the model holds them: it slides 4 to 9 degrees too far after one second, in both cars. More side grip of the spinning rear tyres was tried as the reason; the fit says no. **The reason is not found**, and the simulated laps below are kinder than the game.
+**Why its slides collapsed.** Four things in the model of the car were wrong, all found by comparing it with recordings [ran]:
+
+- **The tyres were too weak.** A real slide holds 11 to 12 m/s2 to the side, the model had 9.2. So the planned speed was about 13 % too low for a slide, and the car straightened up.
+- **The steering comes back to the middle four times faster** than it was thought to (7.1 a second, not 1.8).
+- **The torque of the F40 comes in short bursts**, together only about half of its table.
+- **One wheel size for all cars** and a straight steering curve.
+
+The model flattered itself, because the simulation used the same wrong numbers.
 
 **Simulated laps** of the new driver, with noise, late data, late keys and a grip he does not know about:
 
-| Car, style | Grip against what he expects | Finished | Lap | Cones a lap | Sideways | Turned round |
+| Car | Grip against what he expects | Finished | Lap | Cones a lap | Sideways | The driver before |
 |---|---|---|---|---|---|---|
-| F40, drift | 20 % less | 50 of 50 | 54.3 s | 0.00, at most 0 | 29 % | 0 |
-| F40, drift | as expected | 8 of 8 | 49.9 s | 0.25, at most 2 | 56 % | 0 |
-| F40, drift | 20 % more | 50 of 50 | 53.1 s | 0.56, at most 5 | 36 % | 0 |
-| RX7, drift | 20 % more | 50 of 50 | 51.5 s | 0.72, at most 5 | 49 % | 0 |
-| F40, clean | 20 % more | 8 of 8 | 55.8 s | 0.00, at most 0 | 0 % | 1 |
+| F40 | as expected | 30 of 30 | 44.7 s | 0.00 | 60 % | 55.0 s, 3.6 cones, 34 % |
+| RX-7 | as expected | 30 of 30 | 44.6 s | 0.00 | 59 % | 51.8 s, 3.3 cones, 30 % |
+| Escort | as expected | 30 of 30 | 45.1 s | 0.00 | 61 % | 54.1 s, 3.2 cones, 40 % |
+| F40 | 20 % less | 30 of 30 | 49.0 s | 0.00 | 66 % | 51.0 s, 0.8 cones, 58 % |
+| RX-7 | 20 % less | 30 of 30 | 49.7 s | 0.00 | 62 % | 54.5 s, 0.8 cones, 42 % |
+| Escort | 20 % less | 30 of 30 | 49.8 s | 0.00 | 65 % | 57.0 s, 2.9 cones, 45 % |
 
-"Cones" are worked out from the place of the car. The game does not tell.
+More grip than expected was not run with the new driver.
+
+"Cones" are worked out from the place of the car and its size (`SIZES` in `tools/lap.js`, the F40 is 2.28 m wide with its kit). The game does not tell. `--sim` ends with code 1 when a lap does not finish.
 
 **If the real car behaves differently**, look at the recording first (`off`, `want`, `angle`), then try other numbers with `--tune`. What works goes into `COST` in `tools/lap.js`:
-
-For a lap without a touched cone take `--style clean`. Slower sliding does not help: in the game `--speed 0.92 --tune off=1.2,edge=15` touched more cones, not fewer ([results](game-results.md#laps-on-seven-swings)). For more slide try `--tune slide=20`, not tested in the game.
 
 | What you see | Change |
 |---|---|
@@ -196,7 +209,11 @@ A map with `cameras` gets its own film cameras; without, nine plain ones over th
 ```
 `by` is a place on the course (piece, share, metres to the right), `at` a place on the map, `up` the height, `fov` the opening in radians, `zoom` its limits when the camera zooms by itself. With `zoom` the camera begins at `fov`, so write a number near the narrow limit: half of the 1,654 zooming cameras of the stock tracks begin in the lowest sixth of their range. [data] Then the car is large from the first moment, also if the zoom does nothing. [guess] `over` is the stretch of the lap it films. The tool cuts that into short boxes turned along the line, so a zone never reaches another part of the lap. A camera can have up to 9 zones. [data]
 
-`bStaticDirection` must be false or the camera does not follow the car: it is false on about 880 of the 1000 tracking cameras of the game and true on all VR cameras, which stand still. [data] The nine cameras before had it true. That the new ones follow is not seen in the game yet. [guess]
+`bStaticDirection` must be false or the camera does not follow the car: it is false on about 880 of the 1000 tracking cameras of the game and true on all VR cameras, which stand still. [data] Ours follow the car. [game]
+
+**The upper side of a camera is its negative y axis**, as in 4,209 of the 4,269 stock cameras. [data] Ours were first turned the plain way, and the whole replay stood on its head. [game] `map-check.js` now tests it.
+
+**To watch or film a lap:** after `lap.js` press Esc, twice down, Enter ("View replay"). `Y` hides the bar, Enter plays from the start again. With `test-driver.js keys` use 200 ms for each key and half a second between them. No photo mode is needed. [game]
 
 ### Weather grid, `.mrdf`
 At most 250,000 cells of 6 bytes, here 1.04 m wide. The header is explained in `liveTrack` in `tools/map-build.js`. The number at 0x48 is a guess.
