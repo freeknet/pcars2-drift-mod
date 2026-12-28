@@ -3,9 +3,10 @@
 //   node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose] [--gold <1|2>]
 // --packed puts body kit files into the car's own livery archive. Without it they are loose files.
 // --loose is an experiment: the donor's files loose instead of archives. By the game's code such a car never finishes loading.
-// --gold (or "gold" in the spec, as the F40 has) gives our own brushed gold wheels instead of the plain stock gold, in one of two ways (kit/f40/wheel-material/README.md).
-// Not tried in the game yet, so the normal build does without. All other files, and all other cars, stay the same.
+// --gold (or "gold" in the spec) gives our own gold wheels instead of the plain stock gold, in one of two ways (kit/f40/wheel-material/README.md).
+// Way 1 works in the game and is in the normal build, because the F40's spec asks for it. Way 2 was never tried. All other files, and all other cars, stay the same.
 // Every spec is checked and prepared in memory first; the output folder is only touched when all of them are good.
+// The check includes the front suspension: a car whose wheels come close to a dead point at full lock is refused (tools/steering.js).
 // Reads the stock archives, writes <out>/cars and the two lists <out>/lists/{vehiclelist,driveline}.add.txt.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -466,7 +467,8 @@ function paceOf(s) {
 }
 
 // Near a dead point of the front suspension a small steering move throws the wheel and the car stops dead. Clean in the game up
-// to 2.8 times the wheel movement of straight ahead (easy MX-5), broken from 3.8 on (BMW with the stock tie rods).
+// to 2.8 times the wheel movement of straight ahead (easy MX-5), broken from 3.8 on (BMW with the stock tie rods). Nothing was
+// measured in between, so 3 is a careful choice. The cure is a "suspension" block with other tie rod ends, as in the BMW's spec.
 const MAX_STEER_GAIN = 3;
 function checkSteering(docs, log) {
   const text = shcb.toText(docs.chassis), num1 = k => (text.match(new RegExp('\\b' + k + '=\\(?([-\\d., ]+)')) || ['', ''])[1].split(',').map(Number);
@@ -559,7 +561,7 @@ function prepare(s, xlastId, packed) {
     return vdfm.buildHrdf(h);
   });
 
-  // Setup, sounds, liveries and animation go by the car's name. Cockpit, driver and render model stay the donor's.
+  // Setup, sounds, liveries and animation go by the car's name. Cockpit, driver and render model stay the donor's, unless a kit brings its own.
   put(`${dir}${donor.ref('Vehicle Properties')}.cgp`, `${dir}${id}.cgp`);
   const own = s.liveries === false ? null : require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
   const liveries = hr => b => { if (body) return bodyLiveries(body, b); if (own) b = own.list(b, hr); return gold ? gold.list(b) : b; };

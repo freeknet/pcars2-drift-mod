@@ -1,34 +1,53 @@
-# Where the work stands (27 December 2026, 13:00)
+# Status, 27 December 2026
 
-Read this first when picking the work up again. Then read `docs/HANDOFF.md` (rules and decisions) and `kit/CONTRACT.md` (kit format and design choices).
+**The mod is installed and runs in the game.** Eight cars and four tracks load and drive. What was measured, with all numbers: [game-results.md](game-results.md).
 
-**The mod is installed and runs in the game**: seven cars, two courses. What was seen, measured and fixed there: `docs/game-results.md`. Open: long drifts with a gamepad or wheel, then fine tuning; the hairpin of Drift Long Beach. The save is backed up in `backup/save-2026-12-26` (on the PC only).
+## Being tested right now
 
-## Finished and checked
-- **Tracks, 27 December, 12:30:** the game listed Drift Long Beach but not Drift Leipzig, because its donor belongs to an add-on. Leipzig is out, **Drift Silverstone** (Becketts, no add-on) takes its place. On both tracks the car now starts on the road 50 m before the START gate instead of in the pits. Both run in the game. Reasons and course: `docs/track.md`
-- Archive reader and writer, physics codec, mesh writer, preview renderer, car builder, seven car specs, Drift Long Beach
-- Installer and telemetry: 25 of 25 and all self-tests pass; stock files came back identical after simulated errors and kills
-- Gold mesh wheels for the F40. Our own brushed gold (way 1) works in the game and is in the normal build now (`kit/f40/wheel-material/README.md`)
-- Three F40 liveries, in the car build; the eight stock ones show the plain red car with the kit in the menu
-- **F40 kit v4 (27 December, 04:00), what is built now.** The points left open in the v3 review are done: the rear fender is cut open behind the wheel, so the wide tyre shows from behind (about 3.5 times as much of it as in v3, straight from behind); the sill grows out of the front fender and has a real sunk duct; the rear fender's edge on the door is straight; the stock wing posts are black in all three liveries; the white livery has a red field on the door instead of stripes that broke off. The black livery now has a lime kit, because a matt black kit could not be seen. Closest in the real-suspension sweep: 9.6 mm (limit 5). Kit check, sweep, test-mesh, livery check (294 checks), test-tune, test-track, test-telemetry, test-install (25 of 25), test-session (45 of 45), menu check, f40-steps and gold builds pass. test-telemetry failed once when seven other tests ran beside it (a timing check); alone it passes
-- F40 kit v3 (26 December, 23:55), wilder than v2: wing fins growing out of the rear fenders, higher fenders, wedge nose with fangs, black covers inside the arches. In `kit/f40`, `build/kit/f40`, `build/cars` and `build/menu`. Kit check, real-suspension sweep (9.6 mm at the closest, limit 5), test-mesh, livery check, test-tune and menu check pass. One known exception, the arch covers: `kit/f40/README.md`, Clearance
-- F40 kit v3, second check (27 December, 00:30) with separate code: mirrors, mesh rules, clearance, lights, near against far and the built car hold. Two small faults in `flares.js` fixed and everything that depends on it rebuilt: the vent and intake boxes in the fenders had no outer sides, so one could look through them from the wheel arch, and the slots under the fender louvres had no floor facing up
-- On-screen track maps (optional patch in `build/patch`), road noise record, menu picture import
+| What | State |
+|---|---|
+| **Steering near full lock.** In the BMW and the Escort the front wheels snapped round, and the car stopped dead or jumped on open tarmac. Calculated, the 1966 Mustang and the R34 have the same fault | New tie rod points in all four cars. The wheels now move at most 2.2 times as fast at full lock as straight ahead, it was 3.8 to 10, and the R34 could not reach its lock at all. Fix built, retest pending |
+| **Easy MX-5, automatic gearbox.** It stayed in first gear up to 8,290 rpm, so slides died after 2.7 to 3.9 seconds | It now changes up at 76 percent of the limiter. Fix built, retest pending |
 
-## Checked earlier
-- (checked 22:25) names with spaces; track numbers 170 and 171
-- (checked 22:25) Power formula, new easy MX-5 (581 Nm, 380 hp), `tools/tune.js`
+<!-- RETEST -->
 
-## Final build, in this order
-1. (done 22:30) the car builder takes the liveries, a `menuPower` key and 32-bit torque values
-2. `node kit/f40/build-kit.js`, then `node kit/f40/sweep/sweep.js` (must say "room OK")
-3. `node --no-warnings --experimental-ffi tools/livery.js`, then copy `kit/f40/livery/preview/menu_1..3.png` to `cars/Drift_F40/`. `node kit/f40/build-kit.js --menu` draws the plain `menu.png` there, which puts the kit on the stock liveries too.
-4. `tools/build-cars.js` (all cars), `tools/track-build.js` if the courses changed (last built 27 December, 12:30)
-5. `tools/menu-assets.js cars`, then `tracks`, then `check`
-6. All tests: test-mesh, test-track, test-install (in parts), test-session, test-tune, livery check, kit check. test-telemetry alone, because it measures times. If `build/tests/f40-steps/make.js` was run, run it once more with 4: that is the normal build
-7. `node tools/install.js --dry-run --stage A1`, then `cars` and `all`, on the real folder
+## Works in the game
 
-## Before a first install on another PC
-Copy `Pakfiles/BOOTFLOW.bff` and `Pakfiles/PHYSICSPERSISTENT.bff` (26 MB) to a place outside the game folder. While the mod is installed, `_DriftMod/backup` holds the only other copy. Never delete `backup/` or run `git clean` while the mod is installed.
+| Part | Seen |
+|---|---|
+| Cars | All eight are in the class Drift with name, picture and livery, and drive |
+| RX-7 | Our own body, green livery, wheels and lights are right. Held a slide for 9 seconds, until the test ended |
+| F40 | Wide body, three liveries, our own gold wheels |
+| Handbrake | Locks the rear wheels in 0.26 to 0.37 seconds (F40, RX-7, BMW, easy MX-5) |
+| Traction control | Off by default, also with the game's aid on High |
+| Drift Yard | Our own map. Loads in under 30 seconds, about 140 frames per second, solid outer wall, tyre smoke |
+| Drift Lot | Loads and drives, about 143 frames per second |
+| Drift Silverstone, Drift Long Beach | Load, start on the road 50 m before START. Cones stand and fall |
+| Desktop icon | Alt+Tab three times while driving, no black window |
 
-`extracted/` and `build/` are not in the repo; `README.md` says how to recreate them from the game's own files.
+## Known limits
+
+- RX-7: no crash damage, and the pop-up lights are always up.
+- Drift Yard: no lap map in the race display, faint tyre marks.
+- Drift Lot: the grandstand and the trucks have no collision, you drive into them. Behind the grandstand is a solid wall.
+- Traction control slider, left end: it only limits wheelspin above about 85 km/h. The full aid: `node tools/tune.js <car> set traction-control on`, then build and install.
+- F40: the front tyre can pass through the inner arch when steering. That is the stock body, we cannot move it.
+- One crash, on the grid page, 13 seconds after the PC was unlocked. Probably not the mod. Quit the game before you lock the PC or let the screen sleep. Notes: [handover/crash.md](../handover/crash.md).
+
+## Still open
+
+- **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
+- GT-86, R34 and 1966 Mustang: driven in the morning, before the new handbrake, steering and rear axle settings. Not measured since.
+- F40: full throttle in a very wide slide at 80 km/h. In its test the game's traction control still cut in there. The setting was changed after that and has not been driven in the F40 again ([handling.md](handling.md), section 3).
+- Drift Yard at night, in rain and in the replay.
+- Drift Long Beach: the hairpin and FINISH.
+- Drift Lot: the lap time, and cones after a restart.
+- F40: the new twelve-arm wheels and the cockpit. Look also behind the rear wheel of the white car: the arches must be black there.
+- RX-7: cockpit view, glow of the lights in the dark.
+- For the owner to decide: the black F40 has a lime green kit on purpose, because a black one could not be seen. A calm grey is one line in `kit/f40/livery/designs.js`: `kit: { colour: [120, 124, 130], gloss: 110 }`.
+
+## Tests that pass today
+
+Tuning 7,958 checks. Installer 26. Drift Yard 22. Menu pictures 149. Meshes and tracks: all. The guided session passed too, but `tools/session.js` and its test were changed after that, so run that test once more.
+
+How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

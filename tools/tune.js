@@ -173,7 +173,7 @@ const KNOBS = {
   'rear-weight': ranged([['[GENERAL]', 'CGRear']], { add: 1 }, 40, 60, '% of the car', 'more traction, and more weight that swings round', 0.01),
   inertia: { unit: 'kg m2 (yaw)', min: (car, f) => 0.6 * yawPerIndex(f), max: (car, f) => 1.25 * yawPerIndex(f), step: { times: 1.05 }, more: 'car starts and stops turning more slowly', read: (car, f) => f.yawInertia,
     write(spec, car, now, want) { const i = car.chassis['[GENERAL]'].inertia; put(spec, 'chassis', '[GENERAL]', 'inertia', [num(i[0]), Math.round(want), num(i[2])]); } },
-  // 1 = the game's own aid, 0 = so much wheelspin allowed that it never cuts in, even when the player's setting is High. The garage slider still works.
+  // 1 = the game's own aid, 0 = so much wheelspin allowed that it never cuts in, even when the player's setting is High. The garage slider does not turn the aid on: its left end only limits wheelspin above about 85 km/h (docs/handling.md).
   'traction-control': { unit: '(1 on, 0 off)', min: 0, max: 1, step: { add: 1 }, more: 'the aid of the game menu works in this car', read: car => valueOf(car, 'chassis', '[CONTROLS]', 'TractionControlSlip') < 1 ? 1 : 0,
     write(spec, car, now, want) { for (const [n, v] of Object.entries(want < 0.5 ? TC_OFF : TC_ON)) put(spec, 'chassis', '[CONTROLS]', 'TractionControl' + n, v); } },
 };
@@ -287,7 +287,7 @@ function build(o, id) {
   if (!fs.existsSync(crd)) fail(`${id} is not in ${done} yet. Do a full build first: ${full}`);
   delete spec.kit; // no part of the physics, and a tuning build should not depend on it
   spec.xlastId = +fs.readFileSync(crd, 'latin1').match(/<prop name="XLASTID" data="(\d+)"/)[1];
-  const clear = () => fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); // OneDrive may hold a file for a moment
+  const clear = () => fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); // another program may hold a file for a moment
   clear(); fs.mkdirSync(path.join(work, 'specs'), { recursive: true });
   try {
     fs.writeFileSync(path.join(work, 'specs', id + '.json'), toText(spec));

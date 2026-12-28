@@ -1,10 +1,10 @@
 # Drift tracks
 
-Long Beach and Silverstone are listed, load, start on the road and can be driven in the game (27 December, `docs/game-results.md`). Not seen there yet: the hairpin and FINISH of Long Beach, and all of **Drift Lot**. File formats and checks are proven against stock files. How the game loads and shows them is read from `pCARS2AVX.exe`. Hex numbers are RVAs.
+All three tracks on this page are listed, load, start on the road and can be driven in the game (27 December, `docs/game-results.md`). Not seen there yet: the hairpin and FINISH of Long Beach, and a timed lap and a restart with knocked cones on Drift Lot. A map made from nothing, Drift Yard, has its own page: `docs/own-map.md`. File formats and checks are proven against stock files. How the game loads and shows them is read from `pCARS2AVX.exe`. Hex numbers are RVAs.
 
 ## What you get
 
-**For testing a car, take Drift Lot.** It is an open, flat lot with cones, and the car starts on it.
+**For testing a car, take Drift Lot** or Drift Yard. The lot is open and flat, with cones, and the car starts on it. It runs at about 143 frames per second.
 
 | Shown as | Course | On | Number | Archives |
 |---|---|---|---|---|
@@ -32,9 +32,9 @@ The asphalt behind the main grandstand of Zhuhai. 107 x 91 m are free of everyth
 | Figure of eight | EIGHT 1, EIGHT 2 | Two posts 34 m apart, with room for circles of up to 16 m round each |
 | Slalom | SLALOM | Seven cones, 18 m apart |
 
-- **The grandstand and the trucks are pictures without collision.** The car drives into them. The row of cones marked EDGE shows where the grandstand begins. The violet areas on the map are such places.
+- **The grandstand and the trucks are pictures without collision.** The car drives into them, as the game showed. The row of cones marked EDGE shows where the grandstand begins. About 12 m behind the grandstand stands a solid wall of the stock track. The F40 hit it twice after sliding off the lot (`docs/game-results.md`). The violet areas on the map are such places.
 - Cones weigh 10 kg and fall over. A restart should put them back (test 10).
-- **Own lap.** The lap and the three timing lines are not the stock ones but lie on the lot: 338 m, start line at the START gate. So timing and restarts stay on the lot, and so should the Enter key, which puts the car back on the nearest piece of the lap. The AI file is written anew in the shape of the smallest stock track (Knockhill_Tri_Oval, 359 m). The game has not loaded one like it yet.
+- **Own lap.** The lap and the three timing lines are not the stock ones but lie on the lot: 338 m, start line at the START gate. So timing and restarts stay on the lot, and so should the Enter key, which puts the car back on the nearest piece of the lap. The AI file is written anew in the shape of the smallest stock track (Knockhill_Tri_Oval, 359 m). The game loads it.
 - Cut-track and wrong-way checks are off, as on the other two.
 - The cameras beside the track and the short film before a race are still those of the circuit.
 
@@ -90,6 +90,8 @@ After each step, install again.
 Run `track-build.js` without options to get the full version back.
 
 ## In-game test, in this order
+
+For a new course, or after a change. Points 1 to 3 are done for all three tracks, 5 for Silverstone.
 
 1. Track selection: "Drift Long Beach", "Drift Lot" and "Drift Silverstone" are there, under D, as three entries of their own. Note any underscore, blank or cut-off text, here, on the loading screen and in the race.
 2. All load, and the road, buildings and trees look like stock.
@@ -172,7 +174,7 @@ Force feedback: `ffb_specialize.rg` gives some tracks, Long Beach among them, 0.
 - `Track_Location` must not start with `PhotoScene` (0x98F7F5). Telemetry programs get at most 63 letters.
 - Stock tracks have no space in these fields, but their translated texts do, and those take the same way to the screen.
 
-**Track number** (`XLASTID`). One routine turns every number above 214 into 213 (0x633851), so 215 is out. The 161 stock `.trd` files, 7 of them not in the list, use 157 different numbers up to 213. Free are 37 to 39, 45, 95, 106, 129, 160, 162 to 180, 182 to 210 and 214. The drift tracks use **170** to **172**, which lie between numbers stock tracks use. No other archive and no loose file holds a `.trd`.
+**Track number** (`XLASTID`). One routine turns every number above 214 into 213 (0x633851), so 215 is out. The 161 stock `.trd` files, 7 of them not in the list, use 157 different numbers up to 213. Free are 37 to 39, 45, 95, 106, 129, 160, 162 to 180, 182 to 210 and 214. The drift tracks use **170** to **172**, and the map Drift Yard uses **173**. They lie between numbers stock tracks use. No other archive and no loose file holds a `.trd`.
 
 ## Track limits
 

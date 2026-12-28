@@ -63,5 +63,5 @@
     }
   },
   "torqueScale": 2.4,
-  "notes": "Light old car on narrow period tyres: slides at low speed with little power. Torque x2.4 gives about 290 hp, the third-gear push per tyre grip of the Mustang RTR FD. H-pattern gearbox kept. Rear brake torque 1500 with high handbrake pressure. Traction control is off by default: the garage slider starts far above 100 percent, its left end turns the aid on. The handbrake beats the engine in third gear. More steering angle at speed on a pad. The tie rods are moved: with the stock ones the front wheels reach a dead point near full lock and the car stops dead (tools/steering.js)."
+  "notes": "Light old car on narrow period tyres: slides at low speed with little power. Torque x2.4 gives about 290 hp, the third-gear push per tyre grip of the Mustang RTR FD. H-pattern gearbox kept. Rear brake torque 1500 with high handbrake pressure. Traction control is off by default: the garage slider starts far above 100 percent, and its left end only limits wheelspin above about 85 km/h. For the full aid of a stock car: node tools/tune.js Drift_Escort set traction-control on, then build and install. The handbrake beats the engine in third gear. More steering angle at speed on a pad. The tie rods are moved: with the stock ones the front wheels reach a dead point near full lock and the car stops dead (tools/steering.js)."
 }

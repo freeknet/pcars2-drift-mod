@@ -1,6 +1,6 @@
 # Archive writer (`tools/bff-pack.js`)
 
-Packs our own files into a new `.bff`. The result is never encrypted. **The game has not loaded any of our archives yet.**
+Packs our own files into a new `.bff`. The result is never encrypted. **The game has not loaded an archive made by this tool yet.** The normal build does not need one: it ships byte copies of stock archives under new names, and those load.
 
 Confidence labels:
 

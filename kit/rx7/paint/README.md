@@ -1,6 +1,6 @@
 # Paint of the RX-7
 
-The lime green car from the owner's pictures: darker green flames, light lines, number 10, the brush writing, the stickers. All of it is drawn here by script, with fonts of this PC. No picture from the web is in it.
+The lime green car from the owner's pictures: darker green flames, light lines, number 10, the brush writing, the stickers. All of it is drawn here by script, with fonts of this PC. No picture from the web is in it. In the game the livery looks right (27 December 2026).
 
 ```
 node --no-warnings --experimental-ffi kit/rx7/paint/make.js   sheet.png and the two game textures, about a minute

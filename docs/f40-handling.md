@@ -1,6 +1,6 @@
 # F40 drift handling
 
-Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. The car drives in the game (`docs/game-results.md`). **The pad tuning of 27 December 2026, marked "new" below, has not been driven.** The numbers come from the stock files, the game program and a small drift model.
+Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. The car drives in the game (`docs/game-results.md`). The pad tuning of 27 December 2026 is marked "new" below. It has been driven by a script on keys, see "Measured". A person on a pad or wheel has not driven it for long yet. The other numbers come from the stock files, the game program and a small drift model.
 
 ## Result
 
@@ -11,13 +11,28 @@ Spec: `cars/Drift_F40.json`, donor `Ferrari_F40_LM`. The car drives in the game 
 - In the pad model the new values widen the throttle range that holds a 30 degree slide from 34-48 to 32-73 percent (second gear, 60 km/h) and from 45-50 to 39-76 percent (third, 80 km/h). The largest swing he can catch grows from 60 to 80 and from 40 to 70 degrees per second.
 - The F40 should land between the two factory drift cars. It will still rotate faster than them: 45 deg/s2 per 1 kN of front force, against 38 and 36 (stock F40 LM: 60).
 
+## Measured in the game
+
+27 December 2026, Drift Lot, with the tuning on this page. The test driver worked the keys (`docs/testing.md`).
+
+| Test | Result |
+|---|---|
+| From standstill | 60 km/h in 2.84 s, 60 mph in 4.29 s |
+| Handbrake and full steering at 70 km/h | rear wheels stand still after 0.26 to 0.29 s, 30 degrees after 0.70 s, 60 degrees after 0.99 s |
+| Full throttle and full steering at 70 km/h, no handbrake | 15 degrees after 0.57 s, 45 degrees after 1.09 s. From 55 degrees on, at 80 km/h, traction control still cut the throttle. This car had the old fall-off speed of 45. It is 56 now, not driven again yet (`docs/handling.md`, section 3) |
+| Share of the steering lock on keys | 0.36 at 72 km/h, 0.40 at 63 km/h, as calculated |
+| Holding a slide | 4.75 s without a break in both runs, steady at about 20 degrees. After the change to second gear, at 80 km/h, it grew to 27 degrees, the script lifted and the car went straight. Then it hit the wall behind the grandstand of Drift Lot, in both runs. The spins after that do not count |
+| Steering near full lock | clean, no jump there. The gain is 1.6 (`docs/handling.md`, "The steering dead point") |
+
+So the F40 lets go easily now. It asks for a careful foot when it changes from first to second in a slide.
+
 ## What was changed and why
 
 | Item | Stock F40 LM | Drift F40 | Reason |
 |---|---|---|---|
 | Steering lock | 20 | 57 | Room to catch slides. Limited by the body kit, see below |
 | Steer ratio | 11.5 | 8 | For a steering wheel: 456 degrees each way, close to a 900 degree wheel. The front wheels move 44 percent faster |
-| Steering points | stock | rack 40 mm forward, tie rod ends 10 mm outward | Stock points turn the inner wheel 12 degrees more than the outer at this lock; now 5. Toe change over bumps gets smaller too |
+| Steering points | stock | rack 40 mm forward, tie rod ends 10 mm outward | Stock points turn the inner wheel 12 degrees more than the outer at this lock; now 5. Toe change over bumps gets smaller too. It also keeps the front wheels farther from the steering dead point |
 | Steering start speed (new) | 6.6 | 5.5 m/s | A pad reaches 38 percent of the lock at 70 km/h, it was 20 with 2.5 |
 | Traction control (new) | on | off by default | The left end of the garage slider brings it back |
 | Rear weight | 60 % | 56 % | Matches the tyre widths: 7.6 kN per metre of tyre width at both ends (stock 7.5 front, 9.3 rear) |
@@ -73,7 +88,7 @@ At 57 degrees the inner wheel stands at 59.6 and the outer at 54.4. The kit allo
 
 ## Model results
 
-These are older numbers, for a steering wheel and the first tuning. For a pad and today's values see `docs/handling.md`, section 6.
+These are older numbers, for a steering wheel and the first tuning. For a pad and today's values see `docs/handling.md`, sections 3 and 6.
 
 90 km/h, third gear. The tyre in the model is a stand-in and the same for all cars, so compare the columns and ignore the absolute values.
 
@@ -104,7 +119,7 @@ Settled in the game: the inner front wheel reaches 59.6 degrees, so "lock 57" is
 
 Still open:
 
-1. The measurements listed in `docs/handling.md`, section 9. The F40 comes first.
+1. The open points in `docs/handling.md`, section 9: feel for a person, higher speeds, engine figures.
 2. Grip of the 420 mm rear tyre under power. This decides whether the power is right.
 3. Whether lifting off mid-drift snaps the car round. This is the typical mid-engine fault.
 
@@ -116,7 +131,7 @@ Only by hand, because they belong to this car alone:
 
 | Symptom | Change in `cars/Drift_F40.json` |
 |---|---|
-| Shakes or explodes at full lock | Remove `[BAR]#5` and `[BAR]#10`, lock 54. If it stays, caster back to 5.2 |
+| Jumps, shakes or stops dead at full lock (not seen so far) | Run `node tools/steering.js f40` first. The gain must stay under 3. If the number is fine and it still shakes, put the caster back to 5.2 |
 | Grips and then snaps | No change here. Choose the medium compound in the garage |
 
 ## Script

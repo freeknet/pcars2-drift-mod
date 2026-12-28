@@ -1,8 +1,9 @@
 // steering.js: how far the front wheels of a car can turn before the front suspension reaches a dead point.
-//   node tools/steering.js [car ...]        all cars of cars/ or the named ones
+//   node tools/steering.js [car ...]        all cars of cars/ or the named ones. The lock comes from cars/, the rods from build/cars, so build first
 // Each front wheel hangs on five rods. One of them, the tie rod, is pushed by the rack. When rods and steering arm come close
 // to one line, a small rack move needs a huge wheel move: the game's solver throws the wheel and the car stops dead or jumps
-// on open tarmac. Measured with the BMW and the Escort at lock 60, in every run that came near full lock.
+// on open tarmac. Measured with the BMW and the Escort at lock 60 and the stock tie rods, in every run that came near full lock.
+// "gain" says how close that is: how fast the wheel turns there, compared with straight ahead. build-cars.js refuses a car above 3 at its lock.
 'use strict';
 const fs = require('fs'), path = require('path'), shcb = require('./shcb.js');
 const DEG = 180 / Math.PI, DIR = path.join(__dirname, '..', 'build', 'cars', 'vehicles', 'physics', 'suspension');
@@ -23,7 +24,9 @@ function solve(A, b) { // Gauss with pivots; gives the solution and the smallest
   for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]]; low = Math.min(low, Math.abs(M[i][i])); if (low < 1e-10) return null; for (let r = i + 1; r < n; r++) { const f = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; } }
   const x = Array(n).fill(0); for (let i = n - 1; i >= 0; i--) x[i] = (M[i][n] - dot(M[i].slice(i + 1, n), x.slice(i + 1))) / M[i][i]; return x;
 }
-// One wheel: rack moved by s metres, wheel centre kept at its height. Follows the wheel step by step from straight ahead.
+// One wheel: rack moved by s metres, the middle of the five wheel ends kept at its height. Follows the wheel step by step from
+// straight ahead and ends where no step fits any more. Keeping the real wheel centre at its height instead changes the gain of our
+// cars at their lock by 0.3 at most (GT-86, 2.1 instead of 2.3), and never raises it.
 function sweep(five, dir, step = 0.0005) {
   const hub = five[0].w.map((_, i) => five.reduce((s, r) => s + r.w[i], 0) / 5), arm = five.map(r => sub(r.w, hub)), L = five.map(r => len(sub(r.w, r.p)));
   let R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], c = hub, out = [{ s: 0, deg: 0 }];
@@ -40,10 +43,13 @@ function sweep(five, dir, step = 0.0005) {
   }
   return out;
 }
-// The rack moves both wheels: one takes the way dir = 1, the other, seen in the mirror, dir = -1. Lock = mean angle of the two.
-// gain = degrees of wheel per millimetre of rack, compared with straight ahead. It runs to infinity at the dead point.
+// The rack moves both wheels: one takes the way dir = 1, the other, seen in the mirror, dir = -1. So left and right must be mirror
+// images, as in all our cars. Lock = mean angle of the two.
+// gain = degrees of wheel per millimetre of rack, compared with straight ahead, for the faster wheel. It runs to infinity at the dead point.
 function steering(text) {
-  const five = rods(text).slice(0, 5), a = sweep(five, 1), b = sweep(five, -1), n = Math.min(a.length, b.length), g0 = Math.abs(a[1].deg), rows = [];
+  const five = rods(text).slice(0, 5); if (five.length < 5 || five.some(r => [r.p, r.w].some(v => v.length !== 3 || !v.every(Number.isFinite)))) throw new Error('steering: the suspension file does not start with five rods for a front wheel');
+  const a = sweep(five, 1), b = sweep(five, -1), n = Math.min(a.length, b.length), g0 = n > 1 ? Math.abs(a[1].deg) : 0, rows = [];
+  if (!g0) return { rows, maxLock: 0, at: () => null, lockAtGain: () => 0 }; // stuck straight ahead already
   for (let i = 1; i < n; i++) rows.push({ rack: a[i].s, angles: [Math.abs(a[i].deg), Math.abs(b[i].deg)], lock: (Math.abs(a[i].deg) + Math.abs(b[i].deg)) / 2, gain: Math.max(Math.abs(a[i].deg - a[i - 1].deg), Math.abs(b[i].deg - b[i - 1].deg)) / g0 });
   return { rows, maxLock: rows.at(-1).lock, at: lock => rows.find(r => r.lock >= lock) || null, lockAtGain: g => (rows.find(r => r.gain > g) || rows.at(-1)).lock };
 }
@@ -55,7 +61,8 @@ if (require.main === module) {
   console.log('car                 lock   wheel angles there    gain there   lock where the gain passes 2 / 3 / 5   last lock it can reach');
   for (const f of fs.readdirSync(dir).filter(f => /^Drift_.*\.json$/.test(f) && (!want.length || want.some(w => f.toLowerCase().includes(w))))) {
     const s = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), c = T.loadCar(s).chassis['[CONTROLS]'], lock = c.SteerLockRange[0] + c.SteerLockRange[1] * (c.SteerLockSetting || 0);
-    const l = read(path.join(DIR, f.replace('.json', '.sdfbin').toLowerCase())), a = l.at(lock), n = (v, d = 1) => v.toFixed(d);
+    const file = path.join(DIR, f.replace('.json', '.sdfbin').toLowerCase()); if (!fs.existsSync(file)) { console.log(`${f.replace('.json', '').padEnd(18)} is not in build/cars yet`); continue; }
+    const l = read(file), a = l.at(lock), n = (v, d = 1) => v.toFixed(d);
     console.log(`${f.replace('.json', '').padEnd(18)} ${n(lock).padStart(5)}   ${(a ? a.angles.map(v => n(v)).join(' / ') : 'cannot be reached').padEnd(20)} ${(a ? n(a.gain, 2) : '-').padStart(8)}   ${[2, 3, 5].map(g => n(l.lockAtGain(g))).join(' / ').padStart(24)}   ${n(l.maxLock).padStart(20)}`);
   }
 }

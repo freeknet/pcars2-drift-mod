@@ -1,6 +1,15 @@
 # How the game gets a car or track on screen
 
-**Nothing here has been run.** It comes from reading `pCARS2AVX.exe` and comparing stock archives.
+This page comes from reading `pCARS2AVX.exe` and comparing stock archives. Since then the game has confirmed the main points (27 December 2026, `docs/game-results.md`):
+
+| Confirmed in the game | By |
+|---|---|
+| Loose lists, loose physics files and loose files under new names are used | every car and track |
+| Recipe A1: copied archives with small new names | seven cars |
+| Recipe B1: own `.vhf` without `.bml`, own meshes and textures loose | F40, RX-7 |
+| Recipe C1: new track key on copied archives | Long Beach, Silverstone, Lot, Yard |
+
+Not tried in the game: what happens when an archive is missing, loose `.bmt` materials, and all other recipes. The labels below are from before the test.
 
 - **[code]** read in the exe. Hex numbers are RVAs (image base 0x140000000).
 - **[data]** counted over stock files.
@@ -138,9 +147,9 @@ In all 161 stock tracks key, file name and folder are equal. Keep that in a new 
 
 ## Recipes, best first
 
-Every recipe is untested. Confidence is for the packaging only.
+A1, B1 and C1 work in the game, the others are untested. Confidence is for the packaging only and was given before the test.
 
-All need the two lists and the physics files to load loose, or from a patch archive. See `docs/testing.md`.
+All need the two lists and the physics files to load loose, which they do, or from a patch archive.
 
 ### (a) Clone with stock looks and new physics
 
@@ -181,7 +190,7 @@ Start from A1 or A2, then:
 - New `.trd` in its own folder with `ScenegraphFile` = `<new>.sgx`, and a line in `tracklist.lst`.
 - `<new>.bff`, all five season files and `<new>_Physics.bff` = byte copies of the donor's. Do not leave one out: a missing file probably stops loading.
 - Every file from the table above, loose, under the new key and folder.
-- This is what `tools/track-build.js` makes for Long Beach and Silverstone. The game loads Long Beach this way. Its loose `.gcl` is harmless and unused.
+- This is what `tools/track-build.js` makes for Long Beach, Silverstone and the Lot, and `tools/map-build.js` for the Yard. The game loads all four. Its loose `.gcl` is harmless and unused.
 - Donors of this kind without `DLC ID`: autodromo_algarve, azure_circuit, badenring_historic, bannochbrae1, bathurst, belgian_forest_circuit, belgian_forest_historic, belgian_forest_karting_circuit, bologna, chesterfield, fuji, hell_rallycross, heusden, jin_ding, le_mans_kart_int, loheac, long_beach, monterey, moravia, northampton_classic, oulton_park (3), sampala, sugo, wildcrest, wisconsin_raceway.
 
 **C2. Donor with a `[Group]` parent (most tracks with several layouts): merge, leave the group table alone. Fallback, confidence medium, not used now.** `docs/track.md` says where the code for it is. Pack `<new>.bff` from `<donor>.bff` plus `<venue>[Group].bff`, and each season file from the season's own two archives, with `--stream`. The new name is not in the table, so the game takes these six files. Only adds files.
@@ -192,7 +201,7 @@ Start from A1 or A2, then:
 
 ## Tests that settle the open points
 
-Do them in this order. Each one changes a single thing.
+Tests 1 and 5 passed, and so did test 4 apart from the loose `.bmt`. The others are only needed if somebody wants a car or track with fewer archives. Do them in this order. Each one changes a single thing.
 
 1. **A1 with the donor's physics.** The car is in the list, shows in the menu preview, loads and drives. Proves new list line, archive by `.crd` name, renamed copy accepted.
 2. **Same car, `<clone>_Livery.bff` taken away.** Expected to load. Liveries still right? Then the donor's livery archive serves the clone.

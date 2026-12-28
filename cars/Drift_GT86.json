@@ -70,7 +70,7 @@
     }
   },
   "torqueScale": 1.35,
-  "notes": "Stock car already has 60 deg lock. Yaw inertia 1810 is the value of the plain GT86, so it rotates less suddenly. Torque x1.35 reaches the third-gear push of the Mustang RTR FD, and the boost comes 400 rpm earlier. Stiffer rear bar, no rear toe-in, less rear camber: the rear lets go sooner and slides evenly. Traction control is off by default: the garage slider starts far above 100 percent, its left end turns the aid on. The handbrake beats the engine in third gear. More steering angle at speed on a pad.",
+  "notes": "Stock car already has 60 deg lock. Yaw inertia 1810 is the value of the plain GT86, so it rotates less suddenly. Torque x1.35 reaches the third-gear push of the Mustang RTR FD, and the boost comes 400 rpm earlier. Stiffer rear bar, no rear toe-in, less rear camber: the rear lets go sooner and slides evenly. Traction control is off by default: the garage slider starts far above 100 percent, and its left end only limits wheelspin above about 85 km/h. For the full aid of a stock car: node tools/tune.js Drift_GT86 set traction-control on, then build and install. The handbrake beats the engine in third gear. More steering angle at speed on a pad.",
   "engine": {
     "RPMBoost": [
       [0, 1, 1, 1, 1, 0],

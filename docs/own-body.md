@@ -4,9 +4,11 @@ The Mazda RX-7 (`Drift_RX7`) is not in the game. It is a clone of a base-game ca
 
 What is known, and how:
 
-- **[ran]** tried in the real game with another car of this mod (see `game-results.md`)
+- **[game]** seen in the real game (see `game-results.md`)
 - **[files]** checked on files, or counted over the stock cars
-- **[guess]** only the game can show it. **The RX-7 itself has not been in the game yet.**
+- **[guess]** only the game can show it, and nobody has looked yet
+
+**The RX-7 works in the game** (27 December 2026): it loads, the menu page is right, and body, green livery, wheels and lights look right. In the first slide tests with the test driver it held a slide longer than the F40 and the easy MX-5.
 
 ## Build it
 
@@ -22,7 +24,7 @@ node tools/install.js --stage all
 
 `build-body.js` must run **before** `build-cars.js`. Without `build/kit/rx7/parts.json` the car builder leaves the RX-7 out, says so in a line that starts with NOTE, and builds the other cars. (`tools/test-tune.js` counts the cars, so two of its checks fail as long as the RX-7 is left out.) A kit build that fails leaves the last good kit alone.
 
-For a first try in the game, use the box car: `build-body.js --placeholder`. It is a rough green box with windows, lamps and wheels, made of the same nodes as the real car. If the box drives, the way into the game is proven, and later faults are faults of a mesh or a picture.
+For the first try of a **new** car, use the box car: `build-body.js --placeholder`. It is a rough green box with windows, lamps and wheels, made of the same nodes as the real car. If the box drives, the way into the game is proven, and later faults are faults of a mesh or a picture.
 
 ## The donor: Mazda_MX5_Radbul
 
@@ -70,7 +72,7 @@ The builder refuses a kit whose wheels sit somewhere else than the physics has t
 
 ## Materials and pictures
 
-`kit/rx7/materials.json` says for each of our material names which game material it uses, and which stock picture is swapped for which of ours. Materials cannot be new, so we take the donor's and swap their pictures in the livery list (`.rcf`). That way works in the game. **[ran, F40]**
+`kit/rx7/materials.json` says for each of our material names which game material it uses, and which stock picture is swapped for which of ours. Materials cannot be new, so we take the donor's and swap their pictures in the livery list (`.rcf`). That way works in the game, on the F40 and on the RX-7. **[game]**
 
 - `paint` is the donor's car paint with our 4096 sheet.
 - All trim, lamps and metal share **one** sheet and one material, the donor's lamp material. No other mesh of the donor uses its four pictures, so swapping them changes nothing else. **[files]**
@@ -87,9 +89,9 @@ They are read by `tools/build-cars.js`. The rest is in `car-cloning.md`.
 | `crd` | Places and sizes that belong to the body: shadow, mirrors, bounding box, engine heat and smoke, year. Nothing else is allowed there |
 | `kit.parts` with `"wholeCar": true` inside | Own body. Two switches for looking for faults: `kit.stockCockpit: true` keeps the donor's cockpit model, `kit.leaveOut: ["LIGHTGLOWS_F"]` leaves out one of our parts. `kit.optional: true` leaves the whole car out as long as its kit is not built |
 
-## First tests in the game, in small steps
+## First tests of a new car, in small steps
 
-One change at a time. Build and install before each step.
+The RX-7 loads and drives with its full body, so for this car the steps are only needed when a change breaks something. For the next car, start here. One change at a time. Build and install before each step.
 
 | Step | Do | It works if | If not |
 |---|---|---|---|
@@ -116,8 +118,8 @@ Never take over a stock body mesh. Their sideways positions are scrambled on pur
 
 ## Not proven or not there
 
-- The whole car in the game, see the steps above.
+- Not looked at in the game yet: the cockpit view, the car from more than 60 m away, the lamp glow in the dark, and the tyres against the fenders on hard bumps.
 - The glow corners: in stock they were read as "all four corners sit on the lamp". That is a guess.
-- No damage and no opening parts. The wipers one sees from outside do not move, and the pop-up lamps are always up.
+- No damage and no opening parts. The wipers one sees from outside do not move, and the pop-up lamps are always up. This is as planned. **[game]**
 - At full compression (50 mm) the tyres reach up to 5 mm into the front fenders and 14 mm into the rear ones. At rest and at any steering angle the front is free. **[files]**
 - `tools/tune.js` works out the yaw figure with the donor's 2.33 m wheelbase, so it reads about 8 percent high for this car.

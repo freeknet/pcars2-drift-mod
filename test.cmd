@@ -1,5 +1,5 @@
 @echo off
-rem The guided in-game test. Double-click it. More: docs\test-session.md
+rem The guided in-game test. Double-click it. More: docs\testing.md
 setlocal
 where node >nul 2>nul
 if errorlevel 1 goto nonode

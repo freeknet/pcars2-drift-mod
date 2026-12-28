@@ -2,11 +2,13 @@
 
 We can make a map from nothing: our own ground, our own scene, our own course. The first one is **Drift Yard**, a parking lot of 640 x 420 m with cones. This page says how it works, how to make the next one, and what to look for in the game.
 
-Tags: [ran] checked by running it. [data] seen in the stock files. [guess] not proven. **No map of our own has been in the game yet** (27 December 2026).
+**It works in the game** (27 December 2026): it loads in under 30 seconds, drives, the outer wall is solid at full speed, and it runs at about 140 frames per second. Details under "In the game" below.
+
+Tags: [game] seen in the game. [ran] checked by running a tool. [data] seen in the stock files. [guess] not proven.
 
 ![Drift Yard](../maps/Drift_Yard.png)
 
-The picture comes from `tools/map-view.js`. Ground, paint, walls, lamps and cones are the finished files with the stock pictures. Trees, vans and houses are stand-ins. The look of light and tarmac in the game will differ.
+The picture comes from `tools/map-view.js`. Ground, paint, walls, lamps and cones are the finished files with the stock pictures. Trees, vans and houses are stand-ins. Light and tarmac look different in the game.
 
 ## Build it
 ```
@@ -57,7 +59,7 @@ Props and materials to choose from are in `maps/donors/Chesterfield.json`. The g
 
 ## How it works
 - **A donor carries the pictures.** The game opens seven archives by track name. We copy those of the small stock track Chesterfield unchanged (192 MB) under the new name, so all its materials, pictures and props are loaded. It needs no add-on and shares no archives. [data]
-- **Everything else is a loose file under the new name.** The game reads those after its archives, as the Drift tracks showed.
+- **Everything else is a loose file under the new name.** The game reads those after its archives. [game]
 - **Materials are stock**, named by their full path. Our own `.bmt` files are not used, since a loose one has not been tried.
 
 | File | What it is | Ours or the donor's |
@@ -83,7 +85,7 @@ Parts: `FLAT` box tree, `SUMM` objects, `STR1` texts, `OCCL`, `END`, `STR2`. Sto
 Paint is a strip 12 mm above the road, as in stock. The brightness of tarmac is the vertex colour: stock roads use 44 to 110, we use 74 plus or minus 26. The picture sizes were measured on stock meshes and are written down in the donor file.
 
 ### Replay cameras, `Cameras/<N>.xml`
-Each camera works while the car is in its zone, a box. `Dimensions` are **half** sizes. While loading, the game follows the lap to find where it leaves each zone. If the whole lap lies inside one zone it searches for ever: the picture is there, the loading bar stops at a quarter, and the game stops responding. That happened on 27 December 2026 because full sizes were written. `map-check.js` now tests it.
+Each camera works while the car is in its zone, a box. `Dimensions` are **half** sizes. While loading, the game follows the lap to find where it leaves each zone. If the whole lap lies inside one zone it searches for ever: the picture is there, the loading bar stops at a quarter, and the game stops responding. That happened to Drift Yard at its first start, because full sizes were written. With half sizes it loads. [game] `map-check.js` now tests it.
 
 ### Weather grid, `.mrdf`
 At most 250,000 cells of 6 bytes, here 1.04 m wide. The header is explained in `liveTrack` in `tools/map-build.js`. The number at 0x48 is a guess.
@@ -94,15 +96,31 @@ At most 250,000 cells of 6 bytes, here 1.04 m wide. The header is explained in `
 | All 449 stock scene files read and written again | same bytes, 449 of 449 [ran] |
 | All 79 stock collision files read, rebuilt and searched with 3,160 rays | no difference [ran] |
 | Drift Yard's collision loaded by the game's own PhysX files, 4,000 rays | all 5 meshes load, 3,999 rays equal to our reader. One grazes a kerb edge [ran] |
-| `map-check.js` on stages 0, A, B and C | all checks passed [ran] |
+| `map-check.js`, 22 checks | all passed on the current map, before that also on stages 0, A and B [ran] |
 | Seven planted faults (mesh gone, floor upside down, cone on the lap, cone in the air, taken number, wrong material, old path in a file) | all noticed [ran] |
 
-## Test in the game
-Go up one stage at a time only if stage C does not work. Rebuild with the stage named, install, and test with a car of the Drift class in Free Practice, summer, noon, clear.
+## In the game
+
+Seen on 27 December with stage C, the full map:
+
+| What | Result |
+|---|---|
+| Loading | under 30 seconds. The first try loaded for ever, see "Replay cameras" |
+| Driving | level ground, the car stands and drives from the start place. RX-7, easy MX-5, BMW and Escort were driven here |
+| Outer wall | solid, also at full speed |
+| Frame rate | about 140 per second |
+| Tyre smoke | works |
+| Tyre marks | there, but faint |
+| Map in the race display | missing, see "Known limits" |
+| Night, rain, snow, replay | not tested |
+
+## If a map does not work
+
+This is for the next map, or when Drift Yard stops working after a change. Run `map-check.js` first. Then go through the steps. If the full map does not load, build the stages one by one, install, and test with a car of the Drift class in Free Practice, summer, noon, clear.
 
 | Step | Good | If not |
 |---|---|---|
-| 1. Track list | "Drift Yard" with logo, map and photo | Not listed: list line or installer change missing. Listed without photo: remove `ownGroup` |
+| 1. Track list | "Drift Yard" with logo, map and photo | Not listed: list line missing, build with `--list`. Listed without photo: remove `ownGroup` |
 | 2. Load stage C | The car stands on tarmac before a white line and the word START | See the next table, then build stage B, A, 0 in turn |
 | 3. Drive straight for 200 m, then a donut | Level, quiet, normal grip and tyre smoke | Bumps on a 20 m pattern: edge flags in the collision. Strange grip: surface number |
 | 4. Slalom, handbrake box, eight, sweeper | Cones fall over and lie down | Cones float or sink: height in `.env.xml` |
@@ -113,6 +131,7 @@ Go up one stage at a time only if stage C does not work. Rebuild with the stage 
 
 | What happens | What it means | Do this |
 |---|---|---|
+| Endless loading, picture there, bar stops at a quarter | one camera zone holds the whole lap | `map-check.js`, or `--keep Cameras` to be sure |
 | Endless loading at stage C, fine at B | cones: too many or a wrong name | fewer cones |
 | Endless loading at B, fine at A | a moved stock prop or a lamp | take items out of `scene` in halves |
 | Endless loading at A, fine at 0 | our scene or a loose `.meb` | `--stage A --keep _lights`, then tell which |
@@ -124,6 +143,7 @@ Go up one stage at a time only if stage C does not work. Rebuild with the stage 
 | Crash when loading | a file with a wrong inner size | go down the stages, then use `--keep` |
 
 ## Known limits
+- Tyre marks are faint. The reason was not looked for.
 - No map in the race display. The list of those maps is inside a stock archive; `build/patch` handles only `tracks/*.json` so far.
 - Computer drivers follow the simple lap round the middle, not the drift course.
 - The donor's sound of crickets, birds and wind stays. Its crowd and loudspeakers are set to silent.

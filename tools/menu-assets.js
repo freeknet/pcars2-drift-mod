@@ -434,7 +434,7 @@ const PATCH_README = names => `# Optional: map in the race display for our track
 
 Without this, ${names} have no map on screen while driving. Everything else works. Not part of the main install, and **not tried in the game yet**. Made by \`tools/menu-assets.js\`, explained in \`docs/menu-assets.md\`.
 
-Install the mod with its tracks first, and check that they load. Pause OneDrive and stay offline, as in the other tests. The installer neither adds nor removes these files, so undo them by hand.
+Install the mod with its tracks first, and check that they load. Stay offline, as in the other tests. The installer neither adds nor removes these files, so undo them by hand.
 
 ## Plan A: add one file
 

@@ -1,14 +1,15 @@
-# Changing a car during the test session
+# Tuning a car
 
-You say what is wrong, the tool makes one small change and tells you why. The directions come from the car files, the game program, a simple drift model and general car knowledge. Few have been tried in the game yet.
+You say what is wrong, the tool makes one small change and tells you why. The directions come from the car files, the game program, a simple drift model and general car knowledge. Most have not been compared in the game one by one.
 
-Open PowerShell in the `_DriftMod` folder. A part of the car's name is enough: `mx5`, `gt86`, `r34`, `bmw`, `escort`, `mustang`, `f40`.
+Open PowerShell in the `_DriftMod` folder. A part of the car's name is enough: `mx5`, `rx7`, `gt86`, `r34`, `bmw`, `escort`, `mustang`, `f40`.
 
-## On a gamepad, check these first
+## Check these first
 
-- **Traction control is off in our cars**, even with the game setting on High. To have it back in one car: `node tools/tune.js f40 set traction-control on`, then build and install; `off` takes it out again. The Traction Control slider in the garage is a weaker way: all the way to the **left** it only limits wheelspin above about 85 km/h.
-- **Speed Sensitivity** (controls options): leave it at 95. Our cars are tuned for that. Lower values give more steering, but Opposite Lock Assist then helps less.
-- **Handbrake:** a tap of 0.2 to 0.3 seconds is enough. Holding it longer spins the car. The garage has a slider for its force.
+- **Traction control is off in our cars**, even with the game setting on High (seen in the game). To have it back in one car: `node tools/tune.js f40 set traction-control on`, then build and install; `off` takes it out again. The Traction Control slider in the garage is a weaker way: all the way to the **left** it only limits wheelspin above about 85 km/h.
+- **Speed Sensitivity** (control options, gamepad): set it to 95. Our cars are tuned for that. Lower values give more steering, but Opposite Lock Assist then helps less.
+- **Handbrake:** a tap of about 0.3 seconds is enough. In the game the rear wheels were locked after 0.26 to 0.37 seconds. If you hold it, the car is at 60 degrees after about one second. The garage has a slider for its force.
+- **The slide dies in the easy MX-5?** Look at the gear first. The automatic gearbox stayed in first too long. An earlier shift is built, retest pending. <!-- RETEST: MX-5 gearbox -->
 
 ## One round
 
@@ -20,7 +21,7 @@ Open PowerShell in the `_DriftMod` folder. A part of the car's name is enough: `
 
 Make one change per round. With two at once you will not know which one helped.
 
-**Faster:** try springs, anti-roll bars, camber, toe, caster, tyre pressure and handbrake force in the garage menu first. That needs no restart. When you like a value, make it permanent, for example `node tools/tune.js r34 set front-bar 85`. For these tests, start from the car's own garage setup. A setup you saved yourself can hide the change, also the new traction control and handbrake values.
+**Faster:** try springs, anti-roll bars, camber, toe, caster, tyre pressure and handbrake force in the garage menu first. That needs no restart. When you like a value, make it permanent, for example `node tools/tune.js r34 set front-bar 85`. Start from the car's own garage setup. A setup you saved yourself can hide the change, also for traction control and the handbrake.
 
 ## What to say
 
@@ -63,6 +64,7 @@ Add `--build` to a change to build it at once.
 ## Good to know
 
 - The tool stops at the limits of the stock cars, more or less, so you cannot make a car that is far out. The F40 stops at 57 degrees of lock because of its body kit.
+- **Steering lock stops at 65 degrees in the tool.** That is safe in all our cars. Far above it the front wheels can snap round and the car stops dead. If you write a bigger lock into the car file by hand, `build` checks it and may refuse it. More: [handling.md](handling.md#the-steering-dead-point).
 - **Push** near 1.0 means that full throttle can just keep the rear wheels spinning in that gear. Drift in the gear that shows 1.0 to 1.5.
 - **Handbrake** near the end of `show`: above about 1.2 it locks the rear wheels with the throttle held in third. Below 1 it needs the throttle shut.
 - `ratio` works for a steering wheel only. On a pad use `fast-steering`.
@@ -71,4 +73,4 @@ Add `--build` to a change to build it at once.
 - The Escort and the 1966 Mustang have a solid rear axle, so they have no rear toe or camber. The tool then takes the next change.
 - The power in the game's menu is rough. `show` gives the better figure.
 - Your changes are in `cars/<car>.json`, the history in `cars/history/`.
-- To measure instead of guessing, record before and after with the telemetry tool: `docs/testing.md`, Test C.
+- To measure instead of guessing, drive the same test before and after with `tools/test-driver.js`, or record your own driving: [testing.md](testing.md). What the cars did so far: [game-results.md](game-results.md).

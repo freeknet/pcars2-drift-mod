@@ -15,7 +15,7 @@ All drawn by our own renderer from the real meshes and textures, in a guessed li
 
 | What | Where | Then run |
 |---|---|---|
-| Colours, grain, wear, the sizes on the ring | `GOLD`, `POLISH`, `ENGRAVED` and `PIECES` in `make-textures.js` |
+| Colours, grain, wear, the sizes on the ring | `GOLD`, `POLISH`, `ENGRAVED` and `PIECES` in `make-textures.js` | `make-textures.js` |
 | What the lip mirrors | `lipFinish()` in `make-textures.js` | `make-textures.js` |
 | Lettering on the tyre (front and rear share one picture, so no size on it) | `WORDS` in `tyre-textures.js` | `make-textures.js` |
 | Shape of the wheel | `parts/wheels.js`, see `wheels-notes.md` | `make-textures.js`, then `kit/f40/build-kit.js` |

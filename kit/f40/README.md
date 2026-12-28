@@ -1,6 +1,6 @@
 # F40 LM drift widebody
 
-Our own bodywork, wheels and tyres for `Drift_F40`. Nothing here has been run in the game yet.
+Our own bodywork, wheels and tyres for `Drift_F40`. The kit works in the game: complete, on the body, in all three liveries (`docs/game-results.md`). The wheel houses and the new twelve-arm wheels came later and have not been checked there one by one. See "Only the game can settle".
 
 **The body in the pictures is not the game's model.** `standin.js` is our own drawing of an F40 LM, made from the game's menu picture, the header boxes and the collision shape. Expect it to be a few centimetres off anywhere, and the tail and engine deck are guesses. It is never shipped. Colours are close guesses too, not the game's materials.
 
@@ -41,7 +41,7 @@ It stops with an error if a part is malformed, a wheel touches where it may not,
 
 Overall size with the kit: 2.28 m wide, 4.87 m long, 1.52 m high. Lowest points: diffuser fins 56 mm, splitter 64 mm off the ground.
 
-After a change to the kit, also run `tools/livery.js`, copy its three menu pictures, then `build-kit.js --menu`, `tools/build-cars.js` (it stops if the meshes and `parts.json` do not match) and `tools/menu-assets.js cars`. The exact order is in `docs/STATUS.md`.
+After a change to the kit, also run `tools/livery.js`, copy its three menu pictures, then `build-kit.js --menu`, `tools/build-cars.js` (it stops if the meshes and `parts.json` do not match) and `tools/menu-assets.js cars`. The exact order is in `docs/README.md`, "Build everything".
 
 ## Adding it to the car
 `tools/build-cars.js` does all of this, see `docs/car-cloning.md`. Each entry in `parts.json` is one `LOD` node in `ferrari_f40_lm.vhf`.

@@ -1,8 +1,8 @@
 # Drift handling
 
-Numbers below are read from the stock files, from the game program, or calculated from them. The cars have been driven in the game (`docs/game-results.md`), but **the pad tuning of 27 December 2026 (section 3) has not**.
+Numbers below are read from the stock files, from the game program, or calculated from them, unless a line says "measured". F40, RX-7, easy MX-5 and BMW have been driven in the game with the tuning on this page, by a script on keys (`docs/game-results.md`). Escort, GT-86, R34 and Mustang 66 still wait for that <!-- RETEST -->. Long drifts by a person on a pad or wheel are still open for all of them.
 
-Playing with a gamepad? Section 3 is the one to read. Specs: `cars/*.json`. The F40 has its own page, `docs/f40-handling.md`. To change a car during the test session, see `docs/tuning.md`. Values are quoted with the car's first garage preset applied, because that preset replaces many chassis settings (see "Presets").
+Playing with a gamepad? Section 3 is the one to read. Steering lock and tie rods: "The steering dead point" in section 5. Specs: `cars/*.json`. The F40 has its own page, `docs/f40-handling.md`. To change a car, see `docs/tuning.md`. Values are quoted with the car's first garage preset applied, because that preset replaces many chassis settings (see "Presets").
 
 ## 1. What makes the factory drift cars different
 
@@ -92,7 +92,9 @@ Fastest rear wheels that High allows, in km/h:
 - "Wheels at five times road speed at any speed" is **not possible on High**, because the game stops at 1.0. It holds below about 30 km/h, where it matters for donuts.
 - **The left end of the slider only limits wheelspin above about 85 km/h.** Both ends share the same extra below the fall-off speed, so "never in the way" and "fully on at the left end" cannot both be had in one car. For the full aid of a stock car use the command below.
 - `node tools/tune.js <car> set traction-control on` gives a car the stock aid back for good, `off` removes it again.
-- The game also has a key that switches the aid in the car (K on the owner's keyboard).
+- The game also has a key that switches the aid in the car (K in the owner's profile).
+- **Measured with these values:** off by default in our cars, also with the game's aid on High. RX-7 and BMW kept full throttle to the end of the throttle test, 70 degrees of slide at about 56 km/h, with the rear wheels at about twice road speed (slip 1.5 to 1.6).
+- **Not measured with these values:** the F40. Its throttle test in `docs/game-results.md` was driven with fall-off speed 45, and it is the measurement above: full throttle to 55 degrees, then the game cut it to about 0.3. By calculation 56 allows a slip of 1.7 at that speed, and the car had 1.1.
 
 ### Handbrake (0xFA4B06, sure)
 
@@ -113,10 +115,22 @@ Value that locks at once: both wheels together, cold, about 1.3 times tyre torqu
 | Escort | 2.30 x 1500 = 3450 | 1500 | 1.75 | 0.14 / 0.22 / 0.30 | 0.29 / 0.37 |
 | Mustang 66 | 2.70 x 2000 = 5400 | 2000 | 1.49 | 0.11 / 0.16 / 0.20 | 0.24 / 0.30 |
 | Easy MX-5 | 1.50 or 1.40 x 3700 | 3145, 2775 | 1.44, 1.31 | 0.13 / 0.18 / 0.24 | 0.29 / 0.36 |
+| RX-7 | 1.50 x 3700 = 5550 | new car | 1.48 | 0.13 / 0.18 / 0.24 | only for 100: 0.36 |
 | Mustang RTR FD, stock | 0.5 x 3700 = 1850 | | 0.38 | 0.38 / 0.51 / 0.64 | never |
 | Radbul, stock | 2.0 x 3700 = 7400 | | 1.14 | 0.09 / 0.12 / 0.14 | 0.16 / 0.21 |
 
 The times come from the model in section 10. With the old values and the throttle held, only the GT86 locked within half a second at 80 km/h. The range starts 0.5 below the new value, so the garage slider can make it softer or harder.
+
+**Measured in the game,** second or first gear, handbrake and full steering at the same moment, throttle full until then:
+
+| Car | Speed | Rear wheels stand still after | 30 degrees after | 60 degrees after |
+|---|---|---|---|---|
+| F40 | 70 km/h | 0.26 to 0.29 s | 0.70 s | 0.99 s |
+| BMW 1M | 70 | 0.26 | 0.69 | 0.95 |
+| Easy MX-5 | 60 | 0.34 | 0.78 | 1.09 |
+| RX-7 | 65 | 0.35, later 0.37 | 0.81 | 1.11 |
+
+That is 0.1 to 0.2 s later than the table above with the throttle shut. The game needs about 0.2 s to close the throttle, and the engine pushes for that time. It is still well ahead of the old F40 (0.45 s).
 
 ### Steering with a stick (0xFA3ED0 and 0xFA1B40, sure)
 
@@ -139,7 +153,9 @@ The times come from the model in section 10. With the old values and the throttl
 | Now | 0.74 | 0.49 | 0.38 | 0.28 | 0.20 |
 | Now, easy MX-5 | 0.69 | 0.46 | 0.35 | 0.26 | 0.19 |
 
-Why not more: in the model a pad driver catches the biggest swings at a share of about 0.4. With much more lock the assist fades and small stick movements become too strong on a straight. So **leave Speed Sensitivity at 95** with these cars. With 0 every car, stock or ours, gets the full lock at any speed. To try more in one car: `node tools/tune.js f40 more fast-steering`.
+**Measured** with the F40, full steering, no pedals: 0.36 of the lock at 72 km/h and 0.40 at 63 km/h. The formula says 0.37 and 0.41.
+
+Why not more: in the model a pad driver catches the biggest swings at a share of about 0.4. With much more lock the assist fades and small stick movements become too strong on a straight. So **set Speed Sensitivity to 95** with these cars. With 0 every car, stock or ours, gets the full lock at any speed. To try more in one car: `node tools/tune.js f40 more fast-steering`.
 
 ### Other aids
 - **ABS** (0xFA2380) works on the foot brake only. It stays as it is.
@@ -184,13 +200,14 @@ Push/grip = wheel force at peak torque / rear weight / tyre file grip. With the 
 | Drift_Escort | Ford_Escort_Mk1 | old and light | 356 / 283 | 1.44, 1.03, 0.73 | 102, 143, 200 | 60, 8.5 | 0.61 |
 | Drift_Mustang66 | Ford_Mustang_Fastback66 | big V8 | 730 / 459 | 1.47, 1.04, 0.76 | 116, 165, 224 | 60, 9 | 0.70 |
 | Drift_F40 | Ferrari_F40_LM | widebody F40 | 801 / 695 | 1.44, 1.03, 0.81 | 132, 184, 235 | 57, 8 | 0.63 |
+| Drift_RX7 | Mazda_MX5_Radbul | RX-7 with a body of our own | 481 / 450 | 1.41, 1.12, 0.94 | 101, 127, 150 | 55, 7.5 | 0.69 |
 
 With the corrected figures only the easy MX-5 was outside its role, and it was changed. The others moved by 1 to 2 percent and keep their specs. The R34 pushes hardest in third.
 
-All seven donors are present in Pakfiles/Vehicles and have no DLC ID. Factory front roll share runs from 0.48 to 0.76.
+All donors are present in Pakfiles/Vehicles and have no DLC ID. Factory front roll share runs from 0.48 to 0.76.
 
 Same choices on several cars:
-- **Lock 60** (all but the easy car and the F40): the stock Rocket Bunny GT-86 value. That car uses the plain GT-86 suspension file, so lock needs no suspension change.
+- **Lock 60** (BMW, Escort, GT-86, Mustang, R34): the stock Rocket Bunny GT-86 value. That car manages it with the plain GT-86 suspension. **The other four do not:** their stock tie rods come close to a dead point at this lock, so they have new ones. See "The steering dead point" below.
 - **Steering start speed 5.5, traction control range, handbrake force:** see section 3.
 - **A looser rear (27 December):** rear toe-in 0 (easy car 0.1 and 0.2), stiffer rear bar: +12 N/mm on the F40 and the BMW, +10 on the GT86 and the R34, +8 on the easy MX-5, +6 on the Mustang. The Escort gets a softer front bar instead (31 to 27), because its other garage setups have no rear bar. The front still takes 60 to 74 percent of the roll, more than on the Mustang RTR FD (48), so the rear stays the calmer end.
 - **Ratio range 6 to 10**: 60 deg x 7.5 is 450 deg each way, a 900 deg wheel.
@@ -208,6 +225,46 @@ Per car:
 - **Drift_F40.** Boost 500 to 700 rpm earlier, same peak: third gear can spin the wheels from about 60 km/h instead of 70. See `docs/f40-handling.md`.
 - **Drift_Escort.** Torque x2.4: target push on narrow 1970s tyres. Rear BrakeTorque 1500 instead of 900. H-pattern kept; its clutch group is rated 500 Nm.
 - **Drift_Mustang66.** Torque x1.7 and bevel 20:23: target push at 165 km/h. Stiffer front bar, firmer springs and dampers: the stock car is very soft. Caster about 4 instead of 0.5: steering returns by itself. H-pattern kept.
+- **Drift_RX7.** Body, donor and axle places: `docs/own-body.md`. The model in section 10 calls it the hardest one to catch after a long handbrake pull. In the game the script caught it from 69 degrees and then held it to the end of the test.
+
+### The steering dead point
+
+**What it looks like:** close to full steering lock the car stops dead or jumps, on open, flat tarmac. In the owner's own drive the BMW went from 112 to 0 km/h within one sample, at 65 degrees of slide and 0.9 of the lock. It happened in all five BMW runs that tried to hold a slide, on Drift Yard and on Drift Lot, and in the handbrake run of the Escort, always at 0.9 of the lock or more. Not every visit to the lock ends like that: the BMW's handbrake runs reached it without a dead stop.
+
+**Why:** each front wheel hangs on five rods. The fifth is the tie rod, which the steering rack pushes. If the lock is raised far beyond the stock value, tie rod and steering arm come close to one line. Then a tiny move of the rack throws the wheel round, and the game's physics cannot follow. `CollisionOffset` was the first suspect. Changing it did not help.
+
+**The number to watch is the gain:** how far the wheel moves for the same move of the rack, compared with straight ahead. 1 is the same, and at the dead point it grows without end.
+
+| Car | Lock | Gain with stock rods | Gain now | Inner / outer wheel now | In the game |
+|---|---|---|---|---|---|
+| BMW 1M | 60 | **3.8** | 2.0 | 64 / 57 | stock rods: stops dead. New rods: <!-- RETEST --> |
+| Escort | 60 | **4.6** | 1.8 | 64 / 57 | stock rods: stops dead. New rods: <!-- RETEST --> |
+| Mustang 66 | 60 | **10** | 1.9 | 63 / 58 | stock rods: not driven to the lock. New rods: <!-- RETEST --> |
+| R34 | 60 | **cannot get there**, ends at 50 | 2.2 | 60 / 60 | stock rods: not driven to the lock. New rods: <!-- RETEST --> |
+| GT-86 | 60 | 2.3 | the same | 65 / 56 | <!-- RETEST --> |
+| Easy MX-5 | 65 | 2.8 | the same | 67 / 64 | clean |
+| RX-7 | 55 | 1.8 | the same | 57 / 53 | clean |
+| F40 | 57 | 2.0 | 1.6 | 60 / 54 | clean |
+
+The gains are calculated. "Clean" means that the test driver came to full lock without a jump there. So up to 2.8 is fine and 3.8 is broken. **`build-cars.js` refuses a car with more than 3** at its lock. For comparison, the stock Mustang RTR FD passes 3 at 66 degrees and has 5.4 at its full 71. Whether it jumps there was not tried.
+
+**The fix** is in the `suspension` block of the four specs: `[BAR]#5` (left) and `[BAR]#10` (right, the mirror image). `Pos` is the end at the rack, `nEg` the end at the wheel, in metres: sideways, up, back.
+
+| Car | Wheel end | Rack end |
+|---|---|---|
+| BMW 1M | 21 mm further out | 90 mm forward |
+| Escort | 23 mm further out | 7 mm forward |
+| Mustang 66 | 20 mm further out | 11 mm forward |
+| R34 | 40 mm further out, 52 mm forward | 9 mm out, 9 mm up |
+
+Status: fix built, retest pending. <!-- RETEST -->
+
+**Using the tool.** `node tools/steering.js` prints every car, `node tools/steering.js bmw r34` only those two. It reads the built files, so build the car first.
+- *gain there*: the gain at the car's own lock. Stay under 3, better near 2.
+- *lock where the gain passes 2 / 3 / 5*: how much lock is still possible.
+- *last lock it can reach*: the dead point itself.
+
+**Before you raise a lock,** look at the middle one of the three numbers. In a new car, move the wheel end of the tie rod outward in steps of 10 mm. If that is not enough, move the rack end forward. Build with `--check`, which writes nothing and prints the gain. The two front wheels should also stay close to each other. The F40 has a limit of its own: 57, because of its body kit.
 
 ## 6. What makes the easy car easy
 
@@ -223,10 +280,12 @@ The new version leans on the torque table, the boost table, the rev limiter, the
 | Boost fixed at 100 percent | The garage setting cannot change the power |
 | Limiter 8500 instead of 11250, flywheel 0.25 instead of 0.14 | Calmer revs |
 | Steering ratio 6.5 to 7.5 (steering wheel only), front bar 99 to 108 N/mm, same power in both garage setups | The second setup is no longer a trap (it had a ratio of 11.5) |
-| Lock 65 and ratio 6.5 kept from the Radbul | The quickest steering and most lock of our seven cars |
-| Handbrake 1.5 and 1.4 instead of 2.0 | Locks the rear wheels also with the throttle held. Of our seven it leaves the most time before a spin |
+| Lock 65 and ratio 6.5 kept from the Radbul | The quickest steering and most lock of our eight cars |
+| Handbrake 1.5 and 1.4 instead of 2.0 | Locks the rear wheels also with the throttle held. Of our cars it leaves the most time before a spin |
 
 Yaw inertia 2100 (Radbul 1955) and a little rear toe-in (0.1 and 0.2) help too.
+
+**The automatic gearbox needed its own change.** Its shift point is `UpshiftAlgorithm` under `[CONTROLS]`: the first number is the share of the rev limiter at which it changes up. The Radbul has 0.975, which was 8,290 rpm here, far above the 5,500 rpm where this engine is strongest. So in the game the car stayed in first and its slides died after 2.7 to 3.9 s. Now it is `[0.76, 0]`, about 6,460 rpm. Fix built, retest pending. <!-- RETEST --> With manual gears it changes nothing. If you give another car an engine that peaks early, lower this number too.
 
 **In the pad model** (script in section 10): tyre grip 1.25 and Speed Sensitivity 95, as measured in the game. The driver sees the slide 0.2 s late and moves the stick at the game's speed, Opposite Lock Assist is on, traction control is off.
 - *Throttle*: positions that keep a 30 degree slide alive for 3 seconds without moving the foot. Wider is easier.
@@ -251,9 +310,10 @@ What this says:
 - **Use the handbrake as a short tap,** 0.2 to 0.3 s. A strong handbrake turns the car quickly, and a longer pull at 80 km/h ends in a spin in every car but the easy one. With the old values a long pull at 60 km/h could still be caught (1.45 s in the F40), because the wheels locked late and the stick gave less angle. That is the price.
 - The GT86 and the R34 ask for the most careful foot. Their upper throttle limit in second is lower than before (was 54 and 58), because more steering angle lets the car swing further.
 - The easy car has the least push in reserve. In third above about 105 km/h it cannot keep the wheels spinning. Drift it in second.
-- The model knows nothing about weight shift, tyre heat, bumps or turbo lag. With grip 1.5 the order of the cars stays about the same.
+- The model knows nothing about weight shift, tyre heat, bumps, turbo lag or the steering dead point. With grip 1.5 the order of the cars stays about the same.
 
 ## 7. What the car builder must do
+- Refuse a car whose front wheels come too close to the steering dead point (gain above 3, section 5).
 - `torqueScale`: multiply only the last column of the engine torque rows, and only where it is positive. The middle column is engine braking.
 - Fields stored empty in the donor: `shcb.setValue` refuses type 8, so set the type first (1 for whole numbers, 2 otherwise).
 - R34: the chassis text `WheelDrive` says FOUR. Change it to REAR (same length). The text block is XORed with a fixed keystream. Whether the game needs this is unknown.
@@ -262,8 +322,8 @@ What this says:
 
 ## 8. Checks run
 27 December 2026, after the pad changes:
-- `node tools/test-tune.js`: 6908 checks passed, 0 failed. It checks the formula, the role of each car, the traction control default and its slider end, the handbrake figure, every value of the tuning tool on every car, and that the builder accepts all of it (two minutes).
-- `build-cars.js --check` accepts all seven cars. They were also built into a scratch folder, and all 337 chassis values were read back from the built files. None was wrong.
+- `node tools/test-tune.js`: 7958 checks passed, 0 failed. It checks the formula, the role of each car, the traction control default and its slider end, the handbrake figure, every value of the tuning tool on every car, and that the builder accepts all of it (two to four minutes).
+- `build-cars.js --check` accepted all seven cars of that time. They were also built into a scratch folder, and all 337 chassis values were read back from the built files. None was wrong.
 - The model in section 10 against a recording of the old F40, a handbrake turn from 72 km/h with the steering key held:
 
 | Time, s | 0.16 | 0.31 | 0.47 | 0.62 | 0.78 | 0.93 | 1.09 |
@@ -285,16 +345,19 @@ A second check from the built files, with separate code, gave the same speeds, p
 - In all presets the axle stays locked and the lock stays at 60 degrees.
 
 ## 9. Only an in-game test can settle
-Most important first. Telemetry columns are those of `tools/telemetry.js record`.
 
-1. **Does High leave the throttle alone?** Hold full throttle in second and third at 60 to 100 km/h with the wheels spinning. Column `throttle` must stay at 1.00. Compare `torque` too, in case the game reports the pedal instead of what is left of it.
-2. **Does the garage slider bring the aid back?** It should show 170 percent. At the left end (10 percent) `throttle` must drop below 1 as soon as the wheels spin above 70 km/h.
-3. **Does the handbrake lock at once?** Rear `rps` must reach 0 within about 0.2 s of `handbrake` = 1, at 60, 100 and 140 km/h, also with the throttle held in third.
-4. **Is the steering share right?** Stick fully over at 50 / 70 / 100 km/h: column `steer` should show about 0.49 / 0.38 / 0.28.
-5. Whether a slide can be held with a pad, and whether the easy car really is the easiest.
+**Settled on 27 December** (numbers in section 3 and in `docs/game-results.md`): High leaves the throttle alone at about 56 km/h, also in a slide of 70 degrees (RX-7, BMW). The handbrake locks in 0.26 to 0.37 s at 60 to 70 km/h. The steering share fits the formula. A simple script can hold a slide: the RX-7 for the last 9 s of the test, the F40 for 4.75 s.
+
+**Still open,** most important first. Telemetry columns are those of `tools/telemetry.js record`.
+
+1. **Do the new tie rods cure the sudden stops?** `test-driver.js hold` with the BMW, Escort, R34 and Mustang. Speed must never fall to 0 within one sample. <!-- RETEST -->
+2. **Does the easy MX-5 change up in time** and hold a slide longer than 3.9 s? <!-- RETEST -->
+3. Whether a person can hold a slide with a pad, and whether the easy car really is the easiest.
+4. **The handbrake at higher speed:** rear `rps` must reach 0 at 100 and 140 km/h too, also in third gear.
+5. **The steering share at other speeds:** stick fully over at 50 and 100 km/h should show about 0.49 and 0.28 in the column `steer`.
 6. Whether the engine makes these figures: one gear at full throttle, column `torque` against `node tools/tune.js <car> show`.
-7. Tyre grip under power and tyre heat in long slides. The recording covers braked and rolling tyres only.
-8. Whether front wheels clip the arches at 60 deg on the R34, BMW, Escort and Mustang.
+7. Tyre grip under power and tyre heat in long slides. The recording in section 8 covers braked and rolling tyres only.
+8. Whether front wheels clip the arches at 60 degrees on the R34, BMW, Escort and Mustang.
 9. Feel on a steering wheel.
 
 ## 10. The pad model

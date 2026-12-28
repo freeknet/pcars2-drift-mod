@@ -1,8 +1,8 @@
-// Tests tools/tune.js and the car specs. node tools/test-tune.js [scratch folder]   about a minute, changes nothing in cars/ or build/
+// Tests tools/tune.js and the car specs. node tools/test-tune.js [scratch folder]   a few minutes, changes nothing in cars/ or build/
 'use strict';
 process.removeAllListeners('warning');
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), { spawnSync } = require('child_process');
-const T = require('./tune.js'), vdfm = require('./vdfm.js');
+const T = require('./tune.js'), vdfm = require('./vdfm.js'), shcb = require('./shcb.js'), builder = require('./build-cars.js'), { steering } = require('./steering.js');
 const MOD = path.resolve(__dirname, '..'), CARS = path.join(MOD, 'cars'), root = path.resolve(process.argv[2] || path.join(os.tmpdir(), 'tune-test')), SPECS = path.join(root, 'specs'), OUT = path.join(root, 'out');
 let good = 0; const bad = [];
 const ok = (yes, what) => { if (yes) good++; else { bad.push(what); console.log('  FAILED: ' + what); } };
@@ -56,7 +56,23 @@ console.log('Roles');
   // The game compares the wheels with the car's whole speed, so in a slide of 55 degrees they already "spin" by 1 - cos 55 = 0.43 more. Measured in the game: 27 December 2026.
   for (const id of ids) { const car = T.loadCar(specOf(id)), c = car.chassis['[CONTROLS]'], [, second, third] = T.figures(car).gears.map(g => g.kmh), wheels = (slider, kmh, angle = 0) => kmh * (Math.cos(angle / 57.3) + Math.min(1, 0.8 * slider) + c.TractionControlSlipBase * Math.max(0, 1 - kmh / (1.60934 * c.TractionControlFallOffSpeed)));
     for (const i of car.setups.keys()) { const at = T.valueOf(car, 'chassis', '[CONTROLS]', 'TractionControlSlip', i); ok([10, 20].every(v => wheels(at, v) >= 5 * v) && [30, 40, 50, 60, 80, 100].every(v => wheels(at, v) >= Math.min(150, third)), `${id}, setup ${i + 1}: traction control never cuts by default`); ok([30, 50, 70, 80, 90].every(v => wheels(at, v, 55) >= Math.min(130, second)) && wheels(at, 80, 45) >= Math.min(170, third), `${id}, setup ${i + 1}: nor in a wide slide`); }
-    ok(wheels(c.TractionControlSlipRange[0], 95) < 105, `${id}: the left end of the slider brings traction control back`); }
+    ok(wheels(c.TractionControlSlipRange[0], 95) < 105, `${id}: at the left end of the slider traction control limits wheelspin at speed`); }
+}
+
+console.log('Steering: no car comes close to a dead point of its front suspension');
+{
+  // The rods as the builder makes them. "wheels" in a spec moves a whole axle, which does not change the shape.
+  const quiet = Object.assign(() => {}, { warn() {} }), rodsOf = (spec, values = spec.suspension) => {
+    const from = spec.physicsFrom?.suspension, physics = from ? builder.carInfo(from).ref('Vehicle Physics Model') : T.loadCar(spec).donor.physics, doc = shcb.parse(builder.read(`vehicles\\physics\\suspension\\${T.stockVdfm(physics).parts.suspension}.sdfbin`));
+    if (values) builder.applyValues(doc, 'suspension', values, quiet); return steering(shcb.toText(doc));
+  }, gain = (rods, lock) => rods.at(lock)?.gain ?? Infinity; // Infinity: the wheels cannot turn that far
+  for (const id of ids) {
+    const spec = specOf(id), car = T.loadCar(spec), f = T.figures(car), rods = rodsOf(spec), most = T.limitsOf(id, 'lock', car, f)[1];
+    ok(gain(rods, f.lock) <= 3, `${id}: gain ${gain(rods, f.lock).toFixed(2)} at its lock of ${f.lock} degrees`); ok(gain(rods, most) <= 3, `${id}: gain ${gain(rods, most).toFixed(2)} at the highest lock tune.js allows, ${most} degrees`);
+  }
+  for (const id of ['Drift_BMW_1M', 'Drift_Escort', 'Drift_Mustang66', 'Drift_R34']) { const spec = specOf(id); ok(gain(rodsOf(spec, null), T.figures(T.loadCar(spec)).lock) > 3, `${id} with the stock tie rods is judged as bad`); }
+  fs.rmSync(SPECS, { recursive: true, force: true }); fs.mkdirSync(SPECS, { recursive: true }); const stock = specOf('Drift_BMW_1M'); delete stock.suspension; fs.writeFileSync(path.join(SPECS, 'Drift_BMW_1M.json'), JSON.stringify(stock));
+  const r = node('build-cars.js', '--specs', SPECS, '--out', OUT, '--check'); ok(r.status === 1 && /Drift_BMW_1M.*stop dead at full lock/.test(r.stderr), 'the builder refuses the BMW with the stock tie rods: ' + r.stderr);
 }
 
 console.log('Every value of every car, one step and all the way');
