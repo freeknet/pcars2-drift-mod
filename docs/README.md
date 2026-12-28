@@ -97,4 +97,9 @@ The order matters.
 5. **Tests:** [testing.md](testing.md). Run `tools/test-telemetry.js` alone, because it measures times.
 6. **Look before you install:** `.\install.cmd --stage all --dry-run` shows what would change.
 
-Changed only one car? `node tools/tune.js <car> build` is enough. Changed only a track or the map? Its own builder, then the `menu-assets.js` lines.
+Changed only one thing?
+
+- **Handling numbers of a car:** `node tools/tune.js <car> build`.
+- **Anything else in a car file, or a body:** `node tools/rebuild.js <car>`, then the `menu-assets.js` lines for `cars` and `check`.
+- **A course in `tracks/`:** `track-build.js` for all courses, then `menu-assets.js tracks` and `check`.
+- **The map:** `map-build.js`, `map-line.js`, `map-check.js`. It draws its own menu pictures.

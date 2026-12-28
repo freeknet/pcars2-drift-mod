@@ -404,4 +404,5 @@ test('the live process list and the Documents lookup work on this PC', () => {
 });
 
 console.log(`\n${passed} passed, ${failed} failed. ${failed ? 'The test tree was kept: ' + ROOT : ''}`);
-if (failed) process.exitCode = 1;
+if (!passed && !failed) console.log("No test has that pattern in its name"); // a mistyped pattern must not look like a pass
+if (failed || !passed) process.exitCode = 1;

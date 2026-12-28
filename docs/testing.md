@@ -257,14 +257,14 @@ Run them after a change of a tool or a spec. None of them starts the game. Which
 
 | Command | Checks |
 |---|---|
-| `node tools/test-tune.js` | power formula, roles of the cars, every value of the tuning tool on every car. Two to four minutes |
+| `node tools/test-tune.js` | power formula, roles of the cars, every value of the tuning tool on every car. One minute |
 | `node tools/steering.js` | steering dead point of every built car. Two seconds |
 | `node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard` | the finished map |
 | `node --no-warnings --experimental-ffi tools/menu-assets.js check` | menu pictures |
 | `node --no-warnings --experimental-ffi tools/test-mesh.js` | mesh writer |
 | `node --no-warnings --experimental-ffi tools/test-track.js` | the built courses |
 | `node tools/test-session.js` | guided session on a fake game |
-| `node tools/test-install.js [scratch folder] [pattern]` | installer on a fake game, 6 to 9 minutes |
+| `node tools/test-install.js [scratch folder] [pattern]` | installer on a fake game, 6 to 9 minutes. Three parts side by side take about 3 |
 | `node --no-warnings --experimental-ffi tools/test-telemetry.js` | telemetry against a simulated game, 50 seconds |
 
 - Run the telemetry test **alone**. It measures time, and it failed once when seven other tests ran beside it.

@@ -16,12 +16,9 @@ description: Test this mod in the real game. Starts Project CARS 2 in a chosen c
 
 `test-driver.js` and `lap.js` press keyboard keys and read the shared memory. The owner drives with an Xbox pad, so the settings must go back afterwards.
 
-The profile is three files in `<Documents>/Project CARS 2/savegame/<number>/project cars 2/profiles`. `[Environment]::GetFolderPath('MyDocuments')` gives the right Documents folder. Without clicks, game closed:
+Without clicks, game closed: `node tools/profile.js test`. It saves the owner's three profile files in `backup/` and puts a profile with keyboard and Shared Memory in their place. `status` shows which one is in use. Done already? It says so and changes nothing.
 
-1. Copy the three files to `backup/save-<date>-<reason>`. This is the owner's state. Compare the copy.
-2. Copy the three files of `backup/save-2026-12-27-end` over them. That profile has the keyboard and Shared Memory switched on.
-
-Is that profile gone? Then in the game: Options, System, **Shared Memory** = "Project CARS 2", and Options, Controls, **Type** = "Keyboard".
+Is the test profile in `backup/save-2026-12-27-end` gone? Then in the game: Options, System, **Shared Memory** = "Project CARS 2", and Options, Controls, **Type** = "Keyboard".
 
 `go.js` alone sends no keys, but it needs the shared memory too.
 
@@ -48,7 +45,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/shots.ps1 -Burst <fold
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/shots.ps1 -Index <folder> -Out <folder>.jpg
 ```
 
-Start the burst right after "ready": the game's own opening shots show front, side and rear from close up, then the camera goes behind the car. That is enough for most checks. No photo mode. Pictures go to a scratch folder, not into the repository.
+Best way: start `go.js` in the background, wait 25 seconds, then take 26 pictures, one every 500 ms. The game's own opening shots show front, side and rear from close up before "ready" comes, then the camera goes behind the car. That is enough for most checks. No photo mode.
+
+Other views: `N tools/test-driver.js keys f:150` goes to the next camera (small `f`): bumper, bonnet, driver's eye, and on until it is behind the car again. `--time 22` shows the car in the dark, the headlights come on by themselves. `keys down:3500` drives backwards. Pictures go to a scratch folder, not into the repository.
 
 ReShade: Ctrl+F7 driving look, Ctrl+F8 photo look, Ctrl+F9 on and off. Short key presses get lost, hold for 0.15 s.
 
@@ -56,8 +55,8 @@ ReShade: Ctrl+F7 driving look, Ctrl+F8 photo look, Ctrl+F9 on and off. Short key
 
 1. Close the window, do not kill the process: `$p = Get-Process pCARS2AVX; [void]$p.CloseMainWindow(); [void]$p.WaitForExit(15000)`
 2. `N tools/go.js --clean`
-3. With the game closed, copy the owner's three files from step 1 back and compare them. This puts back controls, Shared Memory and the race setup (time, weather, laps), which `go.js` changes. It works with the pad switched off too. The menu does not even offer "Gamepad" then.
-4. The control file must have 30,424 bytes. 27,224 is the keyboard version.
+3. With the game closed: `node tools/profile.js restore`. This puts back controls, Shared Memory and the race setup (time, weather, laps), which `go.js` changes. It works with the pad switched off too.
+4. `node tools/profile.js status` must say "Controls: gamepad".
 
 ## 6. Write it down
 

@@ -488,6 +488,7 @@ const tests = {
 (async () => {
   if (!tests[group]) throw new Error('Groups: ' + Object.keys(tests).join(', '));
   await tests[group](); console.log(`${passed} passed, ${failed} failed`);
+  if (!passed && !failed) { console.log(`No test in the group "${group}" has "${process.argv[4]}" in its name`); failed = 1; } // a mistyped pattern must not look like a pass
   process.chdir(BASE); if (!failed) try { wipe(ROOT); } catch { /* the archive DLL is still loaded, the next run clears it */ }
   process.exitCode = failed ? 1 : 0;
 })().catch(e => { console.error(e); process.exitCode = 1; });

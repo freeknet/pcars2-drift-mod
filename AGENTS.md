@@ -47,6 +47,7 @@ Below, `N` stands for `node --no-warnings --experimental-ffi`.
 | What is installed | `node tools/install.js status` |
 | Install (game closed) | `node tools/install.js install --stage all`, with `--dry-run` to look first |
 | Start the game in a car on a track, no clicks | `N tools/go.js F40 yard --short-intro`, afterwards `N tools/go.js --clean` |
+| Settings for scripted driving, and the owner's own back | `node tools/profile.js test`, afterwards `node tools/profile.js restore` (`status`), game closed |
 | Look at a body without the game | `node --no-warnings kit/rx7/studio.js --view hero --out <folder>` (the DeLorean has the same) |
 
 The full build has a fixed order, bodies and liveries first: [docs/README.md](docs/README.md#build-everything). Which steps a change needs: [build-install](.claude/skills/build-install/SKILL.md).
@@ -66,12 +67,12 @@ There is no test runner. Each test is a script, prints what failed and ends with
 | a course in `tracks/` | `N tools/test-track.js` | 15 s |
 | the map | `N tools/map-check.js Drift_Yard` | 2 s |
 | the map's path, `lap.js`, `map-car.js` | `N tools/lap.js --sim 5 --car F40` | 1 to 2 min |
-| `install.js` | `N tools/test-install.js <scratch folder> [pattern]` | 6 to 9 min |
+| `install.js` | `N tools/test-install.js <scratch folder> [pattern]` | 6 to 9 min, about 3 in three parts |
 | `session.js`, or the number of cars or tracks | `N tools/test-session.js <scratch folder> [group] [pattern]`, groups `paths kills1 kills2 kills3 window trouble strange real` | 4 min |
 | `telemetry.js` | `N tools/test-telemetry.js`, alone, because it measures time | 1 min |
 | any page | `node tools/check-links.js` | 1 s |
 
-One single test: `N tools/test-session.js <scratch folder> paths symptom`. Scratch folders must lie outside the game folder. The long tests can run in parts side by side, each part with a scratch folder of its own. `test-driver.js` and `go.js` have no test: only the game shows whether they work.
+One single test: `N tools/test-session.js <scratch folder> paths symptom`. A pattern that fits no test counts as failed. Scratch folders must lie outside the game folder. The long tests can run in parts side by side, each part with a scratch folder of its own. `test-driver.js` and `go.js` have no test: only the game shows whether they work.
 
 ## How it fits together
 

@@ -30,6 +30,21 @@ The cone course on Drift Yard, 937 m, driven by `tools/lap.js` with the game's d
 - An earlier version of the driver took the RX-7 round in 46.5 s with no cone, but only 23 % sideways. The same version touched 9 cones with the F40.
 - The cones at x 208, z -83 and at x 199, z -10 were touched most often, by three cars.
 
+## Night round: how the rebuilt cars look
+
+Between 22:30 and 23:15, Drift Yard, by day (16:00) and in the dark (22:00). Looked at in the game's own opening shots (front, side and rear from close up), from behind, and in the inside views.
+
+| Car | Seen |
+|---|---|
+| **F40**, all six liveries | Numbers on doors and bonnet are whole. No body colour in the headlights, smooth fangs, clean end plates. The exhaust glows evenly, by day and in the dark. The cockpit view is whole, and the livery goes on inside |
+| **RX-7** | Straight bumper edge, smooth corners, no patch on the rear fender. In the dark: headlamps, tail lamps, side markers and number plate lamps are lit. The reversing lamps come on in reverse gear. The cockpit view is whole. It has the dashboard of the stock Radbul |
+| **DeLorean**, Part III drive-in car | Body, whitewalls, lamps and the box on the bonnet look right. The cabin has its dashboard, time display and wiring, by day and in the dark. The bonnet camera looks over the box |
+
+- **The headlights come on by themselves** in the dark, in all three cars.
+- **Traction control switch**, F40, test `power`, one run each. Off: 45 degrees after 1.68 s, rear wheels at 1.45 times slip. On: never reached 15 degrees, 0.26. So the switch works. It is off again.
+- **Two picture patches** (`visuals/patch.js`): finer reflections made no difference one can see, other colours made the sky a little bluer. The game's data then came 137 times a second instead of 142. Both stay out.
+- **Drift Yard:** the chequered band, START, and the green and red cones at the line are clean and easy to read.
+
 ## Loading, evening round
 
 All nine cars were started with `tools/go.js` and stood on the track after 19 to 28 seconds: eight on Drift Yard or on one of the other three drift tracks one after another, and the F40 once with each of its six liveries.
