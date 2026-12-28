@@ -16,7 +16,7 @@ It drives fixed tests in the running game. It reads speed and angle from the sha
 
 **Get ready**
 1. Options, System: "Use Shared Memory" = "Project CARS 2".
-2. Options, Controls: Type = Keyboard, with the game's own layout (arrow keys, right Shift for the handbrake). First make a copy of `default.controllersettings.v1.03.sav`, because changing the type overwrites the button layout. Copy it back later, with the game closed.
+2. Options, Controls: Type = Keyboard, with the game's own layout (arrow keys, right Shift for the handbrake). First make a copy of `default.controllersettings.v1.03.sav`, because changing the type overwrites the button layout. Copy it back later, with the game closed. With the pad switched off the menu does not offer "Gamepad" at all, so the copy is also the only way back then.
 3. Start a Private Testing session on **Drift Lot** or **Drift Yard** with the car. Clear weather, no other cars.
 4. Bring the game window to the front and leave keyboard and mouse alone. The script lets go of all keys and stops at once when another window comes to the front.
 
