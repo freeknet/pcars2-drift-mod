@@ -23,7 +23,7 @@ description: Which build steps a change in this mod needs, in which order, how t
 | `tracks/<name>.json` | `N tools/track-build.js`, `N tools/test-track.js`, `N tools/menu-assets.js tracks` |
 | `maps/Drift_Yard.json` | `N tools/map-build.js Drift_Yard --list`. If the path changed: `node tools/map-line.js Drift_Yard`, else `lap.js` drives the old one. Then `N tools/map-check.js Drift_Yard`. The map draws its own menu pictures |
 
-"cars" = `N tools/build-cars.js`, "menu" = `N tools/menu-assets.js cars`. Finish with `N tools/menu-assets.js check`. Then run the tests from the table in `AGENTS.md`.
+"cars" = `N tools/build-cars.js` for all, or `node tools/rebuild.js <car> …` for your own cars only, "menu" = `N tools/menu-assets.js cars`. Finish with `N tools/menu-assets.js check`. Then run the tests from the table in `AGENTS.md`.
 
 - `build-cars.js` checks every spec first and writes nothing if one is bad. If the RX-7 or DeLorean body is missing, that car is left out with a line that starts with NOTE. If the F40 body, its liveries or its gold wheel pictures are missing, nothing is built. Read the output.
 - `track-build.js` with a name builds only that track, and the others are gone from `build/tracks`.
@@ -38,7 +38,7 @@ Put a copy of its json into an empty folder, and its folder with the menu pictur
 N tools/build-cars.js --specs <that folder> --out <scratch folder>
 ```
 
-Good while somebody else uses `build/`. For the game itself everything must be in `build/`.
+Good for a try. For the game the car must be in `build/`: `node tools/rebuild.js <car>` puts it there and leaves the other cars alone.
 
 ## Install
 

@@ -22,7 +22,7 @@ Several agents work in this one folder, sometimes at the same time.
 - Run `git status` first. It counts more than any table. Changes you did not make belong to somebody else: do not touch, format, revert, stash or commit them.
 - Commit with exact paths (`git add <path> …`), never `git add -A` or `commit -a`.
 - `build/` is shared. `build-cars.js` replaces all of `build/cars`. For a try use a folder of your own: `--specs` and `--out` (`build-cars.js`, `tune.js`), `--out` (`track-build.js`, `map-build.js`). `livery.js` and `map-line.js` always write in place, so only one agent at a time.
-- Another agent's half finished car can stop the car build or a test. Leave that car out (`test-tune.js <scratch folder> delorean`, or `--specs` without it) and do not repair it.
+- Another agent's half finished car can stop the full car build or a test. Do not repair it. Build only your own cars (`tools/rebuild.js`) and leave that car out of the test (`test-tune.js <scratch folder> delorean`).
 - One game, one installation, one keyboard. Do not start the game, install or close it while another agent or the owner is using it.
 - Who works on what right now: first section of [docs/STATUS.md](docs/STATUS.md).
 
@@ -39,6 +39,7 @@ Below, `N` stands for `node --no-warnings --experimental-ffi`.
 | To do | Command |
 |---|---|
 | Build all cars into `build/cars` | `N tools/build-cars.js` (`--check` writes nothing) |
+| Build one or two cars into `build/cars`, others stay as they are | `node tools/rebuild.js f40 rx7` (10 s) |
 | Try one car without touching `build/` | `N tools/build-cars.js --specs <folder with only that json> --out <scratch folder>` |
 | Change the handling of one car | `node tools/tune.js <car> show`, `… set <name> <number>`, `… build` |
 | Courses, map, menu pictures | `N tools/track-build.js`, `N tools/map-build.js Drift_Yard --list`, `N tools/menu-assets.js cars` (then `tracks`, `check`) |
