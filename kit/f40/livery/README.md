@@ -113,7 +113,9 @@ The sheet is empty where the wheel arch is open, and there the game keeps the pa
 | `WALL`, the two end walls of that opening | 128 to 192, 352 to 480 | a gold and red bar on #73. By its place it was lime on #06, that one was not seen | the bonnet right beside it |
 | `MIRROR`, the mirrors | 288 to 416, 544 to 640 | a loose white line on #48, a white cap on #32 | base colour |
 
-Our own front fender used the places of rib and wall too, with two pieces that are in sight. They moved to the free upper corners of the sheet, and `draw()` copies their paint there, so the fender looks as before. The foot in front of the wheel is pressed to half its height there: its stripe on #73 gets soft a little earlier from far away.
+A fourth part lies elsewhere: the deep edge behind the rear side window (`RECESS`), 608 to 672 across and 1088 to about 1220 down on the left half. The designs paint the window there. So it was a long red triangle in the black pillar of #32, seen in the game's own side shot. It now takes the paint of the pillar beside it.
+
+Our own front fender used the places of rib and wall too, with two pieces that are in sight. They moved to the free upper corners of the sheet, and `draw()` copies their paint there, so the fender looks as before. Only the strip itself moved: the inner lip of the fender is just as low, but belongs to the bonnet, and `beyond` keeps it there. The foot in front of the wheel is pressed to half its height there: its stripe on #73 gets soft a little earlier from far away.
 
 The strip across the windscreen had square ends, and they showed on the pillars as a small wedge (#48, #06, #15). The ends now lean with the window frame and lie under it (`STRIP_ENDS`). The frame is about 11 pixels wide on the sheet, measured to 3 pixels.
 

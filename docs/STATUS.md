@@ -7,7 +7,6 @@
 | Part | Who | Since |
 |---|---|---|
 | **DeLorean**: `kit/delorean/`, `cars/Drift_DeLorean.json`, its files in `build/` | Codex | 28 December, 12:00 |
-| F40 and RX-7: `kit/f40/`, `kit/rx7/`, `cars/Drift_RX7.json`. Tyre smoke and marks: `visuals/fx/`, `build/fx/`. Next test in the game | Claude Code | 28 December, 12:00 |
 | Everything else | free | |
 
 Took something over, or finished? Change this table in the same commit.
@@ -21,7 +20,7 @@ Took something over, or finished? Change this table in the same commit.
 | **A script drives the lap** (`tools/lap.js`) | New driver: all nine cars, about 45 s, sideways for about half of the lap, nearly always without touching a cone. The replay films it with the map's own cameras. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
 | **The promo film** ([film/](../film/README.md)) | 80 seconds from real replays, with our own graphics, music and the engine sound of the game. Made by scripts, so it can be made again. The film itself is not in git. Nobody has listened to it yet, the sound was only measured |
 | **F40 liveries** | Six new ones for the wide body. Numbers and words are whole on doors and bonnet, stripes run on over the kit. All six seen in the game |
-| **RX-7 and F40** | More detail, and the faults from an independent check repaired: headlights, fangs and exhaust of the F40, rear end, lamps and tyre sizes of the RX-7. Seen in the game by day and in the dark. On 28 December also the nose of the F40 (red rib, black corner, mirrors) and the windscreen and front arches of the RX-7 |
+| **RX-7 and F40** | More detail, and the faults from an independent check repaired: headlights, fangs and exhaust of the F40, rear end, lamps and tyre sizes of the RX-7. Seen in the game by day and in the dark. On 28 December also the nose of the F40 (red rib, black corner, mirrors, screws and strakes, red window edge of #32) and the windscreen and front arches of the RX-7 |
 | **Tyre smoke and tyre marks** ([visuals/fx](../visuals/fx/README.md)) | Our own pictures and numbers. Every drift smokes now, a clean lap does not. Old rubber lies on the course of Drift Yard. Seen in the game by day and in the dark |
 | **Better picture** | ReShade with a look for driving and one for photos. 144 frames per second with and without the driving look |
 | **Traction control switch** (`traction-control.cmd`) | Double-click, on or off for all cars. Seen in the game with the F40: on, the rear wheels hardly spin, off, it goes sideways. It is off |
@@ -78,6 +77,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Tests that pass today
 
-Tuning 9,015 checks. Installer 26. Liveries 544. Menu pictures 147. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
+Tuning 9,015 checks. Installer 26. Liveries 568. Menu pictures 147. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

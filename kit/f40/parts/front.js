@@ -273,6 +273,9 @@ function dam(far) {
 // SEAL is that line, [height, x], 4 mm on our side of the paint. It was read off a game photo from straight ahead: the camera was solved from 36 of our own
 // screws (0.8 pixels off, under 1 mm there) and the visible edge was followed back onto our sheet. Left and right agree within 2 mm. Above 0.159 the old plate hid it.
 const SEAL = [[0.100, 0.812], [0.117, 0.769], [0.126, 0.745], [0.137, 0.718], [0.148, 0.692], [0.159, 0.665], [0.172, 0.638], [0.190, 0.606]];
+// Seen from the opening shot the paint ends at height 0.123 on this line. A seal of full height ran on to the splitter and stuck out below the corner as a 3 cm dark point,
+// so from there down it sinks back into the opening.
+const sealRise = y => ease(y, 0.117, 0.133);
 const sealX = y => { let i = 1; while (i < SEAL.length - 1 && SEAL[i][0] < y) i++; const [a, b] = [SEAL[i - 1], SEAL[i]]; return a[1] + (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]); };
 function grille(gap, far) {
   if (far) return { dark: sheet(gap) };
@@ -284,11 +287,11 @@ function grille(gap, far) {
   const outside = (p, side, d) => (p[0] - FANG.x) * side > 0 && (p[0] - flank(p[1], p[2], side)[0]) * side > -d;
   // A strip that follows line(p) = 0 across the opening. `section` is its outline as [outwards, forwards] in metres. It is built from level
   // slices, because the opening leans back by 45 degrees: cut square to it, the strip's upper end came out through the painted bar.
-  const strip = (line, section, n = 5) => rings(Array.from({ length: n + 1 }, (_, i) => -0.06 + i / n).map(k => { let [a, b] = [0.3, end]; for (let n = 0; n < 24; n++) { const m = (a + b) / 2; line(at(m, tall(m) * k)) < 0 ? a = m : b = m; }
-    const p = at(a, tall(a) * k), q = at(a + 0.002, tall(a) * k), t = norm([q[0] - p[0], 0, q[2] - p[2]]); return section.map(([x, d]) => [p[0] + t[0] * x + t[2] * d, p[1], p[2] + t[2] * x - t[0] * d]); }), true);
+  const strip = (line, section, n = 5, rise = () => 1) => rings(Array.from({ length: n + 1 }, (_, i) => -0.06 + i / n).map(k => { let [a, b] = [0.3, end]; for (let n = 0; n < 24; n++) { const m = (a + b) / 2; line(at(m, tall(m) * k)) < 0 ? a = m : b = m; }
+    const p = at(a, tall(a) * k), q = at(a + 0.002, tall(a) * k), t = norm([q[0] - p[0], 0, q[2] - p[2]]); return section.map(([x, h]) => { const d = h > 0 ? h * rise(p[1]) : h; return [p[0] + t[0] * x + t[2] * d, p[1], p[2] + t[2] * x - t[0] * d]; }); }), true);
   const strips = [...[-1, 1].flatMap(side => strip(p => p[0] - flank(p[1], p[2], side)[0] - side * 0.002, [[-0.0035, -0.010], [0.0035, -0.010], [0.0035, 0.0048], [0.0023, 0.006], [-0.0023, 0.006], [-0.0035, 0.0048]])),
     // the seal: high enough for the front edge of the blades, then falling away outwards until it is inside the stock corner
-    ...strip(p => p[0] - sealX(p[1]), [[-0.010, -0.010], [0.022, -0.010], [0.022, -0.002], [0.002, 0.0205], [-0.004, 0.022], [-0.009, 0.0212], [-0.010, 0.0198]], 12)];
+    ...strip(p => p[0] - sealX(p[1]), [[-0.010, -0.010], [0.022, -0.010], [0.022, -0.002], [0.002, 0.0205], [-0.004, 0.022], [-0.009, 0.0212], [-0.010, 0.0198]], 24, sealRise)];
   const blades = [0.36, 0.70].flatMap(k => { const spine = u => at(u, tall(u) * k, -0.004), fine = us.filter(u => tall(u) > 0.034).flatMap(u => [u, u + end / 54, u + end / 27]);
     const [a, b] = [fine.findLast(u => outside(spine(u), -1, 0.012)), fine.find(u => outside(spine(u), 1, 0.012))]; const c = fine.findLast(u => spine(u)[0] < sealX(spine(u)[1]));
     // the seal leans, so the blade's outer end is cut along it: square ends stood out above it and fell short below
@@ -358,12 +361,15 @@ function pin(at, path) {
 const arrow = (at, k = 1) => pad([[0.030, 0], [0.006, 0.019], [0.006, 0.0085], [-0.026, 0.0085], [-0.026, -0.0085], [0.006, -0.0085], [0.006, -0.019]].map(p => p.map(v => v * k)), at, { t: 0.0012, b: 0.0004, down: 0.0004 });
 
 // Upright fence on the splitter ahead of the folded end: a painted strake, like the fangs, on a carbon foot that is bolted down.
-const FENCE = [[0.846, 0.004], [0.858, 0.016], [0.878, 0.030], [0.902, 0.041], [0.926, 0.049], [0.946, 0.054], [0.958, 0.056]]; // x, height
+const FENCE = [[0.846, 0.004, -2.2293], [0.858, 0.016, -2.2164], [0.878, 0.030, -2.1913], [0.902, 0.041, -2.1532], [0.926, 0.049, -2.1069], [0.946, 0.054, -2.0676], [0.958, 0.056, -2.0411]]; // x, height, z
+// The spot of the splitter at x, z. The rows of its grid move when the climb does, so what stands on it is placed by metres: by row, the strake's foot sank into the sheet.
+const onSheet = (sp, x, z) => { let j = 1, a = pick(sp, 0, x, 1), b; for (; j < sp[0].length - 2; j++, a = b) { b = pick(sp, 0, x, j + 1); if (a.p[2] >= z && b.p[2] <= z) return pick(sp, 0, x, j, (z - a.p[2]) / (b.p[2] - a.p[2])); } throw new Error(`the splitter has no spot at ${x} ${z}`); };
 function fence(sp, far) {
-  const rows = far ? FENCE.filter((_, i) => i % 2 === 0) : FENCE, foot = rows.map(([x]) => pick(sp, 0, x, far ? 3 : 6)), side = foot.map(({ n }, i) => norm(cross(n, sub(foot[Math.min(i + 1, foot.length - 1)].p, foot[Math.max(0, i - 1)].p))));
-  const wall = foot.map(({ p, n }, i) => (far ? [0, 1] : [0, 0.5, 1]).map(t => { const q = add(add(p, n, 0.003), n, rows[i][1] * t); return add([q[0], q[1], q[2] + 0.026 * t * (i / (rows.length - 1)) ** 3], side[i], -0.005 * t * t); })); if (far) return { paint: slab(wall, { hi: 0.002, lo: 0.002, bevel: 0 }), carbon: [], screws: [] };
-  const base = foot.slice(1).map(({ p, n }, i) => [-0.0165, 0, 0.0165].map(d => add(add(p, n, 0.0062), side[i + 1], d)));
-  return { paint: slab(wall, { hi: 0.002, lo: 0.002, bevel: 0.001 }), carbon: slab(base, { hi: 0.0012, lo: 0.0012, bevel: 0.0008 }), screws: [0.872, 0.910, 0.944].flatMap(x => { const { p, n } = pick(sp, 0, x, 6), k = rows.findIndex(v => v[0] > x); return [-0.0095, 0.0095].map(d => ({ p: add(add(p, n, 0.0074), side[k], d), n })); }) };
+  const rows = far ? FENCE.filter((_, i) => i % 2 === 0) : FENCE, foot = rows.map(([x, , z]) => onSheet(sp, x, z)), UP = [0, 1, 0], side = foot.map((_, i) => norm(cross(UP, sub(foot[Math.min(i + 1, foot.length - 1)].p, foot[Math.max(0, i - 1)].p)))); // it stands upright, also where the sheet slopes
+  const wall = foot.map(({ p }, i) => (far ? [0, 1] : [0, 0.5, 1]).map(t => { const q = add(p, UP, 0.003 + rows[i][1] * t); return add([q[0], q[1], q[2] + 0.026 * t * (i / (rows.length - 1)) ** 3], side[i], -0.005 * t * t); })); if (far) return { paint: slab(wall, { hi: 0.002, lo: 0.002, bevel: 0 }), carbon: [], screws: [] };
+  const beside = (at, s, d, h) => { const q = add(at.p, s, d), r = onSheet(sp, q[0], q[2]); return { p: add(r.p, r.n, h), n: r.n }; };
+  const base = foot.slice(1).map((at, i) => [-0.021, -0.010, 0, 0.010, 0.021].map(d => beside(at, side[i + 1], d, 0.0062).p));
+  return { paint: slab(wall, { hi: 0.002, lo: 0.002, bevel: 0.001 }), carbon: slab(base, { hi: 0.0012, lo: 0.0012, bevel: 0.0008 }), screws: [0.872, 0.910, 0.944].flatMap(x => { const k = rows.findIndex(v => v[0] > x), [a, b] = [rows[k - 1], rows[k]], at = onSheet(sp, x, lerp(a, b, (x - a[0]) / (b[0] - a[0]))[2]); return [-0.0125, 0.0125].map(d => beside(at, side[k], d, 0.0074)); }) };
 }
 // Tow strap: a flat webbing loop bolted to the bar under the mouth, long enough to lie on the splitter.
 function strap(high, sp, x, far) {
@@ -405,14 +411,14 @@ function build({ detail = 'near' } = {}) {
   const far = detail === 'far', both = t => [...t, ...mirror(t)], d = dam(far), c = canard(far), sp = splitter(far), g = grille(d.gap, far), m = mouth(far), duct = brakeDuct(far);
   const steel = [], gold = [], screws = [], black = [], carbon = [];
   // three bolts a side hold each fang, in a line 15 mm above its foot
-  for (const z of [-2.390, -2.360, -2.330]) for (const side of [1, -1]) { const y = footAt(FANG.x, z) + 0.020, o = flank(y, z, side), n = mul(norm(cross(sub(flank(y + 0.005, z, side), o), sub(flank(y, z + 0.005, side), o))), side); screws.push({ p: o, n }); }
+  for (const z of [-2.378, -2.350, -2.322]) for (const side of [1, -1]) { const y = footAt(FANG.x, z) + 0.020, o = flank(y, z, side), n = mul(norm(cross(sub(flank(y + 0.005, z, side), o), sub(flank(y, z + 0.005, side), o))), side); screws.push({ p: o, n }); }
   const bar = (x, v) => pick(d.high, 0, x, far ? 0 : 2, v), floor = (x, j, v = 0) => { const q = pick(sp, 0, x, j, v); return { p: add(q.p, q.n, 0.005), n: q.n }; };
   const fences = fence(sp, far), tow = strap(d.high, sp, 0.372, far); carbon.push(...fences.carbon); screws.push(...fences.screws);
   const stays = [[0.690, 0.640], [0.800, 0.745]].map(([a, b]) => [far ? floor(a, 2, 0) : floor(a, 5, 0.4), bar(b, 0.62)]);
   for (const [a, b] of stays) { const s = turnbuckle(a, b, far, b.p[0] > 0.70); steel.push(...s.steel); gold.push(...s.gold); }
   if (!far) {
     // evenly spaced rows of screws: along the top of the bar, along the splitter's front edge, up its folded end and along the canard's fin
-    const taken = [...stays.flat().map(q => q.p), tow.at], free = (p, room = 0.034) => !nearFang(p) && taken.every(q => len(sub(p, q)) > room);
+    const taken = [...stays.flat(), ...fences.screws].map(q => q.p).concat([tow.at]), free = (p, room = 0.034) => !nearFang(p) && taken.every(q => len(sub(p, q)) > room);
     screws.push(...only(along(d.high, 2, 0.16, { gap: 0.13, open0: true }), p => p[2] < -2.04 && free(p)), ...only(along(sp, 6, 0.55, { gap: 0.13, open0: true, hi: 0.005 }), p => p[2] < -2.15 && free(p, 0.045)));
     screws.push(...along(sp, 10, 0.72, { gap: 0.10, end: 0.02, hi: -0.005, back: true }).map(({ p, n }) => ({ p: add(p, n, 0.010), n })).filter(({ p }) => p[2] > -2.12), ...duct.screws);
     const out = along(c.fin, 0, 0.62, { gap: 0.10, end: 0.03 }), sign = out[0].n[0] > 0 ? 1 : -1; screws.push(...out.slice(1).map(({ p, n }) => ({ p: add(p, n, 0.003 * sign), n: mul(n, sign) })));

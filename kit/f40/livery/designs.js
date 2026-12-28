@@ -15,6 +15,7 @@
 // - The mirrors (MIRROR) have the plain base colour. draw() sees to it.
 // - The rib and the end walls of the bonnet opening (RIB, WALL) have the paint of the bonnet beside them, and the two pieces of our front fender that made room
 //   for them (MOVED) keep the paint the design gives the fender there. draw() copies both.
+// - The deep edge behind the rear side window (RECESS) has the paint of the pillar beside it. draw() copies it.
 'use strict';
 const S = require('./sheet.js'), D = require('./draw.js'), { ROOM } = require('./hidden.js');
 const WHITE = [238, 238, 236], BLACK = [15, 15, 17];
@@ -60,13 +61,14 @@ function painter(im) {
   const roll = () => { const [x0, y0, x1, y1] = S.ROLL; for (let x = x0; x < x1; x++) { const [u, v] = S.besideRoll(x); for (const [a, b] of [[x, u], [S.SIZE - 1 - x, S.SIZE - 1 - u]]) for (let y = y0; y < y1; y++) { const to = y * im.w + a, from = v * im.w + b; im.gloss[to] = im.gloss[from]; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = im.rgb[3 * from + k]; } } };
   // The walls of the nose vent take the paint of the bonnet beside it, row by row.
   const vent = () => { const [x0, y0, x1, y1] = S.VENT; for (const left of [true, false]) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const to = y * im.w + (left ? x : S.SIZE - 1 - x), from = y * im.w + (left ? S.MID - S.BESIDE_VENT : S.MID - 1 + S.BESIDE_VENT); im.gloss[to] = im.gloss[from]; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = im.rgb[3 * from + k]; } };
-  // The bonnet opening. First the paint of our two fender pieces goes to their new place, then the rib and the end walls take one plain colour from the bonnet beside them.
+  // The bonnet opening. First the paint of our two fender pieces goes to their new place, then the rib and the end walls take one plain colour from the bonnet beside them,
+  // and the edge behind the rear side window one from the pillar.
   const mirrors = (c, gloss) => { const [x0, y0, x1, y1] = S.MIRROR; sheet([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c, { gloss }); };
   const opening = () => {
     const halves = [x => x, x => S.SIZE - 1 - x], put = (to, gloss, c) => { im.gloss[to] = gloss; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = c[k]; };
     for (const m of S.MOVED) { const [x0, y0, x1, y1] = m.box, n = Math.max(1, Math.ceil(1 / m.squeeze)); // rows that are pressed together are averaged
       for (const h of halves) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const sum = [0, 0, 0, 0]; for (let q = 0; q < n; q++) { const [u, v] = S.unmoved(m, [x, y + (q + .5) / n]), i = Math.floor(v) * im.w + h(u); for (let k = 0; k < 3; k++) sum[k] += im.rgb[3 * i + k] / n; sum[3] += im.gloss[i] / n; } put(y * im.w + h(x), Math.round(sum[3]), sum.map(Math.round)); } }
-    for (const { box: [x0, y0, x1, y1], like } of [S.RIB, S.WALL]) for (const h of halves) { const i = like[1] * im.w + h(like[0]), c = [...im.rgb.slice(3 * i, 3 * i + 3)], g = im.gloss[i]; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) put(y * im.w + h(x), g, c); }
+    for (const { box: [x0, y0, x1, y1], like } of [S.RIB, S.WALL, S.RECESS]) for (const h of halves) { const i = like[1] * im.w + h(like[0]), c = [...im.rgb.slice(3 * i, 3 * i + 3)], g = im.gloss[i]; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) put(y * im.w + h(x), g, c); }
   };
   return { shape, text, badge, sheet, both, tail, fins, straps, bar, flap, trim, strip, scoop, roll, vent, opening, mirrors };
 }

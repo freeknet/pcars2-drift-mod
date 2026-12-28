@@ -35,7 +35,7 @@ const door = fender => (p, n) => {
   return [k > 0 ? Math.min(x, lamp) : Math.max(x, S.SIZE - lamp), a[1]];
 };
 // The two pieces of the front fender that moved. Above 0 inside the piece. The two are far apart, so the rest is what lies outside both.
-const piece = m => p => Math.min(m.below - p[1], p[2] - m.from, m.to - p[2]);
+const piece = m => p => Math.min(m.below - p[1], p[2] - m.from, m.to - p[2], Math.abs(p[0]) - m.beyond);
 const moved = m => (p, n) => { const k = side(p), [x, y] = door(FRONT)(p, n), [u, v] = S.moved(m, [k > 0 ? x : S.SIZE - x, y]); return mirror(k, [u, v]); };
 const flank = p => S.maps.flank(side(p), p[2], underPost(p[1]));
 const tail = k => p => S.maps.flank(k, Math.min(2.05, p[2]), underPost(p[1]));

@@ -40,7 +40,16 @@ Looked at in the game's own opening shots (front, side, rear from close up) at 1
 | RX-7, windscreen | No line of light beside the white strip. A thin black rubber line runs round the glass |
 | RX-7, front tyres | One drift lap, 44.2 s, 0 cones. In the stills of the replay the steered tyre stays under the fender |
 
-Not looked at: the mirrors of the F40 from behind, the lower corners of the RX-7's windscreen from close up, a kerb or a hard bump at full lock.
+An independent check of that repair found four faults more. They were repaired the same day and looked at again in the opening shots of #32, #73 and #48:
+
+| What | Before | Now |
+|---|---|---|
+| F40, lower end of the black seal | ran on 3 cm past the painted corner as a dark point | ends where the paint ends, on both sides |
+| F40, painted strakes on the ends of the splitter | their feet and screws had sunk into the sheet, two screws cut into each other | stand on their bolted foot, three screws in a row |
+| F40, lowest screws of the front fangs | stuck out 3 mm over the front edge | sit on the side of the fang |
+| F40 #32, edge behind the rear side window | a long red triangle in the black pillar | black like the pillar. On #73 it is red like the pillar |
+
+Not looked at: the inner lip of the front fender, which had the paint of the wing fin in the files and has that of the bonnet now. The mirrors of the F40 from behind, the lower corners of the RX-7's windscreen from close up, a kerb or a hard bump at full lock.
 
 ## Laps on Seven Swings
 

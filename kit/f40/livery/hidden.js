@@ -84,17 +84,19 @@ function jumping(im, [, ax, ay, bx, by]) {
   const like = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 90, found = (c, x, y) => { for (let v = -8; v <= 8; v += 2) for (let u = -13; u <= 13; u++) if (like(c, at(x + u, y + v))) return true; return false; };
   return !found(at(ax, ay), bx, by) || !found(at(bx, by), ax, ay);
 }
-// Small stock parts that take their paint from the middle of the wheel arch on the sheet: the rib and the end walls of the bonnet opening, and the mirrors. Each must
+// Small stock parts with a place of their own where the designs paint something else: the rib and the end walls of the bonnet opening, the mirrors, and the edge behind the rear side window. Each must
 // have the one colour it should have, and no kit part may use the place, near or far. Otherwise the whole spot counts as a step. The same shape as jumps().
-let taken; const boxes = { rib: S.RIB.box, 'end wall': S.WALL.box, mirror: S.MIRROR };
+let taken; const boxes = { rib: S.RIB.box, 'end wall': S.WALL.box, 'window edge': S.RECESS.box, mirror: S.MIRROR };
 // The new places of the two fender pieces that made room (MOVED): only the front fender may use them, and each of its triangles there must lie inside as a whole,
 // because the paint is copied into the box and not beside it. A thin lip that stuck out was black on #06 instead of lime.
-const homes = Object.fromEntries(S.MOVED.map(m => [m.name, m.box])), whole = (p, T, [x0, y0, x1, y1]) => /^FLARE_[LR]F$/.test(p.name) && T.every(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+// The wing fins lie right beside them. Once the fender's inner lip was moved along with the strip, landed on the fins and had their paint.
+const homes = { ...Object.fromEntries(S.MOVED.map(m => [m.name, m.box])), 'wing fin outside': S.FIN, 'wing fin inside': S.FIN_IN }, owner = name => /^wing fin/.test(name) ? /^REAR_WING_ENDS$/ : /^FLARE_[LR]F$/;
+const whole = (p, name, T, [x0, y0, x1, y1]) => owner(name).test(p.name) && T.every(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
 const users = () => taken ||= Object.fromEntries(Object.entries({ ...boxes, ...homes }).map(([name, box]) => [name, [...new Set(['near', 'far'].flatMap(detail => require('../build-kit.js').body(detail)).filter(paintPart).filter(p => {
   const [x0, y0, x1, y1] = box;
   for (let t = 0; t < p.indices.length; t += 3) { // does a triangle reach into the box, on either half of the sheet? Cut it to the box, side by side
     let T = [0, 1, 2].map(k => { const i = p.indices[t + k]; return [p.sheet[2 * i], p.sheet[2 * i + 1]]; }); if (T.some(q => q[0] > S.MID + 1)) T = T.map(([x, y]) => [S.SIZE - x, y]);
-    if (homes[name] && whole(p, T, box)) continue;
+    if (homes[name] && whole(p, name, T, box) || /^wing fin/.test(name) && S.MOVED.some(m => whole(p, m.name, T, m.box))) continue; // the strip's place is a corner of the fin's field that the fin leaves empty
     for (const d of [q => q[0] - x0, q => x1 - q[0], q => q[1] - y0, q => y1 - q[1]]) T = T.flatMap((a, k) => { const b = T[(k + 1) % T.length], u = d(a), v = d(b); return [...(u > 0 ? [a] : []), ...(u > 0 !== v > 0 ? [a.map((q, i) => q + (b[i] - q) * u / (u - v))] : [])]; });
     if (T.length > 2) return true;
   }
@@ -103,7 +105,7 @@ const users = () => taken ||= Object.fromEntries(Object.entries({ ...boxes, ...h
 function spots(im) {
   const room = Object.keys(homes).map(name => ({ name: `${name}${users()[name].length ? ', in the way: ' + users()[name].join(' and ') : ''}`, share: users()[name].length ? 1 : 0, all: 1, bad: users()[name].map(p => [p]) }));
   return [...room, ...Object.entries(boxes).flatMap(([name, [x0, y0, x1, y1]]) => ['left', 'right'].map(side => {
-    const at = (x, y) => y * im.w + (side === 'left' ? x : S.SIZE - 1 - x), like = { rib: S.RIB, 'end wall': S.WALL }[name]?.like, i = like && at(...like), want = like ? [...im.rgb.slice(3 * i, 3 * i + 3), im.gloss[i]] : [...im.base.colour, im.base.gloss], bad = [], by = users()[name]; let all = 0;
+    const at = (x, y) => y * im.w + (side === 'left' ? x : S.SIZE - 1 - x), like = { rib: S.RIB, 'end wall': S.WALL, 'window edge': S.RECESS }[name]?.like, i = like && at(...like), want = like ? [...im.rgb.slice(3 * i, 3 * i + 3), im.gloss[i]] : [...im.base.colour, im.base.gloss], bad = [], by = users()[name]; let all = 0;
     for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const j = at(x, y); all++; if (by.length || [0, 1, 2].some(k => Math.abs(im.rgb[3 * j + k] - want[k]) > 2) || Math.abs(im.gloss[j] - want[3]) > 2) bad.push([name, x, y]); }
     return { name: `${name}, ${side}${by.length ? ', used by ' + by.join(' and ') : ''}`, share: bad.length / all, all, bad };
   }))];

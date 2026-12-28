@@ -2,6 +2,7 @@
 //   gaps()   closest distance from every body part to the real tyre and rim shape, over the whole steering and suspension travel
 //   lamps()  parts that stand in front of the stock headlights, where nothing of ours may be
 //   nose()   the stock splitter and bumper corner under our nose: our sheet must cover the one, no wire may end inside the other
+//   screws() screws of the nose that sink into the splitter, stick out over a fang's front edge or cut into each other
 //   joints() places where parts of two different modules cut into each other (most are wanted: one panel runs into the next)
 'use strict';
 const path = require('path'), stance = require('./stance.json'), wheels = require('./parts/wheels.js');
@@ -99,6 +100,28 @@ function nose(detail = 'near') { // like lamps(): only what is wrong, gap below 
   const worst = new Map(); for (const o of out) if (!worst.has(o.part) || o.gap < worst.get(o.part).gap) worst.set(o.part, o); return [...worst.values()];
 }
 
+// ---- screws of the nose ----
+// Their places follow the grid of the sheet they stand on. When the splitter's climb was moved, the grid moved under them: four stuck out over the front edge of the fangs, and
+// the feet of the strakes sank into the sheet with their screws. No other check saw it. Left half, near level only: far away they are plain dots.
+function screws() {
+  const parts = load('near').filter(p => p.module === 'front'), metal = parts.find(p => p.name === 'FRONT_HARDWARE'), up = new Map(), key = p => p.map(v => Math.round(v * 2e4)).join(), root = k => { while (up.get(k) !== k) k = up.get(k); return k; }, all = [], out = [];
+  for (let t = 0; t < metal.indices.length; t += 3) { const T = triangle(metal, t), K = T.map(key); if (T[0][0] < -0.02) continue; for (const k of K) if (!up.has(k)) up.set(k, k); up.set(root(K[1]), root(K[0])); up.set(root(K[2]), root(K[0])); all.push([K[0], T]); }
+  const groups = new Map(); for (const [k, T] of all) { const r = root(k); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(T); }
+  const unit = v => v.map(x => x / (Math.hypot(...v) || 1)), list = [...groups.values()].map(Ts => { const v = Ts.flat(), lo = [0, 1, 2].map(k => Math.min(...v.map(q => q[k]))), hi = [0, 1, 2].map(k => Math.max(...v.map(q => q[k]))); // a screw is open below, so its triangles add up to its axis
+    return { v, at: lo.map((x, k) => (x + hi[k]) / 2), size: Math.max(...sub(hi, lo)) > 0.018 ? 1 : Math.max(...v.map(p => Math.max(...v.map(q => Math.hypot(...sub(p, q)))))), axis: unit(Ts.map(([a, b, c]) => cross(sub(b, a), sub(c, a))).reduce((a, b) => a.map((x, k) => x + b[k]))) }; }).filter(s => s.size > 0.0165 && s.size < 0.0175);
+  const skin = parts.find(p => p.name === 'SPLITTER'), floor = []; for (let t = 0; t < skin.indices.length; t += 3) { const T = triangle(skin, t), n = unit(cross(sub(T[1], T[0]), sub(T[2], T[0]))); if (n[1] > 0.3) floor.push([T, n]); }
+  const above = p => { let best = 9; for (const [T, n] of floor) { const h = dot(sub(p, T[0]), n); if (Math.abs(h) < Math.abs(best) && [0, 1, 2].every(k => dot(cross(sub(T[(k + 1) % 3], T[k]), sub(sub(p, T[k]), n.map(x => x * h))), n) >= -1e-9)) best = h; } return best; };
+  const dam = parts.find(p => p.name === 'AIR_DAM'), fang = []; for (let t = 0; t < dam.indices.length; t += 3) { const T = triangle(dam, t); if (T.every(q => Math.abs(q[0] - 0.485) <= 0.06)) fang.push(T); }
+  const edge = y => { let z = 9; for (const T of fang) { for (let k = 0; k < 3; k++) { const [a, b] = [T[k], T[(k + 1) % 3]]; if (a[1] !== b[1] && (a[1] - y) * (b[1] - y) <= 0) z = Math.min(z, a[2] + (b[2] - a[2]) * (y - a[1]) / (b[1] - a[1])); } } return z; };
+  const say = (why, s, gap) => out.push({ part: why, gap, at: s.at.map(v => +v.toFixed(3)) });
+  for (const s of list) {
+    if (s.axis[1] > 0.6) { const h = above(s.at); if (h < 0) say('sunk into the splitter', s, h); }
+    else if (Math.abs(s.axis[0]) > 0.6 && Math.abs(s.at[0] - 0.485) < 0.04 && s.at[1] < 0.18) { const gap = Math.min(...s.v.map(p => p[2] - edge(p[1]))) - 0.001; if (gap < 0) say('over the front edge of a fang', s, gap); }
+    for (const o of list) if (o !== s && dot(o.axis, s.axis) > 0.7) { const gap = Math.hypot(...sub(o.at, s.at)) - 0.018; if (gap < 0) say('into the next screw', s, gap); }
+  }
+  return { count: list.length, faults: out };
+}
+
 // ---- parts cutting into each other ----
 function pierce(p, q, [a, b, c]) { // where the segment p-q goes through the triangle
   const d = sub(q, p), e = sub(b, a), f = sub(c, a), h = cross(d, f), det = dot(e, h); if (Math.abs(det) < 1e-14) return null;
@@ -121,10 +144,11 @@ function joints(detail = 'near') { // left half only
 // planes: if the sheet moves further out than x 0.961, or its turned edge further in than 0.924, it counts like every other part.
 const LINING = { part: /^FLARE_[LR]F_LINING$/, from: 0.924, to: 0.961 }, onSheet = q => Math.abs(q[0]) >= LINING.from && Math.abs(q[0]) <= LINING.to;
 const linerOnSkin = (name, q, w) => LINER.test(name) && onSkin(q, w) || LINING.part.test(name) && onSheet(q); // also used by sweep/sweep.js
-module.exports = { gaps, joints, lamps, nose, linerOnSkin };
+module.exports = { gaps, joints, lamps, nose, screws, linerOnSkin };
 if (require.main === module) for (const detail of ['near', 'far']) {
   const before = lamps(detail); console.log(detail.padEnd(5), 'lamps ', before.length ? 'IN FRONT OF THE HEADLIGHTS: ' + before.map(l => `${l.part} at ${l.at.join(' ')}`).join('; ') : 'free, no part stands in front of them'); if (before.length) process.exitCode = 1;
   const through = nose(detail); console.log(detail.padEnd(5), 'nose  ', through.length ? 'STOCK PARTS COME THROUGH: ' + through.map(l => `${l.part} ${(l.gap * 1000).toFixed(1)} mm at ${l.at.join(' ')}`).join('; ') : 'closed, no stock part comes through our splitter or opening'); if (through.length) process.exitCode = 1;
+  if (detail === 'near') { const { count, faults } = screws(); console.log(detail.padEnd(5), 'screws', faults.length ? 'WRONG: ' + faults.map(l => `${l.part} ${(l.gap * 1000).toFixed(1)} mm at ${l.at.join(' ')}`).join('; ') : `all ${count} on the nose lie free`); if (faults.length || count < 30) process.exitCode = 1; }
   for (const g of gaps(detail)) console.log(detail.padEnd(5), g.axle.padEnd(6), g.model.padEnd(8), g.part.padEnd(20), (g.gap * 1000).toFixed(1).padStart(6), 'mm  steer', g.deg, 'travel', g.travel, 'at', g.at.join(' '));
   for (const j of joints(detail)) console.log(detail.padEnd(5), 'joint ', j.parts.padEnd(44), String(j.cuts).padStart(4), j.lo.map(v => v.toFixed(3)).join(' '), '..', j.hi.map(v => v.toFixed(3)).join(' '));
 }

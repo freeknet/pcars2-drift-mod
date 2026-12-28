@@ -132,6 +132,9 @@ const VENT = [700, 220, 740, 292], BESIDE_VENT = 30; // paint of the bonnet this
 // the same test sheets, good to one square of 32 pixels; the boxes are that much with 8 to 12 pixels round it. Both lie where the designs paint the front fender,
 // so the rib was red in the black spear of #32 and the wall of #73 had a gold bar. [like]: the place on the bonnet beside them whose paint they take.
 const RIB = { box: [414, 504, 492, 616], like: [MID - 14, 496] }, WALL = { box: [120, 344, 204, 488], like: [755, 470] };
+// The deep edge behind the rear side window has a place of its own as well, 608 to 672 across and 1088 to about 1220 down, read from the same test sheets. The designs paint
+// the window there, so it was red in the black pillar of #32. It takes the paint of the pillar beside it. No kit part shows this area.
+const RECESS = { box: [600, 1080, 680, 1236], like: [724, 1240] };
 // The mirrors lie right beside the rib, at 288 to 416 across and 544 to 640 down, read the same way. The stripes on the front fender run through there, so #48 had
 // a loose white line across its mirrors and #32 a white cap. They take the plain base colour. No kit part shows this area.
 const MIRROR = [276, 532, 414, 640];
@@ -142,11 +145,12 @@ const STRIP_ENDS = [.577, .48];
 // Our own front fender used the same two places: with the strip above the tyre and with its low foot in front of the wheel. Both are in sight, so they moved to
 // the empty upper corner of the sheet, beside and below the fin, and draw() copies their paint there. The fender looks as before.
 //   below, from, to   the piece of the fender: heights below `below`, from `from` to `to` along the car (metres)
+//   beyond            only what lies further out than this. The fender's inner lip is as low as the strip, but it belongs to the bonnet and stays there
 //   shift             sheet pixels it moves by, squeeze: rows are pressed together round `row`. box: what is painted at the new place
 const MOVED = [
-  { name: 'strip above the tyre', below: .697, from: -1.4505, to: -1.0535, shift: [-421, -480], row: 0, squeeze: 1, box: [0, 0, 90, 154] },
-  { name: 'foot in front of the wheel', below: .187, from: -9, to: -1.44, shift: [-122, -137], row: 336, squeeze: .5, box: [0, 188, 126, 261] },
+  { name: 'strip above the tyre', below: .697, from: -1.4505, to: -1.0535, beyond: .85, shift: [-421, -480], row: 0, squeeze: 1, box: [0, 0, 90, 154] },
+  { name: 'foot in front of the wheel', below: .187, from: -9, to: -1.44, beyond: 0, shift: [-122, -137], row: 336, squeeze: .5, box: [0, 188, 126, 261] },
 ];
 const moved = ({ shift, row, squeeze }, [x, y]) => [x + shift[0], row + (y - row) * squeeze + shift[1]]; // left half, from the old place to the new one
 const unmoved = ({ shift, row, squeeze }, [x, y]) => [x - shift[0], row + (y - shift[1] - row) / squeeze];
-module.exports = { RIB, WALL, MIRROR, STRIP_ENDS, MOVED, moved, unmoved, VENT, BESIDE_VENT, AIR, EDGES, SCOOP_IN, ROLL, ROLL_SEEN, besideRoll, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };
+module.exports = { RIB, WALL, RECESS, MIRROR, STRIP_ENDS, MOVED, moved, unmoved, VENT, BESIDE_VENT, AIR, EDGES, SCOOP_IN, ROLL, ROLL_SEEN, besideRoll, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };
