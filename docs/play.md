@@ -146,7 +146,7 @@ Two other ways:
 ## Good to know
 
 - To start again: pause, restart. The car is back at its place. The Enter key puts it back on the road near where it stands.
-- Drift Yard has no small map on the screen. Its tyre marks are faint. Night and the replay are not tested there.
+- Drift Yard has no small map on the screen. Night and the replay are not tested there.
 - Quit the game before you lock the PC or let the screen sleep. The one crash we saw came 13 seconds after the PC was unlocked.
 
 Problems with the window: [window.md](window.md). What works and what is open: [STATUS.md](STATUS.md).

@@ -9,6 +9,19 @@ Everything on this page was seen or measured in the real game, version 7.1.0.1.1
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
 
+## Tyre smoke and tyre marks, 28 December 2026
+
+F40 on Drift Yard at 16:00, a donut and a held slide, driven by `tools/test-driver.js`. How it is made: [visuals/fx](../visuals/fx/README.md).
+
+| Run | What was in the game | What one saw | New states a second, donut / slide |
+|---|---|---|---|
+| Probe | everything red | smoke and marks were red, so the game takes our files | 53 / 128 |
+| 1 | our numbers, the game's smoke picture | thick at once, but it filled the car and shone white through the open tail | 121 / 139 |
+| 2 | smoke starts behind the tyre, new marks | car stays clear, dark rings on the ground, dark cracks in the smoke near the wheel | 143 / 119 |
+| 3 | our own smoke picture as well | soft billows without cracks | 133 / 144 |
+
+One run each, so small differences in the last column mean nothing. The low number of the probe was not looked into. Only the F40 by day was tried: not at night, not in the rain, not with a full grid.
+
 ## Laps on Seven Swings
 
 **Night of 28 December 2026, new driver:** 12 laps with six cars, no cone touched. Sliding laps take 43 to 45 s and are 38 to 68 % sideways, clean laps take 56 s. The table is in [own-map.md](own-map.md#driving-a-lap-by-itself). The replay of these laps, filmed by the map's own cameras, shows the car on the whole lap.

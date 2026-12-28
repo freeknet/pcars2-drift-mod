@@ -57,7 +57,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 ## Known limits
 
 - RX-7: no crash damage, and the pop-up lights are always up.
-- Drift Yard: no lap map in the race display, faint tyre marks.
+- Drift Yard: no lap map in the race display.
 - Drift Lot: the grandstand and the trucks have no collision, you drive into them. Behind the grandstand is a solid wall.
 - Traction control slider, left end: it only limits wheelspin above about 85 km/h. The full aid: double-click `traction-control.cmd`.
 - F40: the front tyre can pass through the inner arch when steering. That is the stock body, we cannot move it.

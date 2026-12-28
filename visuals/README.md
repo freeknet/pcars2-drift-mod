@@ -8,6 +8,8 @@ How to get the game as close to a photo as this PC allows. **State on 27 Decembe
 | `reshade/Drift-Photo.ini` | Preset for photos and video: ray traced light and reflections, depth blur, fine film grain |
 | `reshade/ReShade-additions.ini` | Lines for `ReShade.ini`: depth settings, keys, screenshot folder |
 | `check.js` | Checks both presets, and reads ReShade's log after the first start |
+| `fx/` | Tyre smoke and tyre marks: [own page](fx/README.md) |
+| `patch.js` | Puts our small archives into the game and takes them out again |
 | `build.js` | Makes two small archives from this PC's own game files: finer reflections, milder colours. Writes to `visuals/out` only |
 
 ## Plan, best gain for the effort first
@@ -121,7 +123,7 @@ node --no-warnings --experimental-ffi visuals/build.js --check
 **Tried in the game on 27 December 2026, both stay out.** `reflections`: no difference to be seen on the RX-7 or on the bare steel of the DeLorean, which mirrors the trees just as well without it. `colour`: the sky a little bluer, the glare a little softer, a matter of taste. The game ran with both at once, at the same speed (137 updates per second without, 143 and 142 with). **[game]**
 
 - In and out, game closed: `node visuals/patch.js on colour`, `node visuals/patch.js off`, `… status`.
-- **They add files and change none.** `off` deletes the folder `Pakfiles/0004` or `Pakfiles/0003` again.
+- **They add files and change none.** `off` deletes the folders `Pakfiles/0003`, `0004` and `0005` again, but only files that are ours.
 - `out/<part>/changes.txt` lists every changed line with the old and new number.
 - `0000` belongs to the maps in the race display and `0009` to `tools/go.js`. By the code the game takes every numbered folder from 0015 to 0000. Several at once are untested.
 - With ReShade's own colour effects on, try the picture without `colour` first.

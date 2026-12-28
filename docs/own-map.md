@@ -241,7 +241,7 @@ Seen on 27 December with stage C, the full map:
 | Outer wall | solid, also at full speed |
 | Frame rate | about 140 per second |
 | Tyre smoke | works |
-| Tyre marks | there, but faint |
+| Tyre marks | there. Faint with the game's own picture, clear with ours: [visuals/fx](../visuals/fx/README.md) |
 | Map in the race display | missing, see "Known limits" |
 | Rain | the lot gets wet, drops on the windows, the F40 did its donut |
 | Night, snow, replay | not tested |
@@ -275,7 +275,6 @@ This is for the next map, or when Drift Yard stops working after a change. Run `
 | Crash when loading | a file with a wrong inner size | go down the stages, then use `--keep` |
 
 ## Known limits
-- Tyre marks are faint. The reason was not looked for.
 - No map in the race display. The list of those maps is inside a stock archive; `build/patch` handles only `tracks/*.json` so far.
 - Computer drivers follow the course, but nobody has tried them on it. They do not slide.
 - What the game shows in a replay when the car is in no camera zone, for example among the parking bays, is not known.
