@@ -54,7 +54,7 @@ All are whole numbers. Setting a field that does not exist does nothing (0x409E1
 
 ### Several sessions in one start
 
-`--list car:track[:livery],... --stay <seconds>` builds one block of states for each session. When the time is up the script leaves the race the way the stock state "InGameMenuExitRace" does (library 548a1b69, methods 4 and 6), waits for the main menu (message 2385024598 = 3) and starts the next one. [code, not seen in the game]
+`--list car:track[:livery],... --stay <seconds>` builds one block of states for each session. When the time is up the script leaves the race the way the stock state "InGameMenuExitRace" does (library 548a1b69, methods 4 and 6), waits for the main menu (message 2385024598 = 3) and starts the next one. [game, 27 December 2026]
 
 ### Script files (ShCB)
 

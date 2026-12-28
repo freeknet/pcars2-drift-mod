@@ -2,6 +2,15 @@
 
 **The mod is installed and runs in the game.** Nine cars and four tracks load and drive. The two faults we found are fixed. What was measured, with all numbers: [game-results.md](game-results.md).
 
+## Who works on what right now
+
+| Part | Who | Since |
+|---|---|---|
+| **DeLorean:** `kit/delorean/`, `cars/Drift_DeLorean.json` | Codex. Everybody else leaves these files alone | 27 December, 21:05 |
+| Everything else | free | |
+
+Took something over, or finished? Change this table in the same commit.
+
 ## New this evening
 
 | What | Now |
@@ -12,6 +21,7 @@
 | **F40 liveries** | Six new ones for the wide body. Numbers and words are whole, stripes run on over the kit. All six seen in the game |
 | **RX-7 and F40** | More detail: lamps, trim, paint, body kit |
 | **Better picture** | ReShade with a look for driving and one for photos. 144 frames per second with and without the driving look |
+| **Traction control switch** (`traction-control.cmd`) | Double-click, on or off for all cars. Checked on a copy of the build, not in the game |
 | **Direct start** (`tools/go.js`) | Any car on any track in about 25 seconds, without clicking through menus |
 
 ## Fixed and tested again today
@@ -47,7 +57,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 - RX-7: no crash damage, and the pop-up lights are always up.
 - Drift Yard: no lap map in the race display, faint tyre marks.
 - Drift Lot: the grandstand and the trucks have no collision, you drive into them. Behind the grandstand is a solid wall.
-- Traction control slider, left end: it only limits wheelspin above about 85 km/h. The full aid: `node tools/tune.js <car> set traction-control on`, then build and install.
+- Traction control slider, left end: it only limits wheelspin above about 85 km/h. The full aid: double-click `traction-control.cmd`.
 - F40: the front tyre can pass through the inner arch when steering. That is the stock body, we cannot move it.
 - One crash, on the grid page, 13 seconds after the PC was unlocked. Probably not the mod. Quit the game before you lock the PC or let the screen sleep. Notes: [testing.md](testing.md#the-crash-of-27-december-2026-1354).
 

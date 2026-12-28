@@ -70,7 +70,7 @@ If you keep the handbrake pulled, the car is at 30 degrees after about 0.8 secon
 
 - **Gamepad:** in the game's control options set **Speed Sensitivity** to 95 and Opposite Lock Assist to on. The cars are tuned for that.
 - **Keyboard:** the game's own layout uses the arrow keys, and the right Shift key for the handbrake.
-- **Traction control is off in these cars**, whatever the game's menu says. You do not have to change anything. [How to get it back](docs/play.md#traction-control)
+- **Traction control is off in these cars**, whatever the game's menu says. To get it back, close the game and double-click `traction-control.cmd`. [More](docs/play.md#traction-control)
 
 The first lesson, step by step, with a map: **[docs/play.md](docs/play.md)**
 

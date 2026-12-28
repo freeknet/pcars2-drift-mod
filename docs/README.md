@@ -51,6 +51,8 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 
 ## For whoever works on this
 
+Coding agents start with [AGENTS.md](../AGENTS.md). It has the commands, the tests for each kind of change and how the tools fit together.
+
 Read the [house rules](engine.md#house-rules) first. The most important one: never delete `backup/` and never run `git clean` while the mod is installed, because `backup/` can hold the only copy of two original game files.
 
 `extracted/` and `build/` are not in git. They are made from the game's own files:
@@ -64,6 +66,8 @@ node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/BOOTFLOW.bff
 node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/PHYSICSPERSISTENT.bff extracted/PHYSICSPERSISTENT
 node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/PHYSICSMENU.bff extracted/PHYSICSMENU
 node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/PHYSICSBOOTFLOW.bff extracted/PHYSICSBOOTFLOW
+node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/Vehicles/Ferrari_F40_LM.bff extracted/Ferrari_F40_LM
+node --no-warnings --experimental-ffi tools/bff.js extract Pakfiles/Vehicles/Ferrari_F40_LM_Livery.bff extracted/Ferrari_F40_LM_Livery
 node tools/test-shcb.js
 ```
 
@@ -73,15 +77,17 @@ Do this with the original game files. While the mod is installed, `BOOTFLOW.bff`
 
 The order matters.
 
-1. **F40 body:** `node kit/f40/build-kit.js`, then `node kit/f40/sweep/sweep.js`. It must say "room OK".
+1. **F40 body:** `node kit/f40/wheel-material/make-textures.js`, `node kit/f40/build-kit.js`, then `node kit/f40/sweep/sweep.js`. It must say "room OK".
 2. **F40 liveries:** `node --no-warnings --experimental-ffi tools/livery.js`. Copy the six `menu_<number>.png` (1, 2, 3, 51, 52, 53) from `kit/f40/livery/preview/` to `cars/Drift_F40/`. Then `node kit/f40/build-kit.js --menu`.
 3. **RX-7 body:** the four `kit/rx7` commands in [own-body.md](own-body.md#build-it). Without them the car builder leaves the RX-7 out.
+   **DeLorean body:** the same with `kit/delorean`: `textures/make-textures.js`, `paint/make.js`, `build-body.js`.
 4. **Cars, tracks, map and pictures:**
 
    ```powershell
    node --no-warnings --experimental-ffi tools/build-cars.js
    node --no-warnings --experimental-ffi tools/track-build.js
    node --no-warnings --experimental-ffi tools/map-build.js Drift_Yard --list
+   node tools/map-line.js Drift_Yard
    node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard
    node --no-warnings --experimental-ffi tools/menu-assets.js cars
    node --no-warnings --experimental-ffi tools/menu-assets.js tracks

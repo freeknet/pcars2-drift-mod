@@ -150,7 +150,7 @@ function main() {
   const { map, plan, out } = build(name, stage, keep); for (const [f, data] of pictures(map, plan)) out.set(f, data);
   if (stage >= 'B' && map.ownGroup) out.set(`GUI/TrackPhotos/${map.ownGroup}.dds`, photo(name, f => out.get(f), map));
   const bytes = writeAll(path.join(base, name), out);
-  const list = path.join(MOD, `build/lists/tracklist.${name}.add.txt`); if (listed) { fs.mkdirSync(path.dirname(list), { recursive: true }); fs.writeFileSync(list, `Tracks\\${name}\\@${name}.trd\r\n`); }
+  const lists = inside(base, path.join(MOD, 'build/maps')) ? path.join(MOD, 'build/lists') : path.join(base, 'lists'), list = path.join(lists, `tracklist.${name}.add.txt`); if (listed) { fs.mkdirSync(path.dirname(list), { recursive: true }); fs.writeFileSync(list, `Tracks\\${name}\\@${name}.trd\r\n`); }
   console.log(`${map.title}: stage ${stage}${keep.length ? ', donor files kept: ' + keep.join(', ') : ''}, ${out.size} files, ${(bytes / 2 ** 20).toFixed(1)} MB in ${path.join(base, name)}`);
   if (stage !== '0') console.log(`lot ${map.size.join(' x ')} m, lap ${Math.round(plan.lap)} m, ${plan.props.length} props, ${plan.cones.length} cones, ${[...out.keys()].filter(f => f.endsWith('.meb')).length} meshes of our own`);
   if (base.toLowerCase() === path.join(MOD, 'build/maps').toLowerCase()) console.log(fs.existsSync(list) ? 'in the track list' : 'not in the track list yet: add --list');

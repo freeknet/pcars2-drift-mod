@@ -11,7 +11,8 @@ const files = dir => fs.readdirSync(dir, { recursive: true }).filter(f => fs.sta
 const hashes = dir => Object.fromEntries(files(dir).map(f => [f, crypto.createHash('sha1').update(fs.readFileSync(path.join(dir, f))).digest('hex')]));
 const node = (file, ...args) => spawnSync(process.execPath, ['--no-warnings', '--experimental-ffi', path.join(__dirname, file), ...args], { encoding: 'utf8' });
 const tune = (...args) => { const r = node('tune.js', '--specs', SPECS, '--out', OUT, ...args); return { code: r.status, text: r.stdout + r.stderr }; };
-const ids = fs.readdirSync(CARS).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort(), specOf = id => JSON.parse(fs.readFileSync(path.join(CARS, id + '.json'), 'utf8'));
+const without = (process.argv[3] || '').toLowerCase().split(',').filter(Boolean); // cars somebody else has half finished: test-tune.js <scratch folder> delorean
+const ids = fs.readdirSync(CARS).filter(f => f.endsWith('.json') && !without.some(w => f.toLowerCase().includes(w))).map(f => f.slice(0, -5)).sort(), specOf = id => JSON.parse(fs.readFileSync(path.join(CARS, id + '.json'), 'utf8'));
 const fresh = () => { fs.rmSync(SPECS, { recursive: true, force: true }); fs.mkdirSync(SPECS, { recursive: true }); for (const id of ids) fs.copyFileSync(path.join(CARS, id + '.json'), path.join(SPECS, id + '.json')); };
 const readings = spec => { const car = T.loadCar(spec), f = T.figures(car); return Object.fromEntries(Object.entries(T.KNOBS).filter(([, k]) => !k.has || k.has(car)).map(([n, k]) => [n, k.read(car, f)])); };
 const before = JSON.stringify(hashes(CARS));

@@ -312,7 +312,7 @@ function showCar(o, id) {
   console.log(`  Push above about 1: full throttle can keep the rear wheels spinning in that gear.\n  Handbrake ${show(f.handbrakeHold)}: above about 1.2 it locks the rear wheels with the throttle held in third, below 1 only with the throttle shut.`);
 }
 function help(o) {
-  console.log(`Usage: node tools/tune.js <car> show | set <name> <number> | more <name> | less <name> | "<symptom>" | undo | history | build\nAdd --build to rebuild the car right after a change.\n\nCars: ${carIds(o).join(' ')} (a part of the name is enough)\n\nNames: ${Object.keys(KNOBS).join(' ')}\n\nSymptoms:\n${SYMPTOMS.map(s => '  ' + s.say.join(' | ')).join('\n')}`);
+  console.log(`Usage: node tools/tune.js <car> show | set <name> <number> | more <name> | less <name> | "<symptom>" | undo | history | build\nAdd --build to rebuild the car right after a change.\nTo try something without touching cars/ and build/: --specs <folder with copies of the car files> --out <copy of build/>.\n\nCars: ${carIds(o).join(' ')} (a part of the name is enough)\n\nNames: ${Object.keys(KNOBS).join(' ')}\n\nSymptoms:\n${SYMPTOMS.map(s => '  ' + s.say.join(' | ')).join('\n')}`);
 }
 const carIds = o => fs.readdirSync(o.specs).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
 function pickCar(o, text) {
@@ -354,5 +354,5 @@ function main(argv) {
   console.log(`Nothing changed: what helps against "${s.say[0]}" is at its limit on ${id}. Try a garage setting such as the tyre compound.`);
 }
 
-module.exports = { KNOBS, SYMPTOMS, loadCar, engineOf, figures, valueOf, change, findSymptom, limitsOf, diff, toText, stockVdfm, PERS, BOOT };
+module.exports = { KNOBS, SYMPTOMS, TC_ON, TC_OFF, loadCar, engineOf, figures, valueOf, change, findSymptom, limitsOf, diff, toText, stockVdfm, PERS, BOOT };
 if (require.main === module) { try { main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; } }

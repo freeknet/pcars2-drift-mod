@@ -328,7 +328,7 @@ What this says:
 
 ## 8. Checks run
 27 December 2026, after the pad changes:
-- `node tools/test-tune.js`: 7958 checks passed, 0 failed. It checks the formula, the role of each car, the traction control default and its slider end, the handbrake figure, every value of the tuning tool on every car, and that the builder accepts all of it (two to four minutes).
+- `node tools/test-tune.js`: all passed. It checks the formula, the role of each car, the traction control default and its slider end, the handbrake figure, every value of the tuning tool on every car, and that the builder accepts all of it (two to four minutes).
 - `build-cars.js --check` accepted all seven cars of that time. They were also built into a scratch folder, and all 337 chassis values were read back from the built files. None was wrong.
 - The model in section 10 against a recording of the old F40, a handbrake turn from 72 km/h with the steering key held:
 

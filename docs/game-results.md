@@ -141,14 +141,14 @@ Loads, has the right menu page, and body, green livery, wheels and lights look r
 
 | Track | Seen in the game |
 |---|---|
-| **Drift Yard**, our own map | Loads in under 30 seconds the first time and in about 7 after that. All nine cars were driven here. The outer wall is solid at full speed. About 140 frames per second. Tyre smoke works, tyre marks are faint. The race display has no lap map. Not tested: night, rain, replay |
+| **Drift Yard**, our own map | Loads in under 30 seconds the first time and in about 7 after that. All nine cars were driven here. The outer wall is solid at full speed. About 140 frames per second. Tyre smoke works, tyre marks are faint. The race display has no lap map. In rain it gets wet, with drops on the windows, and the F40 did its donut there. Not tested: night, replay |
 | **Drift Lot** | Loads and drives, about 143 frames per second. The grandstand and the trucks have no collision: the car drives into them. About 12 m behind the grandstand is a solid wall that is part of the stock track |
 
 The Yard first loaded for ever. The replay cameras store half sizes for their zones, we had written full ones, and one zone then held the whole lap. Fixed, and `tools/map-check.js` now looks for it (`docs/own-map.md`).
 
 ### Game and settings
 - **Alt+Tab:** three times away and back while driving, with the borderless icon. No black window.
-- **Traction control** is off by default in our cars, also with the game's own aid on High. The key bound to traction control in the game (K here) is set to switch it. The left end of the garage slider only limits wheelspin above about 85 km/h. For the full stock aid: `node tools/tune.js <car> set traction-control on`, then build and install.
+- **Traction control** is off by default in our cars, also with the game's own aid on High. The key bound to traction control in the game (K here) is set to switch it. The left end of the garage slider only limits wheelspin above about 85 km/h. For the full stock aid: `traction-control.cmd`.
 - **One crash,** at 13:54, on the start screen with nobody driving, seconds after the PC was unlocked. Probably not the mod. **Quit the game before you lock the PC or let the screen go to sleep.** Details: `docs/testing.md`, "After a crash".
 
 ## Round 1, morning: does it load?
@@ -196,5 +196,5 @@ The F40 turns in like the stock Radbul, and quicker than the stock Mustang. The 
 - Full lock above 65 km/h in the Escort, R34 and Mustang, and the tests to the right in all cars but the BMW.
 - F40: the front arch without the red strip from close up (dark in a replay picture), the black covers in the arches of the white car.
 - RX-7: cockpit view, the car from far away, the lamp glow at night, stiff bumps.
-- Drift Yard at night, in rain and in the replay. Drift Lot: lap time, restart with all cones up.
+- Drift Yard at night and in the replay. Drift Lot: lap time, restart with all cones up.
 - Drift Long Beach: the hairpin and FINISH.
