@@ -11,17 +11,6 @@
 
 Took something over, or finished? Change this table in the same commit.
 
-## Paused on 28 December, about 22:45, for a restart of the PC
-
-Nothing is running. All of this is in the working tree and on the branch `autosave`, not on `main`.
-
-- **Supra and Eclipse get a look of our own**: "Tidebreaker" (petrol blue, copper and bone waves) and "Static" (dark plum, broken signal in mint and pink). The paint is done: `kit/street/designs.js`, used by `paint.js`. Seen only in studio pictures. The game still has the older bodies and paint.
-- **Next for both cars**: our own front and rear bumpers, wings, roof, skirts, wheels and cabin trim, with much more detail, from our own design notes and not from photos of film cars. Then `gladiator.js` and `compare.js` can go, the brand names in both `decals.js` and in the Eclipse's seats too.
-- **Sounds**: both banks built twice from scratch, the same bytes. Installed.
-- **Graphics**: scenery, liveries and paint tone are finished. Baked shade (`kit/shade.js`) is in the RX-7 and the F40 kit, open: one division by zero for a downward face with no light, and wiring it into the two street cars. RX-7 pictures at double size: only begun. The wet road archive is on, at 144 pictures per second, but no picture of it from a drive yet.
-- **Not built or installed yet**: everything above except the sounds and the map.
-- Helper scripts for tests and work copies: `build/handover-20261228/` (not in git).
-
 ## New this evening
 
 | What | Now |
@@ -30,7 +19,7 @@ Nothing is running. All of this is in the working tree and on the branch `autosa
 | **Cone course "Seven Swings"** on Drift Yard | 937 m, seven linked bends, about 48 s |
 | **A script drives the lap** (`tools/lap.js`) | New driver: all nine cars, about 45 s, sideways for about half of the lap, nearly always without touching a cone. The replay films it with the map's own cameras. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
 | **The promo film** ([film/](../film/README.md)) | 80 seconds from real replays, with our own graphics, music and the engine sound of the game. Made by scripts, so it can be made again. The film itself is not in git. Nobody has listened to it yet, the sound was only measured |
-| **F40 liveries** | Six new ones for the wide body. Numbers and words are whole on doors and bonnet, stripes run on over the kit. All six seen in the game |
+| **F40 liveries** | Seven for the wide body, drawn at 4096 pixels, #27 in real metallic paint. Numbers and words are whole on doors and bonnet, stripes run on over the kit. All seven seen in the game |
 | **RX-7 and F40** | More detail, and the faults from an independent check repaired: headlights, fangs and exhaust of the F40, rear end, lamps and tyre sizes of the RX-7. Seen in the game by day and in the dark. On 28 December also the nose of the F40 (red rib, black corner, mirrors, screws and strakes, red window edge of #32) and the windscreen and front arches of the RX-7 |
 | **Tyre smoke and tyre marks** ([visuals/fx](../visuals/fx/README.md)) | Our own pictures and numbers. Every drift smokes now, a clean lap does not. Old rubber lies on the course of Drift Yard. Seen in the game by day and in the dark |
 | **Better picture** | ReShade with a look for driving and one for photos. 144 frames per second with and without the driving look |
@@ -55,7 +44,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |
-| F40 | Wide body, our own liveries, our own gold wheels with twelve arms. All six liveries were seen in the game |
+| F40 | Wide body, our own liveries, our own gold wheels with twelve arms. All seven liveries were seen in the game |
 | Handbrake | Locks the rear wheels in 0.2 to 0.4 seconds in all eight cars |
 | Traction control | Off by default, also with the game's aid on High |
 | Drift Yard | Our own map. Loads in under 30 seconds the first time, then in about 7. About 140 frames per second, solid outer wall, tyre smoke |

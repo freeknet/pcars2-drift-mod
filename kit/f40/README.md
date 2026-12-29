@@ -37,7 +37,7 @@ It stops with an error if a part is malformed, a wheel touches where it may not,
 | `parts.json` | written by the build: one entry per node to add |
 | `standin.js` | the stand-in body for pictures |
 | `notes/` | `leak.js` looks for holes: faces that a camera sees from behind, which the game leaves out (about 3 min for each version). `pic.js` draws a picture without such faces. Both use `ras.js` and `car.js` beside them |
-| `livery/` | our six liveries, the kit's places on the sheet and the test for cut off graphics, with their own README |
+| `livery/` | our seven liveries, the kit's places on the sheet and the test for cut off graphics, with their own README |
 | `preview/final-*.png` | current pictures: `front34`, `rear34`, `side`, `front`, `top`, `low`, `behind`. In `rear34` and `behind` the car is turned round so that the light falls on its tail. All others show single parts while they were made: `v2-` is the second version, the rest the first |
 | `../../build/kit/f40/*.meb` | 30 meshes: 15 nodes, near (`LODA`) and far (`LODB`) |
 

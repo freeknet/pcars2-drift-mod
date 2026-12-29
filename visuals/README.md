@@ -2,7 +2,7 @@
 
 How to get the game as close to a photo as this PC allows. Where the facts come from: [docs/visuals.md](../docs/visuals.md). Rules for paint, metal, glass, tyres and tarmac: [materials.md](materials.md).
 
-**State on 28 December 2026:** ReShade 6.9.1 is in the game folder, put there by `node tools/reshade.js install`, and `remove` takes every file out again. MSAA is off (the old file is `backup/graphicsconfigdx11.before-reshade.xml`), and the contact shadows show. Of the archives only `smoke` is in the game. **New and built, but not yet seen in the game:** the archives `paint`, `tone`, `air`, `look`, `tarmac` and `wet`, and the preset `Drift-Max.ini`. `tools/go.js` now starts at 18:00 with light cloud, before it was 16:00 and clear.
+**State on 28 December 2026:** ReShade 6.9.1 is in the game folder, put there by `node tools/reshade.js install`, and `remove` takes every file out again. MSAA is off (the old file is `backup/graphicsconfigdx11.before-reshade.xml`), and the contact shadows show. The archives `smoke`, `look`, `tarmac` and `wet` are in the game and were compared there with and without ([results](../docs/game-results.md)). `paint`, `tone` and `air` are inside `look`. `Drift-Max.ini` was driven too: no difference to see, for about a fifth more work of the graphics card. So it is not switched on. `tools/go.js` now starts at 18:00 with light cloud, before it was 16:00 and clear.
 
 | File | What it is |
 |---|---|
@@ -26,8 +26,8 @@ How to get the game as close to a photo as this PC allows. Where the facts come 
 | 4 | Better materials on our cars and tarmac | big, and works without ReShade | work of the car and map makers | none | Values measured on 235 stock cars |
 | 5 | Archive `look` | medium to big: natural colours, sky and trees in the doors of seven cars, no large rings over the car | one command | none | Colours: sketched on real screenshots. That the block `RaceCarPaint` belongs to our race paint is a guess from its name |
 | 6 | Supersampling, or DLDSR 2.25x for photos | medium: calm fine lines, fences, spokes | one setting | up to about double the graphics load | DLDSR with the borderless window needs the desktop at that size |
-| 7 | Archives `tarmac` and `wet` | small on dry ground, big in rain and at night | one command | little | Values and files are clear, the look is not |
-| 8 | `Drift-Max.ini` | medium in still pictures, small to medium at speed | none after step 2 | my guess 1.5 to 3 ms, so not together with DLDSR | Must win in motion: no trails, no light around the speed display |
+| 7 | Archives `tarmac` and `wet` | small on dry ground, big in rain [game] | one command | nothing measured, 144 with and without | Both are in |
+| 8 | `Drift-Max.ini` | none seen while driving [game] | none after step 2 | my guess 1.5 to 3 ms, so not together with DLDSR | Must win in motion: no trails, no light around the speed display |
 | 9 | RTX HDR or RTX Dynamic Vibrance in the NVIDIA App | taste. This screen is only HDR400, so do not expect much | one switch | small | Not proven for this game |
 
 **RTX Remix (real path tracing) cannot work here.** It is made for DirectX 8 and 9 games, this one is DirectX 11. What we call ray tracing below runs on the finished picture: it only knows what is on the screen.

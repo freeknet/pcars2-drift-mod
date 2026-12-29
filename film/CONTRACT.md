@@ -12,12 +12,12 @@ The parts of the promo film and what they expect from each other. How to make th
 | 4-8 | 6.67-13.33 | **Build** | our own meshes as lines: car parts fly together, music rises | names of the parts, real counts |
 | 8 | 13.33 | **Drop: title** | F40 sideways | DRIFT (large) |
 | 8-14 | 13.33-23.33 | **F40** | film cameras on the cone course | Ferrari F40 Widebody, 695 hp, 1,160 kg |
-| 14-16 | 23.33-26.67 | **Six liveries** | same picture, another livery on every beat | #32 #73 ... SIX LIVERIES |
+| 14-16 | 23.33-26.67 | **Seven liveries** | same picture, another livery on every beat | #32 #73 ... SEVEN LIVERIES |
 | 16-22 | 26.67-36.67 | **RX-7** | film cameras, close, sun and rain | Mazda RX-7 FD3S, 450 hp, 1,180 kg, EVERY PANEL IS OUR OWN |
-| 22-28 | 36.67-46.67 | **DeLorean** | low sun | DeLorean DMC-12 Time Machine, about 570 hp, 1,290 kg |
+| 22-28 | 36.67-46.67 | **Tidebreaker and Static** | Tidebreaker by day, Static at dusk and at night | 540 hp, 1,510 kg and 342 hp, 1,290 kg |
 | 28-32 | 46.67-53.33 | **Breakdown: the map** | course draws itself as a line, then the crane camera | OUR OWN MAP, 640 x 420 m, 207 cones, 937 m |
 | 32-36 | 53.33-60 | **The script drives** | one slide with its real data on top | angle, speed, line, and the time of this lap |
-| 36-42 | 60-70 | **Everything** | nine cars, four tracks, night, rain, two cuts a bar and faster | names of cars and tracks |
+| 36-42 | 60-70 | **Everything** | ten cars, four tracks, night, rain, two cuts a bar and faster | names of cars and tracks |
 | 42-46 | 70-76.67 | **Finale** | best slides, long | |
 | 46-48 | 76.67-80 | **End card** | black | DRIFT, for Project CARS 2 |
 
@@ -25,7 +25,7 @@ Look: dark, precise, warm light. Colours: signal lime `#C6FF1A` (the RX-7), warm
 
 Honest: every number on the screen is a real one from this repository. No logos of car makers, of the game or of a film drawn by us.
 
-**The numbers and names of all nine cars and four tracks** are in the two tables of [README.md](../README.md). Use those and no others.
+**The numbers and names of all eleven cars and four tracks** are in the two tables of [README.md](../README.md). Use those and no others.
 
 ## Layers (names are fixed, the timeline calls them)
 

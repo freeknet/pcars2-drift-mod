@@ -2,7 +2,7 @@
 
 The Supra and the Eclipse do not borrow the sound of a stock car. Each has two sound banks of our own, made by script, and its own choice of turbo, pops and bangs. This page is about the way of that sound into the game. How the samples are made is in [kit/sound](../kit/sound/README.md).
 
-Marks: **[code]** read from the game's exe or its files, **[tested]** checked on files by our tests, **[measured]** from recorded drives, **[calc]** worked out, **[guess]** not proven. **Nobody has heard these banks in the game yet.**
+Marks: **[code]** read from the game's exe or its files, **[tested]** checked on files by our tests, **[measured]** from recorded drives, **[calc]** worked out, **[guess]** not proven. Both banks play in the game, recorded and measured there on 28 December 2026 ([results](game-results.md)). Whether they please the ear is for a person to say.
 
 ## The key "sound" in a car file
 
@@ -144,5 +144,5 @@ To go back at once: take the key `sound` out of the car file and build. `soundFr
 ## Open
 
 - Does the game play the events of the cut cars? Files say yes, only the game can prove it.
-- **Loudness** is calculated, not heard. If a car is too loud or too quiet, change `play` (`ex` exhaust, `in` engine bay) in its recipe. `trim` and `limiter.volume` move single layers. Stock banks go up to 7.5 dB for a track and 9 dB for a layer, and we stay within that.
+- **Loudness** is calculated, and measured on the limiter in the game. If a car is too loud or too quiet, change `play` (`ex` exhaust, `in` engine bay) in its recipe. `trim` and `limiter.volume` move single layers. Stock banks go up to 7.5 dB for a track and 9 dB for a layer, and we stay within that.
 - The sample block of a bank has a checksum made by a rule that we do not know. We put the MD5 of the samples there. [guess: the game does not check it]

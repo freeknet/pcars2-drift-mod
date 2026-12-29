@@ -1,6 +1,6 @@
 # Engine sounds of the Supra and the Eclipse
 
-These scripts make all engine samples of the two film cars: 26 pieces per car, in the places of the stock sound bank `Mitsubishi_Evo_IX`. `tools/build-cars.js` puts them into a bank of our own. No sound of the game is in the result.
+These scripts make all engine samples of the two street cars, Tidebreaker (Supra) and Static (Eclipse): 26 pieces per car, in the places of the stock sound bank `Mitsubishi_Evo_IX`. `tools/build-cars.js` puts them into a bank of our own. No sound of the game is in the result.
 
 - **Supra**: straight six, one big turbo, open pipe. Deep, with a growl between the firings, and it howls at the top.
 - **Eclipse**: four cylinders and a cheap big can. Flatter, brighter, buzzing, with a drone.
@@ -78,6 +78,6 @@ The FR-S has a flat four, which growls more than the straight four of the Eclips
 
 - `[measured]` Revs and limiter swing come from `runs/`. The rhythm of the limiter follows the Impreza: loud bangs with weaker ones between them, about 20 dB between bang and gap.
 - `[tested]` Loops close without a step, cycles are neither all the same nor only noise, the limiter has deep and uneven gaps, its bangs stand free, and the main note does not swell and sink: `check.js`.
-- `[guess]` Pipe lengths, body notes and the tone of each car were set by numbers and spectrograms. Nobody has judged them by ear yet, and nobody has heard them in the game.
+- `[guess]` Pipe lengths, body notes and the tone of each car were set by numbers and spectrograms. Both banks were recorded and measured in the game on 28 December 2026, but no person has judged them yet.
 - The last 4.5 seconds of each preview, foot off the throttle, are made up. The recorded drives never lift for long.
 - The preview lacks what the game plays from its own banks: turbo, gears and the extra pops. How it cross-fades the layers is our reading of the bank, not a recording of the game. With `--bank` it also has the game's equaliser, distortion and last limiter.

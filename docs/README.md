@@ -19,7 +19,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 |---|---|
 | [car-cloning.md](car-cloning.md) | How a new car is made from one of the game's cars |
 | [own-body.md](own-body.md) | A car with a complete body of our own: the RX-7, and the DeLorean made the same way ([its parts](../kit/delorean/PARTS.md)) |
-| [Supra and Eclipse](../kit/street/README.md) | The two film cars, their bodies, cabins, paint and drift setups |
+| [Supra and Eclipse](../kit/street/README.md) | Tidebreaker and Static, two street cars of our own: their bodies, cabins, paint and drift setups |
 | [handling.md](handling.md) | Why the cars drive as they do: power, handbrake, traction control, steering |
 | [f40-handling.md](f40-handling.md) | The same for the F40 |
 | [sound.md](sound.md) | A car with its own engine sound, limiter and bangs: the Supra and the Eclipse |

@@ -50,6 +50,7 @@
   "tide-wheel": {"take":"tide-a","metre":359,"long":1.3,"early":0.2},
   "tide-top": {"take":"tide-a","metre":582,"long":1.3},
   "tide-b": {"take":"tide-a","metre":646,"long":1.2},
+  "static-b": {"take":"static-dusk","metre":646,"long":1.2},
   "static-side": {"take":"static-dusk","metre":162,"long":2,"sound":true},
   "static-late": {"take":"static-night","metre":437,"long":2},
   "static-exit": {"take":"static-dusk","metre":728,"long":1.5,"slow":true},
@@ -61,5 +62,6 @@
   "f40-livery-3": {"take":"f40-l3","metre":482.8,"long":0.9},
   "f40-livery-4": {"take":"f40-l51","metre":489.2,"long":0.9},
   "f40-livery-5": {"take":"f40-l53","metre":495.6,"long":0.9},
-  "f40-livery-6": {"take":"f40-l52","metre":502,"long":1.8}
+  "f40-livery-6": {"take":"f40-l52","metre":502,"long":0.9},
+  "f40-livery-7": {"take":"f40-l4","metre":508.4,"long":1.4}
 }
