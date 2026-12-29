@@ -63,7 +63,7 @@ function lit(shape, crease = 48) {
 }
 const across = shape => { const o = new Shape(), flip = ([x,y,z,a,b,c]) => [-x,y,z,-a,b,c]; o.t = shape.t.map(([a,b,c,p,q,r]) => [flip(a),flip(c),flip(b),p,r,q]); return o; };
 // Says which picture a shape gets. The number travels with the corners through every cut.
-const UVS = [sideUV, () => [.5,.5], p => decal('roof',.5+p[0]/.847,(p[2]-.147)/.526), p => sideUV([p[0],Math.min(p[1],1.17),p[2]])], [SIDE,PLAIN,ROOF,HIGH] = [0,1,2,3];
+const UVS = [sideUV, () => [.5,.5], p => decal('roof',.5+p[0]/.847,(p[2]-.147)/.526), p => sideUV([p[0],Math.min(p[1],1.17),p[2]]), p => decal('roof',.5+p[0]/1.30,(p[2]+.05)/.88)], [SIDE,PLAIN,ROOF,HIGH,WAVE] = [0,1,2,3,4]; // WAVE: the roof of Tidebreaker from glass to glass
 const mark = (shape, k) => { for (const t of shape.t) t[3] = t[4] = t[5] = [k]; return shape; };
 // A lit shape as arrays for add().
 function packed(shape, uv = (p,k) => UVS[k](p)) {
@@ -113,7 +113,7 @@ module.exports = plain => {
   const lid = (path, h, on = lay) => { const s = new Shape(), p = path.map(([z,y]) => on(z,y,h.call ? h(z,y) : h)); for (const [a,b,c] of S.triangles(path)) s.tri(p[a],p[b],p[c]); return s.facing([1,.15,0]); };
   // The walls of a hole and its floor.
   function pocket(rim, depth, on = lay) {
-    const path = grow(rim,.0008); // clear of the frame, which lines the first millimetres of the hole
+    const path = grow(rim,.0028); // clear of the frame, which lines the first millimetres of the hole
     const mid = path.reduce((q,p) => [q[0]+p[0]/path.length,q[1]+p[1]/path.length],[0,0]), heart = on(...mid,0);
     const wall = loft([path.map(([z,y]) => on(z,y,.0004)),path.map(([z,y]) => on(z,y,-depth(z,y)*.5)),path.map(([z,y]) => on(z,y,-depth(z,y)))],{ caps:false }).facing(p => [0,heart[1]-p[1],heart[2]-p[2]]);
     return [wall,lid(path,(z,y) => -depth(z,y),on)];
@@ -196,7 +196,7 @@ module.exports = plain => {
     out.seal = loft(stops.map(v => { const e = edge(v), w = W(v)-.001; return [[w,-.002],[w+.0012,.0022],[w+.0032,.0022],[w+.0044,-.002]].map(([u,h]) => put(e,u,h-(sunk(e,w)-.006))); }),{ closed:false }).facing([1,.2,0]);
     if (F.slot) {
       // The duct behind the inlet: deep at the tyre side, and a ramp up to the door.
-      const some = stops.filter(v => open(v) > 1e-4), room = v => { const e = edge(v), [i,o] = slot(v), y = wallAt(v), t = Math.min(1,open(v)/.03), h = y(i)-.0055; return [[i+.0012,h],[i+.0010,lerp(h-.004,deep,t)],[lerp(i,o,.45),lerp(h-.006,deep,t)],[o-.0010,y(o)-.0046]].map(q => put(e,...q)); };
+      const some = stops.filter((v,i) => [i-1,i,i+1].some(j => stops[j] !== undefined && open(stops[j]) > 1e-4)), room = v => { const e = edge(v), [i,o] = slot(v), y = wallAt(v), t = Math.min(1,open(v)/.03), h = y(i)-.0055; return [[i-.0008,h],[i-.0010,lerp(h-.004,deep,t)],[lerp(i,o,.45),lerp(h-.006,deep,t)],[o+.0010,y(o)-.0046]].map(q => put(e,...q)); };
       out.dark = loft(some.map(room),{ closed:false }).facing([1,.2,0]);
       if (!far) { // a copper blade along the middle of the inlet splits the air
         const vs = range(near ? 22 : 9,(i,n) => lerp(F.slot[0]+.06,F.slot[1]-.10,i/(n-1)));
@@ -463,7 +463,7 @@ module.exports = plain => {
     }
     const rq = [header,...roofQ.map(r => r[1]).filter(q => q > header+1e-4 && q < hatch-1e-4),hatch], panel = new Shape();
     grid(panel,rq.map(q => wide.map(t => G.top(q,t)))); roof.add(panel.facing([0,1,0]));
-    skin.add(mark(roof,supra ? PLAIN : ROOF));
+    skin.add(mark(roof,supra ? WAVE : ROOF));
     // Boot skin from the glass to the bumper.
     const boot = new Shape(); grid(boot,cabinRows.filter(z => z >= G.z1-1e-9).map(z => wide.map(t => G.boot((z-G.z1)/(tail-G.z1),t)))); skin.add(mark(boot.facing([0,1,0]),PLAIN));
 

@@ -8,31 +8,46 @@ const mix = (a,b,t) => a+(b-a)*t;
 const dice = seed => () => { seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
 
 // A row of breaking waves: each one climbs slowly and falls steeply. They grow towards the tail.
+// The band begins as a thin point and then gets thick enough to reach under the next one.
 function wave({ from,to,foot,rise,count,high,thick }) {
   const top=[], low=[];
   for(let i=0;i<count;i++) for(const [u,h] of [[0,0],[.74,1],[.82,.42]]) {
     const t=(i+u)/count, z=mix(from,to,t), y=foot+rise*t;
     top.push([z,y+mix(...high,t)*h]);
-    low.push([z,y-mix(...thick,t)*(1-.35*h)]);
+    low.push([z,y-mix(...thick,t)*Math.min(1,.12+(i+u)/.9)]);
   }
   top.push([to,foot+rise+high[1]*.2]);
   return [...top,...low.reverse()];
 }
 function tide({ fill,words }) {
-  fill([[-2.4,.05],[2.5,.05],[2.5,.36],[1.0,.35],[-.95,.335],[-1.6,.25],[-2.4,.25]],TIDE.deep);
-  fill(wave({ from:-1.02,to:2.42,foot:.47,rise:.13,count:5,high:[.05,.30],thick:[.012,.10] }),TIDE.foam);
-  fill(wave({ from:-.94,to:2.42,foot:.43,rise:.12,count:5,high:[.045,.26],thick:[.012,.10] }),TIDE.bone);
-  fill(wave({ from:-.80,to:2.42,foot:.385,rise:.11,count:5,high:[.04,.22],thick:[.02,.17] }),TIDE.copper);
-  fill(wave({ from:-.58,to:2.42,foot:.335,rise:.08,count:4,high:[.03,.15],thick:[.05,.30] }),TIDE.deep);
+  fill([[-2.4,.05],[2.5,.05],[2.5,.40],[1.0,.40],[-.60,.375],[-1.05,.335],[-1.6,.25],[-2.4,.25]],TIDE.deep);
+  const bands=[[-1.10,.515,TIDE.foam,[.05,.27]],[-1.02,.475,TIDE.bone,[.045,.235]],[-.88,.435,TIDE.copper,[.04,.20]],[-.72,.39,TIDE.deep,[.025,.14]]];
+  for(const [from,foot,tone,high] of bands) fill(wave({ from,to:2.42,foot,rise:.12,count:5,high,thick:tone===TIDE.deep?[.08,.34]:[.055,.15] }),tone);
+  // The swell begins low on the nose and breaks at the front wheel.
+  for(const [from,foot,tone] of [[-2.22,.385,TIDE.foam],[-2.16,.350,TIDE.bone],[-2.08,.315,TIDE.copper],[-2.00,.275,TIDE.deep]])
+    fill(wave({ from,to:-1.50,foot,rise:.05,count:2,high:[.03,.11],thick:[.04,.09] }),tone);
   // Spray: small splinters thrown off the crests.
   const roll=dice(7);
   for(let i=0;i<34;i++) {
-    const t=i/34, z=mix(-.5,2.1,t)+.05*roll(), y=.62+.24*t+.10*roll(), a=.012+.03*roll()*(.4+t);
+    const t=i/34, z=mix(-.5,2.1,t)+.05*roll(), y=.65+.22*t+.10*roll(), a=.012+.03*roll()*(.4+t);
     if(z<-.06&&y>.69) continue; // the words on the door
     fill([[z,y],[z+a*1.9,y+a*.8],[z+a*.7,y-a*.35]],[TIDE.bone,TIDE.copper,TIDE.foam][i%3]);
   }
-  words('TIDEBREAKER',[-.60,.282,.34,.338],TIDE.bone,{ slant:.2 });
+  words('TIDEBREAKER',[-.43,.332,.43,.386],TIDE.bone,{ slant:.2 });
   words('SEVEN SWINGS',[-.50,.735,-.16,.765],TIDE.bone,{ slant:.2 });
+}
+// The same swell from above, only on the left half of the car: over the bonnet and on over the roof.
+// Points are z and x in metres.
+function crest(fill,roof) {
+  const run=roof ? { from:-.40,to:.86,rise:-.05,count:4,high:[.07,.085],thick:[.05,.05] } : { from:-2.02,to:-.60,rise:-.05,count:3,high:[.015,.085],thick:[.03,.05] };
+  for(const [step,tone] of [[.092,TIDE.foam],[.046,TIDE.bone],[0,TIDE.copper],[-.046,TIDE.base]])
+    fill(wave({ ...run,from:run.from+(roof?0:(.092-step)*1.6),foot:(roof?.335:.487)+step }),tone);
+  const roll=dice(roof?31:19);
+  for(let i=0;i<(roof?7:12);i++) {
+    const t=i/(roof?7:12), z=mix(run.from+.3,run.to,t)+.05*roll(), x=(roof?.20:.36)+.05*roll(), a=.010+.014*roll();
+    if(!roof&&z>-1.66&&z<-1.16) continue; // the extractor
+    fill([[z,x],[z+a*1.9,x-a*.8],[z+a*.7,x+a*.35]],[TIDE.bone,TIDE.copper,TIDE.foam][i%3]);
+  }
 }
 function signal({ fill,words }) {
   fill([[-2.4,.05],[2.5,.05],[2.5,.25],[-2.4,.21]],STATIC.deep);
@@ -65,4 +80,4 @@ function bars(fill,[x0,y0,x1,y1],count,seed) {
     x+=long+(x1-x0)*(.04+.3*roll());
   }
 }
-module.exports = { TIDE, STATIC, tide, signal, bars };
+module.exports = { TIDE, STATIC, tide, crest, signal, bars };

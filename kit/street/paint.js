@@ -3,7 +3,7 @@
 'use strict';
 const { text } = require('../../tools/menu-assets');
 const { Shape, clamp, range, sub, cross } = require('../delorean/textures/shapes');
-const { TIDE, STATIC, tide, signal, bars } = require('./designs');
+const { TIDE, STATIC, tide, crest, signal, bars } = require('./designs');
 const N = 4096;
 const sideUV = ([x,y,z]) => [(2048+Math.sign(x)*z*800)/N,((x>0?940:1930)-y*800)/N];
 const hoodUV = ([x,,z]) => [(860+x*1100)/N,(2420+(-z-.69)*1020)/N];
@@ -338,7 +338,13 @@ function texture(supra) {
     });
   }
   if(!supra) { weave(diff,HOOD); bars(draw,[960,2560,1330,3000],9,5); }
-  else weave(diff,CLOTH(supra));
+  else {
+    weave(diff,CLOTH(supra));
+    const [x,y,w,h]=labels.roof, over=([z,x])=>[860+x*1100,2420+(-z-.69)*1020], up=([z,px])=>[x+3+(.5+px/1.30)*(w-6),y+3+(z+.05)/.88*(h-6)];
+    const inCell=q=>[clamp(q[0],x+4,x+w-4),clamp(q[1],y+4,y+h-4)];
+    crest((points,c)=>draw(points.map(over),c),false);
+    crest((points,c)=>draw(points.map(q=>inCell(up(q))),c),true);
+  }
   finish(diff,shine);
   const field=([x0,y0,x1,y1],each)=>{ for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++) each(4*(y*N+x),x,y); };
   if(supra) {

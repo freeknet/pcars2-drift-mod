@@ -245,14 +245,15 @@ module.exports = plain => {
   const { top, side, low, topNormal, sideNormal, opening, corners, header, hatch, q0, q1, z0, z1, from, to } = G;
 
   // A flat strip along an edge. Every row is a list of [way inwards, height over the paint].
-  function trim(path, rows, heart, closed = false) {
+  // With onto() the rows follow the curved surface; otherwise they lie flat on its edge.
+  function trim(path, rows, heart, closed = false, onto = null) {
     const n = path.length;
     return loft(path.map(({p,n:N},i) => {
       const a = path[closed ? (i+n-1)%n : Math.max(0,i-1)].p, b = path[closed ? (i+1)%n : Math.min(n-1,i+1)].p;
       let inward = unit(cross(N,sub(b,a)));
       if (dot(inward,sub(heart(p),p)) < 0) inward = mul(inward,-1);
       const most = path[i].room ?? 1; // in the points of a window the two edges must not cross
-      return rows.map(([s,h]) => plus(p,plus(mul(inward,Math.min(s,most)),mul(N,h))));
+      return rows.map(([s,h]) => onto ? onto(plus(p,mul(inward,Math.min(s,most))),h) : plus(p,plus(mul(inward,Math.min(s,most)),mul(N,h))));
     }),{closed:false,wrap:closed}).facing(p => heart(p,true));
   }
 
@@ -261,7 +262,7 @@ module.exports = plain => {
     const sunk = (q, t, d) => plus(top(q,t),mul(topNormal(q,Math.abs(t)).map((v,i) => i ? v : v*Math.sign(t || 1)),-d));
     // ---- windscreen and rear window
     for (const [name,a,b] of [['WINDSCREEN',q0,header],['HATCH',hatch,q1]]) {
-      const rowsOf = range(many(23,13,7),(i,n) => range(many(25,15,9),(j,m) => sunk(lerp(a,b,i/(n-1)),2*j/(m-1)-1,.006)));
+      const rowsOf = range(many(23,13,7),(i,n) => range(many(25,15,9),(j,m) => sunk(lerp(a,b,i/(n-1)),2*j/(m-1)-1,.008)));
       add(name,sheet(rowsOf,{out:[0,1,0]}),'glass');
       // Half of the edge: up the side, round the corner, to the middle of the car.
       const half = [], put = (q,t) => half.push({p:top(q,t),n:topNormal(q,t)});
@@ -278,7 +279,8 @@ module.exports = plain => {
       const heart = (p,up) => up ? [0,1,0] : top((a+b)/2,0);
       const wide = front ? (supra ? .014 : .02) : .045;
       add(name+'_SEAL',pair(trim(half,[[-.004,-.002],[-.0025,.0016],[.004,.002],[.009,-.001]],heart)),'gasket');
-      add(name+'_BAND',pair(trim(half,[[.008,-.0012],[wide,-.0032]],heart)),'glossBlack');
+      const onGlass = (p,h) => sunk(p[2],clamp(p[0]/top(p[2],1)[0],0,1),-h);
+      add(name+'_BAND',pair(trim(half,far ? [[.0085,-.0030],[wide,-.0034]] : [[.0085,-.0030],[wide*.55,-.0032],[wide,-.0034]],heart,false,onGlass)),'glossBlack');
     }
     if (!supra) {
       // The word STATIC right under the roof, on a dark strip across the glass.
@@ -399,8 +401,8 @@ module.exports = plain => {
     if (!near) return; // from further away the thin lines would only flicker
     const lines = [], a = hatch+.075, b = q1-.115, rows = 14, reach = q => Math.min(.86,opening(q)-.10), w = .0009;
     const flat = (pts) => { const s = sheet(pts,{ out:[0,1,0] }); lines.push(s,new Shape().add(s).map(p => p).flip()); };
-    for (let i = 0; i < rows; i++) { const q = lerp(a,b,i/(rows-1)), T = reach(q); flat(range(15,(j,m) => { const t = T*(2*j/(m-1)-1); return [sunk(q-w,t,.0086),sunk(q+w,t,.0086)]; })); }
-    for (const s of [-1,1]) flat(range(9,(j,m) => { const q = lerp(a-.004,b+.004,j/(m-1)), T = reach(clamp(q,a,b)); return [sunk(q,s*T,.0086),sunk(q,s*(T+.012),.0086)]; }));
+    for (let i = 0; i < rows; i++) { const q = lerp(a,b,i/(rows-1)), T = reach(q); flat(range(15,(j,m) => { const t = T*(2*j/(m-1)-1); return [sunk(q-w,t,.0106),sunk(q+w,t,.0106)]; })); }
+    for (const s of [-1,1]) flat(range(9,(j,m) => { const q = lerp(a-.004,b+.004,j/(m-1)), T = reach(clamp(q,a,b)); return [sunk(q,s*T,.0106),sunk(q,s*(T+.012),.0106)]; }));
     add('HEATER_LINES',new Shape().add(lines),'brown');
   }
 
@@ -477,7 +479,7 @@ module.exports = plain => {
     const levers = (supra ? [S.rounded([[.4335,.7455,.002],[.4365,.7512,.003],[.600,.7820,.009],[.6435,.7765,.006],[.6480,.7600,.004],[.560,.7580,.02],[.475,.7462,.02]],near ? 4 : far ? 0 : 2)]
       : [[.337,.392],[.3965,.4385],[.443,.490]].map(([a,b]) => S.roundRect(b-a,.0160,.0035,near ? 4 : far ? 1 : 2).map(([u,v]) => [(a+b)/2+u,.7330+v]))).map(S.ccw);
     const lever = o => loft((far ? [[0,-.008],[0,.003],[-.0016,.005]] : [[-.0006,-.0080],[0,-.0072],[0,.0026],[-.0005,.0040],[-.0018,.0050]]).map(([d,h]) => ringOf(o,d).map(p => lay(p,h))));
-    add('HANDLES',pair(new Shape().add(levers.map(lever))),supra ? 'shell' : 'lead',null,{ crease:36 });
+    add('HANDLES',pair(new Shape().add(levers.map(lever))),supra ? 'carbon' : 'lead',null,{ crease:36 });
     if (far) return;
     const [lz,ly] = supra ? [.668,.735] : [.512,.725], disc = (r, h) => S.circle(r,near ? 20 : 9).map(([u,v]) => lay([lz+u,ly+v],h));
     add('LOCKS',pair(loft([disc(.0078,-.002),disc(.0076,.0018),disc(.0066,.0026),disc(.0055,.0020),disc(.0052,.0004),disc(.0018,.0004)],{ caps:[false,true] }).facing([1,0,0])),'iron',null,{ crease:36 });

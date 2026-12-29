@@ -3,7 +3,7 @@
 const cells = { // name: [x, y, width, height]
   tacho: [2072, 1950, 228, 228], speed: [2304, 1950, 160, 160], water: [2468, 1950, 160, 160], boost: [2632, 1950, 150, 150], oil: [2786, 1950, 150, 150],
   yard: [2072, 2182, 152, 48], spark: [2228, 2182, 72, 48],
-  carbon: [2304, 2114, 116, 116], strap: [2424, 2114, 60, 116], left: [2488, 2114, 140, 116],
+  hide: [2304, 2114, 116, 116], strap: [2424, 2114, 60, 116], left: [2488, 2114, 140, 116],
   fire: [2632, 2104, 304, 126], display: [2940, 1950, 440, 90], plaque: [2940, 2044, 300, 70], pad: [2940, 2118, 240, 112],
   arrows: [3244, 2044, 136, 66], tag: [3184, 2118, 196, 52], pull: [3184, 2174, 196, 56],
   panel: [3384, 1950, 380, 250], bone: [3384, 2204, 380, 26],
@@ -12,19 +12,19 @@ const cells = { // name: [x, y, width, height]
 // Where the switches stand on their plate: [across, down, label]. The cabin puts the solid parts on the same places.
 const PANEL = {
   guards: [[.125, .345, 'FUEL'], [.315, .345, 'PUMP'], [.505, .345, 'FAN'], [.695, .345, 'IGN']],
-  toggles: [[.105, .755, 'LIGHT'], [.263, .755, 'RAIN'], [.421, .755, 'WIPE'], [.579, .755, 'HEAT'], [.737, .755, 'COOL'], [.895, .755, 'PIT']],
+  toggles: [[.105, .755, 'LAMP'], [.263, .755, 'RAIN'], [.421, .755, 'WIPE'], [.579, .755, 'HEAT'], [.737, .755, 'COOL'], [.895, .755, 'PIT']],
   start: [.885, .345]
 };
-// Tiles that repeat: the middle of the cell is one tile, the rim goes on with the same pattern so that nothing bleeds in from the side.
-const TILE = { rim: 10, size: 96 };
+// Leather with holes: one hole every `pitch` pixels, which is `metres` on the seat. The field has so many columns and rows of them.
+const HIDE = { pitch: 10, metres: .0062, cols: 11, rows: 11 };
 // Parts of the display that shine: the row of bars and the gear, as shares of the picture.
-const DISPLAY = { bars: 24, from: .030, to: .970, top: .10, foot: .30, gear: [.5, .700, .070, .38] };
+const DISPLAY = { bars: 24, from: .030, to: .970, top: .10, foot: .30, gear: [.5, .700, .046, .38] };
 
 const { TIDE } = require('../designs');
 // The varnish of the paint makes every picture a little lighter, so black things are drawn almost black.
 const PAPER = [216, 203, 176], INK = [10, 30, 38], NIGHT = [9, 11, 13], BONE = TIDE.bone, COPPER = [196, 92, 36], WAVE = [186, 178, 156], RED = [176, 30, 20];
 // Reflections for a painter who can set them: colour of the mirror and its sharpness.
-const MATT = [26, 26, 26, 40], CLOTH = [14, 13, 12, 14], SATIN = [44, 45, 48, 100];
+const MATT = [26, 26, 26, 40], CLOTH = [14, 13, 12, 14], SATIN = [44, 45, 48, 100], SKIN = [34, 32, 28, 46], HIDE_TONE = [214, 200, 172];
 const TAU = Math.PI * 2, rad = a => a * TAU / 360, range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 
 function draw({ fill, text, coat = () => {} }) {
@@ -63,7 +63,7 @@ function draw({ fill, text, coat = () => {} }) {
     }
     for (let i = 0; i <= big * small; i++) { const main = i % small === 0; stroke([at(x, y, r * .985, turn(i / big / small)), at(x, y, r * (main ? .82 : .90), turn(i / big / small))], r * (main ? .036 : .017), INK); }
     labels.forEach((s, i) => s !== '' && words(String(s), ...at(x, y, r * ring, turn(i / (labels.length - 1))), r * size, INK, .17));
-    if (title) words(title, x, y - r * .26, r * .12, INK, .17); // over the needle, between the numbers there is no room
+    if (title) words(title, x, y + r * .41, r * .105, INK, .17); // in the lower half, where the needle never lies
     if (unit) words(unit, x, y + r * .66, r * .10, INK, .15);
   }
   gauge('tacho', { big: 9, small: 5, labels: range(10, i => i), size: .19, ring: .665, red: [87, 130], unit: 'RPM X1000' });
@@ -72,12 +72,13 @@ function draw({ fill, text, coat = () => {} }) {
   gauge('boost', { big: 3, small: 5, labels: ['-1', '0', '1', '2'], size: .19, red: [88, 130], title: 'BOOST', unit: 'BAR' });
   gauge('oil', { big: 4, small: 4, labels: [0, 2, 4, 6, 8], size: .19, title: 'OIL', unit: 'BAR' });
 
-  // ---- cloth and carbon that repeat
-  { // twill: every thread goes over two and under two, each row starts one thread later
-    const [x, y, w, h] = field('carbon', [15, 16, 18]);
-    for (let j = 0; j * 4 < h; j++) for (let i = 0; i * 4 < w; i++) {
-      const over = (i + j + 2) % 4 < 2; // counted from the corner of the tile, which is a multiple of the period
-      if (over) { rect(x + i * 4, y + j * 4, 4, 4, [38, 41, 45]); rect(x + i * 4, y + j * 4 + 1, 4, 1.6, [54, 57, 62]); } else rect(x + i * 4 + 1.2, y + j * 4, 1.4, 4, [23, 25, 27]);
+  // ---- leather and webbing that repeat
+  { // leather: a small dark hole with a light lower edge in each square; the grain between them repeats with the holes
+    const [x, y, w, h] = field('hide', HIDE_TONE, SKIN), p = HIDE.pitch;
+    for (let j = 0; j * p < h; j++) for (let i = 0; i * p < w; i++) {
+      const a = x + 3 + (i + .5) * p, b = y + 3 + (j + .5) * p; if (a > x + w - 2 || b > y + h - 2) continue;
+      disc(a, b + .7, 2.0, [236, 226, 204]); disc(a, b, 1.7, [96, 84, 66]);
+      rect(a - 4.4, b + 3.6, 3.0, .8, [198, 184, 156]); rect(a + 1.4, b - 4.4, 3.2, .8, [202, 188, 160]); rect(a + 3.6, b + 1.0, .8, 3.0, [200, 186, 158]);
     }
   }
   { // webbing: ribs in a zigzag, a firm edge and a row of thread at both sides
@@ -94,7 +95,8 @@ function draw({ fill, text, coat = () => {} }) {
     for (let i = 0; i < D.bars; i++) { const a = x + w * (D.from + (D.to - D.from) * i / D.bars); rect(a + 2, y + h * D.top, w * (D.to - D.from) / D.bars - 4, h * (D.foot - D.top), dim); }
     for (const i of range(7, k => k)) words(String(i + 2), x + w * (.05 + .148 * i), y + h * .405, 8, grey);
     frame(x + w * .435, y + h * .46, w * .13, h * .48, 1.6, [80, 60, 44], 5);
-    for (const [s, name, value, c] of [[.10, 'WATER', '82', BONE], [.29, 'OIL', '96', BONE], [.70, 'LAP', '58.7', COPPER], [.89, 'FUEL', '31', BONE]]) { words(name, x + w * s, y + h * .555, 9, grey); words(value, x + w * s, y + h * .79, 22, c, .14); }
+    for (const [s, name, value, c] of [[.10, 'WATER', '82', BONE], [.29, 'OIL', '96', BONE], [.70, 'LAP', '58 7', COPPER], [.89, 'FUEL', '31', BONE]]) { words(name, x + w * s, y + h * .555, 9, grey); words(value, x + w * s, y + h * .79, 22, c, .14); }
+    rect(x + w * .7065, y + h * .79 + 8, 4, 4, COPPER); // the point in the lap time
   }
 
   // ---- the switch plate: satin black, thin bone lines, every label right under its switch
@@ -147,6 +149,6 @@ function draw({ fill, text, coat = () => {} }) {
   { const [x, y, R] = middle('knob'); field('knob', [150, 76, 36]); ringed(x, y, R * .84, 3, INK); fill([[x, y - R * .66], [x + R * .26, y - R * .28], [x - R * .26, y - R * .28]], INK); fill([[x, y + R * .66], [x - R * .26, y + R * .28], [x + R * .26, y + R * .28]], INK); words('N', x, y, R * .42, INK, .2); }
   { const [x, y, w, h] = field('door', [15, 16, 18]); words('TIDEBREAKER', x + w / 2, y + 22, 16, BONE, .18, .16); stroke([[x + 12, y + 38], [x + w - 12, y + 38]], 1.8, COPPER); words('KEEP CLEAR', x + w / 2, y + 49, 8, [150, 146, 134]); }
   { const [x, y, w, h] = field('seven', BONE, SATIN); crests(x + 10, y + 12, 58, 58, [INK, COPPER, TIDE.foam]); words('07', x + 118, y + h / 2, 50, INK, .22, .16); }
-  { const [x, y, R] = middle('cut'); field('cut', [15, 17, 19], SATIN); ringed(x, y, R * .88, 3, RED); words('OFF', x - R * .50, y + R * .52, 12, BONE, .18); words('ON', x + R * .52, y + R * .52, 12, BONE, .18); }
+  { const [x, y, R] = middle('cut'); field('cut', [15, 17, 19], SATIN); ringed(x, y, R * .88, 3, RED); words('OFF', x - R * .40, y + R * .55, 9, BONE, .18); words('ON', x + R * .42, y + R * .55, 9, BONE, .18); }
 }
-module.exports = { cells, draw, PANEL, TILE, DISPLAY };
+module.exports = { cells, draw, PANEL, HIDE, DISPLAY };
