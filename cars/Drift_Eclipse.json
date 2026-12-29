@@ -95,7 +95,7 @@
       "bevel": [31, 47]
     }
   },
-  "notes": "The green Eclipse with blue tears, a carbon-look bonnet, a roof scoop and a tall rear wing. 2-litre turbo four from the Lancer Evo IX. Both use the Ferrari 288 GTO chassis, steering position and gearbox. The Eclipse is rear drive for drifting. Build the bodies with kit/street/build.js before building the cars.",
+  "notes": "Static: dark plum with a broken mint and pink signal, our own design and body kit. 2-litre turbo four from the Lancer Evo IX. Both use the Ferrari 288 GTO chassis, steering position and gearbox. The Eclipse is rear drive for drifting. Build the bodies with kit/street/build.js before building the cars.",
   "physicsFrom": {
     "engine": "Mitsubishi_Lancer_Evo_IX_FQ360",
     "turbo": "Mitsubishi_Lancer_Evo_IX_FQ360"

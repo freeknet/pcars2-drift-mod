@@ -11,6 +11,17 @@
 
 Took something over, or finished? Change this table in the same commit.
 
+## Paused on 28 December, about 22:45, for a restart of the PC
+
+Nothing is running. All of this is in the working tree and on the branch `autosave`, not on `main`.
+
+- **Supra and Eclipse get a look of our own**: "Tidebreaker" (petrol blue, copper and bone waves) and "Static" (dark plum, broken signal in mint and pink). The paint is done: `kit/street/designs.js`, used by `paint.js`. Seen only in studio pictures. The game still has the older bodies and paint.
+- **Next for both cars**: our own front and rear bumpers, wings, roof, skirts, wheels and cabin trim, with much more detail, from our own design notes and not from photos of film cars. Then `gladiator.js` and `compare.js` can go, the brand names in both `decals.js` and in the Eclipse's seats too.
+- **Sounds**: both banks built twice from scratch, the same bytes. Installed.
+- **Graphics**: scenery, liveries and paint tone are finished. Baked shade (`kit/shade.js`) is in the RX-7 and the F40 kit, open: one division by zero for a downward face with no light, and wiring it into the two street cars. RX-7 pictures at double size: only begun. The wet road archive is on, at 144 pictures per second, but no picture of it from a drive yet.
+- **Not built or installed yet**: everything above except the sounds and the map.
+- Helper scripts for tests and work copies: `build/handover-20261228/` (not in git).
+
 ## New this evening
 
 | What | Now |
