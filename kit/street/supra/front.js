@@ -314,9 +314,11 @@ module.exports = shape => {
     const m=pick(44,22,12), hem1=walk(mesh,m), hem2=walk(crest,m);
     const funnel=pick([.12,.27,.43,.6,.75,.86,.94,1,1.05,1.12],[.25,.6,.85,1,1.1],[.5,1]).flatMap(t=>range(m-2,i=>mix(hem1[i+1],hem2[i+1],t)));
     // The raised collar round the fog lamp needs its own rows.
-    const pod=pick([.021,.031,.042],[.022,.040],[.030]).flatMap(d=>circle(fog.r+d,pick(28,14,9)).map(([a,b])=>[fog.s+a,fog.v+b]));
-    const spots=[...lattice.filter(([s,v])=>Math.hypot(s-fog.s,v-fog.v)>fog.r+.05),...pod,...funnel].filter(([s,v])=>v>foot(s)+.004);
-    const cut=(path,r)=>({path:near?finer(path,.022,true):finer(path,.04,true).filter((p,i)=>i%2===0),
+    const pod=pick([.018,.024,.031,.038,.045,.052],[.022,.040],[.030]).flatMap(d=>circle(fog.r+d,pick(36,14,9)).map(([a,b])=>[fog.s+a,fog.v+b]));
+    // Above it the collar runs into the ledge under the brow.
+    const saddle=pick([.488,.494,.500,.506,.512,.518,.525],[],[]).flatMap(v=>across(.44,.72,24).map(s=>[s,v])).filter(([s,v])=>Math.hypot(s-fog.s,v-fog.v)>fog.r+.056);
+    const spots=[...lattice.filter(([s,v])=>Math.hypot(s-fog.s,v-fog.v)>fog.r+pick(.058,.05,.05)&&!(near&&v>.486&&v<.527&&s>.435&&s<.725)),...pod,...saddle,...funnel].filter(([s,v])=>v>foot(s)+.004);
+    const cut=(path,r)=>({path:near?finer(path,.022,true):path===slot?finer(path,.024,true):finer(path,.04,true).filter((p,i)=>i%2===0),
       rings:pick([.12*r,.4*r,r],[.35*r,r],[r])});
     const cuts=holes.map(([p,r])=>cut(p,r));
     const lit=([s,v])=>[...lift([s,v]),...normal(s,v)];
@@ -344,7 +346,9 @@ module.exports = shape => {
     const edges=S.part('hem','paint',coat(pair(new Shape().add(hem)),.44),{crease:60});
     add('NOSE',new Shape(),'paint',null,shaded(new Shape().add(noseCut,mirrored(noseCut)),artwork(.44),edges));
 
-    add('BUMPER_SEAM',pair(line(across(sx(.80),sEnd,pick(24,12,6)).map(s=>lift([s,topV(s)])),.0022,pick(5,4,3))),'black');
+    // The gap over the bumper starts at the corner of the lamp.
+    const lampEnd=(()=>{ let s=sx(.78); while(upper(s)[0]<.786) s+=.002; return s; })();
+    add('BUMPER_SEAM',pair(line(across(lampEnd,sEnd,pick(24,12,6)).map(s=>lift([s,topV(s)])),.0022,pick(5,4,3))),'black');
 
     // ---- tunnels behind the openings -------------------------------------------------------------
     const tunnel=(name,c,r,back,deep,inner='black')=>{
@@ -378,10 +382,10 @@ module.exports = shape => {
     } else {
       add('GRILLE_MESH',plate(inMouth,.002,{place:([s,v,d])=>deepAt(s,v,-MOUTH-.004+d)}).facing([0,0,-1]),'grille',p=>spotOn('guard',clamp(.5+p[0]/.76,0,1),clamp((.44-p[1])/.165,0,1)));
     }
-    // Small plate holder that hangs under the edge of the nose. Its ends run out into the skin.
-    const drop=[[.496,-.018],[.470,-.036],[.453,-.050],[.448,-.055],[.4455,-.062],[.446,-.075],[.462,-.115],[.496,-.06]];
-    const across2=[-.198,-.18,...range(pick(7,3,1),(i,n)=>n>1?lerp(-.15,.15,i/(n-1)):0),.18,.198];
-    add('PLATE_PAD',loft(across2.map(s=>drop.map(([v,d])=>deepAt(s,v,Math.abs(s)>.19?Math.min(d,depth(Math.abs(s),v)-.004):d)))),'paint',()=>[.5,.5]);
+    // Small plate holder with square ends that hangs under the edge of the nose.
+    const drop=[[.500,-.027],[.492,-.0245],[.470,-.036],[.453,-.050],[.448,-.055],[.4455,-.062],[.446,-.075],[.462,-.115],[.500,-.06]];
+    const across2=[-.190,-.1885,...range(pick(7,3,1),(i,n)=>n>1?lerp(-.15,.15,i/(n-1)):0),.1885,.190];
+    add('PLATE_PAD',loft(across2.map(s=>drop.map(([v,d])=>deepAt(s,v,Math.abs(s)>.189?d-.0015:d))),{caps:[true,true]}),'paint',()=>[.5,.5]);
 
     // ---- fog lamps -------------------------------------------------------------------------------------
     const n=pick(36,20,12), fz=lift([fog.s+fog.r,fog.v])[2], turnOut=S.turn('y',-6), [fx,,]=find(0,fog.s).slice(1);
@@ -391,11 +395,11 @@ module.exports = shape => {
     const fogEdge=cuts[2].path.map(p=>lift(p));
     add('FOG_WALL',pair(loft([fogEdge,fogEdge.map(p=>[p[0],p[1],face+.012])],{caps:false}).flip()),'paint',sideUV);
     add('FOG_POCKET',pair(loft([fogEdge.map(p=>[p[0],p[1],face+.012]),fogEdge.map(p=>[p[0],p[1],face+.05]),fogEdge.map(p=>[lerp(fx,p[0],.5),lerp(fog.v,p[1],.5),face+.05])],{caps:false}).flip()),'black');
-    add('FOG_RING',pair(spin([[-.05,.050],[-.004,.0535],[.003,.0525],[.0055,.049],[.0035,.0445],[-.002,.0435]],face)),'cream');
+    add('FOG_RING',pair(spin([[-.05,.050],[-.004,.0535],[.002,.0528],[.0042,.0505],[.0030,.0478],[-.002,.0468]],face)),'alloy');
     // Flat facets, because the reflector of a clear lamp breaks up the light.
-    add('FOG_BOWL',pair(S.lathe([[-.002,.0435],[-.013,.040],[-.024,.030],[-.030,.016],[-.031,.0001]],pick(14,10,8),{place:aim(face)})),'chrome',null,{crease:8});
+    add('FOG_BOWL',pair(S.lathe([[-.002,.0468],[-.013,.0425],[-.024,.030],[-.030,.016],[-.031,.0001]],pick(14,10,8),{place:aim(face)})),'chrome',null,{crease:8});
     add('FOG_BULB',pair(spin([[-.028,.0135],[-.012,.0135],[-.006,.011],[-.003,.006],[-.002,.0001]],face)),'steel');
-    add('FOG_GLASS',pair(spin([[-.001,.044],[.002,.036],[.005,.022],[.006,.0001]],face)),'glass');
+    add('FOG_GLASS',pair(spin([[-.001,.047],[.002,.038],[.005,.022],[.006,.0001]],face)),'glass');
 
     // ---- turn signals and side markers -----------------------------------------------------------------
     const amber=S.rounded([[.712,.476,.014],[.83,.484,.03],[.896,.4855,.014],[.906,.456,.02],[.890,.434,.014],[.79,.425,.03],[.722,.423,.014]],pick(4,2,1));
@@ -410,14 +414,30 @@ module.exports = shape => {
       p=>spotOn('markerFront',clamp((p[2]+1.845)/.09,.02,.98),clamp((.533-p[1])/.03,.05,.95)),{lamp:'side'});
 
     // ---- artwork on the nose ------------------------------------------------------------------------------
-    const stamp=(part,name,s,v0,v1)=>{
-      const n=pick(17,9,5), m=pick(13,7,4), rows=range(n,i=>range(m,j=>over(lerp(-s,s,i/(n-1)),lerp(v0,v1,j/(m-1)),pick(.0022,.003,.006))));
-      const uv=(i,j)=>decal(name,i/(n-1),1-j/(m-1)), g=new Shape();
-      for(let i=0;i<n-1;i++) for(let j=0;j<m-1;j++) g.quad(rows[i][j],rows[i][j+1],rows[i+1][j+1],rows[i+1][j],uv(i,j),uv(i,j+1),uv(i+1,j+1),uv(i+1,j));
-      add(part,g.facing([0,.3,-1]),'paint');
+    // Each sheet takes its light from the skin below it, so only the drawing shows.
+    const stamp=(part,name,s,v0,v1,lay=(a,v)=>{ const n=normal(Math.abs(a),v); return [...over(a,v,0),a<0?-n[0]:n[0],n[1],n[2]]; })=>{
+      const n=pick(17,9,7), m=pick(17,9,7), d=pick(.0022,.003,.005), g=new Shape(), uvOf=new Map();
+      const rows=range(n,i=>range(m,j=>{
+        const q=lay(lerp(-s,s,i/(n-1)),lerp(v0,v1,j/(m-1))), p=[...q.slice(0,3).map((c,k)=>c+q[3+k]*d),...q.slice(3)];
+        uvOf.set(p,decal(name,i/(n-1),1-j/(m-1))); return p;
+      }));
+      for(let i=1;i<n;i++) for(let j=1;j<m;j++) { g.tri(rows[i-1][j-1],rows[i-1][j],rows[i][j]); g.tri(rows[i-1][j-1],rows[i][j],rows[i][j-1]); }
+      add(part,new Shape(),'paint',null,shaded(g.facing([0,.3,-1]),three=>three.map(p=>uvOf.get(p))));
     };
-    stamp('EMBLEM','emblem',.0935,brow+.030,brow+rise(0)-.006);
-    stamp('TWELVE','twelve',.165,.226,.277);
+    // The emblem runs on over the joint, up to the front edge of the bonnet.
+    const overJoint=(s,v)=>{
+      const a=Math.abs(s), e=v-topV(a); if(e<=0) { const n=normal(a,v); return [...over(s,v,0),s<0?-n[0]:n[0],n[1],n[2]]; }
+      const x=Math.sign(s)*upper(Math.abs(s))[0], z=nose+e*.86, h=.004;
+      const n=S.unit([(hood(z,x-h)-hood(z,x+h))/(2*h),1,(hood(z-h,x)-hood(z+h,x))/(2*h)]);
+      return [x,hood(z,x),z,...n];
+    };
+    stamp('EMBLEM','emblem',.0935,brow+.021,topV(0)+.015,overJoint);
+    stamp('TWELVE','twelve',.165,.219,.277);
+    add('BONNET_EDGE',line(range(pick(25,13,7),(i,n)=>{ const x=lerp(-.356,.356,i/(n-1)), z=-2.040+.022*(x/.356)**2; return [x,hood(z,x)+.0003,z]; }),.0014,pick(5,4,3)),'dark');
+    // The yellow line of the sides goes on under the lamps. Its colour comes from the paint sheet.
+    const atHeight=(s,y)=>{ let a=brow,b=topV(s); for(let i=0;i<20;i++) { const m=(a+b)/2; if(lift([s,m])[1]<y) a=m; else b=m; } return a; };
+    const a0=sx(.57), a1=sz(-2.0), lime=sideUV([.8,.5515,-1.96]);
+    add('NOSE_STRIPE',pair(sheet(range(pick(19,9,5),(i,n)=>{ const s=lerp(a0,a1,i/(n-1)), y=lerp(.542,.5505,smooth(.1,1,i/(n-1))); return [-.0036,.0036].map(w=>over(s,atHeight(s,y+w),pick(.0018,.0025,.004))); }),{out:[.4,.2,-1]})),'paint',()=>lime);
 
     lamps(detail,under,pick);
     bonnetVents(detail,pick);

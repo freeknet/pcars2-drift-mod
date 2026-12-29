@@ -3,7 +3,7 @@
 'use strict';
 const { text } = require('../../tools/menu-assets');
 const { clamp, range } = require('../delorean/textures/shapes');
-const { gladiator, swoosh, LOGOS, BONNET, ROOF } = require('./gladiator');
+const { TIDE, STATIC, tide, signal, bars } = require('./designs');
 const N = 4096;
 const sideUV = ([x,y,z]) => [(2048+Math.sign(x)*z*800)/N,((x>0?940:1930)-y*800)/N];
 const hoodUV = ([x,,z]) => [(860+x*1100)/N,(2420+(-z-.69)*1020)/N];
@@ -18,8 +18,7 @@ function cell([x,y,w,h],s,t) {
 const decal = (name,s,t) => cell(labels[name],s,t);
 const inside = (supra,name,s,t) => cell(own(supra).cells[name],s,t);
 const HOOD = [65,2350,1670,3940]; // the carbon bonnet of the Eclipse
-const white=[232,238,242], ink=[21,22,27], red=[202,20,38];
-const orange=[230,84,4], green=[48,180,8];
+const ink=[21,22,27];
 // Colour and sharpness of the reflection: lacquer, matt film, chrome film, and the wing's own metal and plates.
 const GLOSS=[62,63,66,196], SATIN=[44,45,48,110], CHROME=[98,97,102,186];
 const METAL=[[133,134,132],[168,170,174,146]], CREAM=[[206,192,158],[50,48,44,225]], BLACK=[[8,8,9],[58,58,62,235]];
@@ -270,52 +269,6 @@ function brush(s) {
   const cap=(i,from)=>range(5,k=>rim(i,from+(k+1)*Math.PI/6));
   return [...line.map((q,i)=>rim(i,-Math.PI/2)),...cap(m-1,-Math.PI/2),...line.map((q,i)=>rim(m-1-i,Math.PI/2)),...cap(0,Math.PI/2)];
 }
-// Draw a logo. to(a,b) places its box, 0,0 top left and 1,1 bottom right.
-function mark(im,name,to,colour,ground) {
-  const { box:[x0,y0,x1,y1],parts }=LOGOS[name];
-  const at=(x,y)=>to((x-x0)/(x1-x0),(y-y0)/(y1-y0));
-  for(const part of parts) {
-    const [kind,data,box,style]=typeof part==='string'?['shape',part]:part;
-    const list=kind==='words'?words(data,box,style).map(p=>p.map(q=>at(...q))):kind==='brush'?[brush(data).map(q=>at(...q))]:outlines(data).map(p=>curve(p,at));
-    // Letters come with their holes turned already. A mirrored place would turn them back.
-    paint(im,kind==='words'?list:nested(list),kind==='cut'||kind==='inner'?ground:colour);
-  }
-}
-
-// Work on one side of the car. The photographs show the left side, so its
-// measures are turned round for the right side, but lettering is not.
-// A scale below zero says that the photograph shows the right side.
-function trace(im,left,{ hub,scale,at },colour) {
-  const side=left?1:-1, size=Math.abs(scale), readable=left||scale<0;
-  const logo=(name,[x0,y0,x1,y1],tone,rise=0)=>{ // rise: how far it climbs towards the tail
-    const { to }=api.trace([0,0],1), mid=(x0+x1)/2;
-    mark(im,name,(a,b)=>{ const u=readable?x0+a*(x1-x0):x1-a*(x1-x0); return to(u,y0+b*(y1-y0)-rise*(u-mid)); },tone,colour);
-  };
-  const api={
-    left, colour, logo,
-    trace([ox,oy],k,bend=curve) {
-      const to=(u,v)=>{
-        const a=ox+u/k-hub[0], z=at[0]+a*scale, y=at[1]+(hub[1]+a*hub[2]-oy-v/k)*size;
-        return [2048+z*800*side,(left?940:1930)-y*800];
-      };
-      const from=(x,y)=>{
-        const a=((x-2048)*side/800-at[0])/scale, h=((left?940:1930)-y)/800;
-        return [(a+hub[0]-ox)*k,(hub[1]+a*hub[2]-(h-at[1])/size-oy)*k];
-      };
-      const tone=c=>typeof c==='function'?(x,y)=>c(...from(x,y)):c;
-      const shape=(s,c)=>paint(im,nested(outlines(s).map(p=>bend(p,to))),tone(c));
-      const dot=(x,y,a,b,c)=>shape(range(12,i=>[x+a*Math.cos(i*Math.PI/6),y+b*Math.sin(i*Math.PI/6)]).map(p=>p.join()).join(' '),c);
-      return { shape, dot, to };
-    }
-  };
-  return api;
-}
-// The side photographs: the hub of the front wheel with the slope from hub to hub, metres per
-// pixel, and where that hub is on the car. The last one shows the right side itself.
-const SUPRA = { hub:[547,777,7/1060],scale:2.55/1060,at:[-1.275,.325] };
-const ECLIPSE = { hub:[331,522.5,-3.5/718],scale:2.51/718,at:[-1.255,.315] };
-const ECLIPSE_RIGHT = { hub:[985.7,498.6,5.7/685],scale:-2.51/685,at:[-1.255,.315] };
-
 // Fine twill like woven carbon: diagonal ribs, each thread a little rounded.
 function weave(im,[x0,y0,x1,y1]) {
   for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++) {
@@ -325,16 +278,11 @@ function weave(im,[x0,y0,x1,y1]) {
     im.d[o]=v; im.d[o+1]=v+2; im.d[o+2]=v+4;
   }
 }
-// The black plate with two red bands on the left and tall narrow letters.
+// The number plate: a dark field, a copper line and our own words.
 function plate(im,[x,y,w,h]) {
-  const at=(a,b)=>[x+a*w,y+b*h];
-  const box=(a,b,c,d,colour)=>fill(im,[at(a,b),at(c,b),at(c,d),at(a,d)],colour);
-  const say=(s,a,c)=>paint(im,words(s,[...at(a,.29),...at(c,.79)],{ w:.13,h:.1,gap:.16,round:.6 }),white);
-  box(0,0,1,1,[20,21,26]);
-  for(const a of [.09,.17]) { box(a,0,a+.06,.4,[176,20,42]); box(a,.62,a+.06,1,[176,20,42]); }
-  say('EST',.31,.62);
-  say('7',.69,.775);
-  fill(im,[at(.845,.29),at(.87,.29),at(.87,.79),at(.835,.79),at(.835,.4),at(.8,.44),at(.8,.37)],white);
+  const box=(a,b,c,d,colour)=>fill(im,[[x+a*w,y+b*h],[x+c*w,y+b*h],[x+c*w,y+d*h],[x+a*w,y+d*h]],colour);
+  box(0,0,1,1,TIDE.deep); box(.05,.80,.95,.86,TIDE.copper);
+  paint(im,words('EBB TIDE',[x+.08*w,y+.24*h,x+.92*w,y+.68*h],{ round:.6 }),TIDE.bone);
 }
 // Dark film is matt and the silver of the flying figure is chrome film. Both are free of colour, the lacquer is not.
 function finish(im,shine) {
@@ -347,45 +295,46 @@ function finish(im,shine) {
   }
 }
 function texture(supra) {
-  const colour=supra?orange:green, diff=blank(), shine=blank();
+  const tones=supra?TIDE:STATIC, colour=tones.base, diff=blank(), shine=blank();
   diff.d.fill(Buffer.from([...colour,255]));
   shine.d.fill(Buffer.from(GLOSS));
-  if(supra) for(const left of [true,false]) gladiator(trace(diff,left,SUPRA,colour),soften);
-  else {
-    swoosh(trace(diff,true,ECLIPSE,colour));
-    swoosh(trace(diff,false,ECLIPSE,colour),trace(diff,false,ECLIPSE_RIGHT,colour));
-    weave(diff,HOOD);
-    for(const s of BONNET) paint(diff,nested(outlines(s).map(p=>curve(p,(x,y)=>[x,y]))),white);
+  const draw=(points,c)=>fill(diff,points,c);
+  for(const left of [true,false]) {
+    const to=([z,y])=>[2048+(left?1:-1)*z*800,(left?940:1930)-y*800];
+    (supra?tide:signal)({
+      fill:(points,c)=>draw(points.map(to),c),
+      words:(string,[z0,y0,z1,y1],c,style)=>{ const [a,b]=[to([z0,y1]),to([z1,y0])]; paint(diff,words(string,[Math.min(a[0],b[0]),a[1],Math.max(a[0],b[0]),b[1]],style),c); }
+    });
   }
+  if(!supra) { weave(diff,HOOD); bars(draw,[960,2560,1330,3000],9,5); }
   finish(diff,shine);
-  // A logo in the middle of its cell, as large as the margin allows. long is its width over its
-  // height, inner the colour inside its edge, coat the reflection of the part the cell lies on.
-  const label=(name,ground,logo,tone,long,{ inner=ground,room=.94,coat }={})=>{
-    const [x,y,w,h]=labels[name], wide=Math.min(w*room,h*room*long), high=wide/long;
-    fill(diff,[[x,y],[x+w,y],[x+w,y+h],[x,y+h]],ground);
+  // Words in the middle of their cell. coat is the reflection of the part the cell lies on.
+  const label=(name,ground,string,tone,long,{ room=.9,coat,style={} }={})=>{
+    const [x,y,w,h]=labels[name], wide=Math.min(w*room,h*.7*long), high=wide/long;
+    draw([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],ground);
     if(coat) for(let row=y;row<y+h;row++) shine.d.fill(Buffer.from(coat),4*(row*N+x),4*(row*N+x+w));
-    if(logo) mark(diff,logo,(a,b)=>[x+w/2+(a-.5)*wide,y+h/2+(b-.5)*high],tone,inner);
+    if(string) paint(diff,words(string,[x+(w-wide)/2,y+(h-high)/2,x+(w+wide)/2,y+(h+high)/2],style),tone);
   };
   if(supra) {
-    label('emblem',colour,'sword',ink,1.17);
-    label('twelve',colour,'twelve',ink,3.2,{ inner:[92,89,91] });
-    label('rear',colour,'roadboy',ink,3.15);
-    label('apr',BLACK[0],'apr',[158,161,170],2.04,{ coat:BLACK[1] });
+    label('emblem',colour);
+    const [x,y,w,h]=labels.emblem; // three crests, one above the other
+    [TIDE.bone,TIDE.copper,TIDE.foam].forEach((c,i)=>{ const b=y+h*(.42+.2*i); draw([[x+w*.14,b],[x+w*.62,b-h*.26],[x+w*.70,b-h*.10],[x+w*.88,b-h*.06],[x+w*.66,b+h*.03],[x+w*.57,b-h*.10]],c); });
+    label('twelve',colour,'TIDE',TIDE.bone,3.4);
+    label('rear',colour,'TIDE',TIDE.bone,3);
+    label('apr',BLACK[0],'TIDE',TIDE.copper,3,{ coat:BLACK[1] });
     plate(diff,labels.plate);
   } else {
-    label('robo',colour,'robocar',red,5.6);
-    label('rear',colour,'robocar',red,5.6);
-    label('second',colour,'greddy',red,6.3,{ room:.84 });
-    label('third',colour,'exclusive',red,5.3,{ room:.86 });
-    label('apr',CREAM[0],'apr',[104,122,134],2.04,{ coat:CREAM[1] });
-    label('banner',ink,'title',white,14,{ room:.97 });
+    label('robo',colour,'STATIC',STATIC.mint,4.6);
+    label('rear',colour,'STATIC',STATIC.mint,5.6);
+    label('second',colour,'DRIFT YARD',STATIC.pink,7);
+    label('third',colour,'SIGNAL',STATIC.pink,5);
+    label('apr',STATIC.deep,'STATIC',STATIC.mint,4,{ coat:GLOSS });
+    label('banner',ink,'STATIC',STATIC.mint,9);
     label('roof',colour);
-    const [x,y,w,h]=labels.roof; // millimetres on the roof: from the middle, and back from the windscreen
-    for(const s of ROOF) for(const side of [-1,1])
-      paint(diff,nested(outlines(s).map(p=>curve(p,(a,b)=>[x+w*(.5+side*a/847),y+h*(b-147)/526]))),[0,108,200]);
+    const [x,y,w,h]=labels.roof; bars(draw,[x+w*.16,y+h*.12,x+w*.84,y+h*.9],8,11);
   }
-  label('wing',METAL[0],'aprline',ink,10,{ coat:METAL[1] });
-  own(supra).draw({ fill:(points,c)=>fill(diff,points,c), text:(...line)=>text(diff,...line) });
+  label('wing',METAL[0],'SEVEN SWINGS',ink,9,{ coat:METAL[1] });
+  own(supra).draw({ fill:draw, text:(...line)=>text(diff,...line) });
   return { diff:{w:N,h:N,px:diff.d},spec:{w:N,h:N,px:shine.d} };
 }
 module.exports = { texture, sideUV, hoodUV, decal, inside };

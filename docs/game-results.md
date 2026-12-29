@@ -75,6 +75,30 @@ After these runs the Supra got 540 instead of 455 hp and both cars got shorter g
 
 Not judged yet: how the borrowed engine sounds and the new limiter sound. A script cannot hear.
 
+
+## Own engine sounds and the graphics tests, night of 28 December 2026
+
+**Sound.** Both banks of our own play in the game: idle, pull, gear changes, the banging limiter, pops on lift. Recorded with `film/sound.ps1` while `test-driver.js` drove a launch and a held slide, then lined up with the recorded revs. Levels only while the car was on the limiter:
+
+| Car | Loudness of the slide | Between bang and gap | 3 to 8 kHz in the gaps |
+|---|---|---|---|
+| Eclipse | -12.0 LUFS | 14.8 dB | -38.5 dB |
+| Supra, sound file of the Skyline R34 | -18.0 LUFS | 9.0 dB | -30.4 dB, a steady hiss |
+| Supra, sound file of the Evo IX, turbo at 1 | -13.0 LUFS | 14.7 dB | -37.8 dB |
+
+How that came about: [sound.md](sound.md). With their last power and gears the Supra held the slide for 6.6 s in all three runs and the Eclipse for 5.4 s. The Supra spun at the end of two of its three runs.
+
+**Graphics**, RTX 4080 at 2560 x 1440, 144 pictures per second in every row:
+
+| Tried | Load of the card | Seen |
+|---|---|---|
+| `Drift-Drive.ini`, before | about 55 % | |
+| Supersampling 1 in the game's settings, effects 3 | 61 to 63 % | A little calmer edges. Stays on |
+| `Drift-Max.ini`, bounce light | not measured | No difference to be found in the pictures |
+| The same, three to five times as strong, with ambient shade | 79 to 81 % | Still none on Drift Yard: there is nothing near the car that could throw light back |
+| The same with mirrored ground | 78 % | None on dry ground |
+| Archives `look` and `tarmac` | as before | Sky a little bluer, road a little greyer |
+
 ## Tyre smoke and tyre marks, 28 December 2026
 
 F40 on Drift Yard at 16:00, a donut and a held slide, driven by `tools/test-driver.js`. How it is made: [visuals/fx](../visuals/fx/README.md).

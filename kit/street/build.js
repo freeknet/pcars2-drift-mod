@@ -45,7 +45,7 @@ function car(name) {
   const folder = path.join(root,'build','street',name);
   const picturesDir = path.join(folder,'textures');
   const table = structuredClone(require('../delorean/materials.json'));
-  table.liveries = [{name:supra?'Candy Orange':'Kawasaki Green'}];
+  table.liveries = [{name:supra?'Tidebreaker':'Static'}];
   table.farSpots.wheel = 'alloy';
   table.swaps = require('../rx7/materials.json').swaps.map((s,i)=>({...table.swaps[i],ours:s.ours}));
   delete table.textures.common_paint_fresnel;
