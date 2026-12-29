@@ -125,7 +125,7 @@ const band = (m, a, b, off, paint, width, dash, y) => { const n = Math.max(1, Ma
 // the third is ragged (the picture of the joints, only its middle half is seen). Each lies a hair higher than the one before, so that they do not flicker
 // where they cross, but all of them lie under the paint, which starts at 12 mm.
 function tyre(m, P, r) {
-  const n = m.tyres = (m.tyres || 0) + 1, own = m.art && m.near.kinds.rubber, ragged = n % 3 === 0, width = P.reduce((s, p) => s + p[3], 0) / P.length, alpha = P.map(p => 255 * Way.clamp(p[2] * (own ? 1.25 : ragged ? 1.15 : 1), 0, own ? 0.95 : 0.85)); // our picture has gaps, so it may cover more alpha[0] = alpha[P.length - 1] = 0;
+  const n = m.tyres = (m.tyres || 0) + 1, own = m.art && m.near.kinds.rubber, ragged = n % 3 === 0, width = P.reduce((s, p) => s + p[3], 0) / P.length, alpha = P.map(p => 255 * Way.clamp(p[2] * (own ? 1.25 : ragged ? 1.15 : 1), 0, own ? 0.95 : 0.85)); alpha[0] = alpha[P.length - 1] = 0; // our picture has gaps, so it may cover more
   m.near.line(own ? 'rubber' : ragged ? 'crack' : 'patch', P.map(([x, z]) => [x, z]), ragged && !own ? 2 * width : width, { y: 0.0102 + 0.0016 * (n % 500) / 500, grey: 110, alpha, from: r(), long: ragged && !own ? 24 : 11, half: own && ragged ? own.worn : undefined });
   for (let i = 1; i < P.length; i++) m.rubber.add(P[i][0], P[i][1], P[i][2] * P[i][3] * Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
 }

@@ -270,7 +270,7 @@ function prepare(ctx, old) {
   // The sound file of a car names its sound banks, which lie loose under Audio/Cars. One of ours from the last build does not count: it is taken away now.
   const silent = [], going = new Set(Object.keys(old ? old.files : {}).map(p => p.toLowerCase()).filter(k => !files.has(k)));
   for (const [key, f] of files) if (/\.csdbin$/.test(key) && f.src) {
-    const missing = [...new Set(fs.readFileSync(f.src, 'latin1').match(/Audio\/Cars\/[\w/]+/g))].map(p => p + '.bank').filter(p => !files.has(p.toLowerCase()) && (going.has(p.toLowerCase()) || !fs.existsSync(ctx.at(p))));
+    const missing = [...new Set(fs.readFileSync(f.src, 'latin1').match(/Audio\/Cars\/[\w/-]+/g))].map(p => p + '.bank').filter(p => !files.has(p.toLowerCase()) && (going.has(p.toLowerCase()) || !fs.existsSync(ctx.at(p))));
     if (missing.length) silent.push(`${path.basename(f.path)} (${missing.join(', ')})`);
   }
 

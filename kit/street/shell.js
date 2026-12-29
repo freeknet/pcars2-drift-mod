@@ -8,7 +8,7 @@ const { sideUV, hoodUV, decal } = require('./paint');
 
 // Wheel openings: from the hub to the edge, ahead of the wheel, behind it and above it.
 const ARCH = {
-  supra: { front:[.402,.386,.379], rear:[.368,.372,.37] },
+  supra: { front:[.398,.36,.361], rear:[.371,.354,.367] },
   eclipse: { front:[.38,.38,.345], rear:[.39,.388,.366] }
 };
 // Lines along the car as [z, y]. The skirt ends at `skirt` (its lowest edge) and stands proud up to
@@ -17,8 +17,8 @@ const ARCH = {
 const LINES = {
   supra: {
     skirt: [[-1,.126],[-.888,.128],[-.77,.146],[-.62,.166],[-.49,.18],[-.38,.188],[-.13,.197],[.11,.2],[.36,.2],[.5,.196],[.62,.188],[.74,.176],[.84,.165],[.926,.155],[1,.152]],
-    ledge: [[-1.02,.6],[-.99,.576],[-.92,.462],[-.885,.366],[-.86,.32],[-.82,.302],[-.7,.299],[-.45,.301],[.1,.311],[.34,.319],[.5,.33],[.6,.336],[.7,.339],[1,.34]],
-    brow: [[-1.02,.62],[-.9,.52],[-.8,.49],[.5,.49],[.6,.497],[1,.497]]
+    ledge: [[-1.035,.615],[-1,.573],[-.96,.509],[-.925,.44],[-.9,.383],[-.884,.348],[-.866,.32],[-.843,.3055],[-.8,.3],[-.7,.299],[-.45,.301],[.1,.311],[.34,.319],[.5,.33],[.6,.336],[.7,.339],[1,.34]],
+    brow: [[-1.035,.65],[-.96,.56],[-.9,.51],[-.8,.49],[.5,.49],[.6,.497],[1,.497]]
   },
   eclipse: {
     skirt: [[-1,.12],[-.88,.121],[-.746,.129],[-.606,.137],[-.396,.144],[-.046,.147],[.304,.149],[.55,.151],[.865,.152],[1,.152]],
@@ -29,7 +29,7 @@ const LINES = {
 // The lip of the side scoop behind the door: from the ledge round the rear and forward again, as [z, y].
 // Between the rows z0 and z1 it takes the place of the side panel, see scoopPatch().
 const SCOOP = {
-  supra: { z0:.6, z1:.845, round:.017, lip: [[.6,.336],[.65,.3385],[.697,.3405],[.723,.3435],[.742,.351],[.7605,.368],[.7725,.392],[.7785,.421],[.779,.45],[.774,.4735],[.763,.4905],[.746,.5005],[.72,.505],[.67,.504],[.6,.497]] },
+  supra: { z0:.6, z1:.845, round:.019, lip: [[.6,.336],[.65,.3385],[.697,.3405],[.723,.3435],[.742,.351],[.7605,.368],[.7725,.392],[.7785,.421],[.779,.45],[.774,.4735],[.763,.4905],[.746,.5005],[.72,.505],[.67,.504],[.6,.497]] },
   eclipse: { z0:.52, z1:.81, round:.0055, lip: [[.52,.291],[.578,.297],[.661,.3085],[.708,.3215],[.738,.343],[.756,.373],[.7655,.41],[.7705,.45],[.7705,.4635],[.7655,.473],[.752,.4765],[.72,.4775],[.66,.478],[.52,.478]],
     mesh: [[.3195,.703],[.335,.704],[.36,.7055],[.391,.705],[.43,.697],[.462,.6855]] } // front edge of the metal mesh as [y, z]
 };
@@ -46,7 +46,9 @@ const DOORS = {
 
 module.exports = plain => {
   const shape = fuller(plain);
-  const { supra, data, nose, tail, add, pair, line, at, flank, shoulder, hood } = shape;
+  const { supra, data, nose, tail, pair, line, at, flank, shoulder, hood } = shape;
+  // front.js and rear.js of each car cut the room for bumpers and lamps out of these panels.
+  const add = (name, geometry, ...rest) => { const s = new Shape().add(geometry); shape.add(name,plain.cut ? plain.cut(s) : s,...rest); };
   const id = supra ? 'supra' : 'eclipse', G = greenhouse(shape);
   const follow = rows => z => {
     if (z <= rows[0][0]) return rows[0][1];
@@ -65,63 +67,74 @@ module.exports = plain => {
   const { z0, z1 } = SCOOP[id];
   const middle = supra ? [0,.06,.14,.23,.32,.41,.5,.59,.68,.77,.86,.94,1] : [0,.04,.1,.2,.3,.4,.5,.6,.7,.8,.9,.96,1];
   const upper = [.06,.3,.47,.63,.78,.9,1];
-  const FIRST = 7, LAST = 25; // columns that frame the scoop
-  // Skin behind the door. The Supra has a broad lobe round its scoop, the Eclipse a flat panel with a ridge over the duct.
+  const KIT = 12, FIRST = 8, LAST = 27, COLUMNS = KIT+middle.length+1+upper.length; // columns of the skirt; FIRST and LAST frame the scoop
+  const DROP = { near:[], mid:[3,5,7,13,15,17,19,21,23,29,31], far:[0,2,3,4,5,7,13,14,15,17,18,19,21,22,23,28,29,31] };
+  // The rounded step at the top of the skirt: below the ledge, and how much of its thickness is gone.
+  const STEP = [[.0085,0],[.0036,.16],[.0004,.55]];
+  // Where the ledge climbs along the wheel the step has to stay equally wide across the line.
+  const tilt = z => Math.min(3,Math.hypot(1,(lines.ledge(z+.004)-lines.ledge(z-.004))/.008));
+  // How far the skirt of the Supra stands out at the ledge. Towards the scoop it swells and forms its lower lip.
+  const swell = z => lerp(.0125,.05,smooth(.36,.8,z))*smooth(-1.035,-.985,z);
+  const crease = z => Math.max(.238,lines.skirt(z)+.05);
+  // On the Eclipse a flat panel with a ridge over the duct lies behind the door.
   const ridge = (z, y) => .014*smooth(.484,.53,z)*smooth(.99,.8,z)*smooth(.562,.498,y)*smooth(.4,.476,y);
   function outer(z, y) {
-    const x = flank(z,y);
+    const x = flank(z,y), M = lines.ledge(z);
     if (supra) {
-      const late = smooth(.4,.49,y), wide = smooth(lerp(z0,.695,late),lerp(.735,.775,late),z), M = lines.ledge(z), crease = Math.max(.238,lines.skirt(z)+.05), xc = sill(z);
-      const lobe = wide*((xc-flank(z,.238))*Math.max(0,1-Math.max(0,y-.238)/.312)**1.6+.016*smooth(.57,.44,y));
-      if (y >= M) return x+lobe;
-      const t = clamp((y-crease)/(M-crease),0,1), flat = lerp(xc,flank(z,M)+.009,t)+.003*Math.sin(t*Math.PI);
-      return lerp(flat,x+lobe,wide);
+      if (y >= M) { const t = clamp((y-M)/(.56-M),0,1); const back = smooth(z0,.74,z); return x+swell(z)*(1-t)**2.3*lerp(1,back,smooth(0,.45,t))+.013*back*smooth(1,.55,t)*smooth(0,.2,t); }
+      const t = clamp((y-crease(z))/(M-crease(z)),0,1);
+      return lerp(sill(z),flank(z,M)+swell(z),t)+.003*Math.sin(t*Math.PI);
     }
-    const M = lines.ledge(z), proud = lerp(.013,.005,smooth(.5,.7,z)), top = q => flank(z,q)+lerp(proud,0,smooth(.38,.5,q))+.02*smooth(.5,.75,z)*smooth(.6,.47,q)+ridge(z,q);
+    const proud = lerp(.013,.005,smooth(.5,.7,z)), top = q => flank(z,q)+lerp(proud,0,smooth(.38,.5,q))+.02*smooth(.5,.75,z)*smooth(.6,.47,q)+ridge(z,q);
     const neck = Math.max(.212,lines.skirt(z)+.056);
     return y >= M ? top(y) : lerp(sill(z),top(M),clamp((y-neck)/(M-neck),0,1));
   }
-  function profile(z, thin) {
+  function profile(z) {
     const h = at(z)[2], in1 = z > -1.03 && z < 1.03, k = supra ? .0032 : .0035, behind = in1 && z >= z0;
-    const M = lines.ledge(z), B = lines.brow(z), g = Math.min(k,(B-M)*.3);
+    // Beside the bumpers there is no skirt, and at the nose the side is lower than the ledge.
+    const M = in1 ? lines.ledge(z) : Math.min(lines.ledge(z),lerp(base,h,.62)), B = in1 ? lines.brow(z) : Math.min(lines.brow(z),lerp(base,h,.76)), g = Math.min(k,(B-M)*.3);
     const out = [], put = (y,x) => out.push([y,x]), x = y => flank(z,y);
-    let proud, high = 0, door = 0;
-    if (supra) {
-      proud = .009;
-      if (in1) {
-        const low = lines.skirt(z), crease = Math.max(.238,low+.05), wing = smooth(-.62,-.9,z)+smooth(.66,.92,z);
-        const xc = sill(z), xb = xc-.012+.012*wing;
-        put(low+.02,xb-.06); put(low,xb-.008); put(low+.008,xb); put(lerp(low,crease,.6),lerp(xb,xc,.72)); put(crease-.004,xc-.0006); put(crease+.004,xc-.0006);
-        const flat = y => { const t = clamp((y-crease)/(M-crease),0,1); return lerp(xc,x(M)+proud,t)+.003*Math.sin(t*Math.PI); }, skin = z > z0 ? y => outer(z,y) : flat;
-        for (const t of [.35,.7]) { const y = lerp(crease,M-.007,t); put(y,skin(y)); }
-        if (z <= z0) { put(M-.006,flat(M-.006)-.0004); put(M-.0015,flat(M-.0015)-.003); }
+    let high = 0, door = 0;
+    if (!in1) for (const t of [0,0,.04,.08,.13,.19,.26,.34,.44,.57,.72,.87]) { const y = lerp(base,M,t); put(y,x(y)); }
+    else {
+      const low = lines.skirt(z), wide = tilt(z);
+      let proud, skin;
+      if (supra) {
+        // The lower part stands out a little from the face above it, that gives the bright line along the car.
+        const c = crease(z), xc = sill(z), xl = xc+.0055, xb = xl-.013+.012*(smooth(-.62,-.9,z)+smooth(.66,.88,z));
+        put(low+.02,xb-.06); put(low,xb-.008); put(low+.008,xb); put(lerp(low,c,.6),lerp(xb,xl,.72)); put(c-.0065,xl); put(c-.0012,xl-.0019); put(c+.0008,xc);
+        for (const t of [.4,.72]) { const y = lerp(c,M,t); put(y,outer(z,y)); }
+        proud = swell(z); skin = y => outer(z,y);
+      } else {
+        const kit = z > -.7 ? smooth(.484,.52,z) : smooth(-.757,-.762,z), frame = smooth(-.832,-.838,z);
+        proud = lerp(.013,.005,smooth(.5,.7,z)); high = z > 0 ? 0 : .004*kit; door = z > -.7 ? .007*(1-smooth(.43,.468,z)) : lerp(.007,-.006,kit)+.014*frame;
+        const neck = Math.max(.212,low+.056), xn = sill(z), face = y => behind ? outer(z,y) : lerp(xn,x(M)+proud,(y-neck)/(M-neck));
+        put(low+.02,xn-.06); put(low,xn); put(low+.006,xn+.0085); put(lerp(low,neck,.36),xn+.0125); put(lerp(low,neck,.76),xn+.0115); put(neck-.005,xn+.0035); put(neck,xn);
+        for (const t of [.28,.58]) { const y = lerp(neck,M,t); put(y,face(y)); }
+        skin = y => behind ? outer(z,y) : x(y)+proud;
       }
-    } else {
-      const kit = z > -.7 ? smooth(.484,.52,z) : smooth(-.757,-.762,z), frame = smooth(-.832,-.838,z);
-      proud = lerp(.013,.005,smooth(.5,.7,z)); high = z > 0 ? 0 : .004*kit; door = z > -.7 ? .007*(1-smooth(.43,.468,z)) : lerp(.007,-.006,kit)+.014*frame;
-      if (in1) {
-        const low = lines.skirt(z), neck = Math.max(.212,low+.056), xn = sill(z);
-        put(low+.02,xn-.06); put(low,xn); put(low+.006,xn+.0085); put(lerp(low,neck,.36),xn+.0125); put(lerp(low,neck,.76),xn+.0115); put(neck-.005,xn+.0035);
-        put(neck,xn); put(lerp(neck,M,.55),behind ? outer(z,lerp(neck,M,.55)) : lerp(xn,x(M)+proud,.55));
-        if (z <= z0) { const top = y => behind ? outer(z,y) : x(y)+proud; put(M-.006,top(M-.006)-.0004); put(M-.0015,top(M-.0015)-.003); }
-      }
+      if (z <= z0) for (const [d,gone] of STEP) { const y = M-d*wide*(supra ? 1+1.6*smooth(.34,.6,z) : 1); // the lip of the scoop starts as a broad ramp
+        put(y,skin(y)-proud*gone); }
     }
-    if (!in1) {
-      for (const t of [0,0,.06,.12,.2,.3,.42,.55,.7,.85]) { const y = lerp(base,M,t); put(y,x(y)); }
-      proud = high = door = 0;
-    }
-    // Behind the scoop the rows run on evenly over the smooth skin.
     const still = Math.max(B+k,Math.min(.5,h-.02)), highest = upper.map(t => lerp(still,h,t));
     const raised = y => behind ? outer(z,y) : x(y)+high*smooth(.67,.53,y)+(supra ? 0 : ridge(z,y));
+    // Behind the scoop the rows run on evenly over the smooth skin.
     if (behind && z > z0) { const y0 = out.at(-1)[0]; for (let i = 1; i < LAST-FIRST; i++) { const y = lerp(y0,highest[1],i/(LAST-FIRST)); put(y,outer(z,y)); } }
     else {
       for (const v of middle) { const y = lerp(M+g,B-g,v); put(y,x(y)+door); }
       put(B+k,raised(B+k)); put(highest[0],raised(highest[0]));
     }
     for (const y of highest.slice(1)) put(y,raised(y));
-    return thin ? out.filter((_,i) => thin.has(i)) : out;
+    return out;
   }
-  const COLUMNS = 10+middle.length+1+upper.length;
+  const height = p => y => { const k = p.findIndex((q,j) => j > 1 && q[0] >= y), i = k < 0 ? p.length-1 : Math.max(1,k), a = p[i-1], b = p[i]; return lerp(a[1],b[1],clamp((y-a[0])/(b[0]-a[0] || 1),0,1)); };
+  // Over a wheel the section begins at the edge of the opening. The points of the skirt share the room below its step,
+  // the points above are pushed up softly, so the light runs evenly round the edge.
+  function above(p, y0) {
+    const foot = p[KIT][0], step = p[KIT-3][0], h = p.at(-1)[0], from = Math.max(y0,foot), room = h-from, s = Math.min(.024,room*.3);
+    const soft = u => s*Math.log(1+Math.exp(u/s)), first = soft(foot-from), x = height(p);
+    return p.map(([y],j) => { const Y = j >= KIT ? from+(soft(y-from)-first)*room/(soft(room)-first) : j > KIT-3 ? Math.max(y0,y) : lerp(y0,Math.max(y0,step),j/(KIT-3)); return [Y,x(Y)]; });
+  }
   // Place on the side at any height, up to the edge of the glass.
   function sideAt(z, y) {
     const h = at(z)[2];
@@ -190,9 +203,10 @@ module.exports = plain => {
       return best || { r:.05, t:i < count/2 ? 0 : total };
     });
     rim[0].t = 0; rim[count-1].t = total;
-    // How far the pocket is open: a hole for the air at the Supra, a flat mesh at the Eclipse.
-    const open = supra ? lip.map(([z,y]) => smooth(.735,.765,z)*Math.sqrt(Math.max(0,1-((y-.436)/.054)**2))) : lip.map(() => 0);
-    const dive = (z,y) => supra ? -.037*smooth(.062,.003,toLip(z,y))**1.2*smooth(.69,.75,z)*Math.max(0,1-((y-.432)/.072)**2) : -.004*smooth(.54,.66,z)*smooth(.03,.004,toLip(z,y));
+    // How far the pocket is open: a round hole for the air at the Supra, a flat mesh at the Eclipse.
+    const open = supra ? lip.map(([z,y]) => smooth(.728,.762,z)*Math.sqrt(Math.max(0,1-((y-.445)/.05)**2))) : lip.map(() => 0);
+    // The skin of the door dives into the Supra hole like a funnel.
+    const dive = (z,y) => supra ? -.05*smooth(1,.12,Math.hypot(Math.max(0,.752-z)/.115,(y-.443)/.074)) : -.004*smooth(.54,.66,z)*smooth(.03,.004,toLip(z,y));
     const floor = (z,y) => flank(z,y)+dive(z,y);
     const meshZ = supra ? null : follow(S0.mesh), low = supra ? 0 : S0.mesh[0][0], high = supra ? 0 : S0.mesh.at(-1)[0];
     const ends = (A, a, b) => { A[0] = front[a]; A[count-1] = front[b]; return A; };
@@ -203,8 +217,11 @@ module.exports = plain => {
     const deep = lip.map(([z,y]) => floor(z,y)), radius = lip.map((p,i) => Math.max(.0004,Math.min(S0.round,.55*(tops[i]-deep[i]))));
     const roll = (deg, a, b) => lineOf((p,n,i) => { const r = radius[i], c = Math.sin(deg*Math.PI/180), d = r-r*c, z = p[0]+n[0]*d, y = p[1]+n[1]*d; return [Math.max(deep[i],tops[i]-r+r*Math.cos(deg*Math.PI/180)),y,z]; },a,b);
     const pocket = lip.map((p,i) => { // foot of the lip and front edge of the hole or mesh
-      const n = away[i], u = .012*open[i], gap = .034*open[i];
-      if (supra) return { wall:[deep[i]+gap,p[1]+n[1]*u,p[0]+n[0]*u], foot:[deep[i],p[1]+n[1]*u,p[0]+n[0]*u] };
+      const n = away[i];
+      if (supra) { // the rear wall ends half way down, the floor ends well ahead of it, and between them it is dark
+        const k = open[i], u = .003*k, z = p[0]-.037*k, y = p[1], side = Math.max(deep[i],tops[i]-1.05*radius[i]);
+        return { wall:[lerp(deep[i],Math.min(side,lerp(tops[i],deep[i],.52)),k),p[1]+n[1]*u,p[0]+n[0]*u], foot:[lerp(deep[i],floor(z,y)-.004,k),y,z] };
+      }
       const y = Math.min(p[1],high), z = meshZ(y), wide = p[1] > low && p[0] > z+.001;
       const down = [deep[i]+.0004,p[1]-n[1]*.001,p[0]-n[0]*.001];
       return wide ? { wall:[Math.max(deep[i]+.0004,lerp(deep[i],tops[i]-.007,smooth(0,.03,p[0]-z))),p[1]-n[1]*.0012,p[0]-n[0]*.0012], foot:[flank(z,y)-.004,y,z] } : { wall:down, foot:down };
@@ -213,15 +230,14 @@ module.exports = plain => {
     const bends = inner > 3 ? [0,22,45,68,90] : inner > 1 ? [0,45,90] : [0,90];
     const outsideW = inner > 3 ? [.62,.3,.1] : inner > 1 ? [.4] : [];
     outsideW.forEach((w,i) => lines3.push(outside(w,at0(i === outsideW.length-1 ? 1 : 0),at1(i ? 1 : 0))));
-    bends.forEach((d,i) => lines3.push(roll(d,at0(i ? 2 : 1),at1(2))));
-    if (supra && inner > 1) lines3.push(lineOf((p,n,i) => { const r = radius[i], k = open[i]; return [lerp(Math.max(deep[i],tops[i]-r),tops[i]-1.6*r,k),p[1]+n[1]*.2*r*k,p[0]+n[0]*.2*r*k]; },at0(2),at1(2)));
-    lines3.push(ends(pocket.map(p => p.wall),at0(2),at1(2)));
-    const foot = ends(pocket.map(p => p.foot),at0(3),at1(3));
+    bends.forEach((d,i) => lines3.push(roll(d,at0(Math.min(3,1+i)),at1(2))));
+    lines3.push(ends(pocket.map(p => p.wall),at0(3),at1(2)));
+    const foot = ends(pocket.map(p => p.foot),at0(4),at1(3));
     // The door skin in front of the hole. Its lines go over into the front row.
-    const sill0 = front[first+3], brow0 = front[last-3];
+    const sill0 = front[first+4], brow0 = front[last-3];
     const height = lip.map(p => p[1]), goal = lip.map((p,i) => { const k = clamp((height[i]-height[0])/(height.at(-1)-height[0]),0,1); return lerp(sill0[1],brow0[1],.5*k+.5*i/(count-1)); });
     const insideW = inner > 3 ? [.03,.075,.14,.23,.35,.5,.7] : inner > 1 ? [.09,.24,.5] : [.4];
-    const inside = insideW.map(w => ends(pocket.map((p,i) => { const z = lerp(p.foot[2],front[0][2],w), y = lerp(p.foot[1],goal[i],w); return [floor(z,y),y,z]; }),at0(3),at1(3)));
+    const inside = insideW.map(w => ends(pocket.map((p,i) => { const z = lerp(p.foot[2],front[0][2],w), y = lerp(p.foot[1],goal[i],w); return [floor(z,y),y,z]; }),at0(4),at1(3)));
     const strip = (A,B) => { const s = new Shape(); for (let i = 0; i < A.length-1; i++) s.quad(A[i],A[i+1],B[i+1],B[i]); return s; };
     const paint = new Shape(), hole = new Shape();
     paint.add(zip(frame,along,lines3[0],rim.map(r => r.t)));
@@ -230,7 +246,7 @@ module.exports = plain => {
     const last3 = lines3.at(-1); paint.add(strip(last3.slice(0,2),foot.slice(0,2)),strip(last3.slice(-2),foot.slice(-2)));
     hole.add(strip(last3.slice(1,-1),foot.slice(1,-1)));
     [foot,...inside].forEach((l,i,all) => { if (i) paint.add(strip(all[i-1],l)); });
-    const edge = front.slice(first+3,last-2), span = v => (v-edge[0][1])/(edge.at(-1)[1]-edge[0][1]);
+    const edge = front.slice(first+4,last-2), span = v => (v-edge[0][1])/(edge.at(-1)[1]-edge[0][1]);
     paint.add(zip(inside.at(-1),goal.map(span),edge,edge.map(p => span(p[1]))));
     // Crossed wires of the mesh, lying a little in front of the dark sheet.
     const wires = new Shape();
@@ -261,11 +277,12 @@ module.exports = plain => {
       const arc = range(many(45,25,13),(i,n) => { const t = Math.PI*i/(n-1); return [w.z-(t < Math.PI/2 ? a : b)*Math.cos(t),w.y+c*Math.sin(t)]; });
       return { w, a:w.z-a, b:w.z+b, arc, round:(z,y) => Math.hypot((z-w.z)/(z < w.z ? a : b),(y-w.y)/c) };
     });
+    const GAP = .0015; // the last whole row stands this far beside the opening
     const free = z => !wheels.some(a => z >= a.a-.012 && z <= a.b+.012);
     const wish = new Set(data.map(r => r[0]));
     const steps = many(84,46,22);
     for (let i = 1; i < steps; i++) wish.add(lerp(nose,tail,i/steps));
-    const mark = supra ? [-.985,-.95,-.92,-.885,-.86,-.84,-.82] : [-.838,-.832,-.762,-.757,-.73,-.69,.406,.43,.442,.455,.468,.492];
+    const mark = supra ? [-1.02,-1,-.98,-.96,-.94,-.922,-.91,-.9,-.89,-.88,-.871,-.862,-.85,-.835,-.815] : [-.838,-.832,-.762,-.757,-.73,-.69,.406,.43,.442,.455,.468,.492];
     for (const z of far ? (supra ? [-.86] : [-.835]) : mark) wish.add(z);
     wish.add(z0); wish.add(z1);
     // Skin right before and right behind the side window, so that its ends close without a hole.
@@ -278,7 +295,7 @@ module.exports = plain => {
     for (let i = 1; i < many(7,4,2); i++) { wish.add(G.to-(supra?.06:.12)*(1-Math.cos(i/many(7,4,2)*Math.PI/2))); wish.add(G.from+.1*(1-Math.cos(i/many(7,4,2)*Math.PI/2))); }
     if (!supra) for (const q of [-.2,-.183,-.167,-.143,-.138,-.131,-.122,-.11,-.09,-.065,-.035]) wish.add(G.top(q,1)[2]);
     let zs = [...wish].filter(free).map(z => [z,0]);
-    for (const a of wheels) zs.push([a.a-.007,0],...a.arc,[a.b+.007,0]);
+    for (const a of wheels) zs.push([a.a-GAP,0],...a.arc,[a.b+GAP,0]);
     // Rows of the glass and roof may lie above a wheel; there the row takes the height of the arch.
     for (const z of wish) for (const a of wheels) if (z > a.a+.004 && z < a.b-.004) {
       if (a.arc.some(p => Math.abs(p[0]-z) < .003)) continue;
@@ -287,7 +304,7 @@ module.exports = plain => {
     }
     zs.sort((a,b) => a[0]-b[0]);
     // Two rows less than a millimetre apart make slivers. The rows of an outline have to stay.
-    const keep = r => must.has(r[0]) || wheels.some(a => a.arc.includes(r));
+    const keep = r => must.has(r[0]) || wheels.some(a => a.arc.includes(r) || Math.abs(r[0]-a.a+GAP) < 1e-9 || Math.abs(r[0]-a.b-GAP) < 1e-9);
     zs = zs.reduce((list,r) => {
       const last = list.at(-1);
       if (last && r[0]-last[0] < 1e-3 && !(keep(r) && keep(last))) { if (keep(r)) list[list.length-1] = r; }
@@ -295,36 +312,35 @@ module.exports = plain => {
       return list;
     },[]);
 
-    const drop = many([],[3,5,6,11,13,15,17,19,21,24,27,29],[0,2,3,4,5,6,11,12,13,15,16,17,19,20,21,24,26,27,29]);
-    const thin = drop.length ? new Set(range(COLUMNS,i => i).filter(i => !drop.includes(i))) : null;
+    const columns = range(COLUMNS,i => i).filter(i => !DROP[detail].includes(i));
     const arcs = far ? [0,2,4,6] : near ? [0,1,2,3,4,5,6] : [0,1,2,4,6];
-    const edges = [];
     const flanks = zs.map(([z,y0]) => {
-      const p = profile(z,thin);
-      const along = y => { const k = p.findIndex((q,j) => j > 1 && q[0] >= y), i = k < 0 ? p.length-1 : Math.max(1,k), a = p[i-1], b = p[i]; return lerp(a[1],b[1],clamp((y-a[0])/(b[0]-a[0] || 1),0,1)); };
-      const flare = (y,x) => x+.008*wheels.reduce((v,a) => Math.max(v,smooth(1.24,1,a.round(z,Math.max(y,a.w.y)))**2),0)*(y > .3 ? 1 : 0);
-      // The wheel arch pushes the points up in front of it, softly, so the light runs evenly round its edge.
-      const h = p.at(-1)[0], room = h-y0, s = Math.min(.024,room*.3), soft = u => s*Math.log(1+Math.exp(u/s));
-      const pts = p.map(([y,x]) => {
-        if (!y0) return [flare(y,x),y,z];
-        const up = soft(y-y0)*room/soft(room), Y = up < .0012 ? y0 : y0+up;
-        return [flare(Y,along(Y)),Y,z];
-      });
-      const top = shoulder(z).filter((_,i) => arcs.includes(i)).slice(1);
-      edges.push(pts[0]);
-      return [...pts,...top];
+      const p = profile(z), rows = y0 ? above(p,y0) : p;
+      const flare = (y,x) => x+.008*wheels.reduce((v,a) => Math.max(v,smooth(1.24,1,a.round(z,Math.max(y,a.w.y)))**2),0)*smooth(.2,.36,y);
+      return [...columns.map(j => [flare(...rows[j]),rows[j][0],z]),...shoulder(z).filter((_,i) => arcs.includes(i)).slice(1)];
     });
     const skin = new Shape();
     const grid = (target, rows, pick) => { for (let i = 0; i < rows.length-1; i++) for (let j = 0; j < rows[i].length-1; j++) { const t = pick ? pick(i,j,rows) : target; if (t) t.quad(rows[i][j],rows[i][j+1],rows[i+1][j+1],rows[i+1][j]); } };
-    const sided = new Shape(), columns = thin ? [...thin] : range(COLUMNS,i => i), [first,last] = [FIRST,LAST].map(c => columns.indexOf(c));
-    const isIn = zs.map(r => r[0] >= z0-1e-9 && r[0] < z1-1e-9);
-    grid(sided,flanks,(i,j) => isIn[i] && j >= first && j < last ? null : sided);
-    const scoopRows = flanks.filter(r => r[0][2] >= z0-1e-9 && r[0][2] <= z1+1e-9);
-    const { paint:lobe, hole:dark, wires } = scoopPatch(scoopRows,first,last,many(46,24,13),many(4,2,1));
     // Turn a strip of the side so that most of it looks away from the car.
     const right = s => { let v = 0; for (const [a,b,c] of s.t) v += cross(sub(b,a),sub(c,a))[0]; return v < 0 ? s.flip() : s; };
+    const sided = new Shape(), [first,last] = [FIRST,LAST].map(c => columns.indexOf(c));
+    const isIn = zs.map(r => r[0] >= z0-1e-9 && r[0] < z1-1e-9), isEnd = zs.map((r,i) => i+1 < zs.length && !r[1] !== !zs[i+1][1]);
+    grid(sided,flanks,(i,j) => isEnd[i] || isIn[i] && j >= first && j < last ? null : sided);
+    const scoopRows = flanks.filter(r => r[0][2] >= z0-1e-9 && r[0][2] <= z1+1e-9);
+    const { paint:lobe, hole:dark, wires } = scoopPatch(scoopRows,first,last,many(48,24,13),many(4,2,1));
     const turned = lobe.t.length; lobe.add(dark); right(lobe); dark.t = lobe.t.splice(turned);
     right(sided); sided.add(lobe);
+    // Beside a wheel the last whole row ends in a flat face towards the tyre. Above the hub it meets the first row over the wheel.
+    const wayUp = pts => { let l = 0; const a = pts.map((p,i) => i ? l += Math.hypot(...sub(p,pts[i-1])) : 0); return a.map(v => v/l); };
+    const low = wheels.map(a => [a.a-GAP,a.b+GAP].map((z,back) => {
+      const i = zs.findIndex(r => Math.abs(r[0]-z) < 1e-9), row = flanks[i], k = row.findIndex((p,j) => j > 0 && p[1] >= a.w.y), p = mix(row[k-1],row[k],(a.w.y-row[k-1][1])/(row[k][1]-row[k-1][1]));
+      const next = flanks[back ? i-1 : i+1], tidy = pts => pts.filter((q,j) => !j || Math.hypot(...sub(q,pts[j-1])) > 1e-6), join = (A,B) => { if (A.length > 1 || B.length > 1) sided.add(right(zip(A,A.length > 1 ? wayUp(A) : [0],B,B.length > 1 ? wayUp(B) : [0]))); };
+      // Where the step of the skirt lies above the hub, it has to run on from row to row without a notch.
+      const step = columns.indexOf(KIT-3), c = row[step][1] > a.w.y+.004 ? step : 0;
+      if (c) { join(tidy([p,...row.slice(k,c+1)]),tidy(next.slice(0,c+1))); join(row.slice(c),next.slice(c)); }
+      else join(tidy([p,...row.slice(k)]),tidy(next));
+      return [...row.slice(0,k),p];
+    }));
     const body = new S.Skin([sided].map(q => ({ positions:q.t.flatMap(t => [...t[0],...t[1],...t[2]]), indices:range(q.t.length*3,i => i) })));
     skin.add(dress(sided,sideUV));
 
@@ -359,17 +375,18 @@ module.exports = plain => {
 
     // ---- rounded edge of the wheel openings, one piece with the side so that the light flows round it
     const wells = [];
-    for (const a of wheels) {
-      const run = edges.filter(p => p[2] >= a.a-.0071 && p[2] <= a.b+.0071);
-      const lip = run.map(([x,y,z]) => {
-        const v = unit([0,Math.min(0,a.w.y-y)-1e-6,a.w.z-z]);
-        return [[0,0],[.0025,.0035],[.008,.0065],[.03,.0075]].map(([i,r]) => [x-i,y+v[1]*r,z+v[2]*r]);
-      });
-      const s = new Shape(); grid(s,lip); skin.add(dress(s.facing(p => [0,a.w.y-p[1],a.w.z-p[2]]),sideUV));
-      const wall = a.w.z < 0 ? .445 : .47;
-      wells.push(sheet(lip.map(r => [r.at(-1),[wall,r.at(-1)[1],r.at(-1)[2]]]),{out:p => [0,a.w.y-p[1],a.w.z-p[2]]}));
-      wells.push(sheet(a.arc.map(([z,y]) => [[wall,y,z],[wall,.1,z]]),{out:[1,0,0]}));
-    }
+    wheels.forEach((a,w) => {
+      const over = flanks.filter((_,i) => zs[i][1] && zs[i][0] >= a.a-1e-9 && zs[i][0] <= a.b+1e-9).map(r => r[0]), [front,rear] = low[w];
+      const deep = p => lerp(.05,.125,smooth(a.w.y,.17,p[1])); // the flat face is widest at the bottom
+      const far1 = 1+GAP/.0075; // the whole rows stand a little back, so their rounding is that much deeper
+      const run = [...front.map(p => [p,[0,0,far1],front.at(-1)[0]-deep(p)]),...over.map(p => [p,unit([0,Math.min(0,a.w.y-p[1])-1e-6,a.w.z-p[2]]),9]),...rear.map(p => [p,[0,0,-far1],rear.at(-1)[0]-deep(p)]).reverse()];
+      const lip = run.map(([[x,y,z],v,end]) => [...[[0,0],[.0012,.0032],[.0045,.0058],[.0095,.0068],[.03,.0075]].filter((_,i) => !far || i%2 === 0).map(([i,r]) => [x-i,y+v[1]*r,z+v[2]*r]),[Math.min(x-.03,end),y+v[1]*.0075,z+v[2]*.0075]]);
+      const s = new Shape(); grid(s,lip); skin.add(dress(s.facing(p => [0,Math.min(0,a.w.y-p[1]),a.w.z-p[2]]),sideUV));
+      // Further in the opening gets wider, because the turned tyre needs the room.
+      const wall = a.w.z < 0 ? .445 : .47, wide = p => [wall,a.w.y+Math.max(0,p[1]-a.w.y)*1.05+Math.min(0,p[1]-a.w.y),a.w.z+(p[2]-a.w.z)*1.05];
+      wells.push(sheet(lip.map(r => [r.at(-1),wide(r.at(-1))]),{out:p => [0,Math.min(0,a.w.y-p[1]),a.w.z-p[2]]}));
+      wells.push(sheet(over.map(p => [wide(p),[wall,.135,wide(p)[2]]]),{out:[1,0,0]}));
+    });
     add('QUARTERS',pair(skin),'paint',sideUV);
     add('WHEEL_HOUSES',pair(new Shape().add(wells)),'underbody');
     add('SIDE_DUCT',pair(dark),far && !supra ? 'iron' : 'dark');
@@ -469,9 +486,9 @@ module.exports = plain => {
   function under_(detail, wheels) {
     const near = detail === 'near', out = [];
     add('UNDERPAN',sheet([-.51,.51].map(x => [-2.10,-.93,.93,2.10].map(z => [x,.128,z])),{out:[0,-1,0]}),'underbody');
-    for (const [a,b] of [[nose,wheels[0].a-.007],[wheels[1].b+.007,tail]]) out.push(sheet(range(14,(i,n) => { const z = lerp(a,b,i/(n-1)); return [[.49,.13,z],[flank(z,base)+.0005,base+.0005,z]]; }),{out:[0,-1,0]}));
+    for (const [a,b] of [[nose,wheels[0].a-.0015],[wheels[1].b+.0015,tail]]) out.push(sheet(range(14,(i,n) => { const z = lerp(a,b,i/(n-1)); return [[.49,.13,z],[flank(z,base)+.0005,base+.0005,z]]; }),{out:[0,-1,0]}));
     // Floor between the skirts.
-    const [a,b] = [wheels[0].b+.007,wheels[1].a-.007];
+    const [a,b] = [wheels[0].b+.0015,wheels[1].a-.0015];
     out.push(sheet(range(near ? 30 : 12,(i,n) => { const z = lerp(a,b,i/(n-1)), p = profile(z)[0]; return [[.49,.13,z],[p[1],p[0],z]]; }),{out:[0,-1,0]}));
     add('CLOSEOUTS',pair(new Shape().add(out)),'black');
     if (!supra) add('NEON_TUBES',[-1,1].map(s => line([[s*.66,.13,-.84],[s*.66,.13,.82]],.01)),'ledGreen',null,{lamp:'glow'});

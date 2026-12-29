@@ -130,10 +130,11 @@ function buildFsb(fsb) {
   const heads = [], data = []; let at = 0;
   for (const s of fsb.samples) { const head = Buffer.alloc(8), rate = RATES.indexOf(s.rate), ch = CHANNELS.indexOf(s.channels);
     if (at % 32) throw new Error('sample data must be filled up to 32 bytes');
-    // Odd rates and channel counts live in an extra piece. Such a sample can only be copied, with the bits it came with.
-    const bits = s.bits === undefined ? ch << 4 | rate : s.bits; if (s.bits === undefined && (rate < 0 || ch < 0)) throw new Error(`${s.name}: rate or channel count needs an extra piece`);
-    head.writeBigUInt64LE(BigInt(s.length) << 34n | BigInt(at / 32) << 7n | BigInt(bits) << 1n | (s.extra.length ? 1n : 0n)); heads.push(head);
-    s.extra.forEach((x, i) => { const w = Buffer.alloc(4); w.writeUInt32LE((x.type << 25 | x.data.length << 1 | (i + 1 < s.extra.length ? 1 : 0)) >>> 0); heads.push(w, x.data); });
+    // Odd rates and channel counts live in an extra piece, and then the bits in the head say nothing. Everything else goes into the bits anew, so a changed rate counts.
+    const extra = s.extra.map(x => { if (x.data.length > 0xffffff) throw new Error(`${s.name}: an extra piece of ${x.data.length} bytes is too long`); if (x.type === EXTRA.rate && x.data.readUInt32LE(0) !== s.rate) { const d = Buffer.from(x.data); d.writeUInt32LE(s.rate, 0); return { ...x, data: d }; } if (x.type === EXTRA.channels && x.data[0] !== s.channels) { const d = Buffer.from(x.data); d[0] = s.channels; return { ...x, data: d }; } return x; });
+    const own = t => extra.some(x => x.type === t), low = own(EXTRA.rate) ? (s.bits ?? 0) & 15 : rate, high = own(EXTRA.channels) ? (s.bits ?? 0) >> 4 & 3 : ch; if (low < 0 || high < 0) throw new Error(`${s.name}: rate or channel count needs an extra piece`); const bits = high << 4 | low;
+    head.writeBigUInt64LE(BigInt(s.length) << 34n | BigInt(at / 32) << 7n | BigInt(bits) << 1n | (extra.length ? 1n : 0n)); heads.push(head);
+    extra.forEach((x, i) => { const w = Buffer.alloc(4); w.writeUInt32LE((x.type << 25 | x.data.length << 1 | (i + 1 < extra.length ? 1 : 0)) >>> 0); heads.push(w, x.data); });
     data.push(s.data); at += s.data.length; }
   let names = Buffer.alloc(0);
   if (fsb.samples.some(s => s.name)) { const table = Buffer.alloc(4 * fsb.samples.length), texts = []; let o = table.length; fsb.samples.forEach((s, i) => { table.writeUInt32LE(o, 4 * i); const t = Buffer.from(s.name + '\0', 'latin1'); texts.push(t); o += t.length; }); names = Buffer.concat([table, ...texts]); }

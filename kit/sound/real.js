@@ -65,12 +65,12 @@ function weave(flat, { rpm, cycles, length, seed, reach = .08, piece = [5, 13], 
   // Small pictures of the cycles, to find the turn at which two of them fit best.
   const small = new Map(), pic = c => { if (!small.has(c)) { const s = new Float32Array(S), w = P / S; let e = 0; for (let i = 0; i < S; i++) { let v = 0; for (let k = 0; k < w; k++) v += flat.y[c * P + i * w + k] || 0; s[i] = v; e += v * v; } e = Math.sqrt(e) + 1e-9; small.set(c, s.map(v => v / e)); } return small.get(c); };
   const fit = (a, b) => { const x = pic(a), y = pic(b); let best = -2, at = 0; for (let s = 0; s < S; s++) { let v = 0; for (let i = 0; i < S; i += 2) v += x[i] * y[(i + s) % S]; if (v > best) { best = v; at = s; } } return { v: best * 2, turn: (at > S / 2 ? at - S : at) / S }; };
-  const set = new Set(ok), used = new Map(), pieces = []; let filled = 0, turn = 0, prev = null;
+  const set = new Set(ok), used = new Map(), pieces = []; let filled = 0, turn = 0, prev = null, stuck = 0;
   while (filled < cycles) {
     let want = Math.round(R.between(...piece)); if (cycles - filled - want < piece[0]) want = cycles - filled; const last = filled + want >= cycles; let best = null;
     for (let t = 0; t < 60; t++) { const c = R.pick(ok); let len = want; while (len > 1 && !set.has(c + len)) len--; if (len < want && !last && len < 3) continue; if (last && len < want) continue;
       let old = 0; for (let k = 0; k < len; k++) old += used.get(c + k) || 0; let score = -.35 * old / len, tn = 0; if (prev) { const f = fit(prev.c + prev.len, c); score += f.v; tn = prev.turn + f.turn; } if (last && pieces.length) { const f = fit(c + len, pieces[0].c), e = tn + f.turn - Math.round(tn + f.turn); score += f.v - 6 * Math.abs(e); if (!best || score > best.score) best = { c, len, turn: tn, score, slip: e }; } else if (!best || score > best.score) best = { c, len, turn: tn, score, slip: 0 }; }
-    if (!best) { piece = [Math.max(2, piece[0] - 2), Math.max(3, piece[1] - 3)]; continue; }
+    if (!best) { if (piece[0] === 2 && ++stuck > 20) return { y: null }; /* no two cycles in a row to be had: the caller then plays the calculated engine alone */ piece = [Math.max(2, piece[0] - 2), Math.max(3, piece[1] - 3)]; continue; }
     for (let k = 0; k < best.len; k++) used.set(best.c + k, (used.get(best.c + k) || 0) + 1); pieces.push({ ...best, at: filled }); filled += best.len; prev = pieces.at(-1);
   }
   // Lay them out. A joint is one cycle long; where both sides agree a straight fade keeps the loudness, where they are noise it needs a lift, so the middle way.

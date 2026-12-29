@@ -1,9 +1,11 @@
 // Which spot of our own pictures is what. Used by the parts (their uvs) and by make-textures.js (which draws the pictures).
-//   parts sheet  2048 x 2048  chrome, plastic, rubber, copper, interior, all lamps and everything of the dressing that is not on the paint sheet
-//   wheel sheet  2048 x 1024  the wheel alone       tyre sheet  1024 x 1024  the sidewall, a circle in the middle: bead at radius 0.375, tread edge at 0.49
+//   parts sheet  4096 x 4096  chrome, plastic, rubber, copper, interior, all lamps and everything of the dressing that is not on the paint sheet (its light: 2048)
+//   wheel sheet  4096 x 2048  the wheel alone       tyre sheet  2048 x 2048  the sidewall, a circle in the middle: bead at radius 0.375, tread edge at 0.49
+// All places below are pixels of a smaller plan: parts 2048 x 2048, wheel 2048 x 1024, tyre 1024 x 1024. The uvs in the meshes come from this plan, so
+// its numbers stay as they are. To draw sharper, change SHARP: how many pixels of the picture stand for one pixel of the plan, each way.
 // Steel and painted skin do not use these: their uvs point at the shared 4096 paint sheet, see paint() below and sheet.json.
 'use strict';
-const SIZE = 2048, CELL = 128;
+const SIZE = 2048, CELL = 128, SHARP = { parts: 2, wheel: 2, tyre: 2 };
 // Plain colours: colour, mirror colour, sharpness of the mirror (0 to 255). Sixteen squares in a row, two rows. Free squares may be added at the end.
 const PLAIN = {
   chrome: [[30, 31, 32], [216, 217, 219], 250], polish: [[48, 49, 51], [206, 207, 209], 205], steel: [[66, 67, 68], [191, 191, 192], 66], iron: [[34, 33, 33], [84, 82, 80], 70],
@@ -57,7 +59,7 @@ function cell(name) {
   if (i < 48) return [i % 8 * 64, 1920 + Math.floor((i - 32) / 8) * 64, 64];
   return [1536 + i % 8 * 64, 768 + Math.floor((i - 48) / 8) * 64, 64];
 }
-// Drawn areas: [x, y, width, height] in pixels.
+// Drawn areas: [x, y, width, height] in pixels of the plan.
 const AREA = {
   mesh: [1536, 640, 512, 128], ventSkin: [512, 1408, 512, 128],
   instruments: [1024, 1408, 512, 128], fluxLabel: [1536, 1408, 512, 128],
@@ -73,7 +75,7 @@ const AREA = {
 // Tail lamp picture: s = 0 at x 0.280, s = 1 at x 0.745, t = 0 at y 0.850, t = 1 at y 0.664. Its nine by three windows in car metres (read from the tail photo).
 const TAIL_LAMP = { x: [0.280, 0.745], y: [0.850, 0.664], columns: [[0.290, 0.337, 'clear'], [0.344, 0.421, 'red'], [0.428, 0.517, 'red'], [0.525, 0.599, 'red'], [0.604, 0.660, 'amber'], [0.665, 0.735, 'amber']], rows: [[0.8175, 0.7750], [0.7660, 0.7280], [0.7200, 0.6810]] };
 const tailLamp = p => place('tailLamp', (Math.abs(p[0]) - TAIL_LAMP.x[0]) / (TAIL_LAMP.x[1] - TAIL_LAMP.x[0]), (TAIL_LAMP.y[0] - p[1]) / (TAIL_LAMP.y[0] - TAIL_LAMP.y[1]));
-// The wheel sheet: left half a round picture of spun metal (centre of the wheel in the middle, edge at radius 0.200 m), right half above four bands of
+// The wheel sheet, in pixels of the plan: left half a round picture of spun metal (centre of the wheel in the middle, edge at radius 0.200 m), right half above four bands of
 // 128 lines that run round the rim, below eight plain squares of 256.
 const WHEEL = { size: [2048, 1024], radius: 0.200, bands: ['chrome', 'cream', 'steel', 'rimRed'], squares: ['chrome', 'cream', 'teal', 'copper', 'steel', 'rimRed', 'iron', 'dark'] };
 const wheelFace = (a, b) => [(512 + a / WHEEL.radius * 505) / 2048, (512 - b / WHEEL.radius * 505) / 1024];                                             // a, b: metres from the middle
@@ -84,7 +86,7 @@ const WHITEWALL = [0.385, 0.472];
 
 // One plain colour. The uv still moves a little with the point, so that the game finds a direction for its shading.
 const spot = name => { const [x, y, size] = cell(name), u = (x + size / 2) / SIZE, v = (y + size / 2) / SIZE; return p => [u + (p[2] + 0.37 * p[0]) * 0.006, v - (p[1] + 0.21 * p[0]) * 0.006]; };
-// A place in a drawn area. s and t run from 0 to 1, t = 0 is the top edge. One pixel is kept free all round.
+// A place in a drawn area. s and t run from 0 to 1, t = 0 is the top edge. One pixel of the plan is kept free all round.
 const place = (name, s, t) => { const a = AREA[name]; if (!a) throw new Error(`no area called ${name}`); return [(a[0] + 1.5 + s * (a[2] - 3)) / SIZE, (a[1] + 1.5 + t * (a[3] - 3)) / SIZE]; };
 // A flat picture laid on a part: `at` gives [s, t] for a point.
 const picture = (name, at) => p => place(name, ...at(p).map(v => Math.min(1, Math.max(0, v))));
@@ -99,4 +101,4 @@ const free = (name, to) => { const [x, y, w, h] = FREE[name] || fail(name); retu
 const fail = n => { throw new Error('no box called ' + n + ' in sheet.json'); };
 const plainPaint = (name = 'plainSteel') => { const [x, y, w, h] = FREE[name] || fail(name); return p => [(x + w / 2 + (p[2] + 0.3 * p[0]) * 20) / PAINT, (y + h / 2 - (p[1] + 0.2 * p[0]) * 20) / PAINT]; };
 
-module.exports = { TAIL_LAMP, tailLamp, WHEEL, wheelFace, wheelBand, wheelSpot, WHITEWALL, SIZE, CELL, PLAIN, NAMES, cell, AREA, spot, place, picture, VIEW, viewOf, paint, FREE, free, plainPaint, PAINT, PX };
+module.exports = { TAIL_LAMP, tailLamp, WHEEL, wheelFace, wheelBand, wheelSpot, WHITEWALL, SIZE, SHARP, CELL, PLAIN, NAMES, cell, AREA, spot, place, picture, VIEW, viewOf, paint, FREE, free, plainPaint, PAINT, PX };

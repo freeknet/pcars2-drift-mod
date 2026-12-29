@@ -91,12 +91,12 @@
     { "prop": "lamp", "at": [248, -48], "turn": 90 }, { "prop": "lamp", "at": [235, -9], "turn": 53 }, { "prop": "lamp", "at": [198, 85], "turn": 87 }, { "prop": "lamp", "at": [180, 117], "turn": 37 },
     { "prop": "lamp", "at": [144, 124], "turn": -14 }, { "prop": "lamp", "at": [35, 121], "turn": -6 }, { "prop": "lamp", "at": [1, 105], "turn": -45 }, { "prop": "lamp", "at": [-16, 70], "turn": -84 },
 
-    { "container": [253, -88], "turn": 3, "size": [2.44, 2.59, 12.19] }, { "container": [253.2, -87.6], "turn": 4, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "blue" },
-    { "container": [258, -23], "turn": -4, "size": [2.44, 2.59, 12.19], "colour": "green" }, { "container": [257.9, -23.3], "turn": -4, "size": [2.44, 2.59, 12.19], "base": 2.59 },
-    { "container": [212, 86], "turn": -8, "size": [2.44, 2.59, 12.19], "colour": "blue" }, { "container": [212.1, 86.4], "turn": -7, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "green" },
-    { "container": [122, 129], "turn": 90, "size": [2.44, 2.59, 12.19] }, { "container": [122.4, 129], "turn": 91, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "blue" },
-    { "container": [6, 126], "turn": 86, "size": [2.44, 2.59, 12.19], "colour": "green" }, { "container": [5.8, 126.1], "turn": 86, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "red" },
-    { "container": [-30, 72], "turn": 6, "size": [2.44, 2.59, 12.19], "colour": "blue" }, { "container": [-30, 71.7], "turn": 5, "size": [2.44, 2.59, 12.19], "base": 2.59 },
+    { "container": [253, -88], "turn": 3, "size": [2.44, 2.59, 12.19] }, { "container": [253.04, -87.95], "turn": 3.2, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "blue" },
+    { "container": [258, -23], "turn": -4, "size": [2.44, 2.59, 12.19], "colour": "green" }, { "container": [257.97, -23.05], "turn": -4.2, "size": [2.44, 2.59, 12.19], "base": 2.59 },
+    { "container": [212, 86], "turn": -8, "size": [2.44, 2.59, 12.19], "colour": "blue" }, { "container": [212.03, 86.05], "turn": -7.8, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "green" },
+    { "container": [122, 129], "turn": 90, "size": [2.44, 2.59, 12.19] }, { "container": [122.06, 129.03], "turn": 90.2, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "blue" },
+    { "container": [6, 126], "turn": 86, "size": [2.44, 2.59, 12.19], "colour": "green" }, { "container": [5.95, 126.03], "turn": 86.2, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "red" },
+    { "container": [-30, 72], "turn": 6, "size": [2.44, 2.59, 12.19], "colour": "blue" }, { "container": [-30.03, 71.95], "turn": 5.8, "size": [2.44, 2.59, 12.19], "base": 2.59 },
 
     { "trailer": [206, 190], "turn": 180 }, { "trailer": [210.4, 190.4], "turn": 180 }, { "trailer": [219.2, 189.8], "turn": 181 }, { "trailer": [304, -140], "turn": 180 }, { "trailer": [299.4, -139.2], "turn": 178 },
     { "park": [-290, 162], "n": 20, "double": true, "share": 0.04, "from": ["car a", "car b", "car c", "car d", "car e", "van white", "van silver"], "seed": 3, "repeat": { "n": 9, "step": [54, 0] } },

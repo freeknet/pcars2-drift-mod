@@ -246,11 +246,15 @@ const PICTURES = {
 };
 const ROAD = 'tracks/chesterfield/road_main_new_generic_lt', road = { baseDSTexture: 'tarmac_d', broadNormalTexture: 'tarmac_n', detailDSTexture: 'tarmac_broad_d' };
 // Every material: the stock one it is copied from, our pictures by the name of their place in the shader, changed numbers.
+// Cracks and patches are copies of the painted stripes with the shine of the stock cracks. The stock cracks themselves (seams1) are drawn only where they lie
+// exactly in the road ("Overlay", ETF_EQUAL). Ours lie millimetres above it, and all stock overlays that do so are "Overlay_floatingMesh" [data: 14 tracks].
+const RELIEF = { broadNormalStrength: 1, globalSpecularFactor: 1 }; // the donor has 0 and 0.7. Sakitto and Oulton Park have the relief on [data], the shine is that of the archive "tarmac" in visuals/build.js. If the relief flickers in the distance, try 0.5
+const TAR = { minSpecPower: 16, maxSpecPower: 32 };
 const MATERIALS = {
-  tarmac: { from: ROAD + '.bmt', season: 'SUM_', pictures: road, params: { broadNormalStrength: 1 } }, tarmac_snow: { from: ROAD + '_snow.bmt', season: 'SNO_', pictures: road, params: { broadNormalStrength: 1 } },
+  tarmac: { from: ROAD + '.bmt', season: 'SUM_', pictures: road, params: RELIEF }, tarmac_snow: { from: ROAD + '_snow.bmt', season: 'SNO_', pictures: road, params: RELIEF },
   white: { from: 'tracks/chesterfield/gridstripes.bmt', pictures: { diffuseTexture: 'white_d', blendTexture: 'paint_b', specularTexture: 'paint_s', normalTexture: 'paint_n' } }, yellow: { from: 'tracks/chesterfield/gridstripes.bmt', pictures: { diffuseTexture: 'yellow_d', blendTexture: 'paint_b', specularTexture: 'paint_s', normalTexture: 'paint_n' } },
   rubber: { from: 'tracks/chesterfield/seam_edge.bmt', pictures: { diffuseTexture: 'rubber_d', blendTexture: 'rubber_b', specularTexture: 'rubber_d' } },
-  seam: { from: 'tracks/chesterfield/seams1.bmt', pictures: { diffuseTexture: 'seam_d', blendTexture: 'seam_b', specularTexture: 'seam_s', normalTexture: 'seam_n' } }, repair: { from: 'tracks/chesterfield/seams1.bmt', pictures: { diffuseTexture: 'repair_d', blendTexture: 'repair_b', specularTexture: 'repair_s', normalTexture: 'repair_n' } },
+  seam: { from: 'tracks/chesterfield/gridstripes.bmt', params: TAR, pictures: { diffuseTexture: 'seam_d', blendTexture: 'seam_b', specularTexture: 'seam_s', normalTexture: 'seam_n' } }, repair: { from: 'tracks/chesterfield/gridstripes.bmt', params: TAR, pictures: { diffuseTexture: 'repair_d', blendTexture: 'repair_b', specularTexture: 'repair_s', normalTexture: 'repair_n' } },
   spots: { from: 'tracks/chesterfield/seam_edge.bmt', pictures: { diffuseTexture: 'spots_d', blendTexture: 'spots_b', specularTexture: 'spots_s' } },
   concrete: { from: 'tracks/_data/static/gen_wall_conc1.bmt', pictures: { diffuseTexture: 'concrete_d', specularTexture: 'concrete_s', normalTexture: 'concrete_n' } },
   ...Object.fromEntries(['red', 'blue', 'green'].map(k => ['box_' + k, { from: 'tracks/chesterfield/gen_marshall_hut.bmt', pictures: { diffuseTexture: `box_${k}_d`, specularTexture: 'box_s', normalTexture: 'box_n' } }])),
@@ -263,7 +267,7 @@ function kinds(map, donor) {
   const art = own(map); if (!art) return {}; const d = donor.materials, all = k => ({ all: material(map, k) }), flat = d.crack.flags, both = ['alongV', 'alongU', 'uv0', 'uv1'], wide = 240, metal = { ...d.metal };
   return {
     tarmac: { ...d.tarmac, files: { 'SPR,SUM,AUT,WIN': material(map, 'tarmac'), SNO: material(map, 'tarmac_snow') }, planar: { uv0: { scale: [1 / art.tile, 1 / art.tile] }, uv1: { scale: [1 / art.broad, 1 / art.broad] }, uv2: d.tarmac.planar.uv2 } },
-    white: { files: all('white'), streams: both, flats: true, flags: flat, above: d.white.above, strip: [0, 0.5, PAINT.seen, 6], solid: [0.52, 0.98], field: 4 }, yellow: { files: all('yellow'), streams: both, flags: flat, above: d.yellow.above, strip: [0, 0.5, PAINT.seen, 6], solid: [0.52, 0.98], field: 4 },
+    white: { files: all('white'), streams: both, flags: flat, above: d.white.above, strip: [0, 0.5, PAINT.seen, 6], solid: [0.52, 0.98], field: 4 }, yellow: { files: all('yellow'), streams: both, flags: flat, above: d.yellow.above, strip: [0, 0.5, PAINT.seen, 6], solid: [0.52, 0.98], field: 4 },
     rubber: { files: all('rubber'), streams: d.patch.streams, flags: flat, above: 0.0102, strip: [0, 0.5, 0.9, 11], worn: [0.5, 1], square: wide },
     crack: { files: all('seam'), streams: d.crack.streams, flags: flat, above: 0.0092, strip: [0, 0.5, 1, 12], square: wide }, tar: { files: all('seam'), streams: d.crack.streams, flags: flat, above: 0.0088, strip: [0.5, 1, 0.31, 12], square: wide },
     repair: { files: all('repair'), streams: d.crack.streams, flags: flat, above: 0.0068, cells: 2, square: wide }, spots: { files: all('spots'), streams: d.patch.streams, flags: flat, above: 0.0084, cells: 4, square: wide },

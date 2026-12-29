@@ -100,7 +100,7 @@
     "engine": "BMW_1M_SW",
     "turbo": "BMW_1M_SW"
   },
-  "soundFrom": "Nissan_Skyline_R34_SMSR",
+  "soundFrom": "Mitsubishi_Lancer_Evo_IX_FQ360",
   "sound": {
     "samples": "kit/sound/supra.json",
     "bank": "Drift_Supra",
@@ -111,7 +111,7 @@
     "splutter": "GT",
     "shiftPop": true,
     "loudness": {
-      "turbo": 1.5,
+      "turbo": 1,
       "splutter": 1.2,
       "backfire": 1.25,
       "exhaustOnStab": 0.5
