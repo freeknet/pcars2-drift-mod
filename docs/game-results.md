@@ -161,7 +161,7 @@ Not looked at: the inner lip of the front fender, which had the paint of the win
 | Escort, R34 | 45.0 and 44.8 s | 0 | |
 | GT86, two laps | 43.2 and 44.4 s | 0 and **12**, in the last two bends | 65 % in the first |
 
-**Night to 29 December**, for the new film, one sliding lap each, no cone touched in any of them: RX-7 with its sharper paint and new cabin 44.28, 45.59 and 44.10 s, R34 44.65 s, Escort 45.48 s, Mustang 47.00 s, F40 in the green #15 44.98 s.
+**Night to 29 December**, for the new film, one sliding lap each, no cone touched in any of them: RX-7 with its sharper paint and new cabin 44.28, 45.59 and 44.10 s, R34 44.65 s, Escort 45.48 s, Mustang 47.00 s, F40 in the green #15 44.98 s. Early on 29 December, with their finished bodies: Tidebreaker 45.05 s by day and 44.90 s at sunset, Static 45.27 s at sunset and 45.45 s at night, again no cone. Both cars ran at 143 to 145 pictures per second at 17 and 21 o'clock, from outside, in the cockpit and while drifting.
 
 So the driver is good, not perfect: the GT86 lost the line once and drove the same lap at the same hour without a cone twenty minutes later.
 

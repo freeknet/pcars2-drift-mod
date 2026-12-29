@@ -109,7 +109,7 @@ const calls = () => { const f = path.join(MOD, 'calls.txt'), t = fs.existsSync(f
 
 // ---- what must be on the disk for a question, worked out here from the files alone ----
 // The made-up game has the three tracks of track-build.js. Drift Yard comes from map-build.js and is not in it, so the check says 3 tracks here and 4 in the real folder.
-const OURS = ['Drift_BMW_1M', 'Drift_Escort', 'Drift_F40', 'Drift_GT86', 'Drift_MX5_Easy', 'Drift_Mustang66', 'Drift_R34', 'Drift_RX7', 'Drift_DeLorean', 'Drift_Supra', 'Drift_Eclipse'], TRACKS = ['Drift_Long_Beach', 'Drift_Lot', 'Drift_Silverstone'];
+const OURS = ['Drift_BMW_1M', 'Drift_Escort', 'Drift_F40', 'Drift_GT86', 'Drift_MX5_Easy', 'Drift_Mustang66', 'Drift_R34', 'Drift_RX7', 'Drift_DeLorean', 'Drift_Supra', 'Drift_Eclipse', 'Drift_Orange', 'Drift_Green'], TRACKS = ['Drift_Long_Beach', 'Drift_Lot', 'Drift_Silverstone'];
 const ALL = OURS.length; // cars of the whole mod
 function verify(want, what) {
   const there = rel => fs.existsSync(at(rel)), lines = rel => read(rel).split('\r\n').filter(Boolean), ok = (v, t) => assert.ok(v, `${what}: ${t} (wanted ${JSON.stringify(want)})`);
@@ -289,7 +289,7 @@ const tests = {
     await test('close at any question, go on later; B goes back; R brings the normal game back', async () => {
       await guide('\n\nY'); assert.deepEqual(Object.keys(state().answers), ['stock-menu']); let t = await guide('YQ'); assert.match(t, /Welcome back/);
       await guide('B' + 'N' + 'Q'); assert.equal(state().answers['shared-memory'].value, 'no'); assert.equal(state().old.length, 1);
-      t = await guide('YQ'); assert.match(t, /eleven cars and four tracks/); assert.ok(!state().answers['stock-record'], 'no recording without shared memory');
+      t = await guide('YQ'); assert.match(t, /thirteen cars and four tracks/); assert.ok(!state().answers['stock-record'], 'no recording without shared memory');
       await guide('\nYQ'); verify({ ...S.STOCK, stage: 'all' }, 'installed'); t = await guide('R' + 'B' + 'R' + '\n' + 'Q'); assert.match(t, /normal game is back. Its two start files are the same as the safe copies/); same(START, snapshot(GAME), 'R');
       t = await guide('\nQ'); verify({ ...S.STOCK, stage: 'all' }, 'in again'); assert.equal(pending().question, 'cars-listed');
     });

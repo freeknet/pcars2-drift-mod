@@ -62,14 +62,14 @@ clip(23, 0, 4, 'tide-rear', { move: ASIDE, enter: 'whip', dir: 1, shake: 0.2, he
 clip(24, 0, 2, 'tide-wheel', { move: ASIDE, shake: 0.2 });
 clip(24, 2, 2, 'tide-cabin', { zoom: [1, 1.05], shake: 0.2 });
 clip(25, 0, 4, 'static-side', { move: ASIDE, grade: 'dusk', enter: 'whip', dir: -1, hear: 1 });
-clip(26, 0, 2, 'static-late', { move: ASIDE, grade: 'night', zoom: [1, 1.05], hear: 0.8 });
-clip(26, 2, 2, 'static-cabin', { grade: 'night', zoom: [1, 1.05], shake: 0.2 });
+clip(26, 0, 2, 'static-late', { move: ASIDE, grade: ['night', { exposure: 3, fill: 0.6 }], zoom: [1, 1.05], hear: 0.8 });
+clip(26, 2, 2, 'static-cabin', { grade: ['night', { exposure: 1.9 }], zoom: [1, 1.05], shake: 0.2 });
 clip(27, 0, 4, 'static-exit', { grade: 'dusk', speed: 0.5, zoom: [1, 1.04], leave: 'dip' });
 layer(22, 1, 11, 'carcard', { name: 'TIDE', sub: 'Tidebreaker, on a Toyota Supra', hp: 540, kg: 1510, facts: ['Our own body kit and paint', 'Our own engine sound'], accent: COPPER, side: 'left' }, { glow: 0.12 });
 layer(25, 0, 8, 'carcard', { name: 'STATIC', sub: 'Static, on a Mitsubishi Eclipse', hp: 342, kg: 1290, facts: ['Our own body kit and paint', 'Our own engine sound'], accent: MINT, side: 'left' }, { glow: 0.12 });
 
 // 28-32  Breakdown: the map draws itself, then the crane camera comes out from under it
-clip(30, 0, 8, 'map-crane', { speed: 0.74, zoom: [1.06, 1] });
+clip(30, 0, 8, 'map-crane', { speed: 0.7, zoom: [1.06, 1] });
 layer(28, 0, 16, 'course', { mode: 'draw', back: at(2), land: at(2, 3) }, { glow: 0.35 });
 layer(28, 2, 5, 'words', { lines: ['OUR OWN MAP'], place: 'top', size: 's', shade: 0 });
 

@@ -7,6 +7,7 @@
 | Part | Who | Since |
 |---|---|---|
 | **Supra and Eclipse**: `kit/street/`, `cars/Drift_Supra*`, `cars/Drift_Eclipse*`, their files in `build/` | Claude | 28 December, 17:30 |
+| **Orange Supra and green Eclipse**: `kit/film/`, `cars/Drift_Orange*`, `cars/Drift_Green*` | Claude | 29 December, 14:30 |
 | Everything else | free | |
 
 Took something over, or finished? Change this table in the same commit.
@@ -16,13 +17,15 @@ Took something over, or finished? Change this table in the same commit.
 | What | Now |
 |---|---|
 | **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
+| **Orange Supra and green Eclipse are back** ([kit/film](../kit/film/README.md)) | The two film cars Codex began, now cars 12 and 13 next to Tidebreaker and Static. Bodies and cabins of the evening of 28 December, handling and sound of the sister cars. More detail is being made. Not driven in the game yet |
+| **Detail round for Tidebreaker and Static** | More real parts outside and in the cabin, about 660,000 and 635,000 triangles close up. An independent check found 28 faults, nearly all are repaired. Left: a strip 0.8 mm too close on Static's arches, uneven rubber under Static's headlamp, a half hidden name on the cooler, thin open edges on some window bands. Seen in the game by day, at night and from the cockpit, 144 pictures per second |
 | **Engine sounds of our own** ([sound.md](sound.md)) | Tidebreaker and Static, with a hard, banging rev limiter. Recorded and measured in the game, not judged by a person yet |
 | **RX-7** | Paint at double sharpness, new leather, cloth and carbon in the cabin. Seen in the game, 144 pictures per second |
 | **Steering wheel** | Supra, Eclipse and DeLorean had a steering ratio of 11.5, so full lock took about 1,150 degrees of wheel. Now 850 to 885. A pad does not notice it. Not driven with a wheel yet |
 | **DeLorean** | The Part III drive-in car with its own cabin, built by Codex. Seen in the game by day and in the dark, outside and inside, and driven for a lap |
 | **Cone course "Seven Swings"** on Drift Yard | 937 m, seven linked bends, about 48 s |
 | **A script drives the lap** (`tools/lap.js`) | New driver: all nine cars, about 45 s, sideways for about half of the lap, nearly always without touching a cone. The replay films it with the map's own cameras. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
-| **The promo film** ([film/](../film/README.md)) | 80 seconds from real replays, with our own graphics, music and the engine sound of the game. Made by scripts, so it can be made again. The film itself is not in git. Nobody has listened to it yet, the sound was only measured |
+| **The promo film** ([film/](../film/README.md)) | New version of 29 December: 80 seconds from real replays, now with Tidebreaker and Static, their cabins and their own flying-parts scene. Our own graphics and music, and the engine sound of the game. The DeLorean is not in it. Made by scripts, so it can be made again. The film itself is not in git. Nobody has listened to it yet, the sound was only measured |
 | **F40 liveries** | Seven for the wide body, drawn at 4096 pixels, #27 in real metallic paint. Numbers and words are whole on doors and bonnet, stripes run on over the kit. All seven seen in the game |
 | **RX-7 and F40** | More detail, and the faults from an independent check repaired: headlights, fangs and exhaust of the F40, rear end, lamps and tyre sizes of the RX-7. Seen in the game by day and in the dark. On 28 December also the nose of the F40 (red rib, black corner, mirrors, screws and strakes, red window edge of #32) and the windscreen and front arches of the RX-7 |
 | **Tyre smoke and tyre marks** ([visuals/fx](../visuals/fx/README.md)) | Our own pictures and numbers. Every drift smokes now, a clean lap does not. Old rubber lies on the course of Drift Yard. Seen in the game by day and in the dark |
@@ -82,6 +85,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Tests that pass today
 
-Tuning 9,015 checks. Installer 27. Liveries 857. Menu pictures 152. Sound banks: all. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
+Tuning 13,243 checks. Installer 27. Liveries 857. Menu pictures 156. Sound banks: all. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

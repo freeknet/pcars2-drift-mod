@@ -1,0 +1,133 @@
+{
+  "id": "Drift_Orange",
+  "vehicleName": "Toyota Supra Orange Drift",
+  "shortName": "Orange Supra",
+  "model": "Supra Orange",
+  "manufacturer": "Toyota",
+  "donor": "Ferrari_288_GTO",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_H-PATTERN_SYNCHRO_MEDIUM_MEDIUM",
+    "dl:minhz": 3000
+  },
+  "crd": {
+    "Vehicle Year": "1994",
+    "Shadow Width": "4.9",
+    "Shadow Length": "7.5",
+    "Engine Heat Position 1": "0;0.69;-1.40",
+    "Blown Engine Smoke Position": "0;0.69;-1.40",
+    "Left Mirror Pos": "0.865;0.885;-0.50",
+    "Right Mirror Pos": "-0.865;0.885;-0.50",
+    "AABBMin": "-1.01;0;-2.38",
+    "AABBMax": "1.01;1.50;2.39"
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "Mass": 1510,
+      "inertia": [1700, 1950, 420],
+      "CGRearRange": [0.5, 0.005, 0],
+      "CGRearSetting": 0,
+      "YawDampening": 0.03,
+      "Undertray00": [0.74, 0, -1.275],
+      "Undertray01": [-0.74, 0, -1.275],
+      "Undertray02": [0.74, 0, 1.275],
+      "Undertray03": [-0.74, 0, 1.275]
+    },
+    "[CONTROLS]": {
+      "SteerLockRange": [52, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 5.5,
+      "SteerRatioRange": [3, 0.5, 16],
+      "SteerRatioSetting": 4,
+      "HandbrakePressRange": [1.3158, 0.0438599, 6],
+      "HandbrakePressSetting": 2,
+      "TCstandard": 0,
+      "SCstandard": 0,
+      "TractionControlSlipRange": [0.1, 0.4, 40],
+      "TractionControlSlipSetting": 4,
+      "TractionControlSlipBase": 6,
+      "TractionControlFallOffSpeed": 56
+    },
+    "[driveline]": {
+      "ClutchTorque": 1000,
+      "BaulkTorque": 1100,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0
+    },
+    "[RearLeft]": {
+      "BrakeTorque": 4200
+    },
+    "[RearRight]": {
+      "BrakeTorque": 4200
+    }
+  },
+  "torqueScale": 1.175,
+  "wheels": {
+    "front": {
+      "centreX": 0.768,
+      "y": 0.325,
+      "z": -1.275,
+      "width": 0.245,
+      "radius": 0.325
+    },
+    "rear": {
+      "centreX": 0.778,
+      "y": 0.325,
+      "z": 1.275,
+      "width": 0.275,
+      "radius": 0.325
+    }
+  },
+  "kit": {
+    "parts": "build/kit/orange/parts.json",
+    "optional": true,
+    "bonnetCamera": [0, 1.03, -0.85]
+  },
+  "engine": {
+    "RevLimitLogic": 250
+  },
+  "gearbox": {
+    "[FINAL_DRIVE]": {
+      "bevel": [13, 17]
+    }
+  },
+  "notes": "The orange street Supra: silver figure and green flames on the sides, chrome five-spoke wheels, tall double wing. Handling, engine and sound are those of Drift_Supra.",
+  "physicsFrom": {
+    "engine": "BMW_1M_SW",
+    "turbo": "BMW_1M_SW"
+  },
+  "soundFrom": "Mitsubishi_Lancer_Evo_IX_FQ360",
+  "sound": {
+    "samples": "kit/sound/supra.json",
+    "bank": "Drift_Orange",
+    "donorBank": "Mitsubishi_Evo_IX",
+    "eventNames": "Ferrari_458",
+    "turbo": "Turbo10",
+    "backfire": "Loud_Generic",
+    "splutter": "GT",
+    "shiftPop": true,
+    "loudness": {
+      "turbo": 1,
+      "splutter": 1.2,
+      "backfire": 1.25,
+      "exhaustOnStab": 0.5
+    },
+    "bangs": {
+      "threshold": 0.012,
+      "downshiftFactor": 0.9,
+      "liftSpeed": 2,
+      "wait": [0.05, 0.16],
+      "downshift": 0.8,
+      "fullThrottle": 0.6,
+      "lift": 0.9,
+      "turboDump": 0.35,
+      "loudDownshift": 0.8,
+      "loudLift": 0.6
+    }
+  },
+  "menuPower": 540
+}
