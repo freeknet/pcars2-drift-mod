@@ -476,7 +476,7 @@ module.exports = plain => {
     const dish = loft([[0,-.0006],[-.0004,-.0060],[-.0024,-.0120],[-.0062,-.0150]].map(([d,h]) => ringOf(path,d).map(p => lay(p,h))),{ caps:false }).facing(p => [.4,heart[1]-p[1],heart[0]-p[2]]).add(cap(ringOf(path,-.0062),-.0150));
     add('HANDLE_CUP',pair(dish),supra ? 'dark' : 'paint',supra ? null : () => [.5,.5]);
     // The levers. Tidebreaker: one blade in the shape of the wave. Static: three bars of different length.
-    const levers = (supra ? [S.rounded([[.4335,.7455,.002],[.4365,.7512,.003],[.600,.7820,.009],[.6435,.7765,.006],[.6480,.7600,.004],[.560,.7580,.02],[.475,.7462,.02]],near ? 4 : far ? 0 : 2)]
+    const levers = (supra ? [S.rounded([[.4335,.7455,.002],[.4365,.7512,.003],[.600,.7820,.009],[.6435,.7765,.006],[.6480,.7600,.004],[.560,.7580,.02],[.475,.7462,.02]],near ? 4 : far ? 1 : 2)]
       : [[.337,.392],[.3965,.4385],[.443,.490]].map(([a,b]) => S.roundRect(b-a,.0160,.0035,near ? 4 : far ? 1 : 2).map(([u,v]) => [(a+b)/2+u,.7330+v]))).map(S.ccw);
     const lever = o => loft((far ? [[0,-.008],[0,.003],[-.0016,.005]] : [[-.0006,-.0080],[0,-.0072],[0,.0026],[-.0005,.0040],[-.0018,.0050]]).map(([d,h]) => ringOf(o,d).map(p => lay(p,h))));
     add('HANDLES',pair(new Shape().add(levers.map(lever))),supra ? 'carbon' : 'lead',null,{ crease:36 });

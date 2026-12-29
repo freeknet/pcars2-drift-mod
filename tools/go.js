@@ -141,6 +141,7 @@ function makeScript(donor, list, o) { // list = [{ car, track, livery }]
     if (livery !== undefined) { wait(0.5); set(PICK + 'LiveryIndex', livery); }
     for (const [k, v] of sessionFields(o)) set('|Race|' + k, v);
     wait(1); call('track', 3, [obj('track'), text(track)]); call('track', 5, [obj('track')], TMP); set(PICK + 'CurrentTrackIndex', TMP); wait(1); // once more: a change of car puts another track in (seen in 3 of 3 starts with a new car)
+    if (livery !== undefined) { set(PICK + 'LiveryIndex', livery); wait(0.5); } // once more as well: 1 of 7 starts kept the paint of the start before
     run('|Race|Start'); note('go: session asked for'); goTo(next); here(no);
   };
   const leave = next => { const no = label(); page('|Pit'); unless(no); can(LEAVE); unless(no); run(LEAVE); note('go: out of the garage'); goTo(next); here(no); };
