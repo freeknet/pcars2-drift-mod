@@ -460,7 +460,7 @@ module.exports = shape => {
     add('NOSE_WALL',sheet([FOOT-.001,.29,.415].map(y=>[-1,1].map(k=>[k*(archX(y)-.03),y,-1.645])),{out:[0,0,1]}),'black');
 
     // ---- wing tip ---------------------------------------------------------------------------------------------------
-    const rows=pick(17,9,5), wideRow=pick(22,11,6);
+    const rows=pick(17,11,11), wideRow=pick(22,11,6); // with fewer rows a gap opens at the bent joint to the side panel
     // The points carry the normal of the true surface, at the rear edge that of the side panel. So the light runs on over the joint.
     const litTip=(t,u)=>{
       const h=.004, w=Math.max(u,.03), u0=w-h, u1=Math.min(1,w+h), end=t>=1; // the very edge at the bonnet bends too sharply to measure there
@@ -483,7 +483,7 @@ module.exports = shape => {
     }
 
     bonnetEdge(level,pick,across,screw);
-    mouthParts(level,pick,{upto,behindSkin,mouthHalf});
+    mouthParts(level,pick,{half,upto,behindSkin,mouthHalf});
     brakeDuct(level,pick,{ductPath,screw});
     splitter(level,pick,{on,across,upto,screw});
 
@@ -536,10 +536,11 @@ module.exports = shape => {
   }
 
   // Everything inside the mouth: walls, bars, mesh and the cooler behind it.
-  function mouthParts(level,pick,{upto,behindSkin,mouthHalf}) {
+  function mouthParts(level,pick,{half,upto,behindSkin,mouthHalf}) {
     const near=!level, far=level===2, COOL=-2.108; // the flat front of the cooler
     const loop=both(mouthHalf), rowOf=b=>loop.map(([s,v])=>behindSkin(s,v,b,-EDGE));
-    add('MOUTH_LIP',loft([rowOf(0),rowOf(.012)],{caps:false}).flip(),'paint',p=>around([p])[0]);
+    // The lip starts at the very points of the skin, or a hair-thin slit stays open between them.
+    add('MOUTH_LIP',loft([loop.map(([s,v])=>half(s,lift([Math.abs(s),v]))),rowOf(.012)],{caps:false}).flip(),'paint',p=>around([p])[0]);
     add('MOUTH_WALL',loft([rowOf(.012),loop.map(([s,v])=>{ const p=behindSkin(s,v,.012,-EDGE); return [p[0],p[1],COOL]; })],{caps:false}).flip(),'black');
     // The bars, from the bottom row up. The numbers are lengths in millimetres from the car's right to its left,
     // the last length on each side is the peak, drawn in mint.
@@ -600,7 +601,7 @@ module.exports = shape => {
   function brakeDuct(level,pick,{ductPath,screw}) {
     const near=!level, far=level===2, seg=pick(28,14,8), C=[.601,.303,-2.008], F=S.unit([.36,.03,-.93]);
     const U=S.unit(S.cross([0,1,0],F)), V=S.cross(F,U), hub=([a,b,c])=>C.map((v,i)=>v+F[i]*a+U[i]*b+V[i]*c), backAt=(x,y)=>C[2]-(F[0]*(x-C[0])+F[1]*(y-C[1]))/F[2];
-    const rim=ductPath.map(([s,v])=>onPlan(s,v,round(s,v)-DUCT_EDGE,0)), lipEnd=rim.map(p=>[p[0]-.002,p[1],p[2]+.012]);
+    const rim=ductPath.map(lift), lipEnd=rim.map(p=>[p[0]-.002,p[1],p[2]+.012]);
     add('SIDE_DUCT_LIP',pair(loft([rim,lipEnd],{caps:false}).flip()),'paint',p=>around([p])[0]);
     // The walls turn over into the plate with a soft corner.
     const turnIn=.010, wall=[lipEnd,...pick([0,.3,.6,.85,1],[0,.6,1],[1]).map(t=>lipEnd.map(p=>{ const a=t*Math.PI/2, x=p[0]-.008, l=Math.hypot(C[0]-x,C[1]-p[1]), k=turnIn*(1-Math.cos(a))/l;

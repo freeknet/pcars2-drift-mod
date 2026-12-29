@@ -110,7 +110,7 @@ function body(supra) {
   const shell = require('./shell')(shape), cabin = require('./cabin')(shape), own = supra ? './supra/' : './eclipse/';
   const frontEnd = require(own + 'front')(shape), { wing, tailEnd } = require(own + 'rear')(shape);
   return {
-    EXHAUSTS: [supra ? [.1175,.312,2.30] : [.526,.209,rear-.022]],
+    EXHAUSTS: supra ? [[.1175,.262,2.29],[.1175,.362,2.31]] : [[-.0755,.3135,2.09],[.0755,.3135,2.09]],
     build({stance,detail}) {
       out.length=0;
       shell(stance,detail);

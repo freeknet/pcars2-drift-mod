@@ -1,32 +1,36 @@
-// The cabin of the orange Supra: one soft black dashboard that wraps round the
-// driver, blue suede seats and doors, and the bottles behind them. The donor
-// turns the wheel on its own node. Everything else stays in car space, in metres.
+// The cabin of Tidebreaker: the dashboard of the production car that wraps round the driver, stripped and trimmed for
+// the race track. Charcoal suede against glare, carbon plates, copper thread and bone-coloured dials. One shape comes back
+// everywhere: a blade that climbs slowly and falls steeply, like a breaking wave.
+// The donor turns the wheel on its own node. Everything else stays in car space, in metres.
 'use strict';
 const S = require('../../delorean/textures/shapes');
-const { spot, place: drawn, PLAIN } = require('../../delorean/textures/sheet');
+const { spot, place: drawn } = require('../../delorean/textures/sheet');
 const { inside } = require('../paint');
+const { cells, PANEL, TILE, DISPLAY } = require('./decals');
 const { TAU, Shape, range, lerp, mix, clamp, smooth, curve, circle, loft, box, tube, lathe, plate, roundRect,
-  rounded, turn, move, chain, mirror, sheet, part, unit, sub, add, mul, cross, len, frame } = S;
+  rounded, inset, ccw, turn, move, chain, mirror, sheet, part, unit, sub, add, mul, dot, cross, len, frame } = S;
 
 // Finishes that more than one piece shares.
-// The seats of the film car are royal blue. The shared sheet has no such colour yet: as soon as it gets a 'suede', that is used.
-const SUEDE = PLAIN.suede ? 'suede' : 'blueWire', VINYL = 'dash', LEATHER = 'gasket', PLASTIC = 'black', THREAD = 'whiteWire';
+const VINYL = 'dash', PLASTIC = 'black', THREAD = 'amber', CAGE = 'whiteWire';
+// Lacquer comes from the paint sheet: the colour of the car, and two plain corners of our own cells.
+const LACQUER = { petrol: () => [.5, .5], copperPaint: () => inside(true, 'pull', .03, .08), bonePaint: () => inside(true, 'bone', .5, .5) };
 
 function interior() {
   function piece(name, geometry, finish, extra = {}) {
-    return part(name, finish === 'paint' ? 'paint' : 'interior', geometry, {
-      crease: 40, uv: finish === 'paint' ? () => inside(true, 'box', .5, .1) : spot(finish), slot: 'INTERIOR', ...extra
+    const painted = finish === 'paint' || LACQUER[finish];
+    return part(name, painted ? 'paint' : 'interior', geometry, {
+      crease: 40, uv: LACQUER[finish] || (painted ? LACQUER.petrol : spot(finish === 'suede' ? 'carpet' : finish)), slot: 'INTERIOR', ...extra
     });
   }
   const paired = shape => [].concat(shape).flatMap(s => [s, s.map(mirror)]);
   const pick = (detail, a, b, c) => detail === 'near' ? a : detail === 'mid' ? b : c;
-  const block = (w, h, d, x, y, z, bevel = .008, steps = 2) =>
-    box(w, h, d, { bevel: Math.min(bevel, w / 3, h / 3, d / 3), steps, place: move(x, y, z) });
+  const block = (w, h, d, place, bevel = .003, steps = 1) => box(w, h, d, { bevel: Math.min(bevel, w / 3, h / 3, d / 3), steps, place });
   const panel = (w, h, r, depth, place, bevel = .003, corner = 3) =>
     plate(roundRect(w, h, r, corner), depth, { bevel: Math.min(depth * .6, bevel), steps: 1, place });
   const pipe = (points, radius, smoothed = false, seg = 10) => tube(smoothed ? curve(points, 4) : points, radius, { seg });
   // A frame on a surface: u runs to the left of somebody who looks at it, v up, w out of it.
   const facing = (o, out, up = [0, 1, 0]) => { const W = unit(out), U = unit(cross(up, W)); return frame(o, U, cross(W, U), W); };
+  const by = (x, y, z = 0) => move(x, y, z);
   // A profile of [height, radius] spun round w of a frame.
   const spin = (profile, seg, place = p => p, options) => lathe(profile, seg, options).map(p => place([p[1], p[2], p[0]]));
   // A printed picture. s runs to the right of somebody who looks at it, so against u.
@@ -34,13 +38,48 @@ function interior() {
     const at = (s, t) => inside(true, name, s, t), c = [[0, 0], [1, 0], [1, 1], [0, 1]];
     return new Shape().quad(...c.map(([s, t]) => [w * (.5 - s), h * (.5 - t), 0]), ...c.map(([s, t]) => at(s, t))).facing([0, 0, 1]).map(place);
   };
+  // The same for both sides of the car: the right one is turned round first, so its words are not a mirror image.
+  const cards = (name, w, h, place) => [card(name, w, h, place), card(name, w, h, chain(p => [-p[0], p[1], p[2]], place, mirror))];
   const face = (name, r, n, place) => {
     const at = ([u, v]) => inside(true, name, .5 - u / r * .47, .5 - v / r * .47), s = new Shape(), o = circle(r, n);
     o.forEach((p, i) => { const q = o[(i + 1) % n]; s.tri([0, 0, 0], [...p, 0], [...q, 0], at([0, 0]), at(p), at(q)); });
     return s.facing([0, 0, 1]).map(place);
   };
+
+  // Suede and carbon are small pictures that repeat. The sheet holds other pictures next to them, so every triangle is cut
+  // along the borders of the tiles. `to` gives the place on the cloth in metres; it also gets the middle of the triangle.
+  const TILES = {
+    suede: [.20, (s, t) => drawn('carpet', s, t)],
+    carbon: [.066, (s, t) => { const [, , w, h] = cells.carbon, at = (v, l) => (TILE.rim - 3 + v * TILE.size) / (l - 6); return inside(true, 'carbon', at(s, w), at(t, h)); }]
+  };
+  const cut = (poly, k, v, side) => poly.flatMap((p, i) => {
+    const q = poly[(i + 1) % poly.length], a = (p[k] - v) * side, b = (q[k] - v) * side, out = a >= 0 ? [p] : [];
+    if (a > 0 && b < 0 || a < 0 && b > 0) out.push(mix(p, q, a / (a - b)));
+    return out;
+  });
+  function tiled(shape, kind, to) {
+    const [size, place] = TILES[kind], out = new Shape();
+    for (const [a, b, c] of (Array.isArray(shape) ? new Shape().add(shape) : shape).t) {
+      const mid = mul(add(add(a, b), c), 1 / 3);
+      let list = [[a, b, c].map(p => [...p, ...to(p, mid).map(v => v / size)])];
+      for (const k of [3, 4]) list = list.flatMap(poly => {
+        const v = poly.map(p => p[k]), lo = Math.floor(Math.min(...v) + 1e-7), hi = Math.ceil(Math.max(...v) - 1e-7);
+        return range(Math.max(1, hi - lo), i => hi - lo < 2 ? poly : cut(cut(poly, k, lo + i, 1), k, lo + i + 1, -1)).filter(p => p.length > 2);
+      });
+      for (const poly of list) {
+        const s0 = Math.floor(Math.min(...poly.map(p => p[3])) + 1e-7), t0 = Math.floor(Math.min(...poly.map(p => p[4])) + 1e-7), uv = poly.map(p => place(p[3] - s0, p[4] - t0)), at = poly.map(p => p.slice(0, 3));
+        for (let i = 1; i < poly.length - 1; i++) out.tri(at[0], at[i], at[i + 1], uv[0], uv[i], uv[i + 1]);
+      }
+    }
+    return out;
+  }
+  const suede = (shape, to) => tiled(shape, 'suede', to);
+  // From far away the threads of the carbon are too small to see, so the plain dark gloss does the job.
+  const carbon = (name, shape, to, detail, extra) => detail === 'far' ? piece(name, shape, 'shell', extra) : piece(name, tiled(shape, 'carbon', to), 'paint', extra);
+  const flat = (p) => [p[0], p[1]];
+
   // Sewing thread: short flat stitches a little above the surface. up gives the way out of the surface.
-  function stitches(points, up, { pitch = .009, length = .006, width = .0013, lift = .0018 } = {}) {
+  function stitches(points, up, { pitch = .0085, length = .0056, width = .0016, lift = .0014 } = {}) {
     const s = new Shape(), way = typeof up === 'function' ? up : () => up;
     let gone = 0, next = pitch / 2;
     for (let i = 1; i < points.length; i++) {
@@ -53,6 +92,72 @@ function interior() {
     }
     return s;
   }
+  // A belt: a flat ribbon with the woven picture. up is the way out of its upper side.
+  function webbing(points, up, width, fine = true) {
+    const way = typeof up === 'function' ? up : () => up, tile = width * 96 / 54, at = (s, t) => inside(true, 'strap', s, (7 + 96 * t) / 110);
+    const total = points.slice(1).reduce((l, p, i) => l + len(sub(p, points[i])), 0), per = fine ? 5 : 2, n = Math.max(1, Math.round(total / tile * per)), rows = [];
+    for (let i = 0, k = 1, gone = 0; i <= n; i++) {
+      const d = total * i / n; while (k < points.length - 1 && gone + len(sub(points[k], points[k - 1])) < d) gone += len(sub(points[k], points[k++ - 1]));
+      const l = len(sub(points[k], points[k - 1])), f = clamp((d - gone) / l, 0, 1), p = mix(points[k - 1], points[k], f), u = unit(way(p, k - 1 + f)), side = mul(unit(cross(u, sub(points[k], points[k - 1]))), width / 2);
+      rows.push([p, u, side]);
+    }
+    const s = new Shape();
+    rows.slice(1).forEach(([q, v, m], i) => {
+      const [p, u, l] = rows[i], t = [i % per / per, i % per / per + 1 / per], a = [sub(p, l), add(p, l), add(q, m), sub(q, m)], low = a.map((c, j) => sub(c, mul(j < 2 ? u : v, .0017))), w = [at(0, t[0]), at(1, t[0]), at(1, t[1]), at(0, t[1])];
+      s.add(new Shape().quad(...a, ...w).facing(u), new Shape().quad(...low, ...w).facing(mul(u, -1)));
+      for (const [j, k, d] of [[1, 2, l], [3, 0, mul(l, -1)]]) s.add(new Shape().quad(a[j], a[k], low[k], low[j], w[j], w[k], w[k], w[j]).facing(d));
+    });
+    return s;
+  }
+
+  // A plate with one opening. Outline and opening are cut by the same rays from the middle of the opening,
+  // so the metal between them is a clean ring and light comes through.
+  const middle = o => { let a = 0, x = 0, y = 0; o.forEach((p, i) => { const q = o[(i + 1) % o.length], k = p[0] * q[1] - q[0] * p[1]; a += k; x += (p[0] + q[0]) * k; y += (p[1] + q[1]) * k; }); return [x / a / 3, y / a / 3]; };
+  const reach = (o, [cx, cy], a) => {
+    const d = [Math.cos(a), Math.sin(a)]; let best = 0;
+    o.forEach((p, i) => { const q = o[(i + 1) % o.length], e = [q[0] - p[0], q[1] - p[1]], k = d[0] * e[1] - d[1] * e[0]; if (Math.abs(k) < 1e-12) return; const r = [p[0] - cx, p[1] - cy], t = (r[0] * e[1] - r[1] * e[0]) / k, u = (r[0] * d[1] - r[1] * d[0]) / k; if (t > 0 && u > -1e-6 && u < 1 + 1e-6) best = Math.max(best, t); });
+    return [cx + d[0] * best, cy + d[1] * best];
+  };
+  function holed(outer, inner, depth, place = p => p, bevel = .0007) {
+    const c = middle(inner), all = [...outer, ...inner].map(p => Math.atan2(p[1] - c[1], p[0] - c[0])).sort((a, b) => a - b).filter((a, i, l) => !i || a - l[i - 1] > 1e-4);
+    const O = all.map(a => reach(outer, c, a)), I = all.map(a => reach(inner, c, a)), at = (o, w) => o.map(([x, y]) => [x, y, w]);
+    const rows = bevel ? [at(O, 0), at(O, depth - bevel), at(inset(O, bevel), depth), at(inset(I, -bevel), depth), at(I, depth - bevel), at(I, 0)] : [at(O, 0), at(O, depth), at(I, depth), at(I, 0)];
+    return loft(rows, { wrap: true }).map(place);
+  }
+  // A plate full of round holes, made of equal squares. The squares share their edges, so nothing shows between them.
+  function drilled(w, h, nx, ny, r, depth, place, seg = 8) {
+    const s = new Shape(), a = w / nx, b = h / ny, square = [[-a / 2, -b / 2], [a / 2, -b / 2], [a / 2, b / 2], [-a / 2, b / 2]], hole = circle(r, seg, Math.PI / seg);
+    const angles = [...square, ...hole].map(p => Math.atan2(p[1], p[0])).sort((p, q) => p - q).filter((p, i, l) => !i || p - l[i - 1] > 1e-4), O = angles.map(q => reach(square, [0, 0], q)), I = angles.map(q => reach(hole, [0, 0], q)), n = angles.length;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const at = ([x, y], z) => [x + (i - (nx - 1) / 2) * a, y + (j - (ny - 1) / 2) * b, z], c = at([0, 0], 0);
+      for (let k = 0; k < n; k++) {
+        const m = (k + 1) % n; s.quad(at(O[k], depth), at(O[m], depth), at(I[m], depth), at(I[k], depth));
+        s.add(new Shape().quad(at(I[k], depth), at(I[m], depth), at(I[m], 0), at(I[k], 0)).facing(sub(c, at(I[k], 0))));
+      }
+    }
+    s.add(loft([0, depth].map(z => [[-w / 2, -h / 2, z], [w / 2, -h / 2, z], [w / 2, h / 2, z], [-w / 2, h / 2, z]]), { caps: false }));
+    return s.map(place);
+  }
+  // Cap screws on washers. Heads and washers have two finishes, so each goes to its own list.
+  function screws(name, detail, head = 'steel', washer = 'copper') {
+    const heads = [], washers = [], near = detail === 'near', n = near ? 7 : 5;
+    return {
+      add(place, r = .0032, plain = false) {
+        if (detail === 'far') return;
+        const z = plain ? 0 : r * .38, h = z + r * .85;
+        if (!plain) washers.push(spin([[-.0008, r * 1.8], [z, r * 1.7], [z, near ? r * .8 : 0]], n + 2, place));
+        heads.push(spin(near ? [[z - .0003, r], [h - r * .12, r * .97], [h, r * .55], [z + r * .3, r * .48], [z + r * .3, 0]] : [[z, r], [h, r * .9], [h, 0]], n, place));
+      },
+      pieces: () => heads.length ? [piece(name + '_SCREWS', heads, head), ...washers.length ? [piece(name + '_WASHERS', washers, washer)] : []] : []
+    };
+  }
+  // The blade of the design as an outline in a box of 1 by 1: it climbs to the right of the viewer and falls steeply.
+  const BLADE = [[-.50, -.44, .10], [.36, -.50, .10], [.50, .12, .10], [.41, .50, .07], [-.46, -.02, .12]];
+  const blade = (w, h, n = 3, flip = 1) => ccw(rounded(BLADE.map(([x, y, r]) => [-x * w * flip, y * h, r * Math.min(w, h)]), n));
+  // Three wave crests, our mark, as thin solid plates one above the other.
+  const CREST = [[0, 0], [.62, 1], [.74, .45], [1, .25], [.72, -.12], [.58, .40]];
+  const crests = (size, thick, place) => range(3, i => plate(CREST.map(([x, y]) => [-size * (.82 * x - .42 - .05 * i), size * (.34 * y + .14 - .24 * i)]), thick, { place, back: false }));
+
   // A height or a width that changes along the car: straight between the points of a table.
   const along = (table, at) => {
     const i = table.findIndex(p => p[0] >= at);
@@ -94,551 +199,672 @@ function interior() {
     [.015, .784], [.06, .808], [.12, .825], [.19, .835], [.29, .839], [.40, .839], [.52, .825], [.615, .787], [.655, .742], [.672, .690]];
   const sill = [[-.124, .499], [-.112, .515], [-.10, .5196], [.12, .5196], [.135, .530], [.15, .56], [.175, .585], [.22, .597],
     [.35, .600], [.50, .605], [.58, .617], [.64, .650], [.672, .689]];
-  const consoleY = z => along([[-.52, .530], [-.36, .5205], [-.30, .507], [-.22, .494], [-.10, .478], [0, .468], [.08, .464]], z)[0];
+  const consoleY = z => along([[-.52, .530], [-.36, .5205], [-.30, .507], [-.22, .494], [-.10, .478], [0, .468], [.08, .464], [.50, .462]], z)[0];
+  // The front of the passenger's side leans back. x and y are places in the car.
+  const padFace = (x, y) => facing([x, y, -.5185 + .336 * (.72 - y)], [0, .319, .948]);
 
   function dashboard(detail) {
-    const out = [], near = detail === 'near', far = detail === 'far', seg = pick(detail, 28, 22, 12);
+    const out = [], near = detail === 'near', far = detail === 'far', seg = pick(detail, 28, 18, 10);
+    const threads = [], grooves = [], fix = screws('DASH', detail);
     // The soft shell. Column by column from the windscreen backwards and down. The last column is the edge
     // of the console, where the shell of the hood begins with the same points, so that the light runs on.
     const front = [[.775, -.805], [.808, -.765], [.817, -.70], [.821, -.64], [.818, -.59], [.808, -.556], [.795, -.540], [.778, -.538], [.72, -.5185], [.665, -.500],
       [.645, -.478], [.620, -.470], [.600, -.484], [.588, -.512], [.50, -.512], [.42, -.53], [.40, -.60]];
     const edge = [[.070, .775, -.805], [.065, .808, -.765], [.058, .817, -.70], [.048, .826, -.64], [.032, .815, -.588], ...right.slice(0, 1), ...right.slice(1, 9), right[9], [-.127, .47, -.318], [-.130, .395, -.345]];
-    const flat = (x, drop = 0) => front.map(([y, z]) => [x, y - drop, z - drop]);
-    const side = [flat(-.70, .028), flat(-.665, .006), ...[-.52, -.36, -.24, -.155].map(x => flat(x)), ...[.38, .74].map(f => flat(-.155).map((p, i) => mix(p, edge[i], f))), edge];
+    const plain = (x, drop = 0) => front.map(([y, z]) => [x, y - drop, z - drop]);
+    const side = [plain(-.70, .028), plain(-.665, .006), ...[-.52, -.36, -.24, -.155].map(x => plain(x)), ...[.38, .74].map(f => plain(-.155).map((p, i) => mix(p, edge[i], f))), edge];
     const feet = [.070, .10, .15, .21, .30, .40, .51, .60, .66, .70];
     const hood = hoodLip.map(([x, y, z], i) => i ? [[feet[i], .775 - .020 * smooth(.6, .7, feet[i]), -.805], [feet[i], .806 - .020 * smooth(.6, .7, feet[i]), -.765], [lerp(feet[i], x, .15), .816 - .008 * smooth(.6, .7, feet[i]), -.70],
       [lerp(feet[i], x, .45), .816 + (y - .816) * .47, -.64], [lerp(feet[i], x, .8), .816 + (y - .816) * .93, -.59], [x, y, z]] : edge.slice(0, 6));
-    const nr = pick(detail, 3, 2, 1), nc = pick(detail, 3, 3, 1);
+    const nr = pick(detail, 3, 2, 1), nc = pick(detail, 3, 3, 1), overTop = p => [p[0], p[2] - p[1]];
     const shell = net(side, nr, nc), cover = net([...hood], nr, nc);
     // Both nets are smoothed on their own. The shared column takes the points of the longer one.
     cover[0] = shell.at(-1).slice(0, cover[0].length);
-    out.push(piece('DASH_PAD', [sheet(shell, { out: [0, .7, .7] }), sheet(cover, { out: [0, 1, .3] })], VINYL, { crease: 55 }));
-    // The padded roll along the hood, down the console and back to the armrest.
+    out.push(piece('DASH_PAD', suede([sheet(shell, { out: [0, .7, .7] }), sheet(cover, { out: [0, 1, .3] })], overTop), 'suede', { crease: 55 }));
+    // The padded roll along the hood, down the console and back to the tunnel.
     const path = curve([...hoodLip.slice().reverse(), ...right.slice(1), ...rail], pick(detail, 3, 2, 1));
-    out.push(piece('DASH_ROLL', tube(path, .0105, { seg: pick(detail, 8, 6, 4), up: [.25, .3, 1] }), LEATHER, { crease: 60 }));
+    out.push(piece('DASH_ROLL', suede(tube(path, .0105, { seg: pick(detail, 10, 6, 4), up: [.25, .3, 1] }), p => [p[0] - p[2], p[1]]), 'suede', { crease: 60 }));
+    if (near) {
+      // Two rows of thread on the roll always lie on the side that the driver sees.
+      const way = (p, i) => { const d = unit(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)])), e = sub(EYE, p); return unit(sub(e, mul(d, dot(e, d)))); };
+      for (const s of [-.40, .40]) threads.push(stitches(path.map((p, i) => { const d = unit(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)])), w = way(p, i); return add(p, mul(unit(add(w, mul(cross(d, w), s))), .0098)); }), way));
+      grooves.push(tube(path.map((p, i) => add(p, mul(way(p, i), .0099))), .0010, { seg: 4 }));
+      // The seams of the passenger's side: along the front edge of the top and along the ledge over the footwell.
+      for (const row of [4.75, 10.3]) {
+        const j = Math.round(row * nr), line = shell.slice(0, row > 9 ? -7 : -3).map((c, i) => { const T = unit(sub(c[j + 1], c[j - 1])), A = unit(sub(shell[i + 1][j], shell[Math.max(0, i - 1)][j])), N = cross(T, A); return { p: c[j], T, N: N[1] + N[2] < 0 ? mul(N, -1) : N }; });
+        for (const k of [-.0045, .0045]) threads.push(stitches(line.map(l => add(l.p, mul(l.T, k))), (p, i) => line[i].N));
+        grooves.push(tube(line.map(l => l.p), .0012, { seg: 4 }));
+      }
+    }
+    // A rubber strip at the foot of the windscreen closes the slit in front of the pad.
+    const foot0 = [[0, -.678], [.10, -.675], [.20, -.667], [.30, -.654], [.40, -.635], [.50, -.612], [.55, -.598], [.60, -.582], [.665, -.562]], strip = (far ? foot0.filter((_, i) => i % 4 === 0) : foot0).map(([x, z]) => [x, .8735, z + .005]);
+    out.push(piece('SCREEN_STRIP', tube([...strip.slice(1).reverse().map(mirror), ...strip], .0060, { seg: pick(detail, 8, 5, 4) }), 'rubber', { crease: 60 }));
     // The hard inner side of the hood runs from the lip back to the panel.
     const lip = curve(hoodLip, pick(detail, 4, 2, 1)), brow = lip.map(([x, y, z]) => {
       const top = onPanel(x, along(ceiling, x)[0]);
       return [[x, y - .003, z], mix([x, y - .010, z], top, .4), top];
     });
-    out.push(piece('DRIVER_BINNACLE', sheet(brow, { out: [0, -1, .2] }), PLASTIC));
+    out.push(piece('DRIVER_BINNACLE', suede(sheet(brow, { out: [0, -1, .2] }), p => [p[0], p[2]]), 'suede'));
     const xs = [...range(9, i => lerp(-.124, -.098, i / 8)), ...range(pick(detail, 34, 16, 6), (i, n) => lerp(-.085, .60, i / (n - 1))), .62, .64, .655, .665, .672];
     const steps = pick(detail, 8, 6, 2);
-    out.push(piece('GAUGE_FACE', sheet(xs.map(x => range(steps + 1, i => onPanel(x, lerp(along(sill, x)[0], along(ceiling, x)[0], i / steps)))), { out: [0, 0, 1] }), PLASTIC));
+    out.push(carbon('GAUGE_FACE', sheet(xs.map(x => range(steps + 1, i => onPanel(x, lerp(along(sill, x)[0], along(ceiling, x)[0], i / steps)))), { out: [0, 0, 1] }), p => [p[0], p[1] * 1.08], detail));
     // Below the panel the dash goes back to the firewall, so nobody looks behind it.
     const under = xs.filter(x => x > .13).map(x => { const p = onPanel(x, along(sill, x)[0]); return [p, add(p, [0, -.012, -.012]), [p[0], .585, -.70]]; });
     out.push(piece('DASH_UNDERSIDE', sheet(under, { out: [0, -1, .3] }), 'dark'));
+    for (const [x, y] of [[.150, .612], [.165, .806], [.505, .800], [.648, .668], [.500, .622], [.250, .612], [.390, .614]]) fix.add(mounted(x, y, 0, .006), .0030);
 
-    // ---- dials: a black funnel, a printed face, a red needle ----
-    const pods = [], rings = [], faces = [], backs = [], needles = [], caps = [], hubs = [], pins = [];
-    const needle = (place, r, angle, w) => {
-      needles.push(plate([[-w * .4, r * .84], [w * .4, r * .84], [w, -r * .2], [-w, -r * .2]], .0012, { place: chain(turn('z', -angle), p => [-p[0], p[1], p[2]], place) }));
-    };
-    const dial = (name, place, r, angles, { white, depth = 0 } = {}) => {
-      const lift = chain(move(0, 0, depth), place);
-      if (white) rings.push(spin([[-.0015, r * 1.13], [.004, r * 1.15], [.0065, r * 1.12], [.0065, r * 1.05], [.0025, r * 1.0]], seg, lift));
-      else pods.push(spin([[-.014, r + .012], [.006, r + .0105], [.0125, r + .0075], [.0135, r + .0055], [.0125, r + .0035], [.0015, r]], seg, lift));
-      backs.push(spin([[0, r * 1.02], [0, 0]], pick(detail, 24, 16, 10), lift));
-      faces.push(face(name, r * 1.01, pick(detail, 32, 20, 10), chain(move(0, 0, .002), lift)));
+    // ---- dials: a deep black tube, a bone face, a copper needle and a thin ring that lights the face at night ----
+    const tubes = [], lips = [], faces = [], needles = [], caps = [], tips = [], halos = [];
+    const dial = (name, place, r, angle, { deep = 1, copper = false } = {}) => {
+      const d = .0145 * deep;
+      tubes.push(spin([[-.014, r + .0105], [d * .55, r + .0098], [d * .93, r + .0078], [d, r + .0055], [d * .93, r + .0036], [.0024, r - .0002]], seg, place));
+      if (copper) lips.push(spin([[d * .97, r + .0072], [d + .0012, r + .0066], [d + .0014, r + .0052], [d * .97, r + .0044]], seg, place));
+      faces.push(face(name, r * 1.01, pick(detail, 32, 18, 10), chain(by(0, 0, .0018), place)));
       if (far) return;
-      for (const a of angles) needle(chain(move(0, 0, .0045), lift), r, a, r * .028);
-      (white ? hubs : caps).push(spin([[.003, r * .17], [.0065, r * .16], [.0075, r * .12], [.0075, 0]], pick(detail, 16, 10, 6), lift));
+      halos.push(spin([[.0021, r], [.0034, r - .0004], [.0030, r - .0016]], seg, place));
+      const w = r * .034, long = [[-w * .22, r * .84], [w * .22, r * .84], [w * .8, 0], [w, -r * .26], [-w, -r * .26], [-w * .8, 0]];
+      needles.push(plate(long, .0013, { bevel: near ? .0004 : 0, place: chain(turn('z', -angle), p => [-p[0], p[1], p[2]], by(0, 0, .0052), place) }));
+      caps.push(spin([[.0018, r * .15], [.0074, r * .145], [.0084, r * .11], [.0084, r * .05]], pick(detail, 18, 10, 6), place));
+      tips.push(spin([[.0083, r * .056], [.0090, r * .046], [.0090, 0]], pick(detail, 10, 6, 6), place));
     };
-    dial('levels', mounted(.437, .734, .4, .050), .0410, [-14, -118]);
-    dial('tacho', mounted(.334, .742, .4, .052), .0430, [-112]);
-    dial('speed', mounted(.230, .738, .4, .052), .0430, [-122]);
-    dial('volts', mounted(.520, .660, .4, .028), .0225, [-40]);
-    dial('air', at(.095, .088), .0215, [18], { depth: .008 });
-    // The three meters sit in moulded pods that grow out of the pad and look to the driver.
-    const padFace = (x, y) => facing([x, y, -.5185 + .336 * (.72 - y)], [0, .319, .948]);
-    const blends = [];
-    [[-.300, 'boost', [-118]], [-.369, 'oilTemp', [78]], [-.438, 'oilPress', [70]]].forEach(([x, name, a]) => {
-      const base = padFace(x, .7225), o = base([0, 0, .034]), aim = facing(o, [.36, .34, .87]);
-      const foot = circle(1, pick(detail, 28, 18, 10)), row = (k, w, dx) => foot.map(([u, v]) => base([u * k - dx, v * k, w])), ring = (k, w) => foot.map(([u, v]) => aim([u * k, v * k, w]));
-      blends.push(loft([row(.0445, -.002, .009), row(.0385, .003, .006), row(.0345, .012, .003), ring(.0322, -.010), ring(.0315, .002)], { caps: [false, true] }));
-      dial(name, aim, .0268, a, { white: true, depth: .004 });
-      if (near) for (const k of [-.0105, -.0185]) pins.push(spin([[0, .0016], [.006, .0016], [.0068, 0]], 8, chain(move(-.0185 + (k + .0185) * .25, k + .001, .004), aim)));
-    });
-    // The fourth one on the windscreen pillar.
-    const post = [.577, .881, -.541], look = facing(post, sub(EYE, post));
-    dial('exhaust', look, .0285, [100], { white: true, depth: .004 });
-    const socket = circle(1, pick(detail, 24, 16, 8));
-    blends.push(loft([[.016, -.062, .056], [.024, -.050, .036], [.0315, -.032, .014], [.0335, -.012, 0], [.0332, .0012, 0]].map(([k, w, off]) => socket.map(([u, v]) => look([u * k + off, v * k + off * .15, w]))), { caps: [true, true] }));
-    out.push(piece('PILLAR_METER', blends.pop(), PLASTIC), piece('METER_PODS', blends, VINYL, { crease: 60 }));
-    out.push(piece('DIAL_PODS', pods, PLASTIC), piece('DIAL_RINGS', rings, 'whiteWire'), piece('DIAL_BACKS', backs, 'white'), piece('DIAL_FACES', faces, 'paint'));
-    if (!far) out.push(piece('DIAL_NEEDLES', needles, 'red', { lamp: 'glow' }), piece('DIAL_CENTRES', caps, PLASTIC));
-    if (!far) out.push(piece('METER_BUTTONS', [...hubs, ...pins], 'alloy'));
+    dial('water', mounted(.4465, .7165, .45, .050), .0375, 0, { deep: .9 });
+    dial('tacho', mounted(.334, .7475, .45, .064), .0520, -101, { copper: true });
+    dial('speed', mounted(.2215, .7165, .45, .050), .0375, -130, { deep: .9 });
+    // Two more in a pod of their own beside the hood. It grows out of the passenger's front and looks to the driver,
+    // and it ends below the edge of the dash, so the road stays free.
+    const foot = padFace(-.214, .7345), centre = foot([0, 0, .040]), aim = facing(centre, mix([0, .319, .948], unit(sub(EYE, centre)), .62));
+    const pill = (R, d = .0415) => roundRect(2 * (d + R), 2 * R, R - 1e-4, pick(detail, 9, 5, 2)), ring = (place, R, w, d) => pill(R, d).map(([u, v]) => place([u, v, w]));
+    out.push(piece('GAUGE_POD', loft([ring(foot, .054, -.006, .047), ring(foot, .0475, .001, .044), ring(foot, .0445, .010), ring(aim, .0425, -.012), ring(aim, .0420, .006), ring(aim, .0408, .0095), ring(aim, .0385, .0105), ring(aim, .0365, .0085), ring(aim, .0360, -.002)], { caps: [false, true] }), 'lead', { crease: 50 }));
+    dial('boost', chain(by(-.0415, 0, -.001), aim), .0315, 64, { deep: .55 });
+    dial('oil', chain(by(.0415, 0, -.001), aim), .0315, -8, { deep: .55 });
+    if (near) for (const [u, v] of [[-.0415 - .0365, .025], [.0415 + .0365, .025], [0, -.032], [0, .032]]) fix.add(chain(by(u * .985, v, .0098), aim), .0019, true);
+    lips.push(tube(ring(aim, .0412, .0092), .0010, { closed: true, seg: 4 }));
 
-    const bed = (w, h, r, d, place) => plate(roundRect(w, h, r, near ? 3 : 1), d, { place, back: false });
-    // ---- the console, measured on the photo from the middle of the screen ----
-    const vents = [], blades = [], printed = [], knobs = [], beds = [], metal = [];
-    const roundVent = (place, r) => { // a ring, a dark well, three wide spokes and a thin inner ring
-      vents.push(spin([[-.004, r * 1.10], [.005, r * 1.08], [.007, r * 1.0], [.005, r * .92], [.002, r * .9]], pick(detail, 26, 20, 10), place));
-      beds.push(spin([[.0022, r * .92], [.0022, 0]], pick(detail, 24, 16, 10), place));
-      if (far) return;
-      for (const a of [90, 210, 330]) blades.push(plate([[r * .18, -r * .085], [r * .9, -r * .13], [r * .9, r * .13], [r * .18, r * .085]], .0035, { bevel: .001, place: chain(turn('z', a + 14), move(0, 0, .0045), place) }));
-      if (near) { blades.push(spin([[.004, r * .55], [.006, r * .55], [.006, r * .50], [.004, r * .50]], 24, place)); for (let i = 0; i < 9; i++) if (i % 3) blades.push(box(r * .36, .0012, .002, { place: chain(move(r * .72, 0, .005), turn('z', i * 40 + 104), place) })); }
-      blades.push(spin([[.004, r * .24], [.010, r * .22], [.011, r * .18], [.011, 0]], pick(detail, 16, 10, 6), place));
-      printed.push(face('turn', r * .175, near ? 14 : 8, chain(move(0, 0, .013), place)));
-    };
-    roundVent(at(.028, .077), .0285);
-    roundVent(mounted(.612, .712, .35, .028), .0265);
-    const knob = (name, x, y, r) => {
-      const place = at(x, y);
-      printed.push(face(name, r, pick(detail, 28, 18, 8), chain(move(0, 0, .0045), place)));
-      knobs.push(spin([[-.003, r * 1.07], [.004, r * 1.05], [.0055, r * 1.01], [.003, r * .98]], pick(detail, 24, 18, 8), place),
-        spin([[.003, r * .49], [.013, r * .44], [.0155, r * .40], [.0155, 0]], pick(detail, 18, 14, 8), place));
-      if (near) metal.push(box(.0012, r * .24, .001, { place: chain(move(0, r * .27, .0162), turn('z', 62), place) }));
-    };
-    knob('warmth', -.0205, .034, .0198);
-    knob('blower', -.0415, -.0085, .0198);
-    for (const [name, x, y, w] of [['modes', .0545, .0245, .0905], ['flaps', .0365, -.0105, .0955]]) {
-      beds.push(bed(w + .005, .0245, .003, .002, at(x, y)));
-      printed.push(card(name, w, .0215, chain(move(0, 0, .0045), at(x, y))));
-    }
-    // Cigarette lighter, the key and the small slots of the cabin sensor.
-    const socketAt = (place, r) => { knobs.push(spin([[-.004, r * 1.05], [.004, r], [.005, r * .92], [.002, r * .70], [.0040, r * .62], [.0040, r * .57], [.0022, r * .56]], pick(detail, 20, 18, 8), place)); beds.push(spin([[.0022, r * .56], [.0022, 0]], pick(detail, 20, 18, 8), place)); };
-    socketAt(at(.115, -.0165), .0195);
-    socketAt(mounted(.178, .668, .2, .022), .0215);
+    // ---- the slim display on the column. What shines is solid and lies on the printed glass ----
+    const slim = (u, v, w) => chain(by(u, v, w), onColumn), W = .118, H = .0241, glass = slim(0, .0690, -.1114);
+    const hard = [], dark = [], soft = [], metal = [], copper = [], printed = [], warm = [], bars = [], red = [];
+    hard.push(panel(.129, .0365, .0065, .016, slim(0, .0720, -.1280), .0022, near ? 5 : 2));
+    out.push(piece('COLUMN_DISPLAY', card('display', W, H, glass), 'paint'));
     if (!far) {
-      metal.push(plate(roundRect(.0035, .013, .0015, 2), .003, { place: chain(move(0, 0, .002), mounted(.178, .668, .2, .022)) }));
-      for (let i = 0; i < 3; i++) beds.push(bed(.0145, .0026, .0012, .0022, at(.137, .018 + i * .0055)));
-    }
-    // The screen with its thin bright edge, and three blank buttons under it.
-    out.push(piece('DISPLAY_FRAME', [panel(.160, .092, .005, .006, at(.003, -.075)), panel(.150, .003, .001, .007, at(.003, -.075))], 'glossBlack'));
-    out.push(piece('DISPLAY_EDGE', tube(roundRect(.158, .090, .005, 3).map(([u, v]) => at(.003, -.075)([u, v, .006])), .0011, { closed: true, seg: 4 }), 'polish'));
-    out.push(piece('DISPLAY_GLASS', card('screen', .153, .085, chain(move(0, 0, .0085), at(.003, -.075))), 'paint'));
-    if (!far) for (const u of [-.045, 0, .045]) {
-      beds.push(bed(.0375, .0185, .003, .0018, at(u - .006, -.1365)));
-      knobs.push(panel(.0355, .0165, .0025, .0045, at(u - .006, -.1365)));
-    }
-    // Under both ends of the hood sits a lens-shaped bezel: clock and hazard button on the right, warning lamps on the left.
-    const pod = (x, y, tilt, w) => {
-      const place = chain(turn('z', tilt), mounted(x, y, .8)), o = roundRect(w, .034, .0165, pick(detail, 5, 4, 2)), row = (k, d) => o.map(([u, v]) => place([u * (1 - k / w * 2), v * (1 - k / .017), d]));
-      vents.push(loft([row(-.004, -.012), row(-.003, .012), row(0, .0165), row(.003, .0155), row(.004, .010)], { caps: [true, true] }));
-      return place;
-    };
-    const watch = pod(.080, .786, 19, .108), lamps = pod(.590, .772, -34, .108);
-    printed.push(card('clock', .058, .0138, chain(move(.012, -.0035, .0125), watch)));
-    if (!far) {
-      printed.push(card('hazard', .017, .0125, chain(move(-.0345, -.002, .0175), watch)));
-      knobs.push(panel(.0205, .0155, .003, .006, chain(move(-.0345, -.002, .0095), watch)));
-      beds.push(bed(.060, .0065, .003, .003, chain(move(.012, .0085, .0095), watch)), bed(.074, .0065, .003, .003, chain(move(0, .008, .0095), lamps)), bed(.080, .010, .003, .003, chain(move(0, -.0045, .0095), lamps)));
-    }
-    // The left end of the panel: dimmer knob, boost timer and its small black box.
-    printed.push(card('timer', .062, .0185, chain(move(0, 0, .0125), mounted(.588, .659, .35))), card('box', .062, .019, chain(move(0, 0, .0125), mounted(.580, .634, .35))));
-    knobs.push(panel(.064, .0205, .002, .0105, mounted(.588, .659, .35)), panel(.064, .021, .002, .0105, mounted(.580, .634, .35)));
-    knobs.push(spin([[-.003, .0125], [.004, .012], [.006, .0085], [.014, .008], [.0155, .006], [.0155, 0]], pick(detail, 20, 12, 8), mounted(.535, .710, .3)));
-
-    // ---- the passenger side: a long smooth pad with a framed insert, two louvred vents and a rolled glove box ----
-    const insert = (x, w, h, r, d, finish) => panel(w, h, r, d, padFace(x, .7205), .002, 5);
-    const seam = (points, r = .0016) => tube(points, r, { seg: near ? 4 : 3, closed: true });
-    const outline = (x, w, h, r, d = .0005) => roundRect(w, h, r, near ? 6 : 2).map(([u, v]) => padFace(x, .7205)([u, v, d]));
-    out.push(piece('PASSENGER_GAUGE_PANEL', insert(-.4015, .262, .100, .006, .003), VINYL));
-    out.push(piece('PAD_SEAMS', [seam(outline(-.4045, .496, .117, .030)), seam(outline(-.4015, .267, .105, .008))], 'dark'));
-    const louvre = (x, y, w, h, n) => {
-      const place = padFace(x, y), row = (k, d) => roundRect(w - k * 2, h - k * 2, Math.max(.002, .010 - k), pick(detail, 4, 3, 1)).map(([u, v]) => place([u, v, d]));
-      vents.push(loft([row(-.004, -.002), row(-.003, .0045), row(0, .0065), row(.003, .0055), row(.0045, .0022)], { caps: [false, false] }));
-      beds.push(bed(w - .008, h - .008, .005, .0022, place));
-      if (!far) for (let i = 0; i < n; i++) blades.push(box(w - .010, .0062, .0030, { place: chain(turn('x', 24), move(0, lerp(-h / 2 + .012, h / 2 - .012, i / (n - 1)), .0062), place) }));
-    };
-    louvre(-.2055, .7275, .070, .070, 5);
-    louvre(-.590, .7110, .080, .062, 5);
-    louvre(-.590, .7605, .080, .020, 2);
-    if (!far) for (const [x, y] of [[-.2055, .6835], [-.590, .674]]) {
-      const place = padFace(x, y);
-      beds.push(bed(.030, .0075, .003, .0024, place));
-      for (let i = 0; i < 5; i++) blades.push(box(.0030, .0088, .004, { place: chain(move(-.009 + i * .0045, 0, .0035), place) }));
-    }
-    // A slot for the windscreen air and a round grille on top of the pad.
-    const top = facing([0, .8226, -.655], [0, 1, -.03], [0, 0, -1]);
-    beds.push(bed(.50, .013, .006, .0015, chain(move(-.32, 0, 0), top)));
-    if (!far) { beds.push(plate(circle(.028, 24).map(([u, v]) => [u, v * .62]), .0022, { place: chain(move(-.605, -.045, 0), top) })); vents.push(tube(circle(.0295, 24).map(([u, v]) => chain(move(-.605, -.045, .0015), top)([u, v * .62, 0])), .0022, { closed: true, seg: 5 })); }
-    const glove = facing([-.405, .528, -.507], [0, .05, 1]);
-    const lid = range(pick(detail, 7, 5, 3), (i, n) => { const t = i / (n - 1), a = Math.PI / 2 * t; return [.022 * Math.sin(a), .020 * (1 - Math.cos(a))]; });
-    out.push(piece('GLOVE_BOX', loft(lid.map(([d, k]) => roundRect(.455 - 2 * k, .122 - 2 * k, .026, near ? 6 : 3).map(([u, v]) => glove([u, v + .004 * (d / .022), d])))), VINYL, { crease: 60 }));
-    out.push(piece('GLOVE_LATCH', panel(.072, .021, .006, .004, chain(move(.045, .020, .0215), glove)), 'glossBlack'));
-    out.push(piece('AIR_VENTS', vents, PLASTIC, { crease: 50 }), piece('SWITCH_BEDS', beds, 'dark'), piece('HEATER_DIALS', knobs, PLASTIC), piece('DASH_PRINT', printed, 'paint'));
-    if (!far) out.push(piece('VENT_SLATS', blades, 'dash'));
-    if (metal.length) out.push(piece('PANEL_METAL', metal, 'alloy'));
-
-    // ---- steering column: a moulded shroud, two stalks with their rings ----
-    const ringOf = (w, h, d, dy, r) => roundRect(w, h, r, near ? 5 : 2).map(([u, v]) => onColumn([u, v + dy, d]));
-    out.push(piece('STEERING_COLUMN', loft([ringOf(.090, .072, -.094, -.002, .030), ringOf(.112, .092, -.098, -.004, .034), ringOf(.140, .112, -.125, -.010, .036), ringOf(.150, .122, -.175, -.014, .036), ringOf(.150, .122, -.240, -.010, .036)]), PLASTIC, { crease: 50 }));
-    if (!far) {
-      const stalks = [], marks = [];
+      const lay = (s, t, w, h) => new Shape().quad(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [W * (.5 - s - a * w / 2), H * (.5 - t - b * h / 2), .0007])).facing([0, 0, 1]).map(glass);
+      const D = DISPLAY, step = (D.to - D.from) / D.bars, lit = 15;
+      for (let i = 0; i < lit; i++) (i < 11 ? warm : bars).push(lay(D.from + (i + .5) * step, (D.top + D.foot) / 2, step * .68, D.foot - D.top));
+      const [gs, gt, gw, gh] = D.gear, thick = .16; // the gear as a number of straight bars: 3
+      for (const [a, b, wide] of [[0, -.5, 1], [0, 0, 1], [0, .5, 1], [.5, -.25, 0], [.5, .25, 0]]) warm.push(lay(gs + a * gw * (1 - thick), gt + b * gh * (1 - thick), wide ? gw : gw * thick, wide ? gh * thick : gh * .42));
+      range(7, i => (i < 3 ? warm : i < 5 ? bars : red).push(spin([[-.001, .0027], [.0010, .0024], [.0018, .0013], [.0019, 0]], near ? 10 : 6, slim((3 - i) * .0125, .0852, -.1120)))); // lamps that say when to shift
       for (const s of [-1, 1]) {
-        const a = onColumn([s * .056, .026, -.140]), b = onColumn([s * .150, .062, -.092]), d = unit(sub(b, a)), l = len(sub(b, a)), n = pick(detail, 14, 8, 6);
-        const stick = facing(a, d);
-        stalks.push(spin([[0, .0075], [l * .42, .0065], [l * .44, .0105], [l * .60, .0110], [l * .605, .0095], [l * .625, .0095], [l * .63, .0112], [l * .93, .0118], [l * .98, .0100], [l, .0070], [l, 0]], n, stick));
-        if (near) marks.push(...[.52, .70].map(k => spin([[l * k, .0110], [l * k, .0130], [l * (k + .013), .0130], [l * (k + .013), .0110]], n, stick)));
+        metal.push(tube([onColumn([s * .038, .034, -.150]), onColumn([s * .038, .052, -.146]), onColumn([s * .038, .060, -.126])], 1, { section: [[-.008, -.0012], [.008, -.0012], [.008, .0012], [-.008, .0012]], up: [0, 1, .2] }));
+        copper.push(spin([[-.001, .0032], [.0014, .0030], [.0018, .0022], [.0018, 0]], near ? 12 : 6, slim(s * .0560, .0852, -.1120)));
       }
-      out.push(piece('COLUMN_STALKS', stalks, 'glossBlack'));
-      if (near) out.push(piece('STALK_MARKS', marks, 'number'));
     }
-    return out;
+
+    // ---- the console ----
+    const vents = [], vanes = [], beds = [], bone = [], guards = [];
+    // An air vent in the shape of the blade: a raised frame, a dark hollow and tilted vanes that end at the frame.
+    const airBlade = (place, w, h, flip = 1, n = 4) => {
+      const o = blade(w, h, pick(detail, 5, 3, 1), flip), row = (k, d) => inset(o, k).map(([u, v]) => place([u, v, d]));
+      vents.push(loft([row(-.0045, -.003), row(-.004, .0060), row(-.0025, .0085), row(-.0005, .0090), row(.0008, .0075), row(.0012, .0012)], { caps: [false, false] }));
+      beds.push(plate(inset(o, .0008), .0012, { place, back: false }));
+      if (far) return;
+      const inner = inset(o, .0010), [lo, hi] = [Math.min(...inner.map(p => p[1])), Math.max(...inner.map(p => p[1]))];
+      for (let i = 0; i < n; i++) {
+        const v = lerp(lo, hi, (i + .62) / (n + .25)), cross = inner.flatMap((p, k) => { const q = inner[(k + 1) % inner.length]; return (p[1] > v) !== (q[1] > v) ? [p[0] + (v - p[1]) * (q[0] - p[0]) / (q[1] - p[1])] : []; }), a = Math.min(...cross), b = Math.max(...cross);
+        vanes.push(box(b - a, h * .17, .0018, { place: chain(turn('x', 28), by((a + b) / 2, v, .0046), place) }));
+      }
+      const mid = (hi + lo) / 2; vanes.push(box(.0040, h * .26, .0062, { bevel: near ? .001 : 0, place: chain(by(0, mid - h * .06, .0060), place) }));
+    };
+    airBlade(at(.052, .072), .108, .046);
+    airBlade(mounted(.612, .714, .30, .034), .086, .044, -1);
+    airBlade(chain(by(0, 0, .002), padFace(-.608, .7215)), .076, .054);
+
+    // The switch plate: carbon behind, a printed satin plate on it, four guarded switches, six plain ones and the starter.
+    const Pw = .162, Ph = .1066, deck = at(.004, -.0715), spotOn = (s, t) => chain(by(Pw * (.5 - s), Ph * (.5 - t), .0062), deck);
+    hard.push(panel(Pw + .006, Ph + .006, .008, .0056, deck, .0016, near ? 4 : 1));
+    printed.push(card('panel', Pw, Ph, chain(by(0, 0, .0062), deck)));
+    if (!far) {
+      const nut = near ? 6 : 4, round = pick(detail, 12, 7, 6);
+      const toggle = (place, up, tip) => {
+        metal.push(spin([[-.0004, .0064], [.0022, .0064], [.0028, .0054], [.0028, .0036]], 6, place), spin([[.0028, .0040], [.0062, .0038], [.0066, .0030], [.0052, .0018]], round, place));
+        const stick = chain(turn('x', up ? -17 : 17), by(0, 0, .0045), place);
+        metal.push(spin([[0, .0016], [.0130, .0023]], round, stick)); tip.push(spin([[.0130, .0025], [.0190, .0030], [.0212, .0024], [.0218, 0]], round, stick));
+      };
+      // The guard is a bent cover on a hinge. Open, it stands up behind the lever.
+      const guard = (place, open) => {
+        const profile = [[-.0175, .0030], [-.0165, .0135], [-.0040, .0230], [.0100, .0230], [.0190, .0150], [.0190, .0050]], wall = .0012, half = .0092;
+        const swing = open ? chain(p => [p[0], p[1] + .0185, p[2] - .003], turn('x', 105), p => [p[0], p[1] - .0185, p[2] + .003]) : p => p;
+        const put = chain(p => [p[0], -p[1], p[2]], swing, p => [p[0], -p[1], p[2]], place), rowAt = u => profile.map(([v, w]) => put([u, v, w]));
+        const skin = sheet([rowAt(-half), rowAt(half)]).facing(p => sub(p, put([0, 0, .004]))); guards.push(skin, new Shape().add(skin).map(p => p).flip());
+        for (const s of [-1, 1]) for (const f of [half, half - wall]) guards.push(plate(profile, wall, { place: p => put([s * (half - wall + p[2] * 1), p[0], p[1]]) }));
+        metal.push(tube([place([-.0105, .0185, .003]), place([.0105, .0185, .003])], .0016, { seg: nut }));
+      };
+      PANEL.guards.forEach(([s, t], i) => { const place = spotOn(s, t), open = i === 1 || i === 3; hard.push(panel(.0230, .0420, .002, .0016, chain(by(0, 0, -.0004), place), .0004, 1)); if (open) toggle(chain(by(0, 0, .0012), place), true, bone); guard(place, open); });
+      PANEL.toggles.forEach(([s, t], i) => toggle(spotOn(s, t), i % 3 !== 1, i === 5 ? guards : bone));
+      const start = spotOn(...PANEL.start);
+      copper.push(spin([[-.0006, .0136], [.0042, .0134], [.0058, .0124], [.0058, .0106], [.0030, .0100]], pick(detail, 26, 14, 8), start));
+      bars.push(spin([[.0030, .0101], [.0040, .0092], [.0036, .0086]], pick(detail, 26, 14, 8), start));
+      hard.push(spin([[.0020, .0088], [.0072, .0086], [.0082, .0074], [.0076, .0050], [.0074, 0]], pick(detail, 24, 12, 8), start));
+      for (const [s, t] of [[.018, .025], [.982, .025], [.018, .975], [.982, .975]]) fix.add(spotOn(s, t), .0023, true);
+
+      // Over it the knob for the brake balance and the main switch with its key.
+      const bias = at(-.0165, .0185), cutoff = at(.0375, .0185), R = .0215;
+      hard.push(spin([[-.004, R + .0024], [.0032, R + .0020], [.0042, R + .0004], [.0020, R - .0004]], pick(detail, 30, 16, 8), bias), spin([[-.004, .0186], [.0032, .0182], [.0040, .0168], [.0020, .0162]], pick(detail, 26, 14, 8), cutoff));
+      printed.push(face('bias', R, pick(detail, 30, 16, 8), chain(by(0, 0, .0026), bias)), face('cut', .0166, pick(detail, 26, 14, 8), chain(by(0, 0, .0026), cutoff)));
+      const grip = n => range(n * 2, i => { const a = i / n / 2 * TAU, r = i % 2 ? .0106 : .0118; return [r * Math.cos(a), r * Math.sin(a)]; });
+      copper.push(plate(grip(near ? 14 : 6), .0125, { bevel: .0012, place: chain(by(0, 0, .0030), bias) })); hard.push(spin([[.0153, .0080], [.0162, .0072], [.0162, 0]], round, bias));
+      bone.push(box(.0016, .0080, .0008, { place: chain(by(0, .0058, .0166), turn('z', 34), bias) }));
+      metal.push(spin([[.0024, .0072], [.0062, .0070], [.0070, .0060], [.0070, 0]], round, cutoff));
+      guards.push(plate(rounded([[-.0046, -.0130, .003], [.0046, -.0130, .003], [.0030, .0010, .002], [.0030, .0120, .002], [-.0030, .0120, .002], [-.0030, .0010, .002]], near ? 3 : 1), .0060, { bevel: .001, place: chain(by(0, 0, .0070), turn('z', -52), cutoff) }));
+      printed.push(card('spark', .0225, .0150, chain(by(0, 0, .0016), at(.0790, .0190)))); dark.push(panel(.0245, .0170, .002, .0012, at(.0790, .0190), .0003, 1));
+      printed.push(card('yard', .0620, .0196, chain(by(0, 0, .0016), at(.0060, -.1420)))); dark.push(panel(.0640, .0216, .002, .0012, at(.0060, -.1420), .0003, 1));
+
+      // Three keys for the display at the left of the wheel.
+      const keys = mounted(.5400, .6560, .35, .034);
+      hard.push(panel(.0600, .0500, .005, .0050, keys, .0014)); printed.push(card('left', .0565, .0468, chain(by(0, 0, .0056), keys)));
+      [[.193, copper], [.5, bone], [.807, hard]].forEach(([s, list]) => { const k = chain(by(.0565 * (.5 - s), .0010, .0056), keys); metal.push(spin([[-.0004, .0074], [.0026, .0072], [.0032, .0062], [.0018, .0058]], round, k)); list.push(spin([[.0010, .0057], [.0046, .0055], [.0054, .0046], [.0050, 0]], round, k)); });
+    }
+
+    // ---- the passenger's front: suede with one carbon blade and the name plate ----
+    const blank = blade(.285, .092, pick(detail, 6, 3, 1)), wing = padFace(-.424, .7225), at3 = (k, d) => inset(blank, k).map(([u, v]) => wing([u, v, d]));
+    out.push(carbon('PASSENGER_BLADE', loft([at3(-.001, -.004), at3(0, .0030), at3(.0010, .0042)], { caps: [false, true] }), flat, detail));
+    copper.push(tube(at3(-.0016, .0012), .0014, { closed: true, seg: near ? 5 : 3 }));
+    const plaque = chain(by(-.030, -.012, .0044), wing);
+    printed.push(card('plaque', .150, .035, chain(by(0, 0, .0016), plaque))); metal.push(panel(.153, .038, .003, .0012, plaque, .0004, near ? 3 : 1));
+    if (!far) for (const [u, v] of [[.128, -.026], [-.108, -.034], [-.118, .026], [.040, .003]]) fix.add(chain(by(u, v, .0040), wing), .0028);
+
+    // Slots for the windscreen air on top of the pad, one in front of each seat.
+    const top = facing([0, .8226, -.655], [0, 1, -.03], [0, 0, -1]);
+    for (const x of [-.44, -.20]) { beds.push(panel(.190, .0120, .0055, .0014, chain(by(x, 0, 0), top), .0003)); if (near) vents.push(tube(roundRect(.192, .0140, .0065, 3).map(([u, v]) => top([u + x, v, .0008])), .0014, { closed: true, seg: 4 })); }
+    // The glove box is gone. In its place hangs the engine computer: a finned case with two plugs and their looms.
+    const box0 = facing([-.400, .540, -.507], [0, .05, 1]);
+    out.push(piece('COMPUTER', [block(.170, .078, .034, chain(by(0, 0, .015), box0), .004), ...far ? [] : range(9, i => block(.0036, .070, .012, chain(by(-.066 + i * .0165, 0, .037), box0), .0012))], 'lead'));
+    if (!far) {
+      for (const s of [-1, 1]) { metal.push(panel(.018, .050, .004, .003, chain(by(s * .093, 0, 0), box0), .0008)); for (const v of [-.016, .016]) fix.add(chain(by(s * .094, v, .003), box0), .0026); }
+      const loom = [];
+      for (const [u, r, bend] of [[-.045, .0075, -.020], [.040, .0060, .030]]) {
+        hard.push(block(.038, .020, .020, chain(by(u, -.046, .016), box0), .002));
+        loom.push(tube(curve([box0([u, -.052, .016]), box0([u + bend * .2, -.078, .020]), box0([u + bend, -.110, -.004]), box0([u + bend * 1.6, -.125, -.060])], near ? 5 : 2), r, { seg: pick(detail, 8, 5, 4) }));
+        if (near) copper.push(tube([box0([u + bend * .2, -.074, .020]), box0([u + bend * .2, -.080, .020])], r + .0012, { seg: 8 }));
+      }
+      out.push(piece('LOOMS', loom, 'rubber', { crease: 60 }));
+    }
+
+    // ---- the steering column: a cover, two blade-shaped levers and the shaft that runs to the front wheels ----
+    const ringOf = (w, h, d, dy, r) => roundRect(w, h, r, near ? 5 : 2).map(([u, v]) => onColumn([u, v + dy, d]));
+    out.push(piece('STEERING_COLUMN', loft([ringOf(.074, .062, -.0935, 0, .026), ringOf(.094, .080, -.0975, -.002, .030), ringOf(.114, .096, -.126, -.008, .030), ringOf(.122, .106, -.180, -.012, .030), ringOf(.122, .106, -.250, -.010, .030)]), VINYL, { crease: 50 }));
+    if (!far) {
+      const levers = [], shaft = [onColumn([0, -.030, -.22]), onColumn([0, -.052, -.30]), [.290, .43, -.695]];
+      for (const s of [-1, 1]) {
+        const a = onColumn([s * .050, .010, -.142]), b = onColumn([s * .146, .040, -.104]), d = unit(sub(b, a)), l = len(sub(b, a)), n = unit(cross(lean([0, 0, 1]), d)), blank = (k, w) => rounded([[0, -.0055, 0], [.55 * l, -.0050, .02], [.94 * l, -.0085, .003], [l, .0010, .003], [.90 * l, .0095, .003], [.50 * l, .0050, .02], [0, .0055, 0]].map(([x, y, r]) => [x, y * k, r]), near ? 3 : 1), lay = frame(a, d, n, cross(d, n));
+        levers.push(plate(blank(1), .0062, { bevel: .0016, steps: near ? 2 : 1, place: chain(by(0, 0, -.0031), lay) }));
+        if (near) copper.push(plate([[.72 * l, -.0030], [.90 * l, -.0042], [.94 * l, .0008], [.88 * l, .0052], [.70 * l, .0022]], .0068, { place: chain(by(0, 0, -.0034), lay) }));
+      }
+      out.push(piece('COLUMN_STALKS', levers, 'lead'));
+      metal.push(tube(shaft.slice(0, 2), .0095, { seg: near ? 10 : 6 }), tube(shaft.slice(1), .0095, { seg: near ? 10 : 6 }), spin([[-.018, .0150], [.018, .0150]], near ? 10 : 6, facing(shaft[1], sub(shaft[2], shaft[0])), {}));
+      fix.add(chain(by(0, -.038, -.0980), onColumn), .0028);
+    }
+
+    out.push(piece('DIAL_TUBES', tubes, PLASTIC, { crease: 45 }), piece('DIAL_FACES', faces, 'paint'), piece('COPPER_TRIM', [...copper, ...lips], 'copper', { crease: 45 }));
+    out.push(piece('AIR_VENTS', vents, PLASTIC, { crease: 50 }), piece('SWITCH_BEDS', [...beds, ...dark], 'dark'), piece('SWITCH_PLATES', hard, PLASTIC), piece('DASH_PRINT', printed, 'paint'), piece('PANEL_METAL', metal, 'alloy', { crease: 45 }));
+    if (!far) out.push(piece('DIAL_HALOS', halos, 'ledCream', { lamp: 'glow' }), piece('DIAL_NEEDLES', needles, 'ledAmber', { lamp: 'glow' }), piece('DIAL_CENTRES', caps, PLASTIC), piece('DIAL_TIPS', tips, 'copper'), piece('VENT_VANES', vanes, VINYL),
+      piece('DISPLAY_LIGHTS', warm, 'ledCream', { lamp: 'glow' }), piece('DISPLAY_BARS', bars, 'ledAmber', { lamp: 'glow' }), piece('DISPLAY_LIMIT', red, 'ledRed', { lamp: 'glow' }), piece('SWITCH_TIPS', bone, 'ivory', { crease: 50 }), piece('SWITCH_GUARDS', guards, 'copperPaint', { crease: 30 }));
+    if (near) out.push(piece('DASH_THREAD', threads, THREAD), piece('DASH_GROOVES', grooves, 'dark'));
+    return [...out, ...fix.pieces()];
   }
 
   function steering(detail) {
     // The steering node is in wheel space. Its donor matrix supplies the tilt.
     const near = detail === 'near', n = pick(detail, 72, 32, 16), radius = .166, extra = { slot: 'STEERINGWHEEL' };
     const bend = (a, b) => Math.exp(-((((a - b + 3 * Math.PI) % TAU - Math.PI) / .30) ** 2));
-    const thick = a => .0134 + .0022 * (bend(a, .72) + bend(a, Math.PI - .72)); // fatter where the thumbs lie
+    const thick = a => .0134 + .0020 * (bend(a, .62) + bend(a, Math.PI - .62)); // fatter where the thumbs lie
     const onRim = (a, r = radius) => [r * Math.cos(a), r * Math.sin(a), 0];
-    const rim = tube(range(n, i => onRim(i * TAU / n)), t => thick(t * (n - 1) / n * TAU), { seg: pick(detail, 14, 8, 4), closed: true, up: [0, 0, 1], flat: [1.12, 1] });
-    // The metal plate: three arms that run into the middle in wide curves.
-    const half = [[.119, -.021], [.088, -.0235], [.056, -.035], [.034, -.060], [.0255, -.088], [.0235, -.119]];
-    const top = [[-.119, .017], [-.092, .030], [-.056, .046], [0, .054], [.056, .046], [.092, .030], [.119, .017]];
-    const step = pick(detail, 4, 2, 1), lower = curve(half, step), outline = [...lower.map(([x, y]) => [-x, y]), ...lower.slice().reverse(), ...curve(top, step).reverse()];
-    const spokes = plate(outline.filter((p, i) => { const q = outline[(i + 1) % outline.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6; }), .005, { bevel: near ? .0012 : 0, steps: 1, place: move(0, 0, -.013) });
+    // The cloth is laid round the rim. The angle is counted from the middle of each triangle, so nothing jumps at half past eight.
+    const round = (a, m) => { while (a - m > Math.PI) a -= TAU; while (a - m < -Math.PI) a += TAU; return a; };
+    const wrap = (p, m) => { const f = q => [Math.atan2(q[1], q[0]), Math.atan2(q[2], Math.hypot(q[0], q[1]) - radius)], a = f(p), b = f(m); return [round(a[0], b[0]) * radius, round(a[1], b[1]) * .0145]; };
+    const ringTube = (from, to, m, more = 0, closed = false) => tube(range(closed ? m : m + 1, i => onRim(lerp(from, to, i / m))), t => thick(lerp(from, to, closed ? t * (m - 1) / m : t)) + more, { seg: pick(detail, 14, 8, 4), closed, up: [0, 0, 1], flat: [1.12, 1] });
+    const out = [piece('WHEEL_RIM', suede(ringTube(0, TAU, n, 0, true), wrap), 'suede', { ...extra, crease: 60 })];
+    // A bone band on top shows where straight ahead is, copper rings hold the ends of the suede.
+    out.push(piece('WHEEL_MARK', ringTube(Math.PI / 2 - .055, Math.PI / 2 + .055, near ? 4 : 2, .0006), 'ivory', { ...extra, crease: 60 }));
+    // Three arms, each a blade with an opening, on one round middle plate.
+    const step = near ? 4 : 2, z = by(0, 0, -.0130), side = flip => chain(p => [p[0] * flip, p[1], p[2]], z);
+    const arm = rounded([[.036, -.026, 0], [.090, -.019, .02], [.150, -.0125, 0], [.151, .0135, 0], [.112, .0165, .02], [.070, .0135, .02], [.036, .024, 0]], step), slot = rounded([[.060, -.0125, .004], [.122, -.0060, .003], [.124, .0075, .003], [.094, .0062, .02], [.062, .0060, .004]], step);
+    const low = rounded([[-.022, -.034, 0], [-.0135, -.150, 0], [.0135, -.150, 0], [.022, -.034, 0]], step), window = rounded([[-.0105, -.062, .004], [-.0065, -.124, .003], [.0065, -.124, .003], [.0105, -.062, .004]], step);
+    const spokes = [holed(arm, slot, .005, side(1), near ? .0010 : 0), holed(arm, slot, .005, side(-1), near ? .0010 : 0), holed(low, window, .005, z, near ? .0010 : 0), plate(circle(.0455, pick(detail, 40, 20, 12)), .0054, { bevel: near ? .0010 : 0, place: z })];
+    out.push(piece('WHEEL_SPOKES', spokes, 'lead', extra));
     // Leather sleeves close the gap between the arms and the rim.
     const sleeve = (a, w) => {
-      const rows = [[.112, w, .0052], [.118, w * 1.02, .0082], [.134, w * 1.08, .0098], [.150, w * 1.45, .0112], [.166, w * 2.0, .0098]];
-      return loft((near ? curve(rows, 2) : rows).map(([r, b, d]) => range(pick(detail, 14, 10, 6), (i, m) => { const q = i * TAU / m; return turn('z', a)([r, b * Math.sin(q), -.0095 * smooth(.168, .125, r) + d * Math.cos(q)]); })));
+      const rows = [[.134, w, .0050], [.138, w * 1.10, .0078], [.147, w * 1.35, .0100], [.156, w * 1.75, .0112], [.166, w * 2.1, .0098]];
+      return loft((near ? curve(rows, 2) : rows).map(([r, b, d]) => range(pick(detail, 14, 10, 6), (i, m) => { const q = i * TAU / m; return turn('z', a)([r, b * Math.sin(q), -.0100 * smooth(.168, .132, r) + d * Math.cos(q)]); })));
     };
-    const sleeves = [sleeve(0, .0205), sleeve(180, .0205), sleeve(270, .0255)];
-    const ringed = (profile, n = 40) => spin(profile, pick(detail, n, 24, 12));
-    const out = [piece('WHEEL_RIM', rim, LEATHER, extra), piece('WHEEL_SPOKES', spokes, 'cage', extra),
-      piece('WHEEL_HUB', ringed([[-.021, .052], [-.013, .052], [-.013, .036], [-.004, .0355], [.001, .034], [.001, .0285], [-.003, .0270]]), 'glossBlack', extra),
-      piece('HORN_BUTTON', ringed([[-.003, .0272], [.0015, .0262], [.0035, .022], [.0048, .013], [.0052, 0]]), 'glossBlack', extra),
-      piece('WHEEL_SLEEVES', sleeves, PLASTIC, { ...extra, crease: 60 }),
-      // The adapter behind the wheel is covered with a ribbed rubber sleeve.
-      piece('HUB_BOSS', ringed([[-.090, .044], ...range(pick(detail, 7, 4, 1), (i, m) => { const w = lerp(-.088, -.026, i / m), d = .062 / m; return [[w, .047], [w + d * .55, .0475], [w + d * .8, .0435]]; }).flat(), [-.021, .046]], 22), 'rubber', extra)];
+    out.push(piece('WHEEL_SLEEVES', [sleeve(0, .0155), sleeve(180, .0155), sleeve(270, .0155)], 'gasket', { ...extra, crease: 60 }));
+    const ringed = (profile, m = 40) => spin(profile, pick(detail, m, 24, 12));
+    // The quick release behind it: a turned hub and the copper ring that one pulls to take the wheel off.
+    out.push(piece('HUB_BOSS', ringed([[-.0885, .030], [-.0860, .034], [-.0720, .034], [-.0700, .043], [-.0640, .0445], [-.0615, .0425], [-.0430, .0425], [-.0410, .036], [-.0300, .036], [-.0270, .043], [-.0130, .044]], 30), 'iron', extra),
+      piece('HUB_RING', plate(range(pick(detail, 48, 24, 12), (i, m) => { const a = i * TAU / m, r = i % 2 ? .0462 : .0474; return [r * Math.cos(a), r * Math.sin(a)]; }), .0140, { bevel: near ? .0015 : 0, place: by(0, 0, -.0600) }), 'copper', extra),
+      piece('WHEEL_HUB', ringed([[-.0078, .0335], [-.0030, .0330], [.0005, .0310], [.0010, .0285], [-.0015, .0268]]), PLASTIC, extra),
+      piece('HORN_BUTTON', ringed([[-.0020, .0266], [.0018, .0256], [.0034, .0225], [.0040, .014], [.0040, 0]]), 'glossBlack', extra));
     if (detail === 'far') return out;
-    const bolts = range(6, i => { const a = (i + .5) * TAU / 6; return spin([[-.0085, .0052], [-.0056, .0049], [-.0043, .0036], [-.0042, .0024], [-.0058, .0021], [-.0058, 0]], near ? 10 : 8, move(.0432 * Math.sin(a), .0432 * Math.cos(a), 0)); });
-    out.push(piece('HUB_FASTENERS', bolts, 'chrome', extra));
-    out.push(piece('HORN_SIGN', [plate([[.0085, -.0118], [.0015, -.0098], [.0015, -.0066], [.0085, -.0046]], .0012, { place: move(0, 0, .0061) }),
-      plate([[.0015, -.0078], [-.0085, -.0078], [-.0085, -.0116], [-.0065, -.0116], [-.0065, -.0098], [.0015, -.0098]], .0012, { place: move(0, 0, .0061) })], 'number', extra));
-    // Seams: thin rings where two pieces of leather meet, and the thread on the inside of the rim.
+    const [bone, copper, foam] = crests(.034, .0009, by(0, .0005, .0040));
+    out.push(piece('HORN_CREST', bone, 'ivory', extra), piece('HORN_CREST_LOW', copper, 'copper', extra), piece('HORN_CREST_FOOT', foam, 'teal', extra));
+    out.push(piece('HUB_FASTENERS', range(6, i => { const a = (i + .5) * TAU / 6; return spin([[-.0080, .0047], [-.0048, .0044], [-.0036, .0034], [-.0036, .0022], [-.0056, .0020], [-.0056, 0]], near ? 10 : 8, by(.0393 * Math.sin(a), .0393 * Math.cos(a), 0)); }), 'copper', extra));
+    // Four buttons under the thumbs, on small round shoulders of the arms.
+    const pods = [], keys = { ivory: [], amber: [], teal: [], red: [] };
+    [[.0640, .0245, 'ivory'], [.0840, .0215, 'amber'], [-.0640, .0245, 'teal'], [-.0840, .0215, 'red']].forEach(([x, y, tone]) => {
+      const p = by(x, y, -.0080); pods.push(spin([[-.0052, .0102], [.0020, .0100], [.0034, .0088], [.0034, .0068], [.0016, .0064]], near ? 18 : 10, p)); keys[tone].push(spin([[.0010, .0063], [.0052, .0061], [.0062, .0050], [.0058, 0]], near ? 14 : 8, p));
+    });
+    out.push(piece('WHEEL_KEY_RINGS', pods, PLASTIC, extra), ...Object.entries(keys).map(([tone, list]) => piece('WHEEL_KEY_' + tone.toUpperCase(), list, tone, extra)));
+    // Seams: thin rings where two pieces of suede meet, and the crossed thread on the inside of the rim.
     const seams = [];
-    for (const a of [.36, 1.08, Math.PI - 1.08, Math.PI - .36, -.42, Math.PI + .42]) {
+    for (const a of [Math.PI / 2 - .058, Math.PI / 2 + .058, .30, Math.PI - .30, -.30, Math.PI + .30, 1.5 * Math.PI - .26, 1.5 * Math.PI + .26]) {
       const c = onRim(a), r = thick(a) + .0004, U = unit(c), m = near ? 14 : 8;
-      seams.push(tube(range(m, i => { const q = i * TAU / m; return add(c, [U[0] * r * 1.12 * Math.cos(q), U[1] * r * 1.12 * Math.cos(q), r * Math.sin(q)]); }), .0011, { closed: true, seg: 3 }));
+      seams.push(tube(range(m, i => { const q = i * TAU / m; return add(c, [U[0] * r * 1.12 * Math.cos(q), U[1] * r * 1.12 * Math.cos(q), r * Math.sin(q)]); }), .0010, { closed: true, seg: 3 }));
     }
-    out.push(piece('RIM_SEAMS', seams, 'dark', extra));
+    out.push(piece('RIM_SEAMS', seams, 'copper', extra));
     if (near) {
-      const thread = new Shape(), inner = (a, w) => { const r = thick(a); return add(onRim(a, radius - r * 1.12 * Math.sqrt(1 - w * w) - .0014), [0, 0, w * r]); };
-      for (let i = 0; i < 132; i++) { const a = i * TAU / 132; if ([0, Math.PI, 1.5 * Math.PI].some(b => bend(a, b) > .30)) continue; thread.add(new Shape().quad(inner(a - .008, .30), inner(a - .003, .30), inner(a + .008, .62), inner(a + .003, .62)).facing([-Math.cos(a), -Math.sin(a), .8])); }
-      out.push(piece('RIM_THREAD', thread, 'leather', extra));
+      const thread = new Shape(), inner = (a, w) => { const r = thick(a); return add(onRim(a, radius - r * 1.12 * Math.sqrt(1 - w * w) - .0010), [0, 0, w * r]); }, m = 120;
+      for (let i = 0; i < m; i++) { const a = i * TAU / m; if ([0, Math.PI, 1.5 * Math.PI].some(b => bend(a, b) > .42)) continue; for (const k of [-1, 1]) thread.add(new Shape().quad(inner(a - k * .011, .26), inner(a - k * .005, .26), inner(a + k * .011, .64), inner(a + k * .005, .64)).facing([-Math.cos(a), -Math.sin(a), .8])); }
+      out.push(piece('RIM_THREAD', thread, THREAD, extra));
     }
     return out;
   }
 
-  // ---- seats: a soft skin over cross-sections along the back and the cushion -----------------------------------------
-  // y, z of the middle, half width, half width of the blue middle, height of the bolsters, thickness.
-  const BACK = [[.330, .236, .186, .092, .040, .052], [.420, .264, .206, .096, .062, .062], [.520, .294, .214, .102, .070, .066], [.620, .322, .211, .110, .066, .066],
-    [.700, .344, .210, .122, .054, .062], [.770, .361, .213, .150, .044, .058], [.845, .379, .204, .168, .032, .050], [.930, .399, .164, .138, .022, .044],
-    [1.000, .416, .134, .116, .014, .045], [1.060, .431, .117, .103, .009, .045], [1.098, .441, .092, .081, .005, .038], [1.118, .447, .052, .044, .002, .024], [1.123, .449, .016, .012, 0, .010]];
-  const BASE = [[.250, -.126, .152, .100, .004, .02], [.292, -.149, .172, .116, .010, .04], [.328, -.144, .188, .126, .022, .06], [.350, -.110, .200, .130, .038, .07],
-    [.354, -.045, .208, .132, .052, .08], [.348, .050, .211, .132, .062, .09], [.341, .140, .211, .128, .064, .09], [.337, .205, .206, .122, .054, .09], [.334, .262, .194, .112, .042, .08]];
-  const puff = (x, [, , W, blue, b]) => { // how far the skin stands out: a shallow middle, round bolsters at both sides
-    const c = blue / W, a = Math.min(1, Math.abs(x)); if (a <= c) return b * .12 * (a / c) ** 3;
-    const q = (a - c) / (1 - c); return b * (.12 * (1 - q) + .95 * Math.sin(Math.PI * (q * .92 + .0001)) ** .72);
-  };
-  const seatRow = (rows, s) => { const i = clamp(Math.floor(s), 0, rows.length - 2), r = mix(rows[i], rows[i + 1], s - i), d = unit([0, rows[i + 1][0] - rows[i][0], rows[i + 1][1] - rows[i][1]]); return { r, n: [0, d[2], -d[1]] }; };
-  // The point on the skin at station s, x metres from the middle of the seat.
-  const onSeat = (rows, s, x, lift = 0) => { const { r, n } = seatRow(rows, s); return add([x, r[0], r[1]], mul(n, puff(x / r[2], r) + lift)); };
-  const outOfSeat = (rows, s, x) => { const h = .004, g = unit(cross(sub(onSeat(rows, s, x + h), onSeat(rows, s, x - h)), sub(onSeat(rows, s + .05, x), onSeat(rows, s - .05, x)))), { n } = seatRow(rows, s); return g[1] * n[1] + g[2] * n[2] < 0 ? mul(g, -1) : g; };
-  const stationAt = (rows, y) => { const i = Math.max(1, rows.findIndex(r => r[0] >= y)); return i - 1 + (y - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0]); };
+  // ---- seats: one shell that runs from the thighs to the head, with loose cushions in it --------------------------------
+  // Along the middle of the skin: y, z, half width, half width of the middle cushion, height of the bolsters, thickness behind.
+  const SEAT = [[.302, -.166, .184, .128, .004, .012], [.338, -.150, .196, .130, .018, .030], [.352, -.108, .203, .130, .034, .046], [.350, -.030, .209, .128, .050, .056], [.341, .060, .213, .125, .062, .060],
+    [.331, .140, .214, .123, .072, .060], [.336, .200, .213, .122, .078, .058], [.364, .243, .211, .121, .079, .054], [.412, .268, .209, .120, .079, .050], [.480, .288, .209, .119, .078, .048],
+    [.560, .309, .212, .119, .078, .047], [.640, .330, .216, .122, .075, .046], [.715, .349, .217, .130, .064, .045], [.785, .366, .212, .140, .050, .044], [.848, .381, .194, .136, .042, .043],
+    [.902, .394, .172, .116, .046, .042], [.955, .406, .166, .102, .064, .040], [1.015, .420, .163, .098, .070, .037], [1.066, .433, .150, .092, .056, .032], [1.102, .443, .124, .080, .030, .025], [1.122, .450, .094, .064, .012, .016], [1.130, .454, .060, .044, .002, .008]];
+  const SPINE = (() => { // the same line in short steps, each with its distance from the front and the direction of the skin
+    const p = curve(SEAT, 8), out = []; let d = 0;
+    p.forEach((r, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]; if (i) d += Math.hypot(r[0] - p[i - 1][0], r[1] - p[i - 1][1]); const l = Math.hypot(b[0] - a[0], b[1] - a[1]); out.push([d, ...r, (b[1] - a[1]) / l, -(b[0] - a[0]) / l]); });
+    return out;
+  })();
+  const LONG = SPINE.at(-1)[0], spine = d => along(SPINE, clamp(d, 0, LONG)), distanceAt = (k, v) => { const i = SPINE.findIndex(r => (k === 1 ? r[1] > v && r[2] > .25 : r[2] > v)); return SPINE[i][0]; };
+  // Height of the cushions over the spine: a shallow middle, a seam and a round bolster.
+  const rise = (r, x) => { const a = Math.abs(x), [, , W, C, B] = r; if (a <= C) return .005 + .008 * (a / C) ** 2; const q = (a - C) / (W - C); return .009 + B * (q < .60 ? Math.sin(Math.PI / 2 * q / .60) ** 1.35 : 1 - .30 * ((q - .60) / .40) ** 2); };
+  const onSeat = (d, x, lift = 0) => { const r = spine(d); return [x, ...[0, 1].map(k => r[k] + r[6 + k] * (rise(r, x) + lift))]; };
+  const seatOut = (d, x) => { const h = .004, g = unit(cross(sub(onSeat(d, x + h), onSeat(d, x - h)), sub(onSeat(d + h, x), onSeat(d - h, x)))), r = spine(d); return g[1] * r[6] + g[2] * r[7] < 0 ? mul(g, -1) : g; };
+  const SIT = .36, both = shapes => [-SIT, SIT].flatMap(x => [].concat(shapes).map(s => s.map(by(x, 0, 0))));
+  const BAR = [.800, .668]; // y and z of the cage bar that holds the shoulder belts
 
   function seats(detail) {
-    const near = detail === 'near', far = detail === 'far', out = [], steps = pick(detail, 2, 2, 1), HOLE = [.24, .64], LOW = 6; // the holes lie between stations 6 and 7 of the back
-    const blue = pick(detail, [0, .24, .44, .64, .84, 1], [0, .24, .64, 1], [0, 1]), black = pick(detail, [.11, .30, .54, .79, .93, 1], [.18, .42, .72, 1], [.5, 1]);
-    const back = curve(BACK, steps), base = curve(BASE, pick(detail, 2, 2, 1)), columns = [...black.map(q => [1, q]).reverse(), ...blue.slice(1).map(g => [0, g]).reverse()], all = [...columns.map(c => [-1, ...c]), [1, 0, 0], ...columns.slice().reverse().map(c => [1, ...c])];
-    const xOf = ([side, dark, k], r) => side * (dark ? lerp(r[3], r[2], k) : r[3] * k);
-    const skin = (rows, holes) => {
-      const F = rows.map((r, i) => { const { n } = seatRow(rows, i); return all.map(c => { const x = xOf(c, r); return add([x, r[0], r[1]], mul(n, puff(x / r[2], r))); }); });
-      const B = rows.map((r, i) => { const { n } = seatRow(rows, i); return all.map(c => { const x = xOf(c, r) / r[2]; return add([x * r[2] * .985, r[0], r[1]], mul(n, -r[5] * (.30 + .70 * Math.sqrt(1 - x * x * .98)))); }); });
-      const suede = new Shape(), cover = new Shape(), m = all.length, face = (...p) => new Shape().quad(...p);
-      const open = (i, j) => { if (!holes || far || i < LOW * steps || i >= (LOW + 1) * steps) return false; const a = all[j], b = all[j + 1]; return !a[1] && !b[1] && a[0] * b[0] > 0 && Math.min(a[2], b[2]) >= HOLE[0] - .01 && Math.max(a[2], b[2]) <= HOLE[1] + .01; };
-      for (let i = 0; i < rows.length - 1; i++) {
-        const { n } = seatRow(rows, i);
-        for (let j = 0; j < m - 1; j++) {
-          const f = [F[i][j], F[i][j + 1], F[i + 1][j + 1], F[i + 1][j]], b = [B[i][j], B[i][j + 1], B[i + 1][j + 1], B[i + 1][j]];
-          if (!open(i, j)) { (all[j][1] && all[j][2] > 0 || all[j + 1][1] && all[j + 1][2] > 0 ? cover : suede).add(face(...f).facing(n)); if (holes) cover.add(face(...b).facing(mul(n, -1))); continue; }
-          const mid = mul(f.reduce(add), .25); // the four walls of a hole
-          for (const [k, l, di, dj] of [[0, 1, -1, 0], [1, 2, 0, 1], [2, 3, 1, 0], [3, 0, 0, -1]]) if (!open(i + di, j + dj)) cover.add(face(f[k], f[l], b[l], b[k]).facing(sub(mid, mul(add(f[k], f[l]), .5))));
-        }
-        // Nobody sees the cushion from below, so it has no underside.
-        for (const [j, s] of [[0, -1], [m - 1, 1]]) cover.add(face(F[i][j], F[i + 1][j], B[i + 1][j], B[i][j]).facing([s, 0, 0]));
-      }
-      for (const [i, d] of [[0, [0, -1, 0]], [rows.length - 1, [0, 1, 0]]]) cover.add(loft([F[i], B[i]], { closed: false }).facing(d));
-      return { suede, cover };
+    const near = detail === 'near', far = detail === 'far', out = [], onCloth = p => [p[0], p[1] + p[2]], fix = screws('SEAT', detail);
+    // The middle: rows of quilting in the shape of breaking waves. The rows of the mesh follow the seams.
+    const pitch = .038, crest = [0, .25, .5, .72, .86], us = pick(detail, range(11, i => Math.floor(i / 5) + (crest[i % 5] ?? 0)), [0, .4, .72, 1, 1.4, 1.72, 2], [0, 1, 2]);
+    const saw = u => { const f = u >= 2 ? 0 : u % 1; return f < .72 ? f / .72 : (1 - f) / .28; };
+    const start = .018, end = LONG - .022, neck = distanceAt(1, .885), fade = d => smooth(start, start + .05, d) * smooth(neck + .02, neck - .03, d);
+    const phases = near ? [0, .16, .50, .84] : [0, .5], waves = Math.round((neck - start) / pitch), rows = [];
+    if (far) for (const d of [...range(9, i => lerp(start, neck, i / 9)), ...range(4, i => lerp(neck, end, i / 3))]) rows.push([d, 0]);
+    else { for (let i = 0; i < waves; i++) for (const f of phases) rows.push([start + (i + f) * (neck - start) / waves, f]); for (const d of range(near ? 14 : 7, (i, n) => lerp(neck, end, i / (n - 1)))) rows.push([d, 0]); }
+    const quilt = (d, f, u) => { const x = (u - 1) * spine(d)[3], w = fade(d), D = d - w * .021 * saw(u); return onSeat(clamp(D, 0, LONG), (u - 1) * spine(D)[3], w * (.0082 * Math.sin(Math.PI * f) ** .7 - .0022)); };
+    const upward = p => p[1] > .40 ? [0, .25, -1] : [0, 1, -.2];
+    out.push(piece('SEAT_PADS', both(suede(sheet(rows.map(([d, f]) => us.map(u => quilt(d, f, u)))).facing(upward), onCloth)), 'suede', { crease: 70 }));
+    // Bone bolsters on both sides, then the charcoal shell: its rim shows its thickness, its back is one smooth skin.
+    const ds = far ? range(13, i => lerp(0, LONG, i / 12)) : curve(range(pick(detail, 23, 13, 0), (i, n) => [LONG * i / (n - 1)]), 2).map(p => p[0]);
+    const qs = pick(detail, [0, .07, .22, .38, .54, .70, .86, 1], [0, .15, .35, .6, .8, 1], [0, .6, 1]), sideOf = s => sheet(ds.map(d => qs.map(q => { const r = spine(d); return onSeat(d, s * lerp(r[3], r[2] - .003, q), q ? .0008 : -.003); }))).facing(p => [-s * .4, ...upward(p).slice(1)]);
+    out.push(piece('SEAT_BOLSTERS', both([sideOf(-1), sideOf(1)]), 'ivory', { crease: 62 }));
+    // The rim is fine, the back may be coarser: the weave of the carbon cuts it into small pieces anyway.
+    const shellRow = (d, part) => {
+      const r = spine(d), [, , W, C, B, T] = r, h = rise(r, W), P = (x, n) => [x, r[0] + r[6] * n, r[1] + r[7] * n];
+      const half = pick(detail, [[W - .008, h - .006], [W - .0025, h + .0022], [W + .0015, h + .0040], [W + .0060, h + .0022], [W + .0072, h - .006], [W + .0040, h * .35 - T * .30], [W - .010, -T * .72], [W * .80, -T * .95], [C * .62, -T - .002], [C * .50, -T - .0065], [C * .30, -T - .0075]], [[W - .008, h - .006], [W, h + .0036], [W + .0070, h - .004], [W - .004, -T * .60], [W * .78, -T], [C * .5, -T - .004]], [[W - .006, h - .004], [W + .006, h], [W * .85, -T]]);
+      if (part) return [-1, 1].map(s => half.slice(0, pick(detail, 5, 3, 2)).map(([x, n]) => P(s * x, n)));
+      const rest = half.slice(pick(detail, 4, 2, 1)); return [...rest.map(([x, n]) => P(x - .0006, n)), ...rest.slice().reverse().map(([x, n]) => P(.0006 - x, n))];
     };
-    const rest = skin(back, true), pad = skin(base, false), both = shapes => [-.36, .36].flatMap(x => shapes.map(s => s.map(move(x, 0, 0))));
-    out.push(piece('BUCKET_SEATS', both([rest.cover, pad.cover]), 'cloth', { crease: 62 }), piece('SEAT_INSERTS', both([rest.suede, pad.suede]), SUEDE, { crease: 62 }));
-    // The seat stands on a plain base with two rails.
-    const base2 = [box(.33, .11, .33, { place: move(0, .232, .075) })];
-    out.push(piece('SEAT_BASE', both(base2), 'dark'));
+    const rims = ds.map(d => shellRow(d, true)), outside = ds.filter((d, i) => far || i % 4 === 0 || i === ds.length - 1).map(d => shellRow(d)), hull = sheet(outside).facing((p) => p[1] > .40 ? [0, 0, 1] : [0, -1, 0]);
+    for (const [row, d] of [[outside[0], [0, -.6, -.8]], [outside.at(-1), [0, 1, 0]]]) { const m = row.length, q = []; for (let i = 0; i < m / 2 - 1; i++) q.push(new Shape().quad(row[i], row[i + 1], row[m - 2 - i], row[m - 1 - i])); hull.add(new Shape().add(q).facing(d)); }
+    out.push(piece('SEAT_RIMS', both([0, 1].map(k => sheet(rims.map(r => r[k])).facing((p) => upward(p)))), 'lead', { crease: 60 }));
+    out.push(carbon('SEAT_SHELLS', both(hull), onCloth, detail, { crease: 55 }));
+    out.push(piece('SEAT_BASE', both([-.150, .150].map(x => box(.030, .024, .42, { bevel: near ? .003 : 0, place: by(x, .176, .050) }))), 'iron'));
     if (far) return out;
-    const rails = [], frames = [], belts = [], hard = [], pads = [], thread = [], red = [];
-    for (const x of [-.14, .14]) rails.push(box(.024, .030, .42, { place: move(x, .180, .06) }));
-    rails.push(pipe([[-.13, .222, -.128], [-.12, .222, -.160], [.12, .222, -.160], [.13, .222, -.128]], .006, false, 6));
-    const S6 = LOW * steps, S7 = (LOW + 1) * steps, y6 = back[S6][0], y7 = back[S7][0];
+
+    // Side brackets with round openings carry the shell.
+    const bracket = rounded([[-.150, 0, .006], [.170, 0, .006], [.150, .118, .02], [.060, .092, .03], [-.060, .092, .03], [-.128, .126, .02]], near ? 4 : 2), stand = s => frame([s * .176 - .0025, .186, .060], [0, 0, 1], [0, 1, 0], [1, 0, 0]);
+    out.push(piece('SEAT_BRACKETS', both([-1, 1].flatMap(s => [holed(bracket, circle(.030, near ? 18 : 10).map(([x, y]) => [x * 1.7, y + .048]), .005, stand(s)), box(.046, .005, .300, { place: by(s * .160, .1895, .062) })])), 'alu'));
+    for (const c of [-SIT, SIT]) for (const s of [-1, 1]) for (const [z, y] of [[-.070, .290], [.200, .284]]) fix.add(facing([c + s * .1787, y, z], [s, 0, 0]), .0046);
+    const slots = [], holes = [], belts = [], metal = [], thread = [], piping = [], pads = [], prints = [];
+    const lying = (d, x, lift = 0) => facing(onSeat(d, x, lift), seatOut(d, x), d < .30 ? [0, 0, 1] : [0, 1, 0]);
+    // A slot for a belt: a dark opening with a thick rounded frame.
+    const slot = (place, w, h, fine = near) => { slots.push(holed(roundRect(w + .018, h + .018, .009, 2), roundRect(w, h, .005, 2), .0052, chain(by(0, 0, -.001), place), fine ? .0016 : 0)); holes.push(panel(w + .004, h + .004, .004, .0022, place, .0002, 1)); };
+    const shoulder = distanceAt(1, .826), lap = [0, .392, .118], buckle = facing(lap, [0, .86, -.50], [0, 0, 1]), hip = distanceAt(2, .175), front = distanceAt(2, -.062);
     for (const s of [-1, 1]) {
-      const corner = (k, h) => { const r = back[k]; return [s * r[3] * h, r[0], .013]; };
-      const ring = rounded([corner(S6, HOLE[0]), corner(S6, HOLE[1]), corner(S7, HOLE[1]), corner(S7, HOLE[0])], near ? 3 : 2);
-      const path = d => ring.map(([x, y]) => onSeat(back, clamp(stationAt(back, y), 0, back.length - 1.001), x, d));
-      frames.push(tube(path(.001), .0062, { closed: true, seg: near ? 7 : 5, up: [0, .23, -1], flat: [1.1, .85] }));
-      // Shoulder belts come through the holes, follow the back and meet in the buckle on the lap.
-      const xb = y => lerp(.036, .066, smooth(.42, .86, y)), low = [.80, .74, .66, .58, .50, .44].map(y => onSeat(back, stationAt(back, y), s * xb(y), .0055));
-      const r = back[S6], through = [[s * .070, y6 + .034, r[1] + .100], [s * .070, y6 + .030, r[1] + .034], [s * .069, y6 + .020, r[1] - .016]];
-      const strap = (points, w) => tube(points, 1, { section: [[-w / 2, -.0011], [w / 2, -.0011], [w / 2, .0011], [-w / 2, .0011]], up: [0, .55, -.83] });
-      const run = curve([...through, ...low, [s * .030, .392, .205], [s * .022, .378, .178]], 2);
-      belts.push(strap(run, .046));
-      const lap = curve([[s * .206, .345, .285], [s * .204, .402, .243], [s * .170, .413, .214], [s * .110, .374, .186], [s * .040, .372, .166]], near ? 4 : 2);
-      belts.push(tube(lap, 1, { section: [[-.023, -.0011], [.023, -.0011], [.023, .0011], [-.023, .0011]], up: [0, .95, -.3] }));
-      // A slide on each shoulder belt, and the pad with the printed name.
-      const slide = onSeat(back, stationAt(back, .575), s * xb(.575), .008), sit = seatRow(back, stationAt(back, .575)).n;
-      hard.push(plate(roundRect(.060, .034, .005, 2), .004, { bevel: .001, place: facing(slide, sit) }));
-      hard.push(box(.052, .008, .005, { bevel: .0015, steps: 1, place: chain(move(0, 0, .005), facing(slide, sit)) }));
-      const cells = range(near ? 7 : 3, (i, n) => { const t = i / (n - 1), y = lerp(.655, .800, t), k = stationAt(back, y), m = s * xb(y); return [-.030, .030].map(d => onSeat(back, k, m, .0125).map((v, a) => a ? v : v + d)); });
-      const cloth = new Shape(); cells.slice(1).forEach((row, i) => { const t = [i, i + 1].map(k => k / (cells.length - 1)), q = [cells[i][0], cells[i][1], row[1], row[0]], w = [[t[0], 0], [t[0], 1], [t[1], 1], [t[1], 0]].map(([a, b]) => inside(true, 'pad', 1 - a, 1 - b)); cloth.add(new Shape().quad(...q, ...w).facing([0, .2, -1])); });
-      pads.push(cloth);
-      const under = cells.map(row => row.map(p => add(p, [0, -.001, .0095])));
-      hard.push(box(.010, .018, .010, { place: move(s * .200, .352, .276) }));
-      belts.push(loft(cells.map((row, i) => [add(row[0], [-.001, 0, .0018]), add(row[1], [.001, 0, .0018]), add(under[i][1], [.003, 0, 0]), add(under[i][0], [-.003, 0, 0])])));
-      if (near) { // white thread beside the blue middle and along the crown of the bolsters
-        const line = (rows, a, b, x, n = 60) => { const pts = range(n, i => { const k = lerp(a, b, i / (n - 1)); return [k, s * x(seatRow(rows, k).r)]; }); return stitches(pts.map(([k, w]) => onSeat(rows, k, w)), (p, i) => outOfSeat(rows, pts[i][0], pts[i][1]), { pitch: .0165, length: .0106 }); };
-        thread.push(line(back, 1, back.length - 6, r => lerp(r[3], r[2], .17)), line(back, 1, stationAt(back, 1.0), r => lerp(r[3], r[2], .66)), line(back, 1, stationAt(back, .93), r => lerp(r[3], r[2], .74)));
-        thread.push(line(base, 5, base.length - 3, r => lerp(r[3], r[2], .17), 30), line(base, 7, base.length - 3, r => lerp(r[3], r[2], .66), 30));
-      }
+      slot(lying(shoulder, s * .066, .001), .054, .017);
+      const back = spine(shoulder), behind = [s * .066, back[0] - back[6] * (back[5] + .006), back[1] - back[7] * (back[5] + .006)]; slot(facing(behind, [0, -.22, 1]), .054, .017, false);
+      // The shoulder belt: round the cage bar, through the shell, over the chest to the lock.
+      const loop = range(near ? 9 : 5, (i, n) => { const a = lerp(-.60, .78, i / (n - 1)) * Math.PI; return [s * .066, BAR[0] + .0215 * Math.sin(a + 1.9), BAR[1] + .0215 * Math.cos(a + 1.9)]; });
+      belts.push(webbing(loop, p => [0, p[1] - BAR[0], p[2] - BAR[1]], .050, near), webbing([[s * .066, BAR[0] + .0205, BAR[1] - .004], mix([s * .066, BAR[0] + .0205, BAR[1] - .004], behind, .5), add(behind, [0, 0, .001])], [0, 1, .1], .050, near));
+      metal.push(...[-.013, 0, .013].map(k => { const p = mix([s * .066, BAR[0] + .0205, BAR[1] - .004], behind, .30); return box(.060, .0035, .0045, { place: by(p[0], p[1] + .0030, p[2] + k) }); }));
+      const chest = [-.004, -.018, -.050, -.100, -.150, -.200, -.250, -.300, -.340].map((k, i) => { const d = shoulder + k, x = s * lerp(.066, .040, smooth(.05, .32, -k)); return onSeat(d, x, i ? .0115 : .0035); }), run = curve([...chest, [s * .034, .428, .200], [s * .026, .402, .150]], near ? 4 : 2);
+      belts.push(webbing(run, p => p[1] > .46 ? [0, .22, -1] : [0, .75, -.70], .050, near));
+      // A printed pad on it, with a thick edge.
+      const padRows = range(near ? 9 : 4, (i, n) => { const k = lerp(-.045, -.215, i / (n - 1)), d = shoulder + k, x = s * lerp(.066, .040, smooth(.05, .32, -k)); return { p: onSeat(d, x, .0165), n: seatOut(d, 0) }; });
+      const across = (r, w, h) => add(add(r.p, [w, 0, 0]), mul(r.n, h)), m = padRows.length - 1;
+      pads.push(loft(padRows.map((r, i) => { const e = i === 0 || i === m ? .003 : 0; return [[-.034 + e, -.007], [-.035 + e, -.002], [-.032 + e, .0004], [.032 - e, .0004], [.035 - e, -.002], [.034 - e, -.007]].map(([w, h]) => across(r, w, h)); })));
+      const print = new Shape(); padRows.slice(1).forEach((r, i) => { const q = padRows[i], t = [i / m, (i + 1) / m], w = [[t[0], 0], [t[0], 1], [t[1], 1], [t[1], 0]].map(([a, b]) => inside(true, 'pad', a, 1 - b)); print.add(new Shape().quad(across(q, -.030, .0014), across(q, .030, .0014), across(r, .030, .0014), across(r, -.030, .0014), ...w).facing([0, .2, -1])); }); prints.push(print);
+      // Slide of the shoulder belt under the pad.
+      const slide = lying(shoulder - .262, s * .049, .0135); metal.push(holed(roundRect(.062, .036, .005, 2), roundRect(.050, .010, .003, 2).map(([x, y]) => [x, y + .006]), .0032, slide, near ? .0008 : 0), box(.052, .0060, .0050, { place: chain(by(0, -.0065, .0040), slide) }));
+      // The lap belt comes out of a slot in the bolster and hangs down to the lock.
+      const W = spine(hip), side = s * lerp(W[3], W[2], .42), mouth = lying(hip, side, .001); slot(mouth, .016, .050);
+      const lapRun = curve([mouth([0, 0, -.001]), mouth([0, 0, .010]), [s * .118, .384, .150], [s * .070, .392, .128], [s * .036, .392, .119]], near ? 4 : 2); belts.push(webbing(lapRun, [0, .92, -.38], .048, near));
+      metal.push(plate(rounded([[-.019, -.014, .004], [.024, -.009, .003], [.024, .009, .003], [-.019, .014, .004]], 2), .0026, { place: chain(turn('z', s > 0 ? 8 : 172), by(s * .034, .003, -.001), buckle) }), plate(rounded([[-.012, -.012, .003], [.012, -.012, .003], [.010, .020, .003], [-.010, .020, .003]], 2), .0026, { place: chain(turn('z', s * -34), by(s * .017, .030, -.001), buckle) }));
     }
-    if (near) for (const [rows, list] of [[back, [.42, .49, .56, .63, .70]], [base, null]]) for (const at of list || [-.06, .02, .10, .18]) for (const twin of [0, .009]) {
-      const k = list ? stationAt(rows, at + twin) : (() => { const i = rows.findIndex((r, q) => q > 6 && r[1] >= at + twin); return i - 1 + (at + twin - rows[i - 1][1]) / (rows[i][1] - rows[i - 1][1]); })();
-      const w = seatRow(rows, k).r[3] * .97, pts = range(20, i => { const u = lerp(-1, 1, i / 19); return [k + (list ? .55 : .35) * (1 - u * u), u * w]; });
-      thread.push(stitches(pts.map(([a, x]) => onSeat(rows, a, x)), (p, i) => outOfSeat(rows, pts[i][0], pts[i][1]), { pitch: .0165, length: .0106 }));
+    // Outside, the lap belt goes down to an eye in the floor.
+    const floorEnds = [-1, 1].flatMap(s => [webbing([[s * (SIT + .2220), .328, .196], [s * (SIT + .2250), .205, .262]], [s, 0, 0], .046, near), webbing([[s * (SIT + .2250), .205, .262], [s * (SIT + .2250), .190, .270]], [s, 0, 0], .030, near)]);
+    for (const s of [-1, 1]) fix.add(facing([s * (SIT + .2250), .186, .272], [s, 0, 0]), .0070);
+    const strap = curve([[0, .386, .092], [0, .372, .040], ...[.030, .012].map(k => onSeat(front + k, 0, .009)), onSeat(front, 0, -.002)], near ? 4 : 2); belts.push(webbing(strap, [0, 1, -.1], .044, near)); slot(lying(front, 0, .001), .048, .015);
+    // The lock: a flat drum with a turning grip of three blades.
+    metal.push(spin([[-.004, .0290], [.0070, .0290], [.0092, .0265], [.0092, .0200]], pick(detail, 26, 14, 0), buckle));
+    const grip = range(3, i => plate(rounded([[-.0055, .002, 0], [.0055, .002, 0], [.0085, .0215, .004], [-.0020, .0245, .003]], near ? 3 : 1), .0062, { bevel: .0012, place: chain(turn('z', i * 120), by(0, 0, .0090), buckle) }));
+    out.push(piece('BELT_LOCK', both([...grip, spin([[.0088, .0115], [.0160, .0110], [.0172, .0090], [.0172, 0]], pick(detail, 16, 10, 0), buckle)]), 'copper'));
+    // Copper piping in the seam beside the cushion, thread along the crown of the bolsters and along every wave.
+    for (const s of [-1, 1]) {
+      const line = (f, lift, from = .012, to = LONG - .016) => range(near ? 42 : 24, (i, n) => { const d = lerp(from, to, i / (n - 1)); return onSeat(d, s * f(spine(d)), lift); });
+      piping.push(tube(line(r => r[3] + .0008, .0010), .0024, { seg: 4 }));
+      if (near) thread.push(stitches(line(r => lerp(r[3], r[2], .56), 0, .03, LONG - .05), (p, i) => { const d = lerp(.03, LONG - .05, i / 41); return seatOut(d, s * lerp(spine(d)[3], spine(d)[2], .56)); }, { pitch: .011, length: .0072 }));
     }
-    const lock = facing([0, .382, .166], [0, .93, -.36], [0, 0, 1]);
-    hard.push(spin([[-.008, .031], [.004, .031], [.008, .027], [.009, .016], [.007, .015]], near ? 24 : 14, lock));
-    red.push(spin([[.006, .0155], [.011, .0145], [.012, 0]], near ? 16 : 10, lock));
-    out.push(piece('SEAT_RAILS', both(rails), 'iron'), piece('HARNESS_SLOTS', both(frames), 'alu', { crease: 60 }), piece('SHOULDER_HARNESSES', both(belts), 'belt', { crease: 60 }),
-      piece('BELT_BUCKLES', both(hard), 'alu'), piece('BELT_RELEASE', both(red), 'red'), piece('BELT_PADS', both(pads), 'paint', { crease: 60 }));
-    if (near) out.push(piece('SEAT_SEAMS', both(thread), THREAD));
-    return out;
+    if (near) for (let i = 2; i < waves - 1; i++) { const d = start + i * (neck - start) / waves, pts = range(17, k => quilt(d, 0, clamp(k / 8, .03, 1.97))); thread.push(stitches(pts, () => seatOut(d, 0), { pitch: .0135, length: .0086, lift: .0012 })); }
+    const badge = lying(distanceAt(1, .972), 0, .0075); prints.push(card('tag', .100, .0265, chain(by(0, 0, .0012), badge))); pads.push(panel(.104, .0305, .003, .0012, badge, .0004, 2));
+    const spineAt = d => { const r = spine(d); return facing([0, r[0] - r[6] * (r[5] + .0085), r[1] - r[7] * (r[5] + .0085)], [0, r[6] * -1, -r[7]]); };
+    const number = [card('seven', .105, .050, spineAt(distanceAt(1, .955)))];
+    out.push(piece('HARNESS_SLOTS', both(slots), 'black', { crease: 50 }), piece('SLOT_HOLES', both(holes), 'dark'), piece('HARNESS_BELTS', [...both(belts), ...floorEnds], 'paint', { crease: 60 }), piece('BELT_PADS', both(pads), 'cloth', { crease: 50 }), piece('BELT_PRINTS', both([...prints, ...number]), 'paint', { crease: 60 }),
+      piece('BELT_METAL', both(metal), 'alu'), piece('SEAT_PIPING', both(piping), 'copperPaint', { crease: 60 }));
+    if (near) out.push(piece('SEAT_THREAD', both(thread), THREAD));
+    return [...out, ...fix.pieces()];
   }
 
-  // ---- doors: a leather top, a suede middle with armrest and speaker, a plain lower part -----------------------------
+  // ---- doors: a carbon card, a suede pad over it and a copper strap to pull them shut -----------------------------------
   const DOOR = [[.16, .684], [.25, .675], [.40, .676], [.50, .681], [.60, .685], [.69, .688], [.74, .6865], [.780, .690], [.815, .6895], [.842, .693], [.858, .7015], [.868, .712], [.875, .722]];
   const doorX = (z, y) => along(DOOR, y)[0] - .020 * smooth(-.35, -.69, z) - .020 * smooth(.35, .71, z) * smooth(.87, .80, y);
   // The upper edge of a door rises to the rear. So the soft top grows with it, right up to the seal of the window.
   const belt = z => along([[-.69, .820], [-.60, .852], [-.5, .871], [-.4, .877], [-.2, .884], [0, .894], [.2, .901], [.4, .908], [.71, .915]], z)[0];
   const cardPoint = (z, y) => [doorX(z, y), y > .78 ? .78 + (y - .78) * (belt(z) - .78) / .095 : y, z];
-  const INLAY = [[-.56, .425, .757], [-.40, .405, .742], [-.124, .388, .712], [.10, .385, .672], [.25, .390, .628], [.34, .405, .586], [.39, .430, .548], [.413, .456, .518], [.42, .486, .488]];
+  // Inner side of the side window at its lower end: place along the car, x, height.
+  const PANE = [[-.545, .731, .868], [-.50, .741, .872], [-.47, .756, .876], [-.35, .759, .880], [-.20, .761, .884], [0, .764, .888], [.20, .766, .892], [.40, .765, .896], [.62, .762, .905]];
+  // The line between carbon and suede is the wave again: slowly up to the rear, then steeply down.
+  const WAVE = curve([[-.66, .640], [-.50, .652], [-.30, .676], [-.10, .708], [.08, .742], [.20, .764], [.255, .768], [.290, .745], [.325, .700], [.365, .676], [.44, .672], [.60, .680]], 4), wave = z => along(WAVE, z)[0];
   function doors(detail) {
-    const near = detail === 'near', far = detail === 'far', out = [], round = [], hard = [], dark = [], metal = [], red = [], prints = [];
+    const near = detail === 'near', far = detail === 'far', out = [], fix = screws('DOOR', detail);
     const ys = near ? [...DOOR.slice(0, 6).map(p => p[0]), ...curve(DOOR.slice(6), 2).map(p => p[0])] : far ? [.16, .69, .815, .858, .875] : DOOR.map(p => p[0]);
-    const card3 = sheet(ys.map(y => range(pick(detail, 15, 11, 5), (i, n) => { const z = lerp(-.69, .62, i / (n - 1)); return cardPoint(z, y); })), { out: [-1, .3, 0] });
-    out.push(piece('DOOR_CARDS', paired(card3), LEATHER, { crease: 60 }));
-    // The suede lies on the card like a flat cushion. Its front edge gives way to the speaker panel.
-    const nose = [[0, -.515], [.25, -.500], [.55, -.470], [.80, -.500], [1, -.545]], suede = (s, t, lift = 1) => {
-      const z = lerp(along(nose, t)[0], .42, 1 - (1 - s) ** 1.35), [a, b] = along(INLAY, z), y = lerp(a, b, t), e = Math.min(t * (b - a), (1 - t) * (b - a), (1 - s) * .5, s * .5 + .012);
-      return [doorX(z, y) - (.0022 + lift * .0065 * Math.min(1, Math.max(0, e) / .022) ** .5), y, z];
+    out.push(piece('DOOR_CARDS', paired(sheet(ys.map(y => range(pick(detail, 15, 11, 5), (i, n) => { const z = lerp(-.69, .62, i / (n - 1)); return cardPoint(z, y); })), { out: [-1, .3, 0] })), VINYL, { crease: 60 }));
+    // The rubber lip that wipes the window closes the slit between the door and the glass.
+    out.push(piece('DOOR_SEALS', paired(sheet(range(pick(detail, 15, 11, 5), (i, n) => { const z = lerp(-.545, .62, i / (n - 1)), a = cardPoint(z, .875), [x, y] = along(PANE, z); return [a, [lerp(a[0], x, .45), lerp(a[1], y, .4) + .004, z], [x - .010, y + .0095, z], [x - .0025, y + .0080, z]]; }), { out: [0, 1, 0] })), 'rubber', { crease: 60 }));
+    // A flat skin on the door, thick in the middle and closed at its edges. low and high are its lower and upper line.
+    const onDoor = (z0, z1, low, high, thick, soft, n, m) => {
+      const zs = [z0, ...range(n, i => lerp(z0 + soft, z1 - soft, i / (n - 1))), z1], ts = [0, ...range(m, i => i / (m - 1)), 1];
+      return sheet(zs.map((z, i) => ts.map((t, j) => {
+        const a = low(z), b = high(z), rim = i === 0 || i === zs.length - 1 || j === 0 || j === ts.length - 1, y = j === 0 ? a : j === ts.length - 1 ? b : lerp(a + soft, b - soft, t), p = cardPoint(z, y), k = thick(t, (z - z0) / (z1 - z0));
+        return [p[0] - (rim ? -.0015 : k), p[1], p[2]];
+      })), { out: [-1, 0, 0] });
     };
-    const tight = n => range(n, i => { const q = i / (n - 1); return q - Math.sin(q * TAU) / TAU * .75; });
-    out.push(piece('DOOR_INLAYS', paired(sheet(tight(pick(detail, 11, 7, 3)).map(t => tight(pick(detail, 25, 14, 7)).map(s => suede(s, t))), { out: [-1, 0, 0] })), SUEDE, { crease: 70 }));
-    if (near) {
-      const line = range(70, i => { const z = lerp(-.53, .418, i / 69), y = along(INLAY, z)[1] + .008; return [doorX(z, y), y, z]; });
-      const crown = range(60, i => { const z = lerp(-.60, .60, i / 59); return [doorX(z, .772), .772, z]; });
-      out.push(piece('DOOR_THREAD', paired([stitches(line, [-1, 0, 0])]), SUEDE), piece('DOOR_SEAMS', paired([stitches(crown, [-1, .1, 0])]), 'leather'));
-    }
-    // The armrest grows out of the suede. Its top is a black leather pad, its front carries the handle.
-    const ledge = [[.376, .004, .444, .470], [.358, .036, .420, .490], [.310, .058, .409, .499], [.150, .064, .402, .500], [-.050, .064, .402, .500], [-.140, .063, .402, .504],
-      [-.195, .061, .402, .522], [-.310, .060, .404, .528], [-.352, .044, .412, .524], [-.385, .006, .432, .510]];
-    const shelf = (near ? curve(ledge, 2) : ledge).map(([z, p, a, b]) => {
-      const x = doorX(z, .45);
-      return [[-.012, a], [p * .62, a], [p * .90, a + .006], [p, a + .024], [p, b - .022], [p * .92, b - .007], [p * .66, b], [-.012, b + .002]].map(([d, y]) => [x - d, y, z]);
-    });
-    out.push(piece('DOOR_ARMRESTS', paired(loft(shelf)), SUEDE, { crease: 62 }));
-    const cushion = [[.352, .010, 0], [.335, .026, .008], [.27, .034, .014], [.05, .035, .015], [-.08, .035, .018], [-.125, .032, .030], [-.150, .024, .034], [-.166, .010, .022]];
-    out.push(piece('ARMREST_PADS', paired(loft((near ? curve(cushion, 2) : cushion).map(([z, h, up]) => {
-      const x = doorX(z, .45) - .032;
-      return range(pick(detail, 12, 10, 6), (i, n) => { const a = i * TAU / n; return [x - h * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** .7, .494 + Math.max(0, up) * (.5 + .5 * Math.sin(a)) + .004 * Math.sin(a), z]; });
-    }))), LEATHER, { crease: 70 }));
-    const pull = facing([doorX(-.254, .465) - .0625, .465, -.254], [-1, 0, 0]), well = (k, d) => roundRect(.124 - 2 * k, .062 - 2 * k, .020 - k, pick(detail, 5, 3, 1)).map(([u, v]) => pull([u, v, d]));
-    round.push(loft([well(-.003, -.004), well(-.002, .003), well(0, .005), well(.003, .0045), well(.005, .0012)], { caps: [true, true] }));
-    hard.push(panel(.068, .019, .007, .0065, chain(move(.010, -.002, .0022), pull)));
-    red.push(panel(.012, .016, .003, .005, chain(move(-.042, .001, .0022), pull)));
-    // Window switches on a sloping panel in front of the armrest.
-    const keys = facing([doorX(-.420, .54) - .028, .540, -.424], [-.66, .72, .20], [0, .1, -1]);
-    round.push(plate(roundRect(.076, .146, .014, near ? 5 : 2), .034, { bevel: .003, steps: 2, place: chain(move(0, 0, -.034), keys) }));
-    // On the right door the picture must not be a mirror image, so it is turned round before the door is.
-    if (!far) for (const v of [.030, -.012]) prints.push(card('windows', .060, .030, chain(move(0, v, .0025), keys)), card('windows', .060, .030, chain(p => [-p[0], p[1] + v, p[2] + .0025], keys, mirror)));
-    out.push(piece('DOOR_HANDLES', paired(hard), 'iron'), piece('DOOR_LOCKS', paired(red), 'red'), piece('HANDLE_RECESS', paired(round), PLASTIC, { crease: 55 }));
+    const toCloth = p => [p[2], p[1]];
+    out.push(carbon('DOOR_CARBON', paired(onDoor(-.625, .560, () => .205, z => wave(z) - .006, () => .0042, .0022, pick(detail, 26, 16, 7), pick(detail, 4, 3, 2))), toCloth, detail));
+    out.push(piece('DOOR_PADS', paired(suede(onDoor(-.625, .560, z => wave(z) + .006, () => .846, t => .0060 + .0075 * Math.sin(Math.PI * clamp(t, .04, .96)) ** .6, .0040, pick(detail, 34, 20, 7), pick(detail, 8, 5, 3)), toCloth)), 'suede', { crease: 65 }));
+    const seam = range(pick(detail, 60, 28, 9), (i, n) => { const z = lerp(-.622, .557, i / (n - 1)), y = wave(z); return [doorX(z, y) - .0040, y, z]; });
+    out.push(piece('DOOR_WAVES', paired(tube(seam, .0036, { seg: pick(detail, 6, 4, 3), up: [-1, 0, 0], flat: [1.1, .8] })), 'copper', { crease: 60 }));
     if (far) return out;
-    out.push(piece('WINDOW_SWITCHES', prints, 'paint'));
-    const cone = facing([doorX(-.296, .620) - .0112, .620, -.296], [-1, .02, 0]), seg = pick(detail, 34, 20, 10), mesh = [], ring = [];
-    ring.push(spin([[-.004, .0885], [.003, .088], [.006, .085], [.0065, .074], [.004, .0705], [.0015, .070]], seg, cone));
-    mesh.push(spin([[.0018, .0705], [.0040, .040], [.0048, 0]], seg, cone));
-    if (near) for (const a of [30, 150, 270]) metal.push(spin([[.006, .0032], [.0078, .0026], [.0078, 0]], 8, chain(move(0, .0795, 0), turn('z', a), cone)));
-    out.push(piece('SPEAKER_BEZELS', paired(ring), 'glossBlack', { crease: 50 }),
-      piece('DOOR_SPEAKERS', paired(mesh), PLASTIC, { uv: p => drawn('grille', clamp(.5 + (p[2] + .296) * 3.3, 0, 1), clamp(.5 - (p[1] - .620) * 6.6, 0, 1)) }));
-    if (near) out.push(piece('SPEAKER_SCREWS', paired(metal), 'steel'));
-    return out;
+    // The strap bows out into the cabin, so a hand fits behind it. A copper plate with two screws holds each end.
+    const [za, zb, ys2] = [-.285, .075, .585], hang = range(near ? 13 : 7, (i, n) => { const t = i / (n - 1), z = lerp(za, zb, t); return [doorX(z, ys2) - .0060 - .040 * Math.sin(Math.PI * t) ** .75, ys2 - .012 * Math.sin(Math.PI * t), z]; });
+    out.push(piece('DOOR_STRAPS', paired(webbing(hang, (p, i) => { const k = clamp(Math.round(i), 1, hang.length - 2), d = sub(hang[k + 1], hang[k - 1]); return [-d[2], 0, d[0]]; }, .042, near)), 'paint', { crease: 60 }));
+    const plates = [], cups = [], levers = [], thread = [], labels = [], dark = [];
+    // Things on the door follow its slope, or their corners would sink in.
+    const wall = (z, y, d) => { const h = .02, n = unit([-1, (doorX(z, y + h) - doorX(z, y - h)) / h / 2, (doorX(z + h, y) - doorX(z - h, y)) / h / 2]); return facing(add([doorX(z, y), y, z], mul(n, d)), n); };
+    for (const z of [za, zb]) { const p = wall(z, ys2, .0076); plates.push(plate(rounded([[-.017, -.027, .006], [.017, -.027, .006], [.017, .027, .006], [-.017, .027, .006]], near ? 4 : 2), .0030, { bevel: near ? .0008 : 0, place: p })); for (const v of [-.015, .015]) for (const s of [0, 1]) fix.add(s ? chain(by(0, v, .0030), p, mirror) : chain(by(0, v, .0030), p), .0040, true); }
+    // The latch: a small cup with a copper lever, in the shape of the blade.
+    const latch = wall(-.435, .592, .0040), cup = blade(.112, .052, near ? 5 : 2, -1), ringAt = (k, d) => inset(cup, k).map(([u, v]) => latch([u, v, d]));
+    cups.push(loft([ringAt(-.004, -.002), ringAt(-.003, .0040), ringAt(0, .0060), ringAt(.0025, .0050), ringAt(.0035, .0010)], { caps: false })); dark.push(plate(inset(cup, .0030), .0014, { place: latch, back: false }));
+    levers.push(plate(rounded([[-.036, -.010, .004], [.030, -.011, .004], [.034, .002, .004], [-.034, .004, .003]], near ? 4 : 1), .0050, { bevel: .0014, place: chain(turn('y', -9), by(0, 0, .0040), latch) }));
+    // Quarter-turn fasteners hold the carbon all round.
+    for (const [z, y] of [[-.590, .232], [-.350, .232], [-.100, .232], [.150, .232], [.400, .232], [.530, .240], [-.595, .612], [-.10, .676], [.225, .730], [.530, .646], [.530, .44], [-.600, .42]]) { const p = wall(z, y, .0040); fix.add(p, .0036); fix.add(chain(p, mirror), .0036); }
+    if (near) {
+      for (const [at, k] of [[z => wave(z) + .0165, .0095], [z => wave(z) + .0235, .0108]]) { const line = range(90, i => { const z = lerp(-.60, .535, i / 89), y = at(z); return [doorX(z, y) - k, y, z]; }); thread.push(stitches(line, [-1, .1, 0], { lift: .0022 })); }
+      out.push(piece('DOOR_THREAD', paired(thread), THREAD));
+    }
+    labels.push(...cards('door', .120, .042, wall(.405, .300, .0062)), ...cards('yard', .076, .024, wall(-.500, .300, .0062)));
+    out.push(piece('DOOR_PLATES', paired([...plates, ...levers]), 'copper'), piece('DOOR_LATCHES', paired(cups), PLASTIC, { crease: 55 }), piece('DOOR_HOLLOWS', paired(dark), 'dark'), piece('DOOR_LABELS', labels, 'paint'));
+    return [...out, ...fix.pieces()];
   }
 
-  // ---- the long console between the seats ----------------------------------------------------------------------------
+  // ---- the tunnel between the seats: carbon on top, a tall lever and a hydraulic handbrake -------------------------------
   function console_(detail) {
-    const near = detail === 'near', far = detail === 'far', out = [], hard = [], dark = [];
-    const zs = [-.52, -.46, -.40, -.36, -.33, -.30, -.26, -.22, -.16, -.10, -.04, .02, .090];
-    out.push(piece('CENTRE_STACK', sheet(zs.map(z => { const y = consoleY(z); return [[.1355, y - .050], [.1345, y - .016], [.1300, y - .005], [.120, y], [.04, y + .0015], [-.05, y + .0015], [-.119, y]].map(([x, h]) => [x, h, z]); }), { out: [0, 1, 0] }), PLASTIC, { crease: 60 }));
+    const near = detail === 'near', far = detail === 'far', out = [], fix = screws('CONSOLE', detail), alloy = [], black = [], copper = [], lead = [], prints = [], dark = [];
+    const zs = [-.52, -.46, -.40, -.36, -.33, -.30, -.26, -.22, -.16, -.10, -.04, .02, .09, .20, .32, .44, .475];
+    out.push(carbon('CENTRE_STACK', sheet(zs.map(z => { const y = consoleY(z); return [[.1355, y - .050], [.1345, y - .016], [.1300, y - .005], [.120, y], [.04, y + .0015], [-.05, y + .0015], [-.105, y], [-.119, y - .003], [-.1235, y - .012]].map(([x, h]) => [x, h, z]); }), { out: [0, 1, 0] }), p => [p[0], p[2] - .6 * p[1]], detail, { crease: 60 }));
     const wall = (x, z0, z1, a, b, d) => sheet(range(far ? 4 : 9, (i, n) => lerp(z0, z1, i / (n - 1))).map(z => [[x, a(z), z], [x + d, b, z]]), { out: [Math.sign(x), 0, 0] });
     const lowTop = z => consoleY(z) - .050, seamY = .385;
-    out.push(piece('TRANSMISSION_TUNNEL', [wall(.1355, -.52, .47, z => lowTop(z) + .002, seamY, .001), sheet([-.362, -.322, -.26, -.18, -.10, 0, .08, .47].map(z => [z < -.35 ? -.1205 : -.1235, z]).map(([x, z]) => [[x, consoleY(z) + .002, z], [x - .001, seamY, z]]), { out: [-1, 0, 0] })], PLASTIC));
-    // The carpet begins under the plastic, so there is no slit between the two.
-    const skirt = (a, b) => sheet([-.72, -.30, .15, .60].map(z => [[a, seamY + .004, z], [b, seamY - .003, z], [b + Math.sign(b) * .010, .16, z]]), { out: [Math.sign(b), .3, 0] });
-    out.push(piece('TUNNEL_CARPET', [skirt(.1338, .1388), skirt(-.1236, -.1305),
-      wall(.1385, -.72, -.45, () => .56, seamY, 0), wall(-.1240, -.72, -.350, () => .43, seamY, 0)], 'carpet'));
-    // Shift boot in its raised oval, the short lever and its round knob.
-    const zg = -.222, gate = facing([0, consoleY(zg) + .001, zg], [0, 1, .145], [0, 0, -1]), corner = pick(detail, 7, 4, 2);
-    const oval = (a, b, w, dv = 0) => roundRect(2 * a, 2 * b, a * .96, corner).map(([u, v]) => gate([u, v + dv, w]));
-    // The collar rises slowly from the plate and drops steeply inside.
-    out.push(piece('SHIFT_GATE', loft([oval(.078, .102, -.0015), oval(.070, .094, .0030), oval(.0615, .0845, .0100), oval(.0575, .080, .0118), oval(.0545, .077, .0106), oval(.0520, .074, .0005)], { caps: [false, false] }), PLASTIC, { crease: 65 }));
-    const lever = [0, .020, .044], folds = pick(detail, 44, 24, 10), rise = pick(detail, 9, 6, 3);
-    out.push(piece('SHIFT_BOOT', loft(range(rise + 1, i => {
-      // Soft leather: five or six folds that hang from the collar and die out at the frame and at the top.
-      const t = i / rise, w = lerp(.002, lever[2], t ** 1.25), a = lerp(.0515, .0125, t ** .60), b = lerp(.0735, .0125, t ** .60), v0 = lever[1] * t, slack = Math.sin(Math.PI * t ** .8);
-      return range(folds, j => { const q = j * TAU / folds, k = 1 + (.13 * Math.abs(Math.sin(q * 2.5 + .7 + t)) - .06 + .06 * Math.sin(q * 7 + 2 + 3 * t)) * slack; return gate([a * k * Math.cos(q), v0 + b * k * Math.sin(q), w + .006 * slack * Math.sin(q * 5 + 1.4)]); });
-    }), { caps: [false, true] }), VINYL, { crease: 70 }));
-    const seat = facing(gate(lever), [0, 1, .20], [0, 0, -1]), ball = (h) => [h, Math.sqrt(Math.max(0, .0240 ** 2 - (h - .0300) ** 2))], seg = pick(detail, 32, 18, 8);
-    const from = (a, b, n) => range(n + 1, i => ball(lerp(a, b, i / n)));
-    out.push(piece('GEAR_KNOB', [spin([[.0100, .0118], ...from(.0115, .0330, pick(detail, 6, 4, 2))], seg, seat), spin(from(.0440, .0505, pick(detail, 3, 2, 1)), seg, seat)], 'glossBlack', { crease: 50 }),
-      piece('GEAR_CAP', [spin([[-.008, .0145], [.004, .0135], [.0100, .0118]], seg, seat), spin([ball(.0330).map((v, i) => i ? v + .0006 : v), ball(.0380).map((v, i) => i ? v + .0008 : v), ball(.0440).map((v, i) => i ? v + .0006 : v)], seg, seat)], 'chrome', { crease: 50 }),
-      piece('GEAR_STEM', spin([[.0505, ball(.0505)[1]], [.0528, .0085], [.0540, 0]], seg, seat), 'glossBlack'));
-    if (!far) out.push(piece('GEAR_PRINT', face('gears', .0098, near ? 20 : 10, chain(move(0, 0, .0561), seat)), 'paint'));
-    // The handbrake lies along the driver's edge: bare lever behind, wrapped grip in front, button at the end.
-    const heel = [.099, .488, -.004], tip = [.099, .535, -.306], d = unit(sub(tip, heel)), l = len(sub(tip, heel)), brake = facing(heel, d), n = pick(detail, 18, 10, 6);
-    out.push(piece('HANDBRAKE', [spin([[0, .0095], [l * .40, .0098]], n, brake), spin([[l * .385, .0098], [l * .40, .0128], [l * .43, .0138], [l * .60, .0143], [l * .80, .0150], [l * .95, .0140], [l * .985, .0105], [l * .99, .0075]], n, brake)], LEATHER, { crease: 50 }));
-    out.push(piece('HANDBRAKE_BUTTON', spin([[l * .985, .0062], [l * 1.03, .0062], [l * 1.04, .0048], [l * 1.042, 0]], near ? 14 : 8, brake), 'glossBlack'));
-    hard.push(loft([[.050, .010, .002], [.040, .017, .020], [.005, .0185, .032], [-.045, .0165, .026], [-.085, .0125, .010], [-.100, .009, .001]].map(([z, w, h]) => { const y = consoleY(z); return [[-w, 0], [-w, h * .7], [-w * .6, h], [w * .6, h], [w, h * .7], [w, 0]].map(([x, v]) => [.099 + x, y - .002 + v, z]); })));
-    if (!far) {
-      dark.push(panel(.026, .165, .012, .0022, facing([.099, consoleY(-.185) + .0005, -.185], [0, 1, .145], [0, 0, -1]), .0003, 4));
-      if (near) out.push(piece('GRIP_WRAP', [.462, .945].map(k => spin([[l * k, .0149], [l * (k + .010), .0149]], n, brake)), 'dark'));
-      const lid = facing([-.030, consoleY(-.066) + .001, -.066], [0, 1, .115], [0, 0, -1]);
-      hard.push(panel(.088, .092, .007, .0045, lid)); dark.push(tube(roundRect(.091, .095, .0085, 4).map(([u, v]) => lid([u, v, .0012])), .0014, { closed: true, seg: 4 }));
-      hard.push(panel(.018, .010, .003, .008, chain(move(0, .034, 0), lid)));
+    out.push(piece('TRANSMISSION_TUNNEL', [wall(.1330, -.52, .475, z => lowTop(z) + .007, seamY, .0035), sheet([-.362, -.322, -.26, -.18, -.10, 0, .08, .475].map(z => [z < -.35 ? -.1205 : -.1235, z]).map(([x, z]) => [[x, consoleY(z) - .010, z], [x - .001, seamY, z]]), { out: [-1, 0, 0] }),
+      sheet([[.1355, -.1235].map(x => [x, consoleY(.475) - .004, .475]), [.1365, -.1245].map(x => [x, seamY, .490])], { out: [0, 0, 1] })], PLASTIC));
+    // Under the cover the steel of the tunnel shows the colour of the car. It begins under the plastic, so there is no slit.
+    const skirt = (a, b) => sheet([-.72, -.30, .15, .66].map(z => [[a, seamY + .004, z], [b, seamY - .003, z], [b + Math.sign(b) * .010, .16, z]]), { out: [Math.sign(b), .3, 0] });
+    out.push(piece('TUNNEL_STEEL', [skirt(.1338, .1388), skirt(-.1236, -.1305), sheet([.470, .66].map(z => [[.1390, seamY - .002, z], [0, seamY + .006, z], [-.1307, seamY - .002, z]]), { out: [0, 1, 0] }),
+      wall(.1385, -.72, -.45, () => .56, seamY, 0), wall(-.1240, -.72, -.350, () => .43, seamY, 0)], 'petrol', { crease: 30 }));
+    for (const z of [-.02, .13, .29, .445]) for (const x of [-.106, .1185]) fix.add(facing([x, consoleY(z) + .0006, z], [0, 1, .02], [0, 0, -1]), .0032);
+
+    // ---- the lever: a tower of two cheeks with a slot, a tall rod and a round copper knob ----
+    const zg = -.226, base = facing([-.004, consoleY(zg) + .001, zg], [0, 1, .118], [0, 0, -1]), step = pick(detail, 5, 2, 1);
+    black.push(plate(rounded([[-.046, -.082, .012], [.046, -.082, .012], [.046, .072, .012], [.030, .088, .012], [-.030, .088, .012], [-.046, .072, .012]], step), .0060, { bevel: .0016, place: base }));
+    for (const [u, v] of [[-.036, -.070], [.036, -.070], [-.036, .062], [.036, .062]]) fix.add(chain(by(u, v, .0060), base), .0040);
+    // Cheeks seen from the side: high at the front, a round opening for light weight.
+    const cheek = rounded([[-.056, 0, 0], [.056, 0, 0], [.040, .030, .012], [.018, .066, .010], [-.014, .070, .010], [-.034, .034, .012]], step), eye = circle(.0125, pick(detail, 18, 10, 6)).map(([x, y]) => [x + .006, y + .024]);
+    const pivot = p => base([p[0], p[1], p[2] + .0058]);
+    for (const s of [-1, 1]) alloy.push(holed(cheek, eye, .0050, p => pivot([s * .0170 + (p[2] - .0025), p[0], p[1]]), near ? .0009 : 0));
+    const rodFoot = pivot([0, .001, .052]), knob = [.012, .706, -.190], up = unit(sub(knob, rodFoot)), rod = facing(rodFoot, up, [0, 0, -1]), high = len(sub(knob, rodFoot)), seg = pick(detail, 16, 10, 6);
+    alloy.push(tube([pivot([-.027, .001, .052]), pivot([.027, .001, .052])], .0062, { seg }));
+    if (!far) for (const s of [-1, 1]) fix.add(facing(pivot([s * .0268, .001, .052]), sub(pivot([s, 0, 0]), pivot([0, 0, 0]))), .0042);
+    black.push(spin([[-.034, .0052], [-.030, .0085], [.016, .0095], [.022, .0078], [high * .50, .0070], [high * .80, .0060], [high - .026, .0058]], seg, rod));
+    // A dark boot closes the slot between the cheeks: three soft folds.
+    if (!far) dark.push(loft([[.0125, .046, .004], [.0140, .036, .016], [.0105, .030, .021], [.0125, .024, .030], [.0095, .019, .034], [.0105, .014, .042], [.0085, .0095, .047]].map(([a, b, w]) => circle(1, near ? 16 : 8).map(([x, y]) => pivot([a * x, b * y + .001, w])))));
+    alloy.push(spin([[high * .52, .0105], [high * .53, .0115], [high * .56, .0115], [high * .57, .0105]], seg, rod), spin([[high - .031, .0100], [high - .029, .0112], [high - .021, .0112], [high - .0195, .0095]], seg, rod));
+    if (!far) { // the finger pull for reverse and its cable
+      const pull = high * .545; black.push(plate(rounded([[-.0065, 0, .002], [.0065, 0, .002], [.0085, .030, .004], [-.0085, .030, .004]], near ? 3 : 1), .0040, { bevel: .001, place: chain(turn('x', 78), by(0, .010, pull + .004), rod) }));
+      dark.push(tube(curve([rod([.0120, .002, pull]), rod([.0165, .003, pull * .55]), rod([.0120, .008, .018]), pivot([.013, .030, .012])], near ? 5 : 2), .0021, { seg: 5 }));
     }
-    // The box behind it: a padded leather cover on a plain body, with a seam and a latch.
-    const bs = pick(detail, 4, 2, 1);
-    out.push(piece('ARMREST_PAD', box(.226, .050, .405, { bevel: .019, steps: bs, place: move(.002, .4665, .2705) }), LEATHER, { crease: 60 }));
-    hard.push(box(.216, .076, .398, { bevel: .006, steps: 1, place: move(.002, .412, .2705) }));
-    if (!far) { hard.push(panel(.040, .016, .004, .004, facing([.055, .4915, .096], [0, 1, .02], [0, 0, -1]))); dark.push(panel(.030, .008, .003, .0062, facing([.055, .4915, .096], [0, 1, .02], [0, 0, -1]))); }
-    if (near) out.push(piece('ARMREST_SEAMS', [-1, 1].map(s => stitches(range(30, i => [.002 + s * .086, .4915, lerp(.088, .452, i / 29)]), [0, 1, 0])), 'trim'));
-    out.push(piece('CONSOLE_PARTS', hard, PLASTIC, { crease: 50 }));
-    if (dark.length) out.push(piece('CONSOLE_GAPS', dark, 'dark'));
-    return out;
+    const R = .0235, ball = range(pick(detail, 11, 7, 4), (i, n) => { const a = lerp(-1.05, 1.22, i / (n - 1)); return [high + R * Math.sin(a), R * Math.cos(a)]; });
+    copper.push(spin([[high - .0215, .0088], ...ball, [high + R * .952, R * .32]], pick(detail, 34, 18, 9), rod));
+    out.push(piece('GEAR_PRINT', face('knob', .0090, pick(detail, 22, 12, 6), chain(by(0, 0, high + R * .948), rod)), 'paint'));
+    if (near) copper.push(...[-.35, -.15].map(a => spin([[high + R * Math.sin(a - .05), R * Math.cos(a - .05) + .0006], [high + R * Math.sin(a), R * Math.cos(a) + .0011], [high + R * Math.sin(a + .05), R * Math.cos(a + .05) + .0006]], 34, rod)));
+    if (!far) prints.push(card('arrows', .058, .0282, facing([-.0040, consoleY(-.120) + .0032, -.1190], [0, 1, .15], [0, 0, -1])));
+    // The rod that goes to the gearbox disappears in a collar under the dash.
+    if (!far) { const a = pivot([0, .050, .016]), b = [-.004, .5385, -.372]; alloy.push(tube([a, b], .0050, { seg: near ? 10 : 6 }), spin([[-.010, .0085], [.010, .0085]], 6, facing(mix(a, b, .22), sub(b, a)))); black.push(spin([[-.010, .0125], [.006, .0120], [.012, .0085], [.012, .0050]], near ? 16 : 8, facing(mix(a, b, .90), sub(a, b)))); }
+
+    // ---- the handbrake: a flat bar with openings, a turned grip, and the cylinder that it presses ----
+    const zh = -.018, floor = facing([.0880, consoleY(zh) + .001, zh], [0, 1, .09], [0, 0, -1]), side = s => p => floor([s * .0135 + (p[2] - .0022), p[0], p[1]]);
+    black.push(plate(roundRect(.044, .176, .007, step), .0055, { bevel: .0014, place: chain(by(0, -.022, 0), floor) }));
+    for (const v of [-.098, .055]) for (const u of [-.014, .014]) fix.add(chain(by(u, v, .0055), floor), .0036);
+    const yoke = rounded([[-.050, .004, 0], [.034, .004, 0], [.026, .036, .010], [-.014, .042, .010], [-.050, .022, .008]], step), hollow = rounded([[-.036, .010, .004], [.004, .010, .004], [-.002, .028, .006], [-.034, .017, .004]], step);
+    for (const s of [-1, 1]) lead.push(holed(yoke, hollow, .0044, side(s), near ? .0008 : 0));
+    const foot = floor([0, .012, .030]), top = [.0930, .7260, -.0980], way = unit(sub(top, foot)), arm = facing(foot, way, [1, 0, 0]), l = len(sub(top, foot)), n = pick(detail, 16, 10, 6);
+    // arm: u to the rear or front of the car, v across it, w along the lever.
+    const bar = [[-.0105, -.020], [.0105, -.020], [.0095, l * .30], [.0075, l * .52], [-.0075, l * .52], [-.0095, l * .30]], openAt = [[.055, .0055, .013], [.095, .0048, .011], [.128, .0040, .009]], lever = p => arm([p[0], p[2] - .003, p[1]]);
+    if (far) alloy.push(plate(bar, .006, { place: lever })); else {
+      // One piece of bar for each opening, end to end.
+      const cuts = [-.020, .036, .076, .112, l * .52], width = v => along([[-.020, .0105], [l * .30, .0095], [l * .52, .0075]], v)[0];
+      const piece4 = (a, b) => [[-width(a), a], [width(a), a], [width(b), b], [-width(b), b]];
+      alloy.push(plate(piece4(cuts[0], cuts[1]), .006, { place: lever })); openAt.forEach(([v, a, b], i) => { alloy.push(holed(piece4(cuts[i + 1], cuts[i + 2]), circle(1, near ? 14 : 8).map(([x, y]) => [x * a, v + y * b]), .006, lever, 0)); });
+    }
+    const g0 = l * .50, g1 = l - .006, grooves = near ? range(7, i => { const w = lerp(g0 + .020, g1 - .016, i / 6); return [[w - .0040, .0138], [w - .0022, .0122], [w + .0014, .0138]]; }).flat() : [[g0 + .02, .0138], [g1 - .016, .0138]];
+    out.push(piece('HANDBRAKE_GRIP', spin([[g0 - .004, .0070], [g0, .0112], [g0 + .010, .0138], ...grooves, [g1 - .006, .0138], [g1, .0128]], n, arm), 'lead', { crease: 70 }));
+    copper.push(spin([[g1 - .0004, .0130], [g1 + .004, .0126], [g1 + .0070, .0098], [g1 + .0075, 0]], n, arm), spin([[g0 - .0065, .0098], [g0 - .0055, .0108], [g0 - .0015, .0108], [g0 - .0005, .0098]], n, arm));
+    if (!far) {
+      fix.add(facing(floor([.0150, .012, .030]), sub(floor([1, 0, 0]), floor([0, 0, 0]))), .0050); fix.add(facing(floor([-.0150, .012, .030]), sub(floor([-1, 0, 0]), floor([0, 0, 0]))), .0050);
+      // Cylinder, rubber boot, push rod, a hose with copper joints and the small bottle for the fluid.
+      const axis = floor([0, -.026, .022]), back = floor([0, -.100, .020]), press = facing(axis, sub(back, axis)), m = near ? 16 : 8;
+      alloy.push(spin([[-.030, .0030], [-.006, .0030]], 8, press)); black.push(spin(near ? [[-.008, .0050], [-.005, .0092], [-.002, .0070], [.001, .0104], [.004, .0078], [.007, .0112], [.010, .0100]] : [[-.008, .0050], [.010, .0110]], m, press));
+      lead.push(spin([[.008, .0118], [.012, .0128], [.058, .0128], [.062, .0112], [.066, .0112], [.066, 0]], m, press)); copper.push(spin([[.0655, .0062], [.0740, .0062], [.0740, 0]], 6, press));
+      const tail = press([0, 0, .070]), hose = curve([tail, add(tail, [.002, .000, .030]), add(tail, [-.012, -.010, .070]), [.030, consoleY(.18) + .008, .180], [.012, consoleY(.22) + .003, .222], [.010, consoleY(.24) - .010, .240]], near ? 5 : 2);
+      out.push(piece('BRAKE_HOSE', tube(hose, .0042, { seg: near ? 8 : 5 }), 'steel', { crease: 60 })); black.push(spin([[-.006, .0110], [.002, .0110], [.004, .0062]], m, facing([.010, consoleY(.238), .238], [0, 1, 0], [0, 0, -1])));
+      const bottle = facing([.0480, consoleY(.052) + .001, .052], [0, 1, .02], [0, 0, -1]); out.push(piece('FLUID_BOTTLE', spin([[0, 0], [0, .0150], [.030, .0160], [.036, .0150], [.038, .0110]], near ? 18 : 10, bottle), 'whiteWire')); black.push(spin([[.0375, .0140], [.0480, .0140], [.0495, .0125], [.0495, 0]], near ? 18 : 10, bottle)); alloy.push(spin([[.012, .0166], [.012, .0172], [.020, .0174], [.020, .0168]], near ? 18 : 10, bottle));
+      dark.push(tube(curve([bottle([0, 0, .004]), bottle([-.020, .006, .004]), press([0, .013, .040])], near ? 4 : 2), .0028, { seg: 5 }));
+    }
+    // A pull handle for the fire system and a small tray behind it, both in reach of the belted driver.
+    if (!far) {
+      const pull = facing([-.062, consoleY(-.035) + .001, -.035], [0, 1, .09], [0, 0, -1]); black.push(panel(.056, .066, .006, .0050, pull, .0014, near ? 4 : 2)); prints.push(card('pull', .046, .0132, chain(by(0, -.0205, .0056), pull)));
+      const tee = near ? 12 : 7, red = [tube([[-.019, .010, .030], [.019, .010, .030]].map(pull), .0056, { seg: tee }), spin([[.004, .0048], [.026, .0040]], tee, chain(by(0, .010, 0), pull))]; out.push(piece('FIRE_PULL', red, 'red')); alloy.push(spin([[.0046, .0090], [.0076, .0088], [.0084, .0070], [.0084, .0046]], tee, chain(by(0, .010, 0), pull)));
+      const tray = facing([-.010, consoleY(.355) + .001, .355], [0, 1, 0], [0, 0, -1]), rim = (k, w) => roundRect(.150 - 2 * k, .130 - 2 * k, .014 - k, near ? 4 : 2).map(([u, v]) => tray([u, v, w]));
+      black.push(loft([rim(-.001, -.001), rim(0, .0110), rim(.0015, .0125), rim(.0030, .0110), rim(.0040, .0012)], { caps: false })); dark.push(plate(roundRect(.144, .124, .011, near ? 4 : 2), .0014, { place: tray, back: false })); prints.push(card('seven', .066, .0315, chain(by(.002, 0, .0024), tray)));
+    }
+    out.push(piece('LEVER_KNOBS', copper, 'copper', { crease: 45 }), piece('LEVER_METAL', alloy, 'cage', { crease: 45 }), piece('LEVER_YOKES', lead, 'lead', { crease: 45 }), piece('CONSOLE_PARTS', black, PLASTIC, { crease: 45 }));
+    if (!far) out.push(piece('CONSOLE_BOOTS', dark, 'dark', { crease: 60 }), piece('CONSOLE_PRINT', prints, 'paint'));
+    return [...out, ...fix.pieces()];
   }
 
-  function cabin(detail) {
-    const near = detail === 'near', far = detail === 'far', out = [];
-    // A bent pipe: straight between the corners, with a round bend in each.
-    const bent = (points, r, seg = pick(detail, 14, 8, 5), bend = .09) => tube(points.flatMap((p, i) => {
-      if (!i || i === points.length - 1) return [p];
-      const a = add(p, mul(unit(sub(points[i - 1], p)), bend)), b = add(p, mul(unit(sub(points[i + 1], p)), bend)), n = pick(detail, 5, 4, 2);
-      return range(n + 1, k => { const t = k / n; return mix(mix(a, p, t), mix(p, b, t), t); });
-    }), r, { seg });
-    // ---- floor, firewall and the carpet of the boot ----
+  // ---- the bare shell of the car: painted steel with pressed beads, floor plates, pedals, extinguisher -------------------
+  const deckY = z => along([[.745, .495], [1.2, .520], [1.72, .560]], z)[0];
+  const FLOOR = [[.660, -.7150, .790], [.655, -.7120, .56], [.68, -.71, .43], [.692, -.46, .16], [.692, -.20, .16], [.692, .05, .16], [.692, .30, .16], [.692, .60, .16], [.66, .655, .20], [.655, .715, .47], [.65, .745, .495]];
+  // The flange behind the rear window: x, then z and height of its front edge and its height at the wall.
+  const FLANGE = [[0, 1.632, .967, .959], [.15, 1.622, .968, .958], [.30, 1.575, .973, .954], [.40, 1.575, .967, .949], [.50, 1.565, .961, .941], [.56, 1.520, .960, .934], [.60, 1.520, .952, .929], [.672, 1.520, .929, .914]];
+  // The board under the feet climbs to the front wall. k runs up along it from its foot, w stands off it.
+  const board = facing([0, .16, -.46], [0, .25, .27], [0, .27, -.25]);
+  function room(detail) {
+    const near = detail === 'near', far = detail === 'far', out = [], fix = screws('ROOM', detail), petrol = [];
+    const alu = [], sole = [], black = [], dark = [], copper = [], steel = [], prints = [];
     const across = (w, y, z, n = 3) => range(n, i => [lerp(-w, w, i / (n - 1)), y, z]);
-    out.push(piece('FLOOR', sheet([across(.70, .790, -.715), across(.69, .56, -.712), across(.68, .43, -.71), ...[-.46, -.20, .05, .30, .60].map(z => across(.70, .16, z)), across(.66, .20, .655), across(.655, .47, .715), across(.65, .495, .745)], { out: [0, 1, 1] }), 'carpet', { crease: 30 }));
-    const deck = z => along([[.745, .495], [1.2, .520], [1.72, .560]], z)[0];
-    out.push(piece('REAR_DECK', [sheet([.745, 1.0, 1.25, 1.5, 1.72].map(z => across(.458, deck(z), z)), { out: [0, 1, 0] }), sheet([across(.61, .550, 1.72), across(.61, .74, 1.727), across(.612, .842, 1.735)], { out: [0, 0, -1] })], 'carpet'));
-    // The carpet runs from the deck over the rear wheel houses and up to the quarter windows.
+    petrol.push(sheet(FLOOR.map(([w, z, y]) => across(w, y, z)), { out: [0, 1, 1] }));
+    petrol.push(sheet([.745, 1.0, 1.25, 1.5, 1.72].map(z => across(.458, deckY(z), z)), { out: [0, 1, 0] }), sheet([across(.61, .550, 1.72), across(.61, .74, 1.727), across(.603, .818, 1.735)], { out: [0, 0, -1] }));
+    // The skin of the car has no inside. So the wall goes on up to it, and a flange runs from there to the edge of the rear window.
+    const wide = (far ? [.672, .56, .30, 0] : [.672, .60, .56, .50, .40, .30, .15, 0]).flatMap(x => x ? [x, -x] : [0]).sort((a, b) => a - b), rim = (x, k) => { const [z, a, b] = along(FLANGE, Math.abs(x)); return [x, lerp(a, b, k), lerp(z, 1.735, k)]; };
+    petrol.push(sheet([wide.map(x => [x * .65 / .672, .818, 1.735]), wide.map(x => rim(x, 1))], { out: [0, 0, -1] }), sheet([0, .5, 1].map(k => wide.map(x => rim(x, k))), { out: [0, -1, 0] }));
+    // Beads pressed into the sheet make it stiff: low rounded ridges with soft ends.
+    const bead = (place, long, w = .017, h = .0055) => {
+      const n = near ? 7 : 4, rows = [[-.5, .0], [-.485, .55], [-.46, 1], [.46, 1], [.485, .55], [.5, 0]].map(([t, k]) => range(n, i => { const a = Math.PI * i / (n - 1); return place([-w * Math.max(.08, k) * Math.cos(a), long * t, h * k * Math.sin(a) - .0006]); }));
+      return sheet(rows).facing(sub(place([0, 0, 1]), place([0, 0, 0])));
+    };
+    if (!far) {
+      const down = (x, z) => facing([x, .16, z], [0, 1, 0], [0, 0, -1]);
+      for (const x of [-.56, -.44, -.32, -.20]) petrol.push(bead(down(x, .04), .30));
+      for (const x of [-.46, -.26, .26, .46]) petrol.push(bead(down(x, .40), .24));
+      for (const x of [-.30, -.15, 0, .15, .30]) petrol.push(bead(facing([x, deckY(1.02), 1.02], [0, 1, -.055], [0, 0, 1]), .36));
+      for (const x of [-.20, 0, .20]) petrol.push(bead(facing([x, deckY(1.50), 1.50], [0, 1, -.08], [0, 0, 1]), .24));
+      for (const x of [-.40, -.20, 0, .20, .40]) petrol.push(bead(facing([x, .335, .685], [0, -.22, -1]), .20, .02));
+    }
+    // The steel runs from the deck over the rear wheel houses and up to the quarter windows.
     const arch = z => .325 + Math.sqrt(Math.max(0, .381 ** 2 - (z - 1.275) ** 2)), wall = [[.575, .686, .702, .714], [.70, .655, .680, .704], [.80, .645, .668, .700], [.95, .632, .652, .692], [1.25, .612, .640, .675], [1.50, .600, .628, .642], [1.735, .584, .594, .600]];
     const zs = far ? [.745, .97, 1.12, 1.275, 1.43, 1.58, 1.735] : [.745, .85, .955, 1.0, 1.05, 1.11, 1.19, 1.275, 1.36, 1.44, 1.50, 1.55, 1.595, 1.66, 1.735];
-    out.push(piece('REAR_SIDES', paired([sheet(zs.map(z => {
-      const [b, c, e] = along(wall, z), y = deck(z), t = Math.max(y, arch(z)), k = Math.min(1, (t - y) / .02);
+    petrol.push(...paired([sheet(zs.map(z => {
+      const [b, c, e] = along(wall, z), y = deckY(z), t = Math.max(y, arch(z)), k = Math.min(1, (t - y) / .02);
       return [[.4575, y - .002, z], [.4575, t - .020 * k, z], [.462, t - .006 * k, z], [.476, t, z], [b, t + .004, z], [lerp(b, c, .5), Math.max(.70, t + .012), z], [c, .755, z], [e, .818, z]];
-    }), { out: [-1, .6, 0] }), sheet([[.575, .16], [.655, .20], [.715, .47], [.745, .495]].map(([z, y]) => { const [b, c, e] = along(wall, z); return [[b - .006, y, z], [b, lerp(y, .755, .5), z], [c, .755, z], [e, .818, z]]; }), { out: [-1, .1, 0] })]), 'carpet', { crease: 60 }));
-    // Black trim above it: a strip under the quarter window, then the rear pillar up to the edge of the hatch.
-    const hatch = z => along([[.72, .500, 1.178], [.8, .541, 1.140], [.9, .556, 1.088], [1.0, .567, 1.056], [1.1, .577, 1.022], [1.2, .586, .986], [1.3, .594, .954], [1.4, .605, .916], [1.5, .611, .892], [1.6, .615, .870], [1.735, .617, .842]], z);
-    out.push(piece('PILLAR_PANELS', paired([
-      sheet([.600, .70, .85, 1.0].map(z => [[along(wall, z)[2], .818, z], [.720, .866, z], [.733, .910, z]]), { out: [-1, .4, 0] }),
-      sheet((far ? [1.0, 1.3, 1.735] : [1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.735]).map(z => {
-        const e = along(wall, z)[2], [x, y] = hatch(z), low = [lerp(e, x, .15) + .030 * smooth(1.4, 1.0, z), lerp(.818, y, .40), z], top = [x, y, z];
-        return [[e, .818, z], low, add(mix(low, top, .55), [.006, .006, 0]), top];
-      }), { out: [-1, -.2, 0] }),
-      sheet([[.651, 1.034, 1.0], [.612, 1.086, .896], [.580, 1.136, .823], [.548, 1.178, .74]].map(p => [p, [...hatch(p[2] - .01), p[2]]]), { out: [-1, -1, 0] })]), VINYL, { crease: 70 }));
-    // Join the door cards to the firewall and the inner wheel tubs.
+    }), { out: [-1, .6, 0] }), sheet([[.575, .16], [.655, .20], [.715, .47], [.745, .495]].map(([z, y]) => { const [b, c, e] = along(wall, z); return [[b - .006, y, z], [b, lerp(y, .755, .5), z], [c, .755, z], [e, .818, z]]; }), { out: [-1, .1, 0] })]));
+    out.push(piece('BARE_STEEL', petrol, 'petrol', { crease: 38 }));
+    // Soft trim above it: a sill under the quarter window. Behind the window it ends under the lining of the pillar.
+    const SILL = [[.60, .757, .911], [.80, .756, .919], [.90, .750, .928], [.93, .746, .942], [.96, .735, .957], [1.0, .717, .945], [1.1, .715, .932], [1.2, .712, .932], [1.3, .705, .932], [1.4, .700, .932], [1.47, .692, .931], [1.52, .672, .929], [1.735, .672, .914]];
+    out.push(piece('PILLAR_PANELS', paired(sheet((far ? [.60, .90, 1.0, 1.3, 1.52, 1.735] : [.60, .70, .80, .90, .93, .96, 1.0, 1.1, 1.2, 1.3, 1.4, 1.47, 1.52, 1.62, 1.735]).map(z => {
+      const e = along(wall, z)[2], [x, y] = along(SILL, z); return [[e, .818, z], [lerp(e, x, .55), lerp(.818, y, .30), z], [lerp(e, x, .90), lerp(.818, y, .68), z], [x, y, z]];
+    }), { out: [-1, .4, 0] })), VINYL, { crease: 70 }));
+    // Join the door cards to the front wall and the inner wheel tubs.
     out.push(piece('KICK_PANELS', paired(sheet([
       [[.69, .800, -.712], [.70, .800, -.67], [.703, .800, -.59]], [[.68, .56, -.708], [.68, .56, -.64], [.69, .56, -.50]],
-      [[.68, .43, -.71], [.67, .43, -.59], [.69, .43, -.47]], [[.70, .16, -.46], [.67, .16, -.43], [.69, .16, -.37]]], { out: [-1, 0, 0] })), 'carpet'));
-    // Padded trim on the inner side of the windscreen pillars. The fourth meter is fixed to the left one.
-    const pillar = [[.666, .795, -.678], [.640, .880, -.578], [.607, .955, -.428], [.575, 1.024, -.290], [.531, 1.105, -.085], [.496, 1.156, .112]];
-    out.push(piece('PILLAR_TRIM', paired(tube(near ? curve(pillar, 3) : pillar, .021, { seg: pick(detail, 10, 6, 4), up: [.5, -.6, .3], flat: [1.45, .8] })), VINYL, { crease: 70 }));
+      [[.68, .43, -.71], [.67, .43, -.59], [.69, .43, -.47]], [[.692, .16, -.46], [.67, .16, -.43], [.69, .16, -.37]]], { out: [-1, 0, 0] })), VINYL));
+    // Padded trim on the inner side of the windscreen pillars. The cage runs along it.
+    const pillar = [[.698, .824, -.590], [.683, .867, -.525], [.670, .905, -.450], [.654, .943, -.380], [.625, .986, -.300], [.606, 1.028, -.220], [.578, 1.074, -.140], [.549, 1.113, -.060], [.532, 1.139, .020], [.520, 1.152, .110]];
+    out.push(piece('PILLAR_TRIM', paired(suede(tube(near ? curve(pillar, 2) : far ? pillar.filter((_, i) => i % 3 === 0) : pillar, .013, { seg: pick(detail, 12, 8, 4), up: [.42, .85, -.25], flat: [3.1, 1] }), p => [p[0], p[2] + p[1]])), 'suede', { crease: 70 }));
 
-    // ---- pedals ----
+    // ---- floor plates and pedals ----
+    const plateOn = (x, w, k0, k1) => plate(roundRect(w, k1 - k0, .016, near ? 4 : 2), .0040, { bevel: near ? .0010 : 0, place: chain(by(x, (k0 + k1) / 2, .0020), board) });
     if (!far) {
-      const plates = [], arms = [], ribs = [];
-      for (const [x, w, h] of [[.225, .048, .105], [.325, .064, .052], [.425, .054, .052]]) {
-        const pedal = chain(turn('x', 25), move(x, .285, -.565));
-        plates.push(panel(w, h, .008, .010, pedal)); arms.push(pipe([[x, .29, -.576], [x, .40, -.63], [x, .54, -.66]], .007, near, 6));
-        for (let j = -2; j <= 2; j++) ribs.push(box(w * .74, .0035, .003, { place: chain(move(0, j * h * .17, .0112), pedal) }));
+      for (const [x, w] of [[.375, .420], [-.385, .420]]) {
+        sole.push(plateOn(x, w, .030, .245)); const flat = facing([x, .1620, -.290], [0, 1, 0], [0, 0, -1]); sole.push(plate(roundRect(w, .300, .016, near ? 4 : 2), .0040, { bevel: near ? .0010 : 0, place: flat }));
+        for (const u of [-1, 1]) { for (const v of [-.130, .130]) fix.add(chain(by(u * (w / 2 - .018), v, .0040), flat), .0040); fix.add(chain(by(x + u * (w / 2 - .018), .225, .0060), board), .0040); }
+        if (x > 0) for (let i = 0; i < 6; i++) dark.push(panel(.300, .0075, .0035, .0012, chain(by(0, -.105 + i * .040, .0040), flat), .0004, near ? 3 : 1)); // rough strips for the heels
       }
-      plates.push(panel(.070, .200, .012, .012, chain(turn('x', -52), move(.560, .265, -.560))));
-      out.push(piece('PEDAL_PLATES', plates, 'rubber'), piece('PEDAL_ARMS', arms, 'steel'), piece('PEDAL_GRIPS', ribs, 'alu'));
-      out.push(piece('FLOOR_MATS', [-.375, .375].map(x => plate(roundRect(.40, .50, .05, 4), .010, { bevel: .004, place: chain(turn('x', -90), move(x, .162, -.17)) })), 'cloth'));
+      // Pedals: plates with real holes, a bent rim against slipping, arms of flat bar on one shaft.
+      const shaft = [.350, .545, -.640]; steel.push(tube([[.190, shaft[1], shaft[2]], [.470, shaft[1], shaft[2]]], .0080, { seg: near ? 10 : 6 }));
+      for (const x of [.184, .476]) black.push(plate(rounded([[-.040, -.045, .01], [.045, -.030, .02], [.030, .060, .01], [-.040, .060, .01]], near ? 3 : 1), .006, { place: p => [x - .003 + p[2], shaft[1] + p[1], shaft[2] - p[0]] }));
+      for (const [x, y, w, h, nx, ny, tilt] of [[.226, .272, .052, .114, 3, 6, 22], [.330, .300, .068, .062, 4, 3, 24], [.430, .300, .064, .062, 4, 3, 24]]) {
+        const pedal = chain(turn('x', tilt), by(x, y, -.560)), edge = roundRect(w + .010, h + .010, .009, near ? 4 : 2);
+        alu.push(near ? drilled(w, h, nx, ny, Math.min(w / nx, h / ny) * .33, .0045, pedal) : panel(w, h, .002, .0045, pedal, .001, 1));
+        alu.push(holed(edge, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], .0070, chain(by(0, 0, -.001), pedal), near ? .0012 : 0)); dark.push(panel(w - .004, h - .004, .002, .0008, chain(by(0, 0, -.0030), pedal), .0002, 1));
+        const up = pedal([0, h * .10, -.004]), section = [[-.0035, -.011], [.0035, -.011], [.0035, .011], [-.0035, .011]];
+        steel.push(tube(near ? curve([up, add(up, [0, .040, -.030]), [x, .430, -.632], [x, shaft[1], shaft[2]]], 3) : [up, [x, .430, -.632], [x, shaft[1], shaft[2]]], 1, { section, up: [0, .3, 1] }), spin([[-.010, .0150], [.010, .0150]], near ? 14 : 7, facing([x, shaft[1], shaft[2]], [1, 0, 0])));
+        if (x > .3) black.push(spin([[0, .0105], [.050, .0105], [.056, .0085]], near ? 12 : 6, facing([x, .470, -.690], [0, .2, 1])));
+      }
+      alu.push(plate(roundRect(.068, .170, .012, near ? 4 : 2), .0050, { bevel: near ? .0012 : 0, place: chain(turn('x', -1), by(.560, .150, .030), board) })); for (const v of [.085, .150, .215]) copper.push(panel(.050, .006, .0025, .0014, chain(by(.560, v, .0350), board), .0004, 2)); // rest for the left foot
+      black.push(...[.095, .205].map(v => box(.040, .020, .034, { place: chain(by(.560, v, .015), board) })));
     }
 
-    // ---- roll cage behind the seats: a black hoop, yellow braces ----
-    const hoop = [[.605, .17, .665], [.612, .800, .668], [.500, 1.150, .668], [-.500, 1.150, .668], [-.612, .800, .668], [-.605, .17, .665]];
-    out.push(piece('CAGE_HOOP', [bent(hoop, .0205), ...[-1, 1].map(s => bent([[s * .500, 1.128, .690], [s * .535, .712, 1.33]], .0170))], 'iron'));
-    out.push(piece('CAGE_BARS', [bent([[.594, .560, .700], [-.594, .560, .700]], .0205), bent([[.492, 1.134, .684], [-.560, .580, .700]], .0205)], 'yellow'));
-    if (near) out.push(piece('CAGE_JOINTS', [[.594, .560, .700, 1, 0], [-.594, .560, .700, -1, 0], [.470, 1.122, .6845, .88, .46]].map(([x, y, z, a, b]) => spin([[-.020, .0225], [-.006, .0240], [.010, .0265]], 14, facing([x, y, z], [a, b, 0]))), 'yellow'));
-
-    // ---- mirror on the windscreen, turned to the driver ----
-    const glass = facing([0, 1.078, -.172], [.36, -.05, .92]), shape = (k, w) => roundRect(.216 * k, .062 * k ** 1.5, .024 * k, near ? 6 : 2).map(([u, v]) => glass([u, v, w]));
-    out.push(piece('REAR_VIEW_HOUSING', loft([shape(.52, -.026), shape(.80, -.021), shape(.95, -.010), shape(1, .002), shape(.995, .009), shape(.965, .011), shape(.95, .0085)]), PLASTIC, { crease: 60 }),
-      piece('REAR_VIEW_GLASS', plate(roundRect(.203, .0545, .0205, near ? 6 : 2), .0025, { place: chain(move(0, 0, .0085), glass) }), 'mirrorGlass'));
+    // ---- the extinguisher lies across the board on the passenger's side ----
+    const R = .0545, L = .330, lying = chain(p => [p[2] - .385 + (L / 2 - .02) * -1, p[1] + .135, p[0] * -1 + R + .022], board); // spun along the car's width, its valve to the driver
+    const m = pick(detail, 30, 16, 8);
+    out.push(piece('EXTINGUISHER', spin([[-.006, 0], [-.006, .030], [0, .0420], [.012, .0510], [.026, R], [L - .070, R], [L - .045, .0500], [L - .024, .0360], [L - .014, .0220], [L - .006, .0200], [L - .006, 0]], m, lying), 'bonePaint', { crease: 50 }));
     if (!far) {
-      out.push(piece('REAR_VIEW_STALK', [pipe([[-.004, 1.087, -.191], [0, 1.114, -.166], [0, 1.146, -.124]], .0075, near), spin([[-.009, .013], [.004, .014], [.010, .010], [.010, 0]], 14, facing([-.004, 1.085, -.190], [0, .4, .9]))], PLASTIC));
-      // The drilled bracket hangs from the frame of the windscreen, as in the photo.
-      const arm = facing([-.060, 1.139, -.118], [.10, -.32, .94]), row = range(5, i => [-.044 + i * .022, 0]);
-      out.push(piece('MIRROR_BRACKET', plate(roundRect(.114, .024, .010, 4), .003, { bevel: .0008, place: arm }), 'polish'), piece('BRACKET_HOLES', row.map(([u, v]) => plate(circle(.0075, 12), .0012, { place: chain(move(u, v, .0038), arm) })), 'dark'));
-      out.push(piece('SUN_VISORS', [-.275, .275].map(x => box(.36, .013, .135, { bevel: .005, steps: 1, place: chain(turn('x', -4), move(x, 1.193, .185)) })), 'cloth'));
+      const wrap = range(near ? 21 : 9, (i, n) => i / (n - 1)), around = (t, w) => { const a = (t - .5) * 2.7; return lying([-(R + .0010) * Math.cos(a), -(R + .0010) * Math.sin(a) , w]); }, label = new Shape();
+      wrap.slice(1).forEach((b, i) => { const a = wrap[i], uv = (t, w) => inside(true, 'fire', w, t); label.add(new Shape().quad(around(a, .232), around(a, .072), around(b, .072), around(b, .232), uv(a, 0), uv(a, 1), uv(b, 1), uv(b, 0)).facing(p => sub(p, lying([0, 0, .15])))); }); prints.push(label);
+      for (const w of [.052, .250]) { copper.push(spin([[w - .010, R + .0002], [w - .010, R + .0024], [w + .010, R + .0024], [w + .010, R + .0002]], m, lying)); black.push(box(.030, .046, .024, { bevel: near ? .003 : 0, place: chain(p => [p[2] - .385 - L / 2 + .02 + w, p[1] + .135, p[0] * -1 + .012], board) })); const clasp = chain(p => [R + .0040 - p[2] * -1, p[1], p[0] + w], p => [-p[0], p[1], p[2]], lying); steel.push(box(.018, .030, .0060, { bevel: near ? .0015 : 0, place: clasp })); }
+      black.push(plate(roundRect(.300, .070, .010, near ? 4 : 2), .0045, { place: chain(by(-.385, .135, .0010), board) }));
+      steel.push(spin([[L - .007, .0135], [L + .012, .0135], [L + .014, .0100], [L + .026, .0100]], near ? 14 : 7, lying)); // valve, two grips and the red pin
+      const grip = (y0, y1, w0, w1) => tube([lying([-.004, y0, w0]), lying([-.012, (y0 + y1) / 2, w1]), lying([-.014, y1, w1])], 1, { section: [[-.009, -.0018], [.009, -.0018], [.009, .0018], [-.009, .0018]], up: [0, .68, .73] });
+      black.push(grip(-.010, .085, L + .014, L + .018), grip(-.010, .080, L + .026, L + .040), spin([[0, .0085], [.012, .0085], [.014, .0070], [.014, 0]], near ? 12 : 6, chain(p => [p[2] * -1 - .010, p[0], p[1] + L + .006], lying)));
+      out.push(piece('PULL_PIN', [tube([lying([-.026, .012, L + .021]), lying([.018, .012, L + .021])], .0016, { seg: 5 }), tube(circle(.0095, near ? 14 : 8).map(([a, b]) => lying([-.034 + a, .012, L + .021 + b])), .0013, { closed: true, seg: 5 })], 'red'));
+      black.push(tube(curve([lying([.006, -.012, L + .008]), lying([.002, -.052, L + .012]), lying([-.022, -.066, L - .040]), lying([-.018, -.066, L - .150])], near ? 5 : 2), near ? .0062 : .0062, { seg: near ? 8 : 5 }));
     }
-    return out;
+
+    // ---- the back: a battery in its box and two cables, nothing else ----
+    if (!far) {
+      const tray = facing([-.250, deckY(1.33) + .001, 1.33], [0, 1, -.06], [0, 0, -1]), bx = (w, h, d, u, v, z, r) => block(w, h, d, chain(by(u, v, z), tray), near ? r : 0);
+      black.push(bx(.262, .182, .012, 0, 0, .006, .003), bx(.236, .156, .120, 0, 0, .070, .008), bx(.246, .166, .030, 0, 0, .143, .006)); for (let i = 0; i < 5; i++) dark.push(panel(.014, .110, .005, .0016, chain(by(-.070 + i * .035, 0, .158), tray), .0004, 2));
+      copper.push(tube([[0, -.0860, .010], [0, -.0860, .1595], [0, .0860, .1595], [0, .0860, .010]].map(tray), 1, { section: [[-.0012, -.012], [.0012, -.012], [.0012, .012], [-.0012, .012]], up: [1, 0, 0] })); prints.push(card('spark', .060, .040, chain(by(-.082, 0, .1602), tray)));
+      for (const u of [-1, 1]) for (const v of [-1, 1]) fix.add(chain(by(u * .120, v * .080, .012), tray), .0045);
+      for (const [u, list, end] of [[.090, dark, [.060, .30]], [.062, copper, [.030, .34]]]) list.push(tube(curve([tray([u, .080, .110]), tray([u, .115, .105]), tray([u + .02, .140, .040]), tray([u + end[0], .200, .010]), [-.130 + end[0], deckY(.80) + .008, .800], [-.120 + end[0], .470, .728], [-.112, .335, .700]], near ? 5 : 2), .0058, { seg: near ? 7 : 4 }));
+    }
+
+    // ---- a wide flat mirror on the cage bar, turned to the driver ----
+    const glass = facing([0, 1.066, -.152], [.36, -.03, .92]), pane = k => blade(.290 * k, .060 * k ** 1.4, near ? 6 : 2, -1).map(([u, v]) => [u, v]), shape = (o, w) => o.map(([u, v]) => glass([u, v, w])), long = rounded([[-.146, -.022, .012], [.146, -.030, .012], [.150, .026, .014], [-.142, .030, .014]], near ? 6 : 2);
+    out.push(piece('REAR_VIEW_HOUSING', loft([shape(inset(long, .020), -.020), shape(inset(long, .009), -.017), shape(inset(long, .002), -.008), shape(long, .002), shape(inset(long, .0008), .0085), shape(inset(long, .0030), .0100), shape(inset(long, .0040), .0070)]), 'shell', { crease: 60 }),
+      piece('REAR_VIEW_GLASS', plate(inset(long, .0036), .0016, { place: chain(by(0, 0, .0070), glass) }), 'mirrorGlass'));
+    if (!far) for (const u of [-.070, .070]) { const a = glass([u, .004, -.017]), b = [a[0] + (u > 0 ? -.010 : .010), 1.1130, .004]; black.push(tube(near ? curve([a, add(a, [0, .014, .020]), b], 4) : [a, b], .0052, { seg: near ? 8 : 5 }), spin([[-.007, .0125], [.004, .0125], [.008, .0090]], near ? 12 : 6, facing(a, sub(glass([0, 0, -1]), glass([0, 0, 0]))))); }
+
+    out.push(...far ? [] : [piece('FLOOR_PLATES', sole, 'lead'), piece('ROOM_ALU', alu, 'alu', { crease: 40 }), piece('ROOM_BLACK', black, PLASTIC, { crease: 45 }), piece('ROOM_DARK', dark, 'dark', { crease: 60 }), piece('ROOM_COPPER', copper, 'copper', { crease: 45 }), piece('ROOM_STEEL', steel, 'steel', { crease: 45 }), piece('ROOM_PRINT', prints, 'paint', { crease: 60 })]);
+    return [...out, ...fix.pieces()];
   }
 
-  // ---- the two gold bottles behind the seats, each in two clamps, with valve, hand wheel and braided hose ----------------
-  function bottles(detail) {
-    const near = detail === 'near', far = detail === 'far', seg = pick(detail, 26, 20, 10), gold = [], labels = [], bands = [], feet = [], brass = [], silver = [], hoses = [], wheels = [], nuts = [];
-    const R = .083, L = .455;
-    for (const s of [-1, 1]) {
-      const body = facing([s * .245, .640, 1.585], [s * -.05, .40, -.915]); // u to the right of the car, v up, w along the bottle to its valve
-      gold.push(spin([[0, 0], [.002, .030], [.010, .054], [.026, .073], [.050, R], [.350, R], [.385, .0775], [.415, .061], [.435, .041], [.445, .027], [L, .0245]], seg, body));
-      const wrap = range(pick(detail, 26, 14, 6), (i, n) => i / (n - 1)), bend = (t, w) => { const a = (t - .5) * 4.4; return body([(R + .0030) * Math.sin(a), (R + .0030) * Math.cos(a), w]); };
-      for (let i = 0; i < wrap.length - 1; i++) { const [a, b] = [wrap[i], wrap[i + 1]], at = (t, w) => inside(true, 'bottle', t, w); labels.push(new Shape().quad(bend(a, .300), bend(b, .300), bend(b, .118), bend(a, .118), at(a, 0), at(b, 0), at(b, 1), at(a, 1)).facing(p => sub(p, body([0, 0, .2])))); }
-      for (const w of [.082, .330]) {
-        bands.push(spin([[w - .011, R + .0015], [w - .011, R + .0042], [w + .011, R + .0042], [w + .011, R + .0015]], seg, body));
-        const low = body([0, -R - .003, w]), y = along([[.745, .495], [1.2, .520], [1.72, .560]], low[2])[0];
-        for (const k of [-1, 1]) feet.push(tube([body([k * .058, -.0625, w]), [low[0] + k * .070, y + .004, low[2]]], 1, { section: [[-.0012, -.010], [.0012, -.010], [.0012, .010], [-.0012, .010]], up: [0, 0, 1] }));
-        feet.push(box(.185, .004, .026, { place: move(low[0], y + .003, low[2]) }));
-        if (!far) { const lug = chain(move(0, R + .012, w), turn('z', s * 62), body); silver.push(box(.004, .020, .020, { place: chain(move(-.007, 0, 0), lug) }), box(.004, .020, .020, { place: chain(move(.007, 0, 0), lug) }), pipe([[-.016, .004, 0], [.016, .004, 0]].map(lug), .0035, false, 6)); }
-      }
-      brass.push(spin([[L - .012, .0290], [L + .006, .0290], [L + .010, .0215], [L + .012, .0150]], pick(detail, 16, 10, 6), body));
-      silver.push(spin([[L + .010, .0145], [L + .052, .0145], [L + .056, .0095], [L + .070, .0085]], pick(detail, 16, 10, 6), body));
-      wheels.push(spin([[L + .066, .010], [L + .068, .0265], [L + .075, .0290], [L + .083, .0265], [L + .086, .012], [L + .084, 0]], pick(detail, 18, 10, 6), body));
-      if (far) continue;
-      const spur = p => body([s * p[0], p[1], p[2]]), z = L + .030; // the outlet points to the outside of the car
-      silver.push(pipe([[-.012, 0, z], [-.034, 0, z]].map(spur), .0085, false, 8));
-      nuts.push(pipe([[-.034, 0, z], [-.050, 0, z]].map(spur), .0102, false, 6));
-      silver.push(pipe([[.010, 0, z], [.028, 0, z]].map(spur), .0075, false, 8));
-      const e = spur([-.050, 0, z]);
-      // A short braided loop, down the outer side to a joint on the floor.
-      const end = [s * .345, .530, 1.34];
-      hoses.push(tube(curve([e, add(e, [s * .034, .008, .002]), add(e, [s * .070, -.030, .040]), add(e, [s * .078, -.110, .100]), add(end, [s * .004, .040, -.012]), end], near ? 5 : 3), .0062, { seg: near ? 6 : 5 }));
-      nuts.push(box(.030, .026, .030, { bevel: .004, place: move(end[0], end[1] - .002, end[2]) }));
+  // ---- the roll cage: thin tubes along pillars and roof, plates in the corners, pads near the heads ----------------------
+  function cage(detail) {
+    const near = detail === 'near', far = detail === 'far', out = [], bars = [], plates = [], welds = [], pads = [], ties = [], fix = screws('CAGE', detail), r = .0175, seg = pick(detail, 14, 8, 5);
+    // A bent pipe: straight between the corners, with a round bend in each.
+    const bent = (points, bend = .09, radius = r) => tube(points.flatMap((p, i) => {
+      if (!i || i === points.length - 1) return [p];
+      const a = add(p, mul(unit(sub(points[i - 1], p)), bend)), b = add(p, mul(unit(sub(points[i + 1], p)), bend)), n = pick(detail, 6, 4, 2);
+      return range(n + 1, k => { const t = k / n; return mix(mix(a, p, t), mix(p, b, t), t); });
+    }), radius, { seg });
+    const mirrored = p => [-p[0], p[1], p[2]], twice = pts => [pts, pts.map(mirrored)];
+    // Seen from the driver's eye the front tube lies exactly on the pillar, so it hides nothing of the road.
+    const FRONT = [[.640, .165, -.425], [.641, .640, -.470], [.655, .862, -.489], [.504, 1.125, .004], [.460, 1.149, .640]], HOOP = [[.605, .165, .665], [.612, .800, .668], [.500, 1.150, .668], [-.500, 1.150, .668], [-.612, .800, .668], [-.605, .165, .665]];
+    for (const pts of twice(FRONT)) bars.push(bent(pts, .075));
+    bars.push(bent(HOOP, .09, .0195), bent([FRONT[3], mirrored(FRONT[3])].map(p => add(p, [0, -.002, .010])), 0)); // main hoop and the bar over the windscreen
+    const spine0 = BAR; bars.push(tube([[.606, spine0[0], spine0[1]], [-.606, spine0[0], spine0[1]]], r, { seg }), tube([[-.520, 1.090, .668], [.598, .330, .665]], r, { seg })); // belts hang on the first one
+    const side = [[.6365, .470, -.458], [.640, .500, .060], [.609, .560, .660]]; for (const pts of twice(side)) bars.push(bent(pts, .16));
+    for (const pts of twice([[.470, 1.128, .690], [.535, .712, 1.300]])) bars.push(bent(pts, 0));
+    bars.push(tube([[.500, .905, .985], [-.500, .905, .985]], r, { seg }));
+    out.push(piece('CAGE_BARS', bars, CAGE, { crease: 50 }));
+    // The cross bar in the back joins the towers of the rear springs: copper, with a plate at both ends.
+    const TOWER = [.520, .742, 1.300], brace = [[.500, .770, 1.300], [.440, .790, 1.300], [-.440, .790, 1.300], [-.500, .770, 1.300]];
+    out.push(piece('TOWER_BRACE', bent(brace, .05, .0150), 'copper', { crease: 50 }));
+    if (far) return out;
+
+    // Welds: a slightly thicker ring where one tube ends on another.
+    const weld = (p, d, w = r) => welds.push(spin([[-.004, w], [.000, w + .0029], [.009, w]], pick(detail, 13, 9, 0), facing(p, d)));
+    for (const s of [-1, 1]) { weld([s * .585, BAR[0], BAR[1]], [-s, 0, 0]); weld([s * .468, 1.118, .705], [s * .1, -.56, .82]); weld([s * .498, 1.122, .014], [-s, 0, 0]); weld([s * .6385, .4712, -.436], [0, .06, 1]); weld([s * .6100, .558, .640], [s * .05, -.1, -1]); weld([s * .495, .905, .985], [-s, 0, 0]); }
+    weld([-.504, 1.079, .668], [1, -.68, 0]); weld([.585, .339, .665], [-1, .68, 0]);
+    // Corner plates with a round opening. Three points of the corner and its middle opening, both sides alike.
+    const gusset = (o, a, b, la, lb, hole = .010) => {
+      const U = unit(a), N = unit(cross(U, b)), V = cross(N, U), dir = [dot(unit(b), U), dot(unit(b), V)], p = frame(add(o, mul(N, -.0014)), U, V, N), tri = rounded([[0, 0, .004], [la, 0, .006], [dir[0] * lb, dir[1] * lb, .006]], near ? 3 : 1), c = [(la + dir[0] * lb) * .30, dir[1] * lb * .30];
+      return holed(ccw(tri), circle(hole, near ? 14 : 8).map(([x, y]) => [x + c[0], y + c[1]]), .0028, p, 0);
+    };
+    for (const m of [p => p, mirrored]) {
+      plates.push(gusset(m([.504, 1.124, .010]), m([-1, 0, 0]), m([.55, -.96, -1.80]), .085, .105)); // header and front pillar
+      plates.push(gusset(m([.460, 1.145, .655]), m([.04, -.005, -1]), m([-1, 0, .02]), .090, .090)); // roof bar and hoop
+      plates.push(gusset(m([.606, .800, .668]), m([-1, 0, 0]), m([-.02, -1, 0]), .080, .080)); plates.push(gusset(m([.6365, .474, -.452]), m([0, 1, -.05]), m([.01, .05, 1]), .085, .095));
+      const foot = facing(m([.640, .1605, -.425]), [0, 1, 0], [0, 0, -1]), foot2 = facing(m([.605, .1605, .600]), [0, 1, 0], [0, 0, -1]);
+      plates.push(panel(.080, .100, .008, .0050, foot, .001, near ? 3 : 1)); for (const u of [-.029, .029]) for (const v of [-.039, .039]) fix.add(chain(by(u, v, .0050), foot), .0042);
+      plates.push(panel(.080, .060, .008, .0050, foot2, .001, near ? 3 : 1)); for (const u of [-.027, .027]) fix.add(chain(by(u, .008, .0050), foot2), .0042);
+      const tower = facing(m([TOWER[0], TOWER[1] - .024, TOWER[2]]), [0, 1, 0], [0, 0, -1]); plates.push(panel(.098, .098, .024, .0060, tower, .0014, near ? 5 : 2)); for (const a of [0, 120, 240]) { const q = turn('z', a)([0, .036, .0060]); fix.add(chain(by(...q), tower), .0052); }
     }
-    const out = [piece('REAR_BOTTLES', gold, 'brass', { crease: 50 }), piece('BOTTLE_LABELS', labels, 'paint', { crease: 60 }), piece('BOTTLE_BANDS', bands, 'polish'), piece('BOTTLE_FEET', feet, 'steel'), piece('BOTTLE_COLLARS', brass, 'brass'), piece('BOTTLE_VALVES', silver, 'chrome'), piece('BOTTLE_WHEELS', wheels, 'ivory')];
-    if (!far) out.push(piece('BOTTLE_NUTS', nuts, 'ledBlue'), piece('BOTTLE_LINES', hoses, 'steel'));
-    return out;
+    out.push(piece('CAGE_PLATES', plates, CAGE), piece('CAGE_WELDS', welds, CAGE, { crease: 60 }));
+    // Foam near the driver's head and at the elbows, closed with copper ties.
+    const foam = (a, b, w = .0270) => { const d = unit(sub(b, a)), l = len(sub(b, a)), p = facing(a, d); pads.push(spin([[-.004, r + .0005], [0, w - .003], [.004, w], [l - .004, w], [l, w - .003], [l + .004, r + .0005]], pick(detail, 14, 8, 0), p)); for (const k of [.12, .50, .88]) ties.push(spin([[l * k - .0022, w - .0004], [l * k - .0018, w + .0010], [l * k + .0018, w + .0010], [l * k + .0022, w - .0004]], pick(detail, 11, 8, 0), p)); };
+    for (const pts of [FRONT, FRONT.map(mirrored)]) foam(mix(pts[3], pts[4], .16), mix(pts[3], pts[4], .82));
+    for (const pts of twice(side)) foam(mix(pts[1], pts[2], .32), mix(pts[1], pts[2], .78), .0245);
+    foam([.300, BAR[0], BAR[1]], [.090, BAR[0], BAR[1]].map((v, i) => i ? v : .092), .0238);
+    out.push(piece('CAGE_PADS', pads, 'cloth', { crease: 50 }), piece('CAGE_TIES', ties, 'copperPaint'));
+    return [...out, ...fix.pieces()];
   }
 
-  return { build({ detail = 'near' } = {}) {
-    // From far away nobody sees these little things.
-    const small = detail === 'far' ? ['DOOR_LOCKS', 'DOOR_HANDLES', 'DISPLAY_EDGE', 'GLOVE_LATCH', 'PAD_SEAMS', 'HANDBRAKE_BUTTON', 'BELT_RELEASE'] : [];
-    return [dashboard, steering, seats, doors, console_, cabin, bottles].flatMap(build => build(detail)).filter(p => !small.includes(p.name));
-  } };
+  return { build: ({ detail = 'near' } = {}) => [dashboard, steering, seats, doors, console_, room, cage].flatMap(build => build(detail)) };
 }
-
 module.exports = interior;
