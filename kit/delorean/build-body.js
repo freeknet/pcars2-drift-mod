@@ -126,6 +126,12 @@ RECIPES.materials.glow = { file: 'GENERIC_LIGHTFLARES.mtx', streams: ['uv0', 'uv
 // away. So every piece goes with its name: the near level decides, the others follow.
 function grouped(levels, slot) {
   const near = M.split(levels[0]); if (near.length === 1 && levels.every(l => M.split(l).length === 1)) return levels.map(l => [l]);
+  // A node of nothing but small near parts would be empty further away. It gets the smallest piece that is there at every distance.
+  const always = p => levels.every(l => l.some(q => q.name === p.name));
+  for (const g of near) if (!g.some(always)) {
+    const spare = near.filter(h => h.filter(always).length > 1).flatMap(h => h.filter(always).map(p => [h, p])).sort((a, b) => a[1].positions.length - b[1].positions.length);
+    const [from, piece] = spare.find(([, p]) => M.split([...g, p]).length === 1) || []; if (piece) { from.splice(from.indexOf(piece), 1); g.push(piece); }
+  }
   const home = new Map(near.flatMap((g, i) => g.map(p => [p.name, i]))), out = levels.map(l => near.map((_, i) => l.filter(p => (home.get(p.name) ?? 0) === i)));
   out.forEach((groups, d) => groups.forEach((g, i) => { if (!g.length || M.split(g).length > 1) fail(`${slot}: part ${i + 1} at level ${'ABCD'[d]} is ${g.length ? 'too big' : 'empty'}, so the pieces do not keep their names from level to level`); }));
   return out;
