@@ -8,7 +8,9 @@ const cells = { // name: [x, y, width, height]
   warmth: [3638, 1950, 128, 128], blower: [3770, 1950, 128, 128],
   clock: [3904, 1950, 184, 44], hazard: [3904, 1998, 60, 44], horn: [3970, 1998, 44, 44], turn: [4020, 1998, 44, 44],
   screen: [2072, 2134, 172, 96], pad: [2250, 2134, 300, 96], timer: [2556, 2134, 150, 44], box: [2556, 2182, 150, 46],
-  bottle: [2712, 2092, 420, 138], gears: [3140, 2092, 76, 76], windows: [3220, 2092, 120, 60]
+  bottle: [2712, 2092, 420, 138], gears: [3140, 2092, 76, 76], windows: [3220, 2092, 120, 60],
+  strap: [3346, 2092, 60, 128], warn: [3412, 2092, 260, 34], lights: [3678, 2092, 108, 34], wipers: [3790, 2092, 108, 34],
+  pressure: [3412, 2130, 98, 98], visor: [3516, 2130, 100, 60], tilt: [3622, 2130, 60, 60], gas: [3688, 2130, 60, 60], arming: [3754, 2130, 144, 34]
 };
 const PAPER = [222, 224, 222], INK = [24, 25, 28], RED = [196, 28, 22], PALE = [214, 218, 214], NIGHT = [12, 13, 15];
 const GREEN = [196, 196, 116]; // the pale yellow-green print of the climate buttons
@@ -147,5 +149,59 @@ function draw({ fill, text }) {
   { const [x, y, w, h] = cells.gears, a = x + w / 2, b = y + h / 2; for (const k of [-16, 0, 16]) stroke([[a + k, b - 13], [a + k, b + 13]], 2.4, PALE); stroke([[a - 16, b], [a + 16, b]], 2.4, PALE); ['1', '3', '5'].forEach((s, i) => words(s, a - 16 + i * 16, b - 21, 10, PALE)); ['2', '4', '6'].forEach((s, i) => words(s, a - 16 + i * 16, b + 21, 10, PALE)); }
   field('windows', [16, 17, 19]);
   { const [x, y, w, h] = cells.windows; for (const a of [.25, .75]) { rect(x + w * a - 22, y + 10, 44, h - 20, [40, 42, 46]); stroke([[x + w * a - 9, y + 38], [x + w * a - 9, y + 24], [x + w * a - 3, y + 18], [x + w * a + 9, y + 18], [x + w * a + 9, y + 38], [x + w * a - 9, y + 38]], 2.2, PALE); } }
+
+  // The webbing of the belts: ribs across, two plain edges and a line of thread beside each. The ribs repeat after exactly one cell.
+  field('strap', [15, 15, 17]);
+  {
+    const [x, y, w, h] = cells.strap, n = 20, step = (h - 6) / n;
+    for (let i = 0; i < n; i++) rect(x + 8, y + 3 + i * step, w - 16, step * .5, [27, 27, 30]);
+    for (const a of [3, w - 7]) rect(x + a, y, 4, h, [23, 23, 26]);
+    for (const a of [10, w - 12]) for (let i = 0; i < n / 2; i++) rect(x + a, y + 3 + i * step * 2, 1.8, step * 1.2, [62, 62, 66]);
+  }
+  // The warning lamps under the left end of the hood. They are off, so one sees only dim signs behind dark glass.
+  field('warn', [10, 10, 12]);
+  {
+    const [x, y, w, h] = cells.warn, dim = [[104, 34, 28], [104, 34, 28], [112, 76, 26], [104, 34, 28], [112, 76, 26], [40, 84, 48], [36, 60, 110], [104, 34, 28]], b = y + h / 2;
+    for (let i = 0; i < 8; i++) {
+      const a = x + 6 + (i + .5) * (w - 12) / 8, c = dim[i];
+      if (i) rect(x + 6 + i * (w - 12) / 8 - .7, y + 5, 1.4, h - 10, [34, 35, 38]);
+      if (i === 0) { stroke([[a - 9, b - 5], [a + 9, b - 5], [a + 9, b + 6], [a - 9, b + 6], [a - 9, b - 5]], 1.8, c); stroke([[a - 6, b + 1], [a - 2, b + 1]], 1.6, c); stroke([[a + 2, b + 1], [a + 6, b + 1]], 1.6, c); } // battery
+      else if (i === 1) { stroke([[a - 10, b + 1], [a - 5, b + 5], [a + 5, b + 5], [a + 10, b - 3], [a + 3, b - 1], [a - 5, b - 1], [a - 10, b + 1]], 1.8, c); } // oil can
+      else if (i === 2) { stroke([[a - 8, b - 4], [a + 6, b - 4], [a + 9, b], [a + 6, b + 5], [a - 8, b + 5], [a - 8, b - 4]], 1.8, c); stroke([[a - 3, b - 7], [a + 2, b - 7]], 1.8, c); } // engine
+      else if (i === 3) { arc(a, b, 7, 1.8, 0, 360, c); stroke([[a, b - 4], [a, b + 1]], 2, c); rect(a - 1, b + 2.5, 2, 2, c); } // brake
+      else if (i === 4) { arc(a, b, 7, 1.8, 0, 360, c); words('ABS', a, b, 6, c, .2); }
+      else if (i === 5) { fill([[a - 9, b], [a - 2, b - 6], [a - 2, b - 2], [a + 8, b - 2], [a + 8, b + 2], [a - 2, b + 2], [a - 2, b + 6]], c); } // indicators
+      else if (i === 6) { arc(a + 2, b, 6, 1.8, 180, 360, c); stroke([[a + 2, b - 6], [a + 2, b + 6]], 1.8, c); for (const k of [-4, 0, 4]) stroke([[a + 4, b + k], [a + 11, b + k]], 1.4, c); } // main beam
+      else { disc(a, b - 5, 2.6, c); stroke([[a - 5, b + 7], [a - 3, b - 1], [a + 3, b - 1], [a + 5, b + 7]], 1.8, c); stroke([[a - 4, b - 1], [a + 5, b + 6]], 1.6, c); } // belt
+    }
+  }
+  // The signs on the two column stalks.
+  for (const name of ['lights', 'wipers']) {
+    field(name, [13, 13, 15]);
+    const [x, y, w, h] = cells[name], b = y + h / 2;
+    if (name === 'lights') for (const [k, a] of [[0, x + 22], [1, x + 56]]) { arc(a, b, 6, 2, 180, 360, PALE); stroke([[a, b - 6], [a, b + 6]], 2, PALE); for (const q of [-4, 0, 4]) stroke([[a + 3, b + q], [a + 11, b + q + (k ? 0 : 3)]], 1.8, PALE); }
+    else for (const a of [x + 24, x + 60]) glass(a, b - 1, PALE);
+    stroke([[x + w - 24, b - 7], [x + w - 24, b + 7]], 2, PALE); arc(x + w - 14, b, 5, 2, 0, 360, PALE);
+  }
+  // The small pressure gauge on a bottle: the good range is green.
+  field('pressure', PAPER);
+  {
+    const [x, y, R] = middle('pressure'), r = R * .93;
+    arc(x, y, r * .80, r * .12, 25, 62, [60, 150, 70]); arc(x, y, r * .80, r * .12, 62, 125, RED);
+    ticks(x, y, r, -125, 125, 5, 4, INK);
+    ['0', '3', '6', '9', '12', '15'].forEach((s, i) => words(s, ...at(x, y, r * .58, -125 + i * 50), r * .2, INK, .17));
+    words('X100 PSI', x, y + r * .56, r * .15, INK, .16);
+  }
+  // A folded cloth cannot carry words, so the sun visor has a sewn-on label with small print.
+  field('visor', [206, 204, 190]);
+  { const [x, y, w] = cells.visor; rect(x, y, w, 17, [214, 158, 30]); words('CAUTION', x + w / 2, y + 9, 10, INK, .18); for (let i = 0; i < 6; i++) rect(x + 8, y + 23 + i * 6, w - (i === 5 ? 46 : 16), 2, [92, 92, 90]); }
+  // The knob for the mirrors: four arrows.
+  field('tilt', [16, 16, 18]);
+  { const [x, y, R] = middle('tilt'); for (const a of [0, 90, 180, 270]) fill([at(x, y, R * .82, a), at(x, y, R * .55, a - 24), at(x, y, R * .55, a + 24)], PALE); }
+  // The green sign for a gas that does not burn, as on every bottle of this kind.
+  field('gas', [206, 188, 138]);
+  { const [x, y, R] = middle('gas'), green = [34, 122, 62]; fill([0, 90, 180, 270].map(a => at(x, y, R * .95, a)), green); stroke([0, 90, 180, 270, 0].map(a => at(x, y, R * .82, a)), 1.6, PAPER); rect(x - 9, y - 9, 16, 6, PAPER); rect(x + 7, y - 7.5, 4, 3, PAPER); words('2', x, y + 12, 10, PAPER, .18); }
+  field('arming', [150, 153, 157]);
+  { const [x, y, w, h] = cells.arming; words('ARM', x + w * .14, y + h / 2, 11, INK, .19); words('PURGE', x + w * .51, y + h / 2, 11, INK, .19); words('ON', x + w * .87, y + h / 2, 11, INK, .19); }
 }
 module.exports = { cells, draw };
