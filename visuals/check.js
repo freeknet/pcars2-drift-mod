@@ -1,4 +1,4 @@
-// Checks the two ReShade presets without ReShade: every effect and setting must exist and lie inside its allowed range.
+// Checks our ReShade presets without ReShade: every effect and setting must exist and lie inside its allowed range.
 //   node visuals/check.js
 //   node visuals/check.js --log "<game folder>/ReShade.log"     after the first start: which effects did not compile
 // Names and ranges were read on 27 December 2026 in the public source of each effect. A newer effect can differ: ReShade then takes its own default.
@@ -21,6 +21,7 @@ const TECHNIQUES = {
   'MartysMods_SHARPEN.fx': 'MartyMods_Sharpen', 'MartysMods_FILMGRAIN.fx': 'MartyMods_FilmGrain', // these two really are written without the first s
   'MartysMods_LOCALLAPLACIAN.fx': 'MartysMods_LocalLaplacian', 'dh_uber_rt.fx': 'DH_UBER_RT', 'CinematicDOF.fx': 'CinematicDOF',
   'LiftGammaGain.fx': 'LiftGammaGain', 'Vibrance.fx': 'Vibrance', 'DisplayDepth.fx': 'DisplayDepth',
+  'TimeJump.fx': 'TimeJump', // our own, kit/delorean/fx
 };
 const DEFINES = ['MXAO_AO_TYPE', 'MXAO_USE_LAUNCHPAD_NORMALS', 'USE_MARTY_LAUNCHPAD_MOTION'];
 
@@ -51,5 +52,12 @@ function log(file) {
   const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
   const loud = lines.filter(l => /ERROR|Failed/i.test(l)); console.log(lines.slice(0, 1).join('')); console.log(loud.length ? loud.slice(0, 40).join('\n') : 'no errors in the log'); return loud.length;
 }
-const i = process.argv.indexOf('--log');
-process.exitCode = (i > 0 ? log(process.argv[i + 1]) : ['Drift-Drive.ini', 'Drift-Photo.ini'].reduce((n, f) => n + check(path.join(__dirname, 'reshade', f)), 0)) ? 1 : 0;
+// Each preset key needs a preset that is there, in the same order
+function keys() {
+  const dir = path.join(__dirname, 'reshade'), text = fs.readFileSync(path.join(dir, 'ReShade-additions.ini'), 'utf8'), line = k => (text.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1] ?? '').split(',');
+  const paths = line('PresetShortcutPaths').map(p => p.replace(/^\.\\/, '')), bad = paths.filter(p => !fs.existsSync(path.join(dir, p))).map(p => 'no preset ' + p); if (line('PresetShortcutKeys').length !== 4 * paths.length) bad.push('PresetShortcutKeys: four numbers for each preset expected');
+  for (const p of LOOKS) if (!paths.includes(p)) bad.push('no key for ' + p);
+  console.log(`${'keys'.padEnd(16)} ${bad.length ? 'NOT ok' : 'ok'}, ${paths.length} presets${bad.map(b => '\n  ' + b).join('')}`); return bad.length;
+}
+const LOOKS = ['Drift-Drive.ini', 'Drift-Photo.ini', 'Drift-Max.ini'], i = process.argv.indexOf('--log');
+process.exitCode = (i > 0 ? log(process.argv[i + 1]) : LOOKS.reduce((n, f) => n + check(path.join(__dirname, 'reshade', f)), keys())) ? 1 : 0;

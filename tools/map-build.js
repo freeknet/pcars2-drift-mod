@@ -1,20 +1,22 @@
 // Makes a whole track of our own from maps/<Name>.json: ground, paint, walls, props, cones, collision, lap, start places,
 // lights, cameras and menu pictures. Method, file formats and in-game tests: docs/own-map.md
-//   node --no-warnings --experimental-ffi tools/map-build.js <Name> [--stage 0|A|B|C] [--keep <words>] [--out <dir>] [--list]
+//   node --no-warnings --experimental-ffi tools/map-build.js <Name> [--stage 0|A|B|C] [--keep <words>] [--out <dir>] [--list] [--stock-pictures]
 // Writes only <dir>/<Name> (default build/maps/<Name>), laid out like build/tracks. With --list it also writes
 // build/lists/tracklist.<Name>.add.txt, which puts the map into the game's track list at the next install. Delete that file to take it out.
 //   0  only the collision is ours: the donor's track as it is, with our floor 100 m above it
 //   A  our own ground to see and to drive on, nothing else    B  walls, bays, props and lights    C  the drift course as well (default)
 // --keep LiveTrack,Cameras leaves the donor's own file in place of ours wherever the path holds one of the words. For finding out which
-//   file the game does not like. Words that make sense: LiveTrack, Cameras, Audio, _lights, triggers
+//   file the game does not like. --stock-pictures builds the ground with the donor's pictures, for the case that the game does not show ours.
+//   Words that make sense: LiveTrack, Cameras, Audio, _lights, triggers
 'use strict';
 const fs = require('fs'), path = require('path');
 const { GAME } = require('./bff.js'), T = require('./track-lib.js'), P = require('./map-physx.js'), S = require('./map-scene.js'), M = require('./mesh.js'), B = require('./track-build.js');
-const { readArchive } = require('./track-course.js'), { restamp, parseHrdf, buildHrdf } = require('./vdfm.js'), { lay } = require('./map-layout.js'), { pictures, photo } = require('./map-view.js');
+const { readArchive } = require('./track-course.js'), { restamp, parseHrdf, buildHrdf } = require('./vdfm.js'), { lay } = require('./map-layout.js'), { pictures, photo } = require('./map-view.js'), ART = require('./map-art.js');
 
 const MOD = path.resolve(__dirname, '..'), PAK = 'Pakfiles/TRACKS/', SEASONS = ['SPR', 'SUM', 'AUT', 'WIN', 'SNO'], CAMERAS = 'Pakfiles/HRDFPERSISTENT.bff';
 const json = f => JSON.parse(fs.readFileSync(path.join(MOD, f), 'utf8')), latin = s => Buffer.from(s, 'latin1');
-const readMap = name => { const map = json(`maps/${name}.json`); return { map, donor: json(`maps/donors/${map.donor}.json`) }; };
+// A map may add props of its own and use our own pictures ("art" under "ground", tools/map-art.js) in place of the donor's. stock: without them.
+const readMap = (name, stock) => { const map = json(`maps/${name}.json`), donor = json(`maps/donors/${map.donor}.json`); if (stock) delete map.ground.art; Object.assign(donor.props, map.props); Object.assign(donor.materials, ART.kinds(map, donor)); return { map, donor }; };
 
 // The stock materials of a kind: [{ season name or null, file, flags }]. Kinds that differ by season become one object for each,
 // and every object is hidden in the seasons that are not its own. That is how the stock scenes do it.
@@ -28,7 +30,7 @@ function meshes(name, donor, plan, out) {
   const objects = [], count = {};
   for (const shapes of [plan.near, plan.far]) for (const p of shapes.sheets()) {
     const id = `${p.kind[0].toUpperCase() + p.kind.slice(1)}_${String(count[p.kind] = (count[p.kind] || 0) + 1).padStart(2, '0')}`, recipe = donor.materials[p.kind], n = p.positions.length / 3;
-    const colour = new Uint8Array(4 * n).fill(255), tint = p.kind === 'tarmac' && plan.map.ground.tint || [1, 1, 1]; p.grey.forEach((g, i) => { for (const k of [0, 1, 2]) colour[4 * i + k] = Math.min(255, Math.round(g * tint[2 - k])); }); // stored blue first
+    const colour = new Uint8Array(4 * n).fill(255), tint = p.kind === 'tarmac' && plan.map.ground.tint || [1, 1, 1]; p.grey.forEach((g, i) => { for (const k of [0, 1, 2]) colour[4 * i + k] = Math.min(255, Math.round(g * tint[2 - k])); }); p.alpha.forEach((a, i) => { colour[4 * i + 3] = Math.round(a); }); // stored blue first
     const extra = Object.fromEntries(recipe.streams.filter(s => /^uv[1-9]$/.test(s)).map(s => [s, p.uv[s] || p.uv.uv0]));
     for (const look of looks(donor, p.kind)) {
       const mesh = id + (look.when ? '_' + look.when[0].toLowerCase() : ''), rel = `Tracks/${name}/${mesh}.meb`;
@@ -66,10 +68,13 @@ function liveTrack(donor, from, to, [w, l]) {
 
 // Cameras for replays: the film cameras of the map (plan.cams), or else nine plain ones, one over each ninth of the lot. Dimensions are HALF sizes. The game looks for the point where the lap leaves
 // an area and hangs while loading if the whole lap lies inside one (seen 27 December 2026, call 0x4C43F0 for ever). The donor's first camera gives all other settings.
+// The upper side of a camera points along its negative y axis: so it is in 4,209 of the 4,269 stock cameras. A plain turn by `a` showed the replay upside down.
+// This is that turn and half a turn about the line of sight.
+const turned = a => `${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)};0`;
 function cameras(xml, [w, l], films) {
   const eol = xml.includes('\r\n') ? '\r\n' : '\n', block = k => { const a = xml.indexOf(`<data class="${k}"`), b = xml.indexOf('</data>', a) + 7; return xml.slice(a, b); }, cam = block('CTrackingCamData'), area = block('COBBArea'), put = (s, k, v) => s.replace(new RegExp(`(name="${k}" data=")[^"]*`), (_, a) => a + v), list = [], areas = [], id = (k, i) => `id="0x${(0x20000000 + k * 0x1000 + i * 0x100).toString(16).toUpperCase()}"`, n4 = v => +v.toFixed(4);
   for (const [i, c] of (films || []).entries()) {
-    const a = c.look, set = { Name: `TrackingCam${String(i + 1).padStart(3, '0')}`, Pos: c.pos.map(n4).join(';'), QuatOri: `0;${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)}`, FOV: n4(c.fov), FOVMin: n4(c.zoom ? c.zoom[0] : c.fov), FOVMax: n4(c.zoom ? c.zoom[1] : c.fov), ZoomSpeed: 0.6, FOVDelay: 0, NearZ: c.near || 0.5, FarZ: 2500, ShakeMagnitude: c.shake ?? 0.1,
+    const a = c.look, set = { Name: `TrackingCam${String(i + 1).padStart(3, '0')}`, Pos: c.pos.map(n4).join(';'), QuatOri: turned(a), FOV: n4(c.fov), FOVMin: n4(c.zoom ? c.zoom[0] : c.fov), FOVMax: n4(c.zoom ? c.zoom[1] : c.fov), ZoomSpeed: 0.6, FOVDelay: 0, NearZ: c.near || 0.5, FarZ: 2500, ShakeMagnitude: c.shake ?? 0.1,
       bAutoZoom: !!c.zoom, bStaticDirection: false }; // static: true is for fixed cameras (all VR cameras of the game), false for those that turn with the car (880 of about 1000)
     let x = cam.replace(/id="[^"]*"/, id(1, i)); for (const [k, v] of Object.entries(set)) x = put(x, k, v);
     const numbers = c.zones.map((z, k) => { const s = Math.sin(z.h), q = Math.cos(z.h); areas.push(put(put(put(area.replace(/id="[^"]*"/, id(4, areas.length)), 'Name', `CamZone${String(i + 1).padStart(3, '0')}${'abcdefghi'[k]}`), 'XForm', [n4(q), 0, n4(-s), 0, 0, 1, 0, 0, n4(s), 0, n4(q), 0, ...z.pos.map(n4), 1].join(';')), 'Dimensions', z.half.map(n4).join(';'))); return `areaIndex${k + 1}="${areas.length - 1}"`; });
@@ -77,7 +82,7 @@ function cameras(xml, [w, l], films) {
   }
   for (let i = 0; i < 9 && !films; i++) {
     const x = (i % 3 - 1) * w / 3, z = (Math.floor(i / 3) - 1) * l / 3, ex = x + (x < 0 ? -1 : 1) * w / 7, ez = z + (z < 0 ? -1 : 1) * l / 7, a = Math.atan2(x - ex, z - ez);
-    let c = cam.replace(/id="[^"]*"/, id(1, i)); c = put(put(put(c, 'Name', `TrackingCam00${i + 1}`), 'Pos', `${+ex.toFixed(2)};6;${+ez.toFixed(2)}`), 'QuatOri', `0;${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6)}`);
+    let c = cam.replace(/id="[^"]*"/, id(1, i)); c = put(put(put(c, 'Name', `TrackingCam00${i + 1}`), 'Pos', `${+ex.toFixed(2)};6;${+ez.toFixed(2)}`), 'QuatOri', turned(a));
     list.push(c.replace(/<prop name="ActiveAreas"[^]*?<\/prop>/, s => s.replace(/elements="\d+"/, 'elements="1"').replace(/<funcpropdata[^>]*>/, `<funcpropdata areaIndex1="${i}" />`)));
     areas.push(put(put(put(area.replace(/id="[^"]*"/, id(2, i)), 'Name', `Lot_${i + 1}`), 'XForm', `1;0;0;0;0;1;0;0;0;0;1;0;${+x.toFixed(2)};5;${+z.toFixed(2)};1`), 'Dimensions', `${+(w / 6).toFixed(2)};30;${+(l / 6).toFixed(2)}`));
   }
@@ -94,8 +99,8 @@ function trd(map, donor, plan, own) {
   return latin(B.limitsOff(t));
 }
 
-function build(name, stage, keep = []) {
-  const { map, donor } = readMap(name), stock = map.donor, l = stock.toLowerCase(), own = stage !== '0', out = new Map(), lift = own ? 0 : 100;
+function build(name, stage, keep = [], plain = false) {
+  const { map, donor } = readMap(name, plain), stock = map.donor, l = stock.toLowerCase(), own = stage !== '0', out = new Map(), lift = own ? 0 : 100;
   const plan = lay(map, donor, own ? stage : 'A'), group = T.parseGroups(fs.readFileSync(path.join(GAME, PAK, 'TRACKSHAREGROUP.GRP')));
   if ([...B.stockTrds().keys()].some(f => f.split('/')[1] === name.toLowerCase())) throw new Error(`${name} is the name of a stock track`);
   // 1. The donor's own small files under the new name, as a start.
@@ -125,6 +130,8 @@ function build(name, stage, keep = []) {
   // 4. The donor's archives under the new name: they hold every stock material, picture and prop we use.
   if (group.names.some(n => [name, stock].some(x => n.toLowerCase() === x.toLowerCase() + '.bff'))) throw new Error('the donor shares archives with other tracks, or the name is taken');
   for (const [a, b] of [['', ''], ...SEASONS.map(s => [s + '_', '']), ['', '_Physics']]) { const from = `${PAK}${a}${stock}${b}.bff`; if (!fs.existsSync(path.join(GAME, from))) throw new Error('no ' + from); out.set(`${PAK}${a}${name}${b}.bff`, { copy: from }); }
+  // 5. Our own pictures and materials.
+  if (own && ART.own(map)) { const art = ART.pack(map, console.log); out.set(art.file, art.data); }
   return { map, donor, plan, out };
 }
 
@@ -144,13 +151,13 @@ function writeAll(root, plan) {
 }
 
 function main() {
-  const args = process.argv.slice(2), i = args.indexOf('--list'), listed = i >= 0 && !!args.splice(i, 1), take = (f, other) => { const i = args.indexOf(f); return i < 0 ? other : args.splice(i, 2)[1]; }, stage = String(take('--stage', 'C')).toUpperCase(), keep = take('--keep', '').split(',').filter(Boolean), base = path.resolve(take('--out', path.join(MOD, 'build/maps'))), [name] = args;
-  if (!name || args.length > 1 || !'0ABC'.includes(stage) || stage.length !== 1) throw new Error('usage: map-build.js <Name> [--stage 0|A|B|C] [--keep <words>] [--out <dir>] [--list]');
+  const args = process.argv.slice(2), has = f => { const i = args.indexOf(f); return i >= 0 && !!args.splice(i, 1); }, listed = has('--list'), plain = has('--stock-pictures'), take = (f, other) => { const i = args.indexOf(f); return i < 0 ? other : args.splice(i, 2)[1]; }, stage = String(take('--stage', 'C')).toUpperCase(), keep = take('--keep', '').split(',').filter(Boolean), base = path.resolve(take('--out', path.join(MOD, 'build/maps'))), [name] = args;
+  if (!name || args.length > 1 || !'0ABC'.includes(stage) || stage.length !== 1) throw new Error('usage: map-build.js <Name> [--stage 0|A|B|C] [--keep <words>] [--out <dir>] [--list] [--stock-pictures]');
   const inside = (a, b) => (path.resolve(a) + path.sep).toLowerCase().startsWith((path.resolve(b) + path.sep).toLowerCase()); if (inside(base, GAME) && !inside(base, path.join(MOD, 'build/maps'))) throw new Error('--out must be build/maps or outside the game folder');
-  const { map, plan, out } = build(name, stage, keep); for (const [f, data] of pictures(map, plan)) out.set(f, data);
+  const { map, plan, out } = build(name, stage, keep, plain); for (const [f, data] of pictures(map, plan)) out.set(f, data);
   if (stage >= 'B' && map.ownGroup) out.set(`GUI/TrackPhotos/${map.ownGroup}.dds`, photo(name, f => out.get(f), map));
   const bytes = writeAll(path.join(base, name), out);
-  const list = path.join(MOD, `build/lists/tracklist.${name}.add.txt`); if (listed) { fs.mkdirSync(path.dirname(list), { recursive: true }); fs.writeFileSync(list, `Tracks\\${name}\\@${name}.trd\r\n`); }
+  const lists = inside(base, path.join(MOD, 'build/maps')) ? path.join(MOD, 'build/lists') : path.join(base, 'lists'), list = path.join(lists, `tracklist.${name}.add.txt`); if (listed) { fs.mkdirSync(path.dirname(list), { recursive: true }); fs.writeFileSync(list, `Tracks\\${name}\\@${name}.trd\r\n`); }
   console.log(`${map.title}: stage ${stage}${keep.length ? ', donor files kept: ' + keep.join(', ') : ''}, ${out.size} files, ${(bytes / 2 ** 20).toFixed(1)} MB in ${path.join(base, name)}`);
   if (stage !== '0') console.log(`lot ${map.size.join(' x ')} m, lap ${Math.round(plan.lap)} m, ${plan.props.length} props, ${plan.cones.length} cones, ${[...out.keys()].filter(f => f.endsWith('.meb')).length} meshes of our own`);
   if (base.toLowerCase() === path.join(MOD, 'build/maps').toLowerCase()) console.log(fs.existsSync(list) ? 'in the track list' : 'not in the track list yet: add --list');

@@ -1,5 +1,5 @@
 // Makes the drift liveries of the F40 from kit/f40/livery/ and puts them, by game path, into build/livery/files/.
-//   node --no-warnings --experimental-ffi tools/livery.js            build, check, and redraw the pictures (about 2 minutes)
+//   node --no-warnings --experimental-ffi tools/livery.js            build, check, and redraw the pictures (about 4 minutes)
 //   node --no-warnings --experimental-ffi tools/livery.js --no-pictures   textures, lists and checks only
 //   node --no-warnings --experimental-ffi tools/livery.js check      test what is in build/livery
 // Reads extracted/Ferrari_F40_LM and the stock archives, never writes outside build/livery and kit/f40/livery/preview.
@@ -7,12 +7,13 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), { createHash } = require('crypto');
 const MOD = path.join(__dirname, '..'), HOME = path.join(MOD, 'kit', 'f40', 'livery'), OUT = path.join(MOD, 'build', 'livery'), PREVIEW = path.join(HOME, 'preview');
-const { LIVERIES, draw } = require('../kit/f40/livery/designs.js'), S = require('../kit/f40/livery/sheet.js'), D = require('../kit/f40/livery/draw.js');
+const { LIVERIES, draw } = require('../kit/f40/livery/designs.js'), S = require('../kit/f40/livery/sheet.js'), D = require('../kit/f40/livery/draw.js'), bmt = require('../kit/f40/wheel-material/bmt.js');
 const CAR = 'Drift_F40', FOLDER = 'vehicles/Ferrari_F40_LM/', TEX = 'vehicles/textures/liveries/', DONOR = path.join(MOD, 'extracted', 'Ferrari_F40_LM', 'vehicles', 'ferrari_f40_lm', 'ferrari_f40_lm');
 const sha = b => createHash('sha256').update(b).digest('hex'), clamp = v => Math.max(0, Math.min(255, Math.round(v)));
 
 // ---- images: { w, h, d } with RGBA bytes -------------------------------------------------------------------------------
-const toImage = (im, alpha) => { const d = Buffer.alloc(im.w * im.h * 4); for (let i = 0; i < im.w * im.h; i++) { for (let k = 0; k < 3; k++) d[4 * i + k] = clamp(im.rgb[3 * i + k]); d[4 * i + 3] = alpha ? clamp(im.gloss[i]) : 255; } return { w: im.w, h: im.h, d }; };
+// alpha: a layer of the drawing to put into alpha, and what its values are multiplied with.
+const toImage = (im, alpha, by = 1) => { const d = Buffer.alloc(im.w * im.h * 4); for (let i = 0; i < im.w * im.h; i++) { for (let k = 0; k < 3; k++) d[4 * i + k] = clamp(im.rgb[3 * i + k]); d[4 * i + 3] = alpha ? clamp(alpha[i] * by) : 255; } return { w: im.w, h: im.h, d }; };
 // Next smaller mip level. Colours are averaged as light, so thin bright lines keep their brightness.
 const LIGHT = Float64Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2);
 function half(im, light = true) {
@@ -97,14 +98,46 @@ function banner(l) {
   const im = D.canvas(1024, 128, l.strip.ground.map(v => v * .42 + 4), 245), rings = D.place(D.word(l.strip.text), [0, 0], 62 * (l.strip.size || .085) / .085).map(r => r.map(([x, y]) => [512 - x * 1.34, 53 - y]));
   D.fill(im, rings, l.strip.ink.map(v => v * .42 + 4), { gloss: 255 }); const box = (a, b) => [[a, 106], [b, 106], [b, 128], [a, 128]];
   D.fill(im, [box(0, 28)], [43, 45, 46], { gloss: 23 }); D.fill(im, [box(30, 57)], [85, 86, 87], { gloss: 130 });
-  return toImage(im, true);
+  return toImage(im, im.gloss);
 }
 // Gloss sheet: RGB is the strength of reflections, alpha how sharp they are. Ends of the scale = stock common_paint_matte_spec and common_paint_spec.
-const spec = im => { const d = Buffer.alloc(im.w * im.h * 4); for (let i = 0; i < im.w * im.h; i++) { const g = im.gloss[i]; d.fill(clamp(208 + 47 * (g - 15) / 240), 4 * i, 4 * i + 3); d[4 * i + 3] = clamp(g); } return { w: im.w, h: im.h, d }; };
-const matt = l => l.gloss !== undefined;
+// No real paint is one single number, so the sharpness wanders in soft patches, from half a metre down to a hand wide, with a trace of grain. WANDER: how far, as a
+// share of the value, and the least step, because a tenth of the matt 15 would be nothing. Shiny paint stays between about 228 and 255, much as on stock cars (235 to 255).
+const WANDER = { share: .10, least: 8 }, swing = g => Math.max(WANDER.least, g * WANDER.share);
+const dice = (x, y, n) => { let h = Math.imul(x + 71 * n, 0x27d4eb2d) ^ Math.imul(y + 31 * n, 0x165667b1); h = Math.imul(h ^ h >>> 15, 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 2 ** 32; };
+const soft = (x, y, n) => { const X = Math.floor(x), Y = Math.floor(y), ease = t => t * t * (3 - 2 * t), u = ease(x - X), v = ease(y - Y), a = dice(X, Y, n), b = dice(X, Y + 1, n); return (a + (dice(X + 1, Y, n) - a) * u) * (1 - v) + (b + (dice(X + 1, Y + 1, n) - b) * u) * v; };
+// PATCHES: [metres, share, turn]. Each size is turned another way, or the squares of the grid behind it show.
+const PATCHES = [[.5, .5, .5], [.27, .3, 1.3], [.13, .2, 2.2]].map(([size, share, a], n) => [Math.cos(a) / size, Math.sin(a) / size, share, n]), patch = (x, y) => PATCHES.reduce((s, [c, k, share, n]) => s + share * soft(x * c + y * k, y * c - x * k, n), 0);
+// Pieces that lie elsewhere on the sheet than on the car take the patch of their neighbour on the car, or the patches would end at a line there.
+const home = (x, y) => {
+  const turn = q => x < S.MID ? q : S.SIZE - q, a = turn(x), into = ([x0, y0, x1, y1]) => a >= x0 && a < x1 && y >= y0 && y < y1, m = S.MOVED.find(m => into(m.box));
+  if (!m && !into(S.ROLL)) return [x, y]; const [u, v] = m ? S.unmoved(m, [a, y]) : S.besideRoll(a); return [turn(u), v];
+};
+function shine(im) {
+  const d = Buffer.alloc(im.w * im.h * 4);
+  for (let y = 0, i = 0; y < im.h; y++) for (let x = 0; x < im.w; x++, i++) {
+    const [u, v] = home((x + .5) / im.k, (y + .5) / im.k), n = patch(u / 530, v / 335), g = im.gloss[i], s = swing(g); // in metres on the car
+    d.fill(clamp(208 + 47 * (g - 15) / 240), 4 * i, 4 * i + 3); d[4 * i + 3] = clamp(Math.min(255, g + s / 2) - s * Math.max(0, Math.min(1, (n - .5) * 1.5 + .5)) - 2 * dice(x, y, 3));
+  }
+  return { w: im.w, h: im.h, d };
+}
 // The F40's own paint material has SPECULAR_CONSTANT set: a fixed full shine, so a gloss sheet alone would very likely do nothing. Stock matt
 // liveries (BMW 1M 55, Audi A1 55) also swap the paint material for a shared one without that setting. Same three swaps here: outside, moving parts, cockpit view.
-const SHARED = 'vehicles/_generic_materials/livery_generic_effects', PAINTS = [['', ''], ['_SKIN', '_autoskin'], ['_CPIT', '_autocpit']].map(([a, b]) => [`${FOLDER}FERRARI_F40LM_PAINT${a}`, `${SHARED}${b}.mtx`]);
+// Seen in the game on our matt black car. The other settings are the same in both, so all our liveries do it.
+const SHARED = 'vehicles/_generic_materials/livery_generic_effects', ENDS = [['', ''], ['_SKIN', '_autoskin'], ['_CPIT', '_autocpit']], metalOf = l => `${FOLDER}${l.file}_metal`;
+const paints = l => ENDS.map(([a, b]) => [`${FOLDER}FERRARI_F40LM_PAINT${a}`, `${l.metal ? metalOf(l) : SHARED}${b}.mtx`]);
+// Paint with metal in it needs a material with that colour, so these are copies of a stock one that reads all our pictures, with our name and colour. In it the
+// ALPHA OF THE COLOUR PICTURE decides: 0 is open metallic paint, 255 a sticker without metal. All 13 stock liveries we compared have it so (BMW 1M SW 59, 91 % at 0).
+const METAL = { archive: 'Audi_R18_2016_Livery.bff', name: 'livery_r18_2016_grey_metallic' };
+function metals(l) {
+  const bff = require('./bff.js'), p = bff.open(path.join(bff.GAME, 'Pakfiles', 'Vehicles', METAL.archive)), wanted = b => `vehicles\\_generic_materials\\${METAL.name}${b}.bmt`;
+  try {
+    return ENDS.map(([, b]) => {
+      const e = p.entries.find(e => e.name.toLowerCase() === wanted(b)); if (!e) throw new Error(`${METAL.archive} has no ${wanted(b)}`); const stock = p.read(e), to = metalOf(l) + b;
+      return { path: to + '.bmt', stock, data: bmt.edit(stock, { strings: { [bmt.view(bmt.parse(stock)).name]: path.posix.basename(to) }, params: { metallicColour: [...l.metal.colour.map(v => v / 255), 1], metallicPower: l.metal.power, raceCarPaint: false } }) };
+    });
+  } finally { p.close(); }
+}
 
 // ---- livery lists (.rcf) -----------------------------------------------------------------------------------------------
 // Puts our liveries in the place of the donor's seven. Those are drawn for the stock body: the kit's fenders, sills and canards cut through their
@@ -119,13 +152,14 @@ function list(text, hr = false) {
   once(/(<INPUT NAME="LIVERY" OPTIONS=")(\d+)"/, (_, a) => `${a}${LIVERIES.length}"`); // the count leaves out 99
   once(/(<NAMES INPUT\s*=\s*"LIVERY">)([\s\S]*?)(\s*<\/NAMES>)/, (_, a, old, z) => a + LIVERIES.map(l => `${eol}\t\t<NAME LIVERY="${l.id}" NAME="${l.name}" />`).join('') + (old.match(/\s*<NAME LIVERY="99"[^>]*>/) || fail('no number 99'))[0] + z);
   const swap = (from, to, kind = 'TEXTURE') => `\t\t<REPLACE ${kind}="${win(from)}" NEW${kind}="${win(to)}" />${eol}`, at = text.search(/[ \t]*<CONDITION LIVERY\s*=/); if (at < 0) fail('no livery conditions');
-  const swaps = l => (matt(l) ? PAINTS.map(([a, b]) => swap(a, b, 'MATERIAL')).join('') : '') + swap('vehicles/textures/common_paint.dds', `${TEX}${l.file}${hr ? '_hr' : ''}.dds`)
-    + (matt(l) ? swap('vehicles/textures/common_paint_spec.dds', `${TEX}${l.file}_spec.dds`) : '') + swap('vehicles/textures/ferrari_f40lm_banner_diff.dds', `${TEX}${l.file}_banner.dds`);
+  const swaps = l => paints(l).map(([a, b]) => swap(a, b, 'MATERIAL')).join('') + ['common_paint', ...(l.metal ? ['common_paint_alpha'] : [])].map(t => swap(`vehicles/textures/${t}.dds`, `${TEX}${l.file}${hr ? '_hr' : ''}.dds`)).join('') // the metallic material asks for its picture by the second name
+    + swap('vehicles/textures/common_paint_spec.dds', `${TEX}${l.file}_spec.dds`) + swap('vehicles/textures/ferrari_f40lm_banner_diff.dds', `${TEX}${l.file}_banner.dds`);
   const rest = text.slice(at).replace(/([ \t]*<CONDITION LIVERY="(\d+)">\r?\n)([\s\S]*?)([ \t]*<\/CONDITION>\s*)/g, (m, a, n, old, z) => +n === CUSTOM ? m : LIVERIES.some(l => l.id === +n) ? '' : a + swaps(STAND_IN) + z);
   return text.slice(0, at) + LIVERIES.map(l => `\t<CONDITION LIVERY="${l.id}">${eol}${swaps(l)}\t</CONDITION>${eol}${eol}`).join('') + rest;
 }
 
 // ---- build ---------------------------------------------------------------------------------------------------------------
+const FINE = 2, paintOf = im => toImage(im, im.sticker, 255); // the colour picture of a livery, with the stickers in alpha if its paint has metal
 const picture = id => `GUI/VehicleImages/VehicleImages_${CAR}/${CAR}_livery_${id}.dds`;
 function build({ pictures = true } = {}) {
   const files = [], out = [], add = (p, data, what) => { out.push([path.join(OUT, 'files', p), data]); files.push({ path: p, action: /\.rcf$/.test(p) ? 'replace' : 'add', what, bytes: data.length, sha256: sha(data) }); }, show = (n, im) => out.push([path.join(PREVIEW, n + '.png'), png(im)]);
@@ -133,10 +167,11 @@ function build({ pictures = true } = {}) {
   const view = pictures && require('../kit/f40/livery/view.js'), shots = pictures && Object.entries(view.VIEWS).map(([n, v]) => [n, view.scene(v)]), shot = pictures && view.scene(view.MENU, { ground: false, ss: 3 });
   const base = {}; for (const x of ['.rcf', '_hr.rcf']) { const b = fs.readFileSync(DONOR + x); base[x] = sha(b); add(`${FOLDER}${CAR}${x}`, Buffer.from(list(b.toString('latin1'), x === '_hr.rcf'), 'latin1'), `livery list${x === '_hr.rcf' ? ' for high texture detail' : ''}: our own and the player's`); }
   LIVERIES.forEach((l, n) => {
-    const im = draw(l), sheet = toImage(im), small = half(sheet);
-    add(`${TEX}${l.file}.dds`, dds(small, { mips: 11 }), 'paint, 1024'); add(`${TEX}${l.file}_hr.dds`, dds(sheet, { mips: 12 }), 'paint, 2048'); add(`${TEX}${l.file}_banner.dds`, dds(banner(l), { dxt5: true }), 'windscreen strip from inside');
-    if (matt(l)) add(`${TEX}${l.file}_spec.dds`, dds(half(spec(im), false), { mips: 11, dxt5: true, light: false }), 'gloss, 1024');
-    show(`sheet-${l.id}`, small);
+    const im = draw(l), dxt5 = !!l.metal; // the large picture is drawn anew with twice the pixels, not enlarged
+    add(`${TEX}${l.file}.dds`, dds(half(paintOf(im)), { mips: 11, dxt5 }), 'paint, 1024'); add(`${TEX}${l.file}_hr.dds`, dds(paintOf(draw(l, FINE)), { mips: 13, dxt5 }), 'paint, 4096'); add(`${TEX}${l.file}_banner.dds`, dds(banner(l), { dxt5: true }), 'windscreen strip from inside');
+    add(`${TEX}${l.file}_spec.dds`, dds(shine(im), { mips: 12, dxt5: true, light: false }), 'gloss, 2048');
+    if (l.metal) for (const m of metals(l)) add(m.path, m.data, 'paint material with metal, a stock one with our colour');
+    show(`sheet-${l.id}`, half(toImage(im)));
     if (pictures) {
       for (const [v, s] of shots) show(`${v}-${l.id}`, view.paint(s, im));
       const menu = view.paint(shot, im); show(`menu_${l.id}`, menu); add(picture(l.id), dds(menu, { mips: 11, dxt5: true }), 'menu picture, drawn from our own 3D preview');
@@ -157,6 +192,15 @@ function forCar(id) {
 }
 
 // ---- checks ---------------------------------------------------------------------------------------------------------------
+// The rolled-in front edge of the door takes its paint from a strip on the fender's part of the sheet (S.ROLL). -> { left, right }: share of that strip
+// whose colour is not on the door right behind it. 6 pixels, about 1 cm, may lie between the two, because the strip is known no better.
+function roll({ w, d }) {
+  const like = (i, j) => Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]) < 90, out = {};
+  for (const side of ['left', 'right']) { const at = (u, v) => 4 * (v * w + (side === 'left' ? u : w - 1 - u)); let all = 0, wrong = 0;
+    for (let u = S.ROLL[0]; u < S.ROLL[2]; u++) for (let v = S.ROLL_SEEN[0]; v < S.ROLL_SEEN[1]; v++) { const [x, y] = S.besideRoll(u); all++; let found = false; for (let e = -6; e <= 6 && !found; e++) found = like(at(u, v), at(x + e, y)); if (!found) wrong++; }
+    out[side] = wrong / all; }
+  return out;
+}
 async function check() {
   const bff = require('./bff.js'), man = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8')), read = p => fs.readFileSync(path.join(OUT, 'files', p)), bad = [], ok = (c, m) => { n++; if (!c) bad.push(m); }; let n = 0;
   const archive = f => { const p = bff.open(path.join(bff.GAME, 'Pakfiles', f)); return { names: new Map(p.entries.map(e => [e.name.toLowerCase(), e])), read: e => p.read(e), close: () => p.close() }; };
@@ -166,18 +210,36 @@ async function check() {
   const there = fs.readdirSync(path.join(OUT, 'files'), { recursive: true, withFileTypes: true }).filter(e => e.isFile()).length; ok(there === man.files.length, `${there} files on disk, ${man.files.length} in the manifest`);
   for (const f of man.files) { const b = read(f.path); ok(sha(b) === f.sha256 && b.length === f.bytes, `${f.path} does not match the manifest`); ok(!stock(f.path), `${f.path} exists in the game`); ok(/drift_f40/i.test(f.path) || !fs.existsSync(path.join(bff.GAME, f.path)), `${f.path} lies in the game folder already and is not ours`); ok(/^[\x20-\x7e]+$/.test(f.path), f.path + ' has odd letters'); }
   // textures: header and length as stock, and close to the drawing
-  const [paint, sharp, strip, gloss, menu] = [like(own, 'vehicles\\textures\\liveries\\ferrari_f40_lm_livery01.dds'), like(hr, 'vehicles\\textures\\liveries\\ferrari_f40_lm_livery01_hr.dds'), like(own, 'vehicles\\textures\\liveries\\ferrari_f40lm_banner_diff01.dds'), null, like(pics, 'gui\\vehicleimages\\vehicleimages_ferrari_f40_lm\\ferrari_f40_lm_livery_51.dds')];
-  const same = (p, s) => { const b = read(p); ok(b.length === s.length && b.subarray(0, 128).equals(s.subarray(0, 128)), `${p}: header or length differs from stock`); return b; };
+  // The F40's own large pictures are 2048. Two of the game's cars have 4096, so those are the pattern for ours. Gloss 2048 and paint with alpha as on the car our metal comes from.
+  const audi = archive('Vehicles/' + METAL.archive), T = 'vehicles\\textures\\liveries\\', [paint, sharp, strip, gloss, foil, menu] = [like(own, T + 'ferrari_f40_lm_livery01.dds'), like(hr, T + 'por_919_livery01_hr.dds'), like(own, T + 'ferrari_f40lm_banner_diff01.dds'), like(audi, T + 'audi_r18_16_livery01_spec.dds'), like(audi, T + 'audi_r18_16_livery01.dds'), like(pics, 'gui\\vehicleimages\\vehicleimages_ferrari_f40_lm\\ferrari_f40_lm_livery_51.dds')];
+  const head = b => { const h = Buffer.from(b.subarray(0, 128)); h.writeUInt32LE(0, 24); return h; }; // without the depth: stock files have 0 or 1 there, and both load
+  const same = (p, s) => { const b = read(p); ok(b.length === s.length && head(b).equals(head(s)), `${p}: header or length differs from stock`); return b; }, blank = Buffer.alloc(128 + 22369648); header(4096, 4096, 13, true).copy(blank); // no stock livery is 4096 with alpha
   const error = (a, b) => { let s = 0; for (let i = 0; i < a.d.length; i++) if (i % 4 < 3) s += (a.d[i] - b.d[i]) ** 2; return Math.sqrt(s / a.d.length * 4 / 3); };
   for (const l of LIVERIES) {
-    const im = draw(l), sheet = toImage(im), big = same(`${TEX}${l.file}_hr.dds`, sharp), low = same(`${TEX}${l.file}.dds`, paint); same(`${TEX}${l.file}_banner.dds`, strip); if (fs.existsSync(path.join(OUT, 'files', picture(l.id)))) same(picture(l.id), menu); else ok(false, `${l.name}: no menu picture, run without --no-pictures`);
-    const e = [error(undds(big), sheet), error(undds(low), half(sheet)), error(undds(big, 1), half(sheet))]; ok(e.every(v => v < 3), `${l.name}: compressed picture is off by ${e.map(v => v.toFixed(1))} of 255`);
+    const im = draw(l), sheet = toImage(im), large = paintOf(draw(l, FINE)), big = same(`${TEX}${l.file}_hr.dds`, l.metal ? blank : sharp), low = same(`${TEX}${l.file}.dds`, l.metal ? foil : paint); same(`${TEX}${l.file}_banner.dds`, strip); if (fs.existsSync(path.join(OUT, 'files', picture(l.id)))) same(picture(l.id), menu); else ok(false, `${l.name}: no menu picture, run without --no-pictures`);
+    // The last of these: the large picture shows the same drawing as the plain one.
+    const full = undds(big, 1), e = [error(undds(big), large), error(undds(low), half(sheet)), error(full, half(large)), error(full, sheet)]; ok(e.every(v => v < 3), `${l.name}: compressed picture is off by ${e.map(v => v.toFixed(1))} of 255`);
     // the plain square is one colour, also in smaller mip levels; black trims and wing posts are there
-    const full = undds(big), mid = 4 * (Math.round(.715 * S.SIZE) * S.SIZE + S.MID), kit = { colour: [0, 1, 2].map(k => sheet.d[mid + k]), gloss: im.gloss[mid / 4] };
-    for (const [b, top] of [[big, 3], [low, 2]]) for (let m = 0; m <= top; m++) { const q = undds(b, m), [x0, y0, x1, y1] = S.KIT_SQUARE.map(v => Math.round(v / S.SIZE * q.w)); let worst = 0; for (let y = y0 - 1; y <= y1; y++) for (let x = x0 - 1; x <= x1; x++) for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(q.d[4 * (y * q.w + x) + k] - kit.colour[k])); ok(worst <= 5, `${l.name}, mip ${m}: the kit square is not plain, off by ${worst}`); }
+    // From here on on the level of the large picture that has the size of the sheet, where every place of sheet.js is one pixel.
+    { let white = 0; for (let i = 0; i < sheet.d.length; i += 4) if (Math.min(sheet.d[i], sheet.d[i + 1], sheet.d[i + 2]) > 215) white++; ok(!white, `${l.name}: ${white} pixels are brighter than 215, they burn out in the sun`); }
+    const mid = 4 * (Math.round(.715 * S.SIZE) * S.SIZE + S.MID), kit = { colour: [0, 1, 2].map(k => sheet.d[mid + k]), gloss: im.gloss[mid / 4] };
+    for (const [b, top] of [[big, 4], [low, 2]]) for (let m = 0; m <= top; m++) { const q = undds(b, m), [x0, y0, x1, y1] = S.KIT_SQUARE.map(v => Math.round(v / S.SIZE * q.w)); let worst = 0; for (let y = y0 - 1; y <= y1; y++) for (let x = x0 - 1; x <= x1; x++) for (let k = 0; k < 3; k++) worst = Math.max(worst, Math.abs(q.d[4 * (y * q.w + x) + k] - kit.colour[k])); ok(worst <= 5, `${l.name}, mip ${m}: the kit square is not plain, off by ${worst}`); }
     for (const [name, r] of Object.entries(S.TRIM)) { const [x, y] = [0, 1].map(k => Math.round(r.reduce((s, p) => s + p[k], 0) / r.length)); for (const u of [x, S.SIZE - 1 - x]) ok(sheet.d[4 * (y * S.SIZE + u)] < 30, `${l.name}: trim "${name}" is not black`); }
     for (const [name, r] of Object.entries(S.POSTS)) for (const side of [r, r.map(([x, y]) => [S.SIZE - x, y])]) { const m = D.canvas(S.SIZE, S.SIZE, [0, 0, 0]); D.fill(m, [side], [255, 255, 255]); let all = 0, wrong = 0; for (let i = 0; i < S.SIZE ** 2; i++) if (m.rgb[3 * i] > 254) { all++; if (Math.max(...full.d.subarray(4 * i, 4 * i + 3)) > 40) wrong++; } ok(wrong < all / 100, `${l.name}: "${name}" is not black, ${wrong} of ${all} pixels`); }
-    if (matt(l)) { const b = read(`${TEX}${l.file}_spec.dds`); ok(b.length === 1398256 && b.subarray(0, 128).equals(header(1024, 1024, 11, true)), `${l.name}: gloss sheet has the wrong size`); const q = undds(b), i = 4 * (Math.round(.7148 * 1024) * 1024 + 512); ok(Math.abs(q.d[i + 3] - kit.gloss) < 3, `${l.name}: the kit square has the wrong gloss`); const j = 4 * (Math.round(S.maps.bonnet(0, -1.8)[1] / 2) * 1024 + 512); ok(Math.abs(q.d[j + 3] - l.gloss) < 3, `${l.name}: the body is not matt`); }
+    // the inside of the door scoop has one colour and one gloss, on both sides
+    { const m = D.canvas(S.SIZE, S.SIZE, [0, 0, 0]); D.fill(m, [S.SCOOP_IN, S.SCOOP_IN.map(([x, y]) => [S.SIZE - x, y])], [255, 255, 255]); let wrong = 0; for (let i = 0; i < S.SIZE ** 2; i++) if (m.rgb[3 * i] > 254 && (Math.abs(im.gloss[i] - (l.gloss ?? 255)) > 1 || [0, 1, 2].some(k => Math.abs(sheet.d[4 * i + k] - l.base[k]) > 1))) wrong++; ok(!wrong, `${l.name}: the inside of the door scoop is not plain, ${wrong} pixels`); }
+    for (const [side, share] of Object.entries(roll(full))) ok(share <= .01, `${l.name}: the rolled front edge of the ${side} door shows another colour than the door, along ${(share * 100).toFixed(0)} % of it`);
+    { const [x0, y0, x1, y1] = S.VENT, at = (x, y) => 4 * (y * full.w + x); let wrong = 0; for (const left of [true, false]) for (let y = y0 + 4; y < y1 - 4; y++) for (let x = x0 + 4; x < x1 - 4; x++) { const a = at(left ? x : S.SIZE - 1 - x, y), b = at(left ? S.MID - S.BESIDE_VENT : S.MID - 1 + S.BESIDE_VENT, y); if ([0, 1, 2].some(k => Math.abs(full.d[a + k] - full.d[b + k]) > 24)) wrong++; } ok(!wrong, `${l.name}: the walls of the nose vent show another colour than the bonnet, ${wrong} pixels`); }
+    // the gloss sheet: everywhere near the drawing's gloss, never one single number, and without a step where nothing is painted (some 200 lie on the borders of the boxes in home(), out of sight)
+    { const q = undds(same(`${TEX}${l.file}_spec.dds`, gloss)); let off = 0, step = 0; const seen = new Set(), g = l.gloss ?? 255, s = swing(g);
+      for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) { const i = y * q.w + x, a = q.d[4 * i + 3]; if (im.gloss[i] !== g) continue; if (a > g + s / 2 + 3 || a < g - s - 5) off++; seen.add(a); if (x && im.gloss[i - 1] === g && Math.abs(a - q.d[4 * i - 1]) > 8) step++; }
+      ok(off < 200, `${l.name}: the gloss is too far from ${g} in ${off} places`); const share = (Math.max(...seen) - Math.min(...seen)) / 255; ok(share > .025 && share < .15, `${l.name}: the gloss varies by ${(share * 100).toFixed(1)} %`); ok(step < 600, `${l.name}: the gloss jumps in ${step} places`); }
+    if (l.metal) { // alpha of the colour picture: 0 on the open paint, 255 on numbers and stripes. The other way round the car would have no metal at all
+      const m = D.canvas(S.SIZE, S.SIZE, [0, 0, 0]); for (const k of im.marks.filter(k => k.kind === 'word')) D.fill(m, k.rings, [255, 255, 255]); let word = 0, bare = 0, open = 0; for (let i = 0; i < S.SIZE ** 2; i++) { const a = full.d[4 * i + 3]; if (m.rgb[3 * i] > 254 && a < 200) word++; if (a < 8) { open++; if ([0, 1, 2].some(k => Math.abs(full.d[4 * i + k] - l.base[k]) > 40)) bare++; } }
+      ok(open > .5 * S.SIZE ** 2, `${l.name}: only ${(open / S.SIZE ** 2 * 100).toFixed(0)} % is open metallic paint`); ok(word < 200 && bare < 200, `${l.name}: metal under ${word} pixels of numbers and words, and ${bare} open pixels in another colour`);
+      for (const { path: p, stock: from, data } of metals(l)) { const [a, b] = [from, read(p)].map(x => bmt.view(bmt.parse(x))), near = (x, y) => Math.abs(x - y) < 1e-4; ok(data.equals(read(p)) && bmt.build(bmt.parse(from)).equals(from), `${p} is not the stock material with our colour`);
+        ok(b.params.metallicColour.every((v, k) => near(v, k < 3 ? l.metal.colour[k] / 255 : 1)) && near(b.params.metallicPower, l.metal.power) && b.params.raceCarPaint === false && /common_paint_alpha/i.test(b.textures.diffuseTexture), `${p}: wrong colour or settings`);
+        for (const x of [a, b]) { delete x.name; for (const k of ['metallicColour', 'metallicPower', 'raceCarPaint']) delete x.params[k]; } ok(JSON.stringify(a) === JSON.stringify(b), `${p}: something besides name and colour differs from stock`); for (const t of Object.values(b.textures)) ok(stock(t), `${p} asks for ${t}, which the game does not have`); } }
   }
   // lists: outside names and livery blocks nothing changed, the menu shows ours and 99, no block loads a stock livery, every texture they name exists
   for (const x of ['.rcf', '_hr.rcf']) {
@@ -188,22 +250,22 @@ async function check() {
     const old51 = plain.match(new RegExp(`<NAME LIVERY="${OLD}" NAME="([^"]*)"`)), red = plain.match(new RegExp(`<CONDITION LIVERY="${OLD}">([\\s\\S]*?)</CONDITION>`)); ok(old51?.[1] === STAND_IN.name && red?.[1].includes(STAND_IN.file), `${x}: a saved choice of the stock red ${OLD} does not lead to ${STAND_IN.name}`);
     for (const m of plain.matchAll(/<CONDITION LIVERY="(\d+)">([\s\S]*?)<\/CONDITION>/g)) for (const t of m[2].matchAll(/NEWTEXTURE="([^"]+)"/g)) ok(man.files.some(f => f.path.toLowerCase() === t[1].toLowerCase().replaceAll('\\', '/')) || stock(t[1]) || fs.existsSync(path.join(bff.GAME, t[1])), `${x}: livery ${m[1]} names ${t[1]}, which does not exist`);
     // a gloss sheet only counts if the paint material is swapped too: from one with a fixed shine to one that reads the sheet
-    for (const l of LIVERIES.filter(matt)) { const block = plain.match(new RegExp(`<CONDITION LIVERY="${l.id}">([\\s\\S]*?)</CONDITION>`))[1], pairs = [...block.matchAll(/REPLACE MATERIAL="([^"]+)" NEWMATERIAL="([^"]+)\.mtx"/g)]; ok(pairs.length === PAINTS.length, `${x}: livery ${l.id} does not swap the paint material`);
-      for (const [, a, b] of pairs) { const [from, to] = [a, b].map(p => { const k = p.toLowerCase() + '.bmt', at = all.find(q => q.names.has(k)); return at ? at.read(at.names.get(k)).toString('latin1') : ''; }); ok(from.includes('SPECULAR_CONSTANT') && /common_paint_spec/i.test(from), `${x}: ${a} is not the paint we expect`); ok(/common_paint_spec/i.test(to) && !to.includes('SPECULAR_CONSTANT'), `${x}: ${b} is missing or ignores the gloss sheet`); } }
+    for (const l of LIVERIES) { const block = plain.match(new RegExp(`<CONDITION LIVERY="${l.id}">([\\s\\S]*?)</CONDITION>`))[1], pairs = [...block.matchAll(/REPLACE MATERIAL="([^"]+)" NEWMATERIAL="([^"]+)\.mtx"/g)]; ok(pairs.length === ENDS.length, `${x}: livery ${l.id} does not swap the paint material`);
+      for (const [, a, b] of pairs) { const [from, to] = [a, b].map(p => { const k = p.toLowerCase() + '.bmt', at = all.find(q => q.names.has(k)); return at ? at.read(at.names.get(k)).toString('latin1') : man.files.some(f => f.path.toLowerCase() === k.replaceAll('\\', '/')) ? read(k).toString('latin1') : ''; }); ok(from.includes('SPECULAR_CONSTANT') && /common_paint_spec/i.test(from), `${x}: ${a} is not the paint we expect`); ok(/common_paint_spec/i.test(to) && !to.includes('SPECULAR_CONSTANT'), `${x}: ${b} is missing or ignores the gloss sheet`); } }
     for (const tag of ['CONDITION', 'NAMES', 'INPUTS', 'REPLACEMENT_SYSTEM']) ok((plain.match(new RegExp('<' + tag + '[ >]', 'g')) || []).length === (plain.match(new RegExp('</' + tag + '>', 'g')) || []).length, `${x}: ${tag} is not closed`);
   }
   // graphics and kit parts: no number or word is covered, and body and kit show the same paint where they meet (hidden.js)
   const hidden = require('../kit/f40/livery/hidden.js'), map = await hidden.survey();
   for (const l of LIVERIES) {
-    const im = draw(l), rows = hidden.judge(map, im), seams = hidden.jumps(map, im), one = new Map(rows.map(r => [`${r.name} ${r.on}`, r])); console.log(`${l.name}: hidden share of each graphic, then the seams`);
-    for (const r of rows) if (r.kind === 'word') ok(r.ok, `${l.name}: ${r.name} is cut off, ${(r.hidden * 100).toFixed(1)} % lie under or within 25 mm of a kit part`);
-    for (const r of one.values()) if (r.cells > 3) console.log(`  ${r.kind.padEnd(6)}${(r.hidden * 100).toFixed(1).padStart(5)} %  ${r.name.padEnd(30)} ${r.on}`);
+    const im = draw(l), rows = hidden.judge(map, im), seams = hidden.jumps(map, im), one = new Map(); for (const r of rows) { const k = `${r.name} ${r.on}`, o = one.get(k); if (!o || r.air < o.air || r.hidden > o.hidden) one.set(k, r); } console.log(`${l.name}: hidden share of each graphic, then the seams`);
+    for (const r of rows) if (r.kind === 'word') ok(r.ok, `${l.name}: ${r.name} ${r.why.join(', and ')}`);
+    for (const r of one.values()) if (r.cells > 3) console.log(`  ${r.kind.padEnd(6)}${(r.hidden * 100).toFixed(1).padStart(5)} %  ${r.name.padEnd(30)} ${r.on}${r.to ? `, ${Math.round(r.air * 1000)} mm to ${r.to}` : ''}`);
     for (const s of seams) ok(s.share <= hidden.STEP, `${l.name}: paint steps along ${(s.share * 100).toFixed(1)} % of the seam at ${s.name}, for example at height ${s.bad[0]?.[6]}, ${s.bad[0]?.[5]} m from the middle of the car`); const worst = seams.sort((a, b) => b.share - a.share)[0]; console.log(`  seams ${(worst.share * 100).toFixed(1)} % at worst (${worst.name}), allowed ${hidden.STEP * 100} %`);
   }
-  for (const s of ['common_paint', 'common_paint_spec']) ok(common.names.has(`vehicles\\textures\\${s}.dds`), s + ' is not where it was');
-  for (const a of all) a.close(); for (const b of bad) console.log('WRONG', b); console.log(`${n} checks, ${bad.length} wrong`); return bad.length;
+  for (const s of ['common_paint', 'common_paint_alpha', 'common_paint_spec']) ok(common.names.has(`vehicles\\textures\\${s}.dds`), s + ' is not where it was');
+  for (const a of [...all, audi]) a.close(); for (const b of bad) console.log('WRONG', b); console.log(`${n} checks, ${bad.length} wrong`); return bad.length;
 }
-module.exports = { build, check, list, forCar, dds, undds, half, png };
+module.exports = { build, check, roll, list, forCar, dds, undds, half, png };
 if (require.main === module) {
   const args = process.argv.slice(2); if (args[0] !== 'check') { const m = build({ pictures: !args.includes('--no-pictures') }); for (const f of m.files) console.log(String(f.bytes).padStart(8), f.path, ' ', f.what); }
   check().then(bad => { process.exitCode = bad ? 1 : 0; });

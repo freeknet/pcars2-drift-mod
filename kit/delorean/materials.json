@@ -33,11 +33,11 @@
   },
   "lights": {
     "note": "First number of uv4: which lamp of the car lights this spot. Second: how strongly (stock -4 for a bulb, -1 for the reflector, -0.05 to -0.35 for glass next to it). 1 2 front left and right, 3 4 brake, 5 6 tail, 7 8 tail and brake in one, 9 10 reverse, 12 middle brake lamp, 17 18 front extra lamps. 0 with strength 1 is no lamp.",
-    "head": { "left": [1, -4], "right": [2, -4] }, "side": { "left": [1, -0.35], "right": [2, -0.35] }, "fog": { "left": [17, -0.8], "right": [18, -0.8] }, "tail": { "left": [7, -0.7], "right": [8, -0.7] },
+    "head": { "left": [1, -4], "right": [2, -4] }, "side": { "left": [1, -0.35], "right": [2, -0.35] }, "fog": { "left": [17, -0.8], "right": [18, -0.8] }, "tail": { "left": [7, -0.7], "right": [8, -0.7] }, "marker": { "left": [7, -0.7], "right": [8, -0.7] },
     "brake": { "left": [3, -0.7], "right": [4, -0.7] }, "reverse": { "left": [9, -0.5], "right": [10, -0.5] }, "glow": { "left": [1, -0.8], "right": [2, -0.8] }, "none": { "left": [0, 1], "right": [0, 1] }
   },
-  "liveries": [{ "name": "Brushed Steel" }],
-  "farSpots": { "wheel": "black", "tyre": "rubber", "tread": "rubber" },
+  "liveries": [{ "name": "1955 Drive-In" }],
+  "farSpots": { "wheel": "rimRed", "tyre": "rubber", "tread": "rubber" },
   "swaps": [
     { "stock": "vehicles\\ferrari_288_gto\\ferrari_288gto_paint", "ours": "vehicles\\_generic_materials\\livery_standard_paint_chrome.mtx" },
     { "stock": "vehicles\\ferrari_288_gto\\ferrari_288gto_paint_cpit", "ours": "vehicles\\_generic_materials\\livery_standard_paint_chrome_autocpit.mtx" }
@@ -46,6 +46,7 @@
     "note": "stock picture (folder vehicles/textures) : our picture. Ours are searched in kit/delorean/paint and kit/delorean/textures/dds; a name with 'stock:' in front is another stock picture, a ? at the end means it may be missing. The builder writes these swaps, and the material swaps above, into every livery of the car.",
     "common_paint": "drift_delorean_paint", "common_paint_spec": "drift_delorean_paint_spec", "common_paint_fresnel": "drift_delorean_paint_metal",
     "ferrari_288gto_lights_diff": "drift_delorean_parts_diff", "ferrari_288gto_lights_spec": "drift_delorean_parts_spec", "ferrari_288gto_lights_glow": "drift_delorean_parts_glow", "ferrari_288gto_lights_dama": "drift_delorean_parts_diff",
+    "ferrari_288gto_cockpit_diff": "drift_delorean_parts_diff", "ferrari_288gto_cockpit_spec": "drift_delorean_parts_spec", "ferrari_288gto_cockpit_glow": "drift_delorean_parts_glow", "ferrari_288gto_cockpit_nmp8888": "stock:common_normal_dummy",
     "ferrari_288gto_wheel_diff": "drift_delorean_wheel_diff", "ferrari_288gto_wheel_spec": "drift_delorean_wheel_spec", "ferrari_288gto_wheel_nmp8888": "drift_delorean_wheel_nmp8888", "ferrari_288gto_wheel_blur_diff": "drift_delorean_wheel_blur_diff", "ferrari_288gto_wheel_blur_spec": "drift_delorean_wheel_blur_spec",
     "common_tire_diff": "drift_delorean_tyre_diff", "common_tire_blur_diff": "drift_delorean_tyre_diff", "common_tire_spec": "drift_delorean_tyre_spec", "common_tire_blur_spec": "drift_delorean_tyre_spec", "common_tire_nmp8888": "drift_delorean_tyre_nmp8888"
   }

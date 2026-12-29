@@ -2,6 +2,7 @@
 //
 // The idea: a kit part takes the paint of the stock panel it covers. That piece of the sheet is hidden on the real body, and the map is
 // flat in side view (sheet.js: door and flank go by height and length only), so a stripe on the door meets itself on the fender.
+//                    Two pieces of the front fender lie elsewhere, because stock parts in the bonnet opening use their place too (sheet.js: MOVED)
 //   fenders, sills   door map up to CUT, flank map behind it, as on the stock car. Over the crest the door map turns into the bonnet map, which it
 //                    has reached at the fender's inner edge, so a stripe can also cross from the fender to the bonnet or the shoulder.
 //   nose             bumper map, by the way round the nose
@@ -33,13 +34,16 @@ const door = fender => (p, n) => {
   const x = a[0] + (b - a[0]) * w, lamp = 556 + Math.max(0, a[1] - 372) * 4; // the bucket under the headlight cover, black on some sheets, starts at 566
   return [k > 0 ? Math.min(x, lamp) : Math.max(x, S.SIZE - lamp), a[1]];
 };
+// The two pieces of the front fender that moved. Above 0 inside the piece. The two are far apart, so the rest is what lies outside both.
+const piece = m => p => Math.min(m.below - p[1], p[2] - m.from, m.to - p[2], Math.abs(p[0]) - m.beyond);
+const moved = m => (p, n) => { const k = side(p), [x, y] = door(FRONT)(p, n), [u, v] = S.moved(m, [k > 0 ? x : S.SIZE - x, y]); return mirror(k, [u, v]); };
 const flank = p => S.maps.flank(side(p), p[2], underPost(p[1]));
 const tail = k => p => S.maps.flank(k, Math.min(2.05, p[2]), underPost(p[1]));
 const plain = p => [S.MID + p[0] * 100, S.SIZE * .715 + (p[1] - p[2]) * 20];
 const inside = (v, [a, b]) => Math.min(b, Math.max(a, v));
 // One zone per rule: `keep` cuts the part along a surface (keep >= 0 stays), `face` picks triangles by their normal, `map` places them.
 const RULES = [
-  [/^FLARE_[LR]F$/, [{ map: door(FRONT) }]],
+  [/^FLARE_[LR]F$/, [{ keep: p => -Math.max(...S.MOVED.map(m => piece(m)(p))), map: door(FRONT) }, ...S.MOVED.map(m => ({ keep: piece(m), map: moved(m) }))]],
   [/^FLARE_[LR]R$/, [{ keep: p => -CUT(p), map: door(REAR) }, { keep: CUT, map: flank }]],
   [/^SILL_[LR]$/, [{ map: p => S.maps.door(side(p), p[2], p[1]) }]],
   [/^AIR_DAM$/, [{ map: p => S.maps.bumper(side(p) * S.round(Math.abs(p[0]), p[2]), p[1]) }]],

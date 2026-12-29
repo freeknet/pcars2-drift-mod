@@ -1,6 +1,6 @@
 # Drift handling
 
-Numbers below are read from the stock files, from the game program, or calculated from them, unless a line says "measured". All eight cars have been driven in the game with the tuning on this page, by a script on keys (`docs/game-results.md`). Long drifts by a person on a pad or wheel are still open for all of them.
+Numbers below are read from the stock files, from the game program, or calculated from them, unless a line says "measured". The eight older cars have been driven in the game with the tuning on this page, by a script on keys (`docs/game-results.md`). Long drifts by a person on a pad or wheel are still open for all of them.
 
 Playing with a gamepad? Section 3 is the one to read. Steering lock and tie rods: "The steering dead point" in section 5. Specs: `cars/*.json`. The F40 has its own page, `docs/f40-handling.md`. To change a car, see `docs/tuning.md`. Values are quoted with the car's first garage preset applied, because that preset replaces many chassis settings (see "Presets").
 
@@ -177,6 +177,7 @@ The specs scale the torque table in the engine file. The menu shows another numb
 | Part | How it is worked out | What was wrong before |
 |---|---|---|
 | Boost | 1 + (pressure ratio - 1) x 100,000 x `BoostTorque` | Always taken at full boost. The five pressure columns of `RPMBoost` belong to 0, 25, 50, 75 and 100 percent of the boost setting (`WastegatePercentage`), and the first garage setup of 21 stock cars uses less than 100 |
+| Rev limiter | `RevLimitRange` is the speed, `RevLimitLogic` the width of the bounce in rpm | 50 in nearly all stock cars, 250 in the Lotus 49. [Measured in the game](game-results.md#supra-and-eclipse-first-runs-28-december-2026) |
 | Intake | 1 - (flow / 35.5) squared. Flow = litres x rpm / (number of intakes x diameter in mm squared), from `EngineSize` and the `Restrictor...` values | Left out. It costs almost nothing on road cars, and about a third of the power on the most restricted race cars |
 
 Checked against the menu figures of the 210 stock cars without an electric motor (`tools/test-tune.js` repeats this):
@@ -328,7 +329,7 @@ What this says:
 
 ## 8. Checks run
 27 December 2026, after the pad changes:
-- `node tools/test-tune.js`: 7958 checks passed, 0 failed. It checks the formula, the role of each car, the traction control default and its slider end, the handbrake figure, every value of the tuning tool on every car, and that the builder accepts all of it (two to four minutes).
+- `node tools/test-tune.js`: all passed. It checks the formula, the role of each car, the traction control default and its slider end, the handbrake figure, every value of the tuning tool on every car, and that the builder accepts all of it (two to four minutes).
 - `build-cars.js --check` accepted all seven cars of that time. They were also built into a scratch folder, and all 337 chassis values were read back from the built files. None was wrong.
 - The model in section 10 against a recording of the old F40, a handbrake turn from 72 km/h with the steering key held:
 

@@ -9,10 +9,13 @@
 // material. `lamp` (head, side, tail, brake, reverse, none ...) says which lamp of the car lights it: materials.json. The donor has no CALIPER node.
 'use strict';
 const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', '..'), M = require('../../tools/mesh.js'), { dds } = require('../../tools/livery.js'), TABLE = require('./materials.json'), stance = require('./stance.json');
-const PREFIX = 'DRIFT_DELOREAN_', FOLDER = TABLE.folder, CORNERS = ['LF', 'RF', 'LR', 'RR'], WHEELS = /^(WHEEL|TIRE|DISC)_(LF|RF|LR|RR)(_BLUR)?$/, SKIN = /^(steel|paint)$/;
+const ROOT = path.join(__dirname, '..', '..'), M = require('../../tools/mesh.js'), { dds } = require('../../tools/livery.js');
+const CORNERS = ['LF', 'RF', 'LR', 'RR'], WHEELS = /^(WHEEL|TIRE|DISC)_(LF|RF|LR|RR)(_BLUR)?$/, SKIN = /^(steel|paint)$/;
 const fail = m => { throw new Error(m); };
 
+// Each body on this donor needs its own cache, wheel positions and texture names.
+function createBuilder({ prefix: PREFIX, table: TABLE, stance, source, picturesDir }) {
+const FOLDER = TABLE.folder;
 // ---- the materials for tools/mesh.js: names that say "as" share one material, because a mesh must not list a material twice ----
 const RECIPES = { folder: FOLDER, materials: { sheet: TABLE.sheet } };
 for (const [name, r] of Object.entries(TABLE.materials)) if (!r.as) RECIPES.materials[name] = r;
@@ -20,6 +23,7 @@ for (const [name, r] of Object.entries(TABLE.materials)) if (!r.as) RECIPES.mate
 // ---- pieces ------------------------------------------------------------------------------------------------------------------
 function modules(placeholder) {
   if (placeholder) return [BOX];
+  if (source) return source;
   const dir = path.join(__dirname, 'parts'), files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort() : [];
   const list = files.map(f => ({ name: path.basename(f, '.js'), ...require(path.join(dir, f)) })).filter(m => typeof m.build === 'function');
   if (!list.length) fail('there are no modules in kit/delorean/parts. For the plain car use --placeholder');
@@ -133,8 +137,8 @@ function nodes(list) { // [{ name, slot, corner, levels: [[pieces]] }]
   return out;
 }
 
-// What the driver sees of our own car from inside: bonnet, fenders, lamps, and the inner side of roof and pillars. Dashboard, seats and gauges
-// stay the donor's. Its roof is part of the body node, which goes, so ours is the skin round the cabin, turned inside out and dark.
+// Close the cabin around the custom dashboard. The cockpit camera looks
+// through the windscreen opening, and the inner skin faces back into the car.
 function lining(near) {
   const { spot } = require('./textures/sheet.js'), at = spot('black'), T = 0.006, o = { name: 'LINING', parent: 'body', material: 'sheet', colour: 'interior', node: 'BODY', positions: [], normals: [], uvs: [], indices: [], streams: {} };
   for (const p of near.filter(p => SKIN.test(p.colour))) {
@@ -145,17 +149,41 @@ function lining(near) {
   }
   // A dark plate just above the road, in case the donor's floor went away with its chassis part. If the floor is there, it hides the plate.
   const k = o.positions.length / 3; for (const [x, z] of [[-0.72, -0.8], [0.72, -0.8], [0.72, 1.1], [-0.72, 1.1]]) { o.positions.push(x, 0.13, z); o.normals.push(0, 1, 0); o.uvs.push(...at([x, 0.13, z])); } o.indices.push(k, k + 2, k + 1, k, k + 3, k + 2);
+  // And a wall behind the dashboard. Without it one sees the road under the passenger's side [game]. Its normal points to the rear, at the driver.
+  const w = o.positions.length / 3; for (const [x, y] of [[-0.72, 0.13], [0.72, 0.13], [0.72, 0.76], [-0.72, 0.76]]) { o.positions.push(x, y, -0.79); o.normals.push(0, 0, 1); o.uvs.push(...at([x, y, -0.79])); } o.indices.push(w, w + 1, w + 2, w, w + 2, w + 3);
   return o.indices.length ? [{ ...o, streams: { uv4: lightOf({ ...o, material: 'interior', lamp: 'none' }) } }] : [];
 }
 function cockpit(list) {
-  const near = pieces(list, 'near').filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node)), split = M.split([...near.filter(p => !/^glass/.test(p.material)).map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p), ...lining(near)]);
-  return split.map((parts, i) => ({ name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts }));
+  const near = pieces(list, 'near');
+  const exterior = near.filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node));
+  const panels = exterior.filter(p => !/^glass/.test(p.material))
+    .map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p);
+  const inside = M.split([...panels, ...lining(exterior)]).map((parts, i) => ({
+    name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts: parts.map(indoors)
+  }));
+  const room = near.filter(p => p.node === 'INTERIOR');
+  if (room.length) {
+    // The donor's INTERIOR1 slot owns the stationary cabin. Keep the steering
+    // matrix for the driver's hands and the simulated steering rotation.
+    const sections = M.split(room);
+    for (const [i, parts] of sections.entries()) {
+      inside.push({ name: i ? 'CABIN_' + (i + 1) + '_CPIT' : 'INTERIOR1_CPIT',
+        slot: i ? null : 'INTERIOR1', parts: parts.map(indoors) });
+    }
+    inside.push({ name: 'STEERINGWHEEL_CPIT', slot: 'STEERINGWHEEL',
+      parts: near.filter(p => p.node === 'STEERINGWHEEL').map(indoors) });
+  }
+  return inside;
 }
+// The lamp material shows nothing at all in the cockpit view [game]: it has the BROKEN_LIGHT switch, which hides a lamp by a picture. The
+// donor's dashboard material has the same pictures and lamp numbers without that switch.
+function indoors(p) { return p.material === 'sheet' ? { ...p, material: 'sheet_inside' } : p; }
+RECIPES.materials.sheet_inside = { ...TABLE.sheet, file: 'FERRARI_288GTO_COCKPIT_GLOW.mtx' };
 RECIPES.materials.paint_inside = { ...TABLE.materials.paint, file: 'FERRARI_288GTO_PAINT_CPIT.mtx' };
 
 // ---- pictures ----------------------------------------------------------------------------------------------------------------
 // Looks for the .dds files our painters made. For the box car a missing one is drawn here in plain colours.
-const PLACES = [path.join(__dirname, 'paint'), path.join(__dirname, 'paint', 'dds'), path.join(__dirname, 'textures', 'dds')];
+const PLACES = picturesDir ? [picturesDir] : [path.join(__dirname, 'paint'), path.join(__dirname, 'paint', 'dds'), path.join(__dirname, 'textures', 'dds')];
 function plain(name) {
   const L = require('./textures/sheet.js'), W = 256, one = rgba => { const d = Buffer.alloc(W * W * 4); for (let i = 0; i < W * W; i++) d.set(rgba, 4 * i); return { w: W, h: W, d }; };
   if (/paint_metal/.test(name)) return dds(one([0, 0, 0, 255]), { mips: 9 }); // black: bare metal
@@ -171,7 +199,8 @@ function plain(name) {
 function pictures(placeholder) { // [{ stock, ours, file or data }]
   const out = [], missing = [];
   for (const [stock, wish] of Object.entries(TABLE.textures)) {
-    if (stock === 'note') continue; const maybe = wish.endsWith('?'), ours = wish.replace(/\?$/, ''), from = `vehicles\\textures\\${stock}.dds`;
+    if (stock === 'note' || placeholder && /_cockpit_/.test(stock)) continue; // the box car keeps the donor's dashboard
+    const maybe = wish.endsWith('?'), ours = wish.replace(/\?$/, ''), from = `vehicles\\textures\\${stock}.dds`;
     if (ours.startsWith('stock:')) { out.push({ stock: from, ours: `vehicles\\textures\\${ours.slice(6)}.dds` }); continue; }
     const file = PLACES.map(d => path.join(d, ours + '.dds')).find(f => fs.existsSync(f)), data = file ? fs.readFileSync(file) : placeholder ? plain(ours) : null;
     if (data) out.push({ stock: from, ours: `vehicles\\textures\\${ours}.dds`, file: ours + '.dds', data }); else if (!maybe && !placeholder) missing.push(ours + '.dds');
@@ -193,8 +222,11 @@ function write(out, { placeholder = false } = {}) {
   const inside = cockpit(list).map(n => ({ part: PREFIX + n.name, slot: n.slot, ...mesh(PREFIX + n.name, n.parts) }));
   const textures = pictures(placeholder).map(({ data, ...t }) => { if (data) files.set(t.file, data); return t; }), slots = new Set(made.map(n => n.slot));
   // Stock parts that stay, as long as we have none of our own: they sit inside the car or behind the wheels. Everything else of the donor goes.
-  const keep = ['STEERINGWHEEL', 'INTERIOR', ...CORNERS.map(c => 'DISC_' + c)].filter(s => !slots.has(s)), keepInside = ['STEERINGWHEEL', 'GEARSHIFT', 'INTERIOR1', 'INTERIOR2', 'INTANIM', 'GAUGEGLASS', ...['SPEED', 'TACHO', 'OILP', 'OILT', 'WATER', 'BOOST', 'FUEL'].map(n => 'NEEDLE_' + n)];
-  const info = { note: 'Written by kit/delorean/build-body.js, do not edit. Read by tools/build-cars.js, see docs/own-body.md.', wholeCar: true, placeholder, folder: FOLDER, nodes: made, keep, cockpit: { nodes: inside, keep: keepInside, needed: ['BODY', 'STEERINGWHEEL', 'INTERIOR1'] }, textures, materials: TABLE.swaps, liveries: TABLE.liveries || [{ name: placeholder ? 'Plain car' : 'Steel' }], exhausts: list.flatMap(m => m.EXHAUSTS || []) };
+  const keep = ['STEERINGWHEEL', 'INTERIOR', ...CORNERS.map(c => 'DISC_' + c)].filter(s => !slots.has(s)), keepInside = placeholder
+    ? ['STEERINGWHEEL', 'GEARSHIFT', 'INTERIOR1', 'INTERIOR2', 'INTANIM', 'GAUGEGLASS',
+      ...['SPEED', 'TACHO', 'OILP', 'OILT', 'WATER', 'BOOST', 'FUEL'].map(n => 'NEEDLE_' + n)]
+    : [];
+  const info = { note: 'Generated by the body builder. Read by tools/build-cars.js, see docs/own-body.md.', wholeCar: true, placeholder, folder: FOLDER, nodes: made, keep, cockpit: { nodes: inside, keep: keepInside, needed: ['BODY', 'STEERINGWHEEL', 'INTERIOR1'] }, textures, materials: TABLE.swaps, liveries: TABLE.liveries || [{ name: placeholder ? 'Plain car' : 'Steel' }], exhausts: list.flatMap(m => m.EXHAUSTS || []) };
   files.set('parts.json', JSON.stringify(info, null, 1).replace(/\[\s+(-?[\d.e-]+,?\s+)+\]/g, s => s.replace(/\s+/g, ' ')) + '\n');
   fs.rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); fs.mkdirSync(out, { recursive: true }); for (const [n, data] of files) fs.writeFileSync(path.join(out, n), data);
   console.log(`${made.length} nodes, ${made.reduce((n, m) => n + m.files.length, 0) + inside.length} meshes, ${textures.filter(t => t.file).length} pictures in ${out}`); return info;
@@ -259,8 +291,12 @@ function boxWheels(detail, blur) {
 }
 const BOX = { name: 'box', build: plainCar, buildBlur: ({ detail }) => boxWheels(detail, '_BLUR'), tyreSkin: (...a) => require('../f40/parts/wheels.js').tyreSkin(...a), EXHAUSTS: [[0.507, 0.366, 2.05], [-0.507, 0.366, 2.05]] };
 
-module.exports = { HUNG, plainCar, boxWheels, modules, lining, pieces, nodes, cockpit, whole, write, stance, centre, moved, RECIPES };
+return { HUNG, plainCar, boxWheels, modules, lining, pieces, nodes, cockpit, whole, write, stance, centre, moved, RECIPES, PLACES };
+}
+const delorean = createBuilder({ prefix: 'DRIFT_DELOREAN_', table: require('./materials.json'), stance: require('./stance.json') });
+module.exports = { ...delorean, createBuilder };
 if (require.main === module) {
+  const { write, PLACES } = delorean;
   const argv = process.argv.slice(2), folder = n => { const i = argv.indexOf(n); return i < 0 ? null : path.resolve(argv[i + 1]); }, out = folder('--out') || path.join(ROOT, 'build', 'kit', 'delorean'); if (folder('--pictures')) PLACES.unshift(folder('--pictures'));
   try {
     write(out, { placeholder: argv.includes('--placeholder') });

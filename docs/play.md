@@ -5,7 +5,7 @@ Installed? If not: [README](../README.md#install). Start the game with the deskt
 ## Before you drive
 
 - **Quick Play → Private Testing**, no other cars. Clear weather, a fixed time of day.
-- Car class **Drift**. It holds our eight cars and the two drift cars of the game itself.
+- Car class **Drift**. It holds our eleven cars and the two drift cars of the game itself.
 - For the start: **MX-5 Drift Easy** or **RX-7 Drift**, on **Drift Yard**.
 - Use the car's own garage setup. A setup you saved earlier can bring old values back.
 - Know where your handbrake is. On a keyboard with the game's own layout it is the right Shift key, and you drive with the arrow keys. On a pad look it up in the control options.
@@ -25,52 +25,51 @@ On a pad or keyboard you do not get full steering at speed. At 70 km/h it is a b
 
 ## First lesson: Drift Yard
 
-A parking lot of 640 x 420 m. You stand in front of the white START line. On this map the car looks to the right.
+A parking lot of 640 x 420 m. You stand in front of a white line. Behind it lie a checkered band and the word START. On this map the car looks to the right.
 
 ![Drift Yard from above](../maps/Drift_Yard-top.png)
 
-| Name on the ground | Where, seen from the start | What it is |
+| Name | Where | What it is |
 |---|---|---|
-| START, 50, 100 | Straight ahead | Start line between two green cones, then marks at 50 and 100 m |
-| SWEEP | Ahead, after the 100 mark | A long left-hander, half a circle, 70 m radius. Green cones inside, red cones outside, 24 m between them |
-| BOX | On the right. The lane begins a little behind you | A lane of green cones, 100 m long and 8 m wide, then a striped box of 40 x 36 m |
-| DONUT | Behind you | Three pairs of yellow rings: small, middle, large |
-| SLALOM | Behind you, on the right | Eleven cones in a row, 18 m apart |
-| EIGHT | Behind you, on the left | Two circles that touch, a green cone group in the middle of each |
+| START and FINISH | In front of you | One line for both: white, with a checkered band, green cones on the left and red ones on the right. Then 170 m straight to a gate in the same colours |
+| Bends 1 to 7 | Follow the white arrows. A yellow number on the ground names the next bend | **Seven Swings**, a closed lap of 937 m. Each bend hands the car over to the next one, which goes the other way |
+| DONUT | West of the lap | Two painted circles |
+| SKID PAD | West of the lap | Open tarmac with one large circle |
 
-The dashed circle in the middle of the lot is just empty space. Use it for your first tries: there is nothing to hit. Cones fall over and do no harm. **The wall round the lot is solid, also at full speed.**
+**Green cones are the inside:** the nose goes close to them. **The striped yellow field opposite them is for the tail**, at the same moment. **Red cones are the outer edge:** stay away from them. Cones fall over and do no harm. **The wall round the lot is solid, also at full speed.**
 
 ### 1. Donuts, to feel the throttle
 
-1. Drive to the largest ring at DONUT. Go slowly, first gear.
+1. Drive to the circles at DONUT. Go slowly, first gear.
 2. Full steering to one side, then full throttle.
 3. The rear comes round, after about 1.3 seconds in the RX-7 and the BMW.
-4. Now play with the throttle. Less, and the car grips. More, and it turns faster. Try to stay between the two rings.
+4. Now play with the throttle. Less, and the car grips. More, and it turns faster. Try to stay on the circle.
 
-### 2. Handbrake turn, in the BOX
+### 2. Handbrake turn, on the SKID PAD
 
-1. Drive down the lane between the green cones, second gear, 60 to 70 km/h.
-2. At the white line steer fully to one side and pull the handbrake.
+1. Drive towards the big circle, second gear, 60 to 70 km/h.
+2. Steer fully to one side and pull the handbrake.
 3. Let go after about a third of a second and steer the other way.
-4. Stop inside the striped box, sideways. Do it to the left and to the right.
+4. Stop inside the circle, sideways. Do it to the left and to the right.
 
 If you hold the handbrake longer, the car goes on turning until it looks backwards.
 
 ### 3. Hold a slide
 
-1. Go back to the empty middle. 60 to 70 km/h, second gear, turn in, short handbrake.
+1. Still on the SKID PAD. 60 to 70 km/h, second gear, turn in, short handbrake.
 2. As the rear comes out, steer into the slide and give throttle. About half is a good start in the MX-5 (calculated, not measured).
 3. The angle grows: less throttle. The car straightens: more throttle, and sooner next time.
 4. Look where you want to go, not at the bonnet.
 
-### 4. The SWEEP
+### 4. The lap, one bend after the other
 
-1. From the start line drive past the 100 mark in second or third.
-2. Move to the left, so that you enter between the green and the red cones.
-3. Handbrake at the first cones, then hold the slide round the bend. The dashed yellow line is the middle of the lane.
-4. First try to get to the half of the bend, then all the way round.
+1. Drive one slow lap without sliding, to learn the way.
+2. **Bend 1** is the easiest: a long left-hander with 50 m radius. Handbrake at its beginning, at 70 to 80 km/h, then hold the slide: nose at the green cones, tail in the yellow field.
+3. Stay in grip for the other bends. Next lap add bend 2, then bend 3. Bend 3 is the slowest, 50 to 60 km/h.
+4. Then link them: let the car swing from one bend straight into the slide of the next.
+5. **The lap ends where it began.** Coming out of bend 7 you drive over the word FINISH, and 16 m later over the white line with the checkered band. The next lap begins there at once. To stop, brake on the long straight behind it.
 
-After that: the EIGHT, where you change direction in the middle.
+Our script needs about 45 seconds for a lap and is sideways for half of it, without touching a cone. To watch it: [own-map.md](own-map.md#driving-a-lap-by-itself).
 
 The distances come from the map file and the times from our test driver. Nobody has gone through this lesson as a pupil yet.
 
@@ -135,17 +134,19 @@ You found a value you like? Make it permanent, or let the tool find one: [tuning
 
 It is **off** in all our cars, also when the game's own setting is High. In the stock drift cars High cuts the throttle in every slide.
 
-To have it back:
+**To have it back:** close the game and double-click `traction-control.cmd` in the `_DriftMod` folder. Choose 1 for on. It takes about half a minute and changes all eleven cars. Choose 2 to switch it off again.
 
-- **For good, like in a normal car:** `node tools/tune.js <car> set traction-control on`, for example with `f40`. Then `node tools/tune.js f40 build`, close the game and run `install.cmd` again. `off` takes it out.
+Then the aid works as strongly as the game's own setting says (Options, Driving Aids: Low or High). Not driven yet with our cars. The game also has a key that switches traction control while you drive (K in some layouts, see your controls).
+
+Two other ways:
+
 - **A little, in the garage:** the slider **Traction Control** all the way to the left. It only limits wheelspin above about 85 km/h.
-
-The game's setting must then be on Low or High. The game also has a key that switches traction control while you drive (K in some layouts, see your controls).
+- **One car alone, for good:** `tools/tune.js`, see [tuning.md](tuning.md).
 
 ## Good to know
 
 - To start again: pause, restart. The car is back at its place. The Enter key puts it back on the road near where it stands.
-- Drift Yard has no small map on the screen. Its tyre marks are faint. Night, rain and the replay are not tested there.
+- Drift Yard has no small map on the screen. Night and the replay are not tested there.
 - Quit the game before you lock the PC or let the screen sleep. The one crash we saw came 13 seconds after the PC was unlocked.
 
 Problems with the window: [window.md](window.md). What works and what is open: [STATUS.md](STATUS.md).

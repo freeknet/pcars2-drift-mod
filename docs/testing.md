@@ -16,7 +16,7 @@ It drives fixed tests in the running game. It reads speed and angle from the sha
 
 **Get ready**
 1. Options, System: "Use Shared Memory" = "Project CARS 2".
-2. Options, Controls: Type = Keyboard, with the game's own layout (arrow keys, right Shift for the handbrake). First make a copy of `default.controllersettings.v1.03.sav`, because changing the type overwrites the button layout. Copy it back later, with the game closed.
+2. Options, Controls: Type = Keyboard, with the game's own layout (arrow keys, right Shift for the handbrake). First make a copy of `default.controllersettings.v1.03.sav`, because changing the type overwrites the button layout. Copy it back later, with the game closed. With the pad switched off the menu does not offer "Gamepad" at all, so the copy is also the only way back then.
 3. Start a Private Testing session on **Drift Lot** or **Drift Yard** with the car. Clear weather, no other cars.
 4. Bring the game window to the front and leave keyboard and mouse alone. The script lets go of all keys and stops at once when another window comes to the front.
 
@@ -167,7 +167,7 @@ You can close the window at any time and open `test.cmd` again. If you closed it
 
 ## When something does not load
 
-All eight cars and all four tracks have loaded in the game (`docs/game-results.md`). The tables below are for new cars, new tracks and other PCs.
+All nine cars and all four tracks have loaded in the game (`docs/game-results.md`). The tables below are for new cars, new tracks and other PCs.
 
 **Before each try**
 1. Close the game completely. It can keep physics files in memory between sessions.
@@ -253,19 +253,19 @@ To get back to the stock game at any time: `uninstall.cmd`, or the key R in `tes
 
 ## Tests without the game
 
-Run them after a change of a tool or a spec. None of them starts the game.
+Run them after a change of a tool or a spec. None of them starts the game. Which test belongs to which change, and how long each takes: [AGENTS.md](../AGENTS.md#tests). Last results: [STATUS.md](STATUS.md#tests-that-pass-today).
 
-| Command | Checks | Last result, 27 December |
-|---|---|---|
-| `node tools/test-tune.js` | power formula, roles of the cars, every value of the tuning tool on every car. Two to four minutes | 7958 passed |
-| `node tools/steering.js` | steering dead point of every built car. Two seconds | all below 3 |
-| `node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard` | the finished map | 22 passed |
-| `node --no-warnings --experimental-ffi tools/menu-assets.js check` | menu pictures | 149 pictures, passed |
-| `node --no-warnings --experimental-ffi tools/test-mesh.js` | mesh writer | passed |
-| `node --no-warnings --experimental-ffi tools/test-track.js` | the built courses | passed |
-| `node tools/test-session.js` | guided session on a fake game | all groups passed: 103 checks side by side, and the group `real` once more with the game closed |
-| `node tools/test-install.js [scratch folder] [pattern]` | installer on a fake game, 6 to 9 minutes | 26 passed |
-| `node --no-warnings --experimental-ffi tools/test-telemetry.js` | telemetry against a simulated game, 50 seconds | see below |
+| Command | Checks |
+|---|---|
+| `node tools/test-tune.js` | power formula, roles of the cars, every value of the tuning tool on every car. One minute |
+| `node tools/steering.js` | steering dead point of every built car. Two seconds |
+| `node --no-warnings --experimental-ffi tools/map-check.js Drift_Yard` | the finished map |
+| `node --no-warnings --experimental-ffi tools/menu-assets.js check` | menu pictures |
+| `node --no-warnings --experimental-ffi tools/test-mesh.js` | mesh writer |
+| `node --no-warnings --experimental-ffi tools/test-track.js` | the built courses |
+| `node tools/test-session.js` | guided session on a fake game |
+| `node tools/test-install.js [scratch folder] [pattern]` | installer on a fake game, 6 to 9 minutes. Three parts side by side take about 3 |
+| `node --no-warnings --experimental-ffi tools/test-telemetry.js` | telemetry against a simulated game, 50 seconds |
 
 - Run the telemetry test **alone**. It measures time, and it failed once when seven other tests ran beside it.
 - `test-install.js` refuses a scratch folder whose path merely begins with the path of the game folder. Pick another name.

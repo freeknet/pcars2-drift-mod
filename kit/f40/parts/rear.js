@@ -345,7 +345,9 @@ function exhaust(K, near) {
       K.add('REAR_EXHAUST', 'metal', weld(R, back + 0.048, at, half), { mirror: true, crease: 80, tex: 'steel', raw: true });
       if (!half) bolt(x, true); else bolt(0, false); }
     K.add('REAR_GRILLE', 'plastic', lathe([[near ? 0.0455 : R - 0.0085, z1 - (near ? 0.055 : 0.034)], [near ? 0.044 : R - 0.010, back + 0.034], [0.030, back + 0.030]], seg, at, half), { mirror: true, crease: 40 }); // soot
-    K.add('REAR_EXHAUST_GLOW', 'glow', lathe([[0.031, back + 0.030], [0, back + 0.026]], near ? 16 : 8, at, half), { mirror: true, crease: 60 }); };
+    // The glow is the round spot on the lights sheet, laid flat over the disc like a photo. The disc is a shallow cone, and lathe() winds the picture round
+    // a cone by angle: in the game that looked like a cut pie. tex sees the mirrored pipe too, at -x.
+    K.add('REAR_EXHAUST_GLOW', 'glow', lathe([[0.031, back + 0.030], [0, back + 0.026]], near ? 16 : 8, at, half), { mirror: true, crease: 60, tex: ([a, b]) => [GLOW[0] + (x ? Math.abs(a) - x : a) * GLOW[2], GLOW[1] - (b - y) * GLOW[2]] }); };
   const bolt = (x, mirror) => { const m = [x, y + R + 0.0150, back + 0.0205], put = soup => K.add('REAR_EXHAUST', 'metal', soup, { mirror, crease: 40, tex: 'bright', raw: true }); // the clamp's bolt goes through two lugs
     put(lathe([[0, -0.016], [0.0070, -0.016], [0.0070, -0.0105], [0.0036, -0.0105], [0.0036, 0.0105], [0.0066, 0.0105], [0.0066, 0.0155], [0.0036, 0.0155], [0.0036, 0.020], [0, 0.020]], 6, along(m, [1, 0, 0])));
     for (const s of [-1, 1]) put(mapped(plate([[-0.0065, -0.012], [0.0065, -0.012], [0.0065, 0.003], [0.0035, 0.0065], [-0.0035, 0.0065], [-0.0065, 0.003]], { t: 0.0035, bevel: 0, back: 0 }), (u, v, w) => [m[0] + s * 0.0088 + w - 0.00175, m[1] + v, m[2] + u])); };
@@ -359,6 +361,7 @@ function exhaust(K, near) {
   K.put('REAR_FASTENERS', 'metal', screws([[0.030, 0.368], [0.166, 0.368], [0.212, 0.322], [0.212, 0.200]].map(([a, b]) => ({ p: [a, b, back + 0.006], n: [0, 0, 1] })), { size: 0.8 }), { mirror: true });
   K.put('REAR_FASTENERS', 'metal', screws([[1, 0.45], [4, 0.1], [path.length - 6, 0.2], [path.length - 1, -0.45], [path.length - 1, -1.35]].map(([k, t]) => { const i = Math.min(path.length - 2, k), [a, b] = P(i, 0.0035), [c, d] = P(i + 1, 0.0035), q = k > i ? 1 + t * 0.42 : t, [u, v] = [lerp(a, c, q), lerp(b, d, q)]; return { p: [u, v, lip(v)], n: norm([0, 0.12, 1]) }; }), { size: 0.62 }), { mirror: true }); // on the front face of the frame
 }
+const GLOW = [0.624, 0.076, 1.7]; // middle of that spot on the lights sheet, and sheet per metre: the disc's edge then stays 14 % inside the spot
 const HEAT = table([[0.018, 0.9915], [0.030, 0.9840], [0.044, 0.9745], [0.056, 0.9665], [0.095, 0.9500], [0.190, 0.8600]]); // distance from the mouth -> place along the stock pipe picture
 function weld(R, z, at, half) { // a row of overlapping beads round a pipe
   const n = half ? 28 : 56, ring = k => { const g = (half ? Math.PI * (k / n - 0.5) : 2 * Math.PI * k / n), fat = k % 2 ? 1 : 0.62, slip = k % 2 ? 0.0006 : -0.0006; return [[R - 0.0005, -0.0042], [R + 0.0026 * fat, -0.0012], [R + 0.0026 * fat, 0.0012], [R - 0.0005, 0.0042]].map(([r, h]) => [...at(r * Math.cos(g), r * Math.sin(g), z + h + slip), 0, 0]); }, out = [];

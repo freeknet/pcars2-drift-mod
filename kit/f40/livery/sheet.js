@@ -6,7 +6,7 @@
 // so the car's left side (+x) is the left half. Across the car 1 m is about 530 pixels, along it about 335: art must be drawn in metres.
 'use strict';
 const SIZE = 2048, MID = SIZE / 2, K = SIZE / 1932; // tables below were read from pictures 1932 pixels wide
-const table = rows => v => { let i = 0; while (i < rows.length - 2 && v > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return K * (a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0])); };
+const table = rows => Object.assign(v => { let i = 0; while (i < rows.length - 2 && v > rows[i + 1][0]) i++; const [a, b] = [rows[i], rows[i + 1]]; return K * (a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0])); }, { rows });
 
 const along = table([[-2.26, 165], [-2.13, 216], [-1.95, 275], [-1.755, 350], [-1.55, 425], [-1.38, 492], [-1.1, 575], [-.69, 733], [0, 952], [.35, 1067], [.85, 1222], [1.01, 1281], [2.05, 1610]]);
 const doorUp = table([[.10, 835], [.165, 806], [.19, 760], [.30, 702], [.384, 663], [.43, 640], [.50, 602], [.67, 508], [.72, 481], [.80, 440]]);
@@ -91,11 +91,66 @@ function finder(points) {
     if (n[2] > .75 && z > 1.95) return maps.tail(x, y);
     if (z < -1.2 && y < .352 + .05 * Math.max(0, z + 1.9)) return maps.bumper(k * round(a, z), y);
     if (z > .944 + .7 * (.76 - y) && a > .72 && (out > .35 || y < .7)) return maps.flank(k, z, y);
-    if (z > -.76 && a > .74 && (y < .72 && a > .78 || y < .80 && out > .3)) return maps.door(k, z, y); // up to the window line
+    if (z > -.81 && a > .74 && (y < .72 && a > .78 || y < .80 && out > .3)) return maps.door(k, z, y); // from the front edge of the door (DOOR below) and up to the window line
     return [MID - k * 495 * K * arc(a, y, z), along(z)];
   };
 }
-// The air scoop in the door: from its tip backwards the skin steps inward, and whatever is painted across it shows a gap. Seen in the game on
-// 27 December 2026 with numbers at z -0.20; our stand-in body has no scoop. The place was read from that picture, good to about 2 cm.
-const SCOOP = [[-.385, .645], [-.24, .60], [.42, .54], [.42, .73], [-.24, .675], [-.385, .66]].map(([z, y]) => maps.door(1, z, y));
-module.exports = { SCOOP, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };
+
+// ---- edges of the real car that our stand-in body does not have -----------------------------------------------------------------
+// A number that lies across one of them shows a step or a gap in the game, and nothing in our own pictures warns of it. All of them were measured on
+// 27 December 2026 in game photos: the corners of our own numbers in the photo gave the scale. Doors good to about 1 cm, front edge of the door and bonnet to 2 cm.
+const AIR = .040; // so much stays free between a number or word and every edge: more than the error of the map and of the measuring together
+const turned = rows => { const r = rows.map(([a, b]) => [K * b, a / K]); return table(r[0][0] > r[1][0] ? r.reverse() : r); }, zOf = turned(along.rows), doorY = turned(doorUp.rows);
+const DOOR = { // [z, y], the same on both sides
+  'the door scoop': [[-.40, .637], [-.38, .618], [-.264, .604], [-.155, .594], [.01, .576], [.146, .562], [.30, .549], [.50, .53], [.50, .69], [.29, .672], [.15, .664], [-.04, .655], [-.38, .655], [-.40, .637]], // from its tip backwards the skin steps inward
+  'the front edge of the door': [[-.78, .732], [-.80, .717], [-.81, .69], [-.81, .428]], 'the rear edge of the door': [[.30, .444], [.30, .714]],
+  'the gap over the sill': [[-.83, .428], [-.49, .428], [.30, .444]], 'the side window': [[-.78, .735], [-.76, .734], [-.50, .720], [-.30, .716], [.30, .714]],
+};
+const both = r => [...r, ...r.map(([x, z]) => [-x, z]).reverse()];
+const BONNET = { // [x, z]
+  'the opening in front of the bonnet lid': both([[.35, -1.365], [.37, -1.715]]).concat([[.35, -1.365]]), // the lid ends at its rear edge, the front panel begins at the other
+  'the windscreen': [[-.60, -1.14], [.60, -1.14]], // its foot covers the end of the lid
+  'the nose vent': [[-.055, -1.965], [.055, -1.965], [0, -2.13], [-.055, -1.965]], 'the badge': [[-.03, -2.14], [.03, -2.14], [.03, -2.205], [-.03, -2.205], [-.03, -2.14]],
+  'the left lamp': [[.80, -1.86], [.486, -1.885], [.53, -2.215]], 'the right lamp': [[-.80, -1.86], [-.486, -1.885], [-.53, -2.215]], 'the edge of the nose': [[-.53, -2.215], [0, -2.255], [.53, -2.215]],
+};
+// area: where on the sheet the panel lies. metres: from the sheet back to the car. sides: the panel is there twice, mirrored.
+const EDGES = [{ area: SIDE_FRONT, sides: true, metres: ([u, v]) => [zOf(v), doorY(MID - u)], lines: DOOR }, { area: [700, 165, SIZE - 700, 745], metres: ([u, v]) => [(MID - u) / 495 / K, zOf(v)], lines: BONNET }];
+// Inside of the door scoop, left half. It does not belong to the door map but has a place of its own beside the roof, and shows whatever a roof field
+// spills there: a black and a red patch with a hard edge, seen in the game. designs.js gives it the colour of the door. Drawn a little larger than it is.
+const SCOOP_IN = [[552, 716], [586, 716], [612, 801], [653, 895], [681, 957], [697, 1020], [697, 1062], [602, 1062], [596, 965], [584, 904]];
+// The front edge of the door is rolled in, and the roll (with the front edge of the sill panel under it) has a strip of its own on the sheet, left half. It
+// lies across the opening of the wheel arch, 146 pixels further out than the door beside it. Read on 27 December 2026 from game photos of old and new
+// sheets: a white bar showed on the roll from 0.57 m up, where the sheet has it from column 280 on, and a lime wedge up to 0.50 m, where it ends at 244.
+// Good to 2 cm along the edge. Across it only this much is sure: something between SEEN shows, and nothing before it does.
+// No kit part shows this area: ROLL is the strip and what is free round it. Looked at from 24 cameras. A corner of the fender skin, 1 % of the area, reaches in, out of sight.
+const ROLL = [112, 640, 380, 692], ROLL_SEEN = [652, 684];
+const besideRoll = u => [Math.min(u + 146, 512), 738]; // the place on the door right behind the roll. 512: the window line, above it is no door
+// The side walls of the small vent in the nose have a place of their own too, left half [x0, y0, x1, y1], and showed the red base in the black spear of #32. Read
+// on 28 December 2026 with test sheets, squares of 32 pixels in a colour code, so it is good to one square. No kit part shows this area. How: README.md.
+const VENT = [700, 220, 740, 292], BESIDE_VENT = 30; // paint of the bonnet this many pixels from the middle
+// The big opening in front of the bonnet lid has two more: RIB, the small upright rib in its middle, and WALL, its two end walls. Read on 28 December 2026 with
+// the same test sheets, good to one square of 32 pixels; the boxes are that much with 8 to 12 pixels round it. Both lie where the designs paint the front fender,
+// so the rib was red in the black spear of #32 and the wall of #73 had a gold bar. [like]: the place on the bonnet beside them whose paint they take.
+const RIB = { box: [414, 504, 492, 616], like: [MID - 14, 496] }, WALL = { box: [120, 344, 204, 488], like: [755, 470] };
+// The deep edge behind the rear side window has a place of its own as well, 608 to 672 across and 1088 to about 1220 down, read from the same test sheets. The designs paint
+// the window there, so it was red in the black pillar of #32. It takes the paint of the pillar beside it. No kit part shows this area.
+const RECESS = { box: [600, 1080, 680, 1236], like: [724, 1240] };
+// The mirrors lie right beside the rib, at 288 to 416 across and 544 to 640 down, read the same way. The stripes on the front fender run through there, so #48 had
+// a loose white line across its mirrors and #32 a white cap. They take the plain base colour. No kit part shows this area.
+const MIRROR = [276, 532, 414, 640];
+// Ends of the strip across the windscreen, half its width in metres at the lower and the upper edge. The glass gets narrower towards the roof. A strip with square
+// ends came out on the pillars beside it as a small wedge (#48, #06, #15). These ends run along the middle of the black window frame. It is about 11 pixels wide on
+// the sheet and was measured on photos of the test sheets, good to 3 pixels. Further in, the base colour would show in the corner of the glass, further out the wedge.
+const STRIP_ENDS = [.577, .48];
+// Our own front fender used the same two places: with the strip above the tyre and with its low foot in front of the wheel. Both are in sight, so they moved to
+// the empty upper corner of the sheet, beside and below the fin, and draw() copies their paint there. The fender looks as before.
+//   below, from, to   the piece of the fender: heights below `below`, from `from` to `to` along the car (metres)
+//   beyond            only what lies further out than this. The fender's inner lip is as low as the strip, but it belongs to the bonnet and stays there
+//   shift             sheet pixels it moves by, squeeze: rows are pressed together round `row`. box: what is painted at the new place
+const MOVED = [
+  { name: 'strip above the tyre', below: .697, from: -1.4505, to: -1.0535, beyond: .85, shift: [-421, -480], row: 0, squeeze: 1, box: [0, 0, 90, 154] },
+  { name: 'foot in front of the wheel', below: .187, from: -9, to: -1.44, beyond: 0, shift: [-122, -137], row: 336, squeeze: .5, box: [0, 188, 126, 261] },
+];
+const moved = ({ shift, row, squeeze }, [x, y]) => [x + shift[0], row + (y - row) * squeeze + shift[1]]; // left half, from the old place to the new one
+const unmoved = ({ shift, row, squeeze }, [x, y]) => [x - shift[0], row + (y - shift[1] - row) / squeeze];
+module.exports = { RIB, WALL, RECESS, MIRROR, STRIP_ENDS, MOVED, moved, unmoved, VENT, BESIDE_VENT, AIR, EDGES, SCOOP_IN, ROLL, ROLL_SEEN, besideRoll, FLAP, FLAP_TOP, flap, FIN, FIN_IN, STRAP, TAIL_BAR, fin, tailBar, round, SIZE, MID, K, maps, along, SIDE_FRONT, SIDE_REAR, FENDER, BUMPER_AREA, BANNER_AREA, KIT_SQUARE, TRIM, POSTS, HEADLIGHT, finder };

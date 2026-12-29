@@ -1,7 +1,7 @@
-'use strict';// node pic.js out.png detail mode(cull|mark|plain) ex,ey,ez tx,ty,tz fov [w h] [dir]
-const R=require('./ras.js'),C=require('./car.js'),{png,COLOURS}=require(process.env.D+'/tools/render.js'),fs=require('fs');
+'use strict'; // node kit/f40/notes/pic.js out.png near|far cull|mark|plain ex,ey,ez tx,ty,tz fov [w h]   A picture as the game draws it: cull leaves back faces out, mark paints them pink
+const R=require('./ras.js'),C=require('./car.js'),{png,COLOURS}=require('../../../tools/render.js'),fs=require('fs');
 const [,,out,detail,mode,e,t,fov,w=1200,h=750]=process.argv;const eye=e.split(',').map(Number),target=t.split(',').map(Number);
-const col={...COLOURS,...require(process.env.D+'/kit/f40/standin.js').COLOURS,rim:[190,150,30],polish:[205,208,212]};const parts=C.load(detail,{stand:!process.env.NOSTAND,wheels:!process.env.NOWHEELS,dir:process.env.KITDIR||process.env.D+'/kit/f40'}),s=R.scene(parts);
+const col={...COLOURS,...require('../standin.js').COLOURS,rim:[190,150,30],polish:[205,208,212]};const parts=C.load(detail,{stand:!process.env.NOSTAND,wheels:!process.env.NOWHEELS,dir:process.env.KITDIR||require('path').join(__dirname,'..')}),s=R.scene(parts);
 const SS=2,v=R.view(s,{eye,target,fov:+fov,w:w*SS,h:h*SS,cull:id=>mode==='cull'&&s.names[id].src!=='stand'});const img=Buffer.alloc(w*h*3);const acc=new Float32Array(w*h*3);const sub=(a,b)=>a.map((x,i)=>x-b[i]);
 for(let i=0;i<v.id.length;i++){const t=v.id[i];let c=[190,197,207];if(t>=0){const p=s.names[s.own[t]],T=s.T,o=9*t,u=[0,1,2].map(k=>T[o+3+k]-T[o+k]),q=[0,1,2].map(k=>T[o+6+k]-T[o+k]);let N=[u[1]*q[2]-u[2]*q[1],u[2]*q[0]-u[0]*q[2],u[0]*q[1]-u[1]*q[0]];const l=Math.hypot(...N)||1;N=N.map(x=>x/l);const f=R.facing(s,t,eye);if(!f)N=N.map(x=>-x);const b=col[p.finish==='polish'?'polish':p.material]||[255,0,255],k=0.35+0.6*Math.max(0,(N[0]*.5+N[1]*.8-N[2]*.35))+0.25*Math.max(0,-N[0]*.7+N[1]*.3+N[2]*.6);c=b.map(x=>Math.min(255,(x+14)*k));if(!f&&p.src!=='stand'&&mode==='mark')c=[255,0,255];}
  const x=Math.floor(i%(w*SS)/SS),y=Math.floor(Math.floor(i/(w*SS))/SS);for(let k=0;k<3;k++)acc[3*(y*w+x)+k]+=c[k]/SS/SS;}

@@ -2,7 +2,7 @@
 
 `tools/build-cars.js` turns each `cars/<id>.json` into a complete extra car: whole copies of the donor's three archives under the new name, plus 17 to 51 small new files (97 each for the F40 with its kit and the RX-7 with its own body). No stock file is replaced. This is the layout of the stock car `ferrari_488_challenge_apac`.
 
-**The recipe works in the game:** all eight cars load and drive (`docs/game-results.md`). "Checked" below means checked on files. "Static" means read from `pCARS2AVX.exe`.
+**The recipe works in the game:** all nine cars load and drive (`docs/game-results.md`). "Checked" below means checked on files. "Static" means read from `pCARS2AVX.exe`.
 
 ```
 node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out <dir>] [--check] [--packed] [--loose] [--gold <1|2>]
@@ -21,8 +21,10 @@ node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out
 | `id` | New car name: letters, digits, `_`, 31 at most. The file must be called `<id>.json`. No stock name |
 | `vehicleName`, `shortName`, `model`, `vehicleClass`, `vehicleGroup` | Menu texts and class |
 | `donor` | A car from the stock vehicle list |
+| `manufacturer` | Optional name from the stock manufacturers. The car and menu picture use it for a body of our own |
 | `driveline` | `contents` = a group some stock car uses, plus `dl:` numbers |
 | `physicsFrom` | `{ "gearbox": "<car>" }`: take that part from another listed car. Parts: chassis, engine, gearbox, suspension, turbo, hybrid, tyre |
+| `soundFrom` | A stock car whose sounds this car gets: engine, exhaust, turbo, gears, starter. Without it: the donor's. Each car has one small file (`.csdbin`) with the names of its sound banks, and the banks lie open in `Audio/Cars`. Useful with `physicsFrom.engine` |
 | `chassis`, `engine`, `gearbox`, `suspension`, `turbo` | Section, then parameter, then value, named as `tools/shcb.js` prints them without the outer brackets. Two examples: `suspension`, `[BAR]#5` and `[BAR]#10` are the tie rods; `chassis`, `[CONTROLS]`, `UpshiftAlgorithm` is the shift point of the automatic gearbox |
 | `torqueScale` | Multiplies full-throttle torque (last column, where positive) and `TorqueAverage`. Engine braking stays |
 | `menuPower` | Horsepower shown in the menu, for a car whose torque curve changed shape. Without it: the donor's figure times `torqueScale` |

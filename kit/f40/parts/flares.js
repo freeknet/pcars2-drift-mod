@@ -44,18 +44,21 @@ const SHAPES = {
     ],
     // how far the lip's return may reach inwards, by angle around the arch: the turning tyre sweeps close by
     inward: [[0, 0.075], [20, 0.060], [40, 0.036], [60, 0.022], [90, 0.020]],
-    // flange edge: points on the body skin with the skin's direction, six per u step, read off the plain-text collision shape; the first seven are the line against the front bumper
+    // flange edge: points on the body skin with the skin's direction, six per u step, read off the plain-text collision shape; the first seven are the line against the front bumper.
+    // Points 6 to 10 are the exception: there the fender ends up to 50 mm sooner, where its front face dips under that shape. The real headlight reaches further
+    // back than the shape shows, and in the game the old edge stood inside the lamp. LAMPS in ../check.js holds the room that must stay free. The real skin is
+    // fatter than the shape there: on the game photos our fender comes out of it from x 0.90 on, so this edge is covered.
     edge: [
-      [0.906, 0.1, -1.845, 0.993, 0.083, -0.086], [0.901, 0.139, -1.842, 0.974, 0.147, -0.17], [0.895, 0.178, -1.839, 0.947, 0.206, -0.246], [0.883, 0.219, -1.834, 0.917, 0.257, -0.305], [0.867, 0.272, -1.827, 0.889, 0.301, -0.345], [0.846, 0.345, -1.817, 0.863, 0.346, -0.368],
-      [0.828, 0.418, -1.795, 0.826, 0.412, -0.385], [0.82, 0.481, -1.761, 0.754, 0.52, -0.401], [0.820, 0.541, -1.721, 0.624, 0.666, -0.41], [0.795, 0.578, -1.684, 0.437, 0.806, -0.399], [0.757, 0.594, -1.647, 0.257, 0.895, -0.364], [0.715, 0.609, -1.604, 0.135, 0.939, -0.318],
+      [0.906, 0.1, -1.845, 0.993, 0.083, -0.086], [0.901, 0.139, -1.842, 0.974, 0.147, -0.17], [0.895, 0.178, -1.839, 0.947, 0.206, -0.246], [0.883, 0.219, -1.834, 0.917, 0.257, -0.305], [0.867, 0.272, -1.827, 0.889, 0.301, -0.345], [0.859, 0.344, -1.797, 0.796, 0.311, -0.519],
+      [0.856, 0.412, -1.764, 0.546, 0.360, -0.757], [0.857, 0.474, -1.730, 0.429, 0.417, -0.801], [0.853, 0.534, -1.699, 0.369, 0.551, -0.748], [0.818, 0.576, -1.673, 0.230, 0.800, -0.554], [0.757, 0.594, -1.647, 0.257, 0.895, -0.364], [0.715, 0.609, -1.604, 0.135, 0.939, -0.318],
       [0.674, 0.629, -1.546, 0.078, 0.961, -0.265], [0.655, 0.654, -1.472, 0.065, 0.976, -0.21], [0.647, 0.666, -1.384, 0.075, 0.985, -0.155], [0.646, 0.672, -1.289, 0.091, 0.99, -0.111], [0.65, 0.679, -1.19, 0.114, 0.99, -0.077], [0.668, 0.688, -1.09, 0.15, 0.986, -0.047],
       [0.704, 0.691, -0.995, 0.24, 0.964, -0.018], [0.772, 0.687, -0.912, 0.41, 0.91, 0.01], [0.848, 0.663, -0.852, 0.66, 0.75, 0.028], [0.895, 0.620, -0.815, 0.846, 0.532, 0.03], [0.914, 0.568, -0.797, 0.946, 0.324, 0.021], [0.924, 0.508, -0.788, 0.985, 0.173, 0.011],
       [0.931, 0.444, -0.778, 0.997, 0.074, 0.004], [0.933, 0.379, -0.763, 1, 0.011, 0.001], [0.93, 0.316, -0.749, 1, -0.031, 0], [0.922, 0.256, -0.739, 0.998, -0.056, 0], [0.913, 0.2, -0.732, 0.998, -0.071, 0], [0.904, 0.149, -0.726, 0.997, -0.078, 0],
       [0.896, 0.101, -0.72, 0.997, -0.083, 0],
     ],
-    foot: table([[0, 0.04], [1.2, 0.03], [1.7, 0.016], [2.7, 0.012], [3, 0.022], [3.35, 0.024], [3.6, 0.045], [4.3, 0.05], [5, 0.04]]), // depth below the skin
+    foot: table([[0, 0.04], [0.7, 0.036], [0.92, 0.012], [1.5, 0.012], [1.7, 0.016], [2.7, 0.012], [3, 0.022], [3.35, 0.024], [3.6, 0.045], [4.3, 0.05], [5, 0.04]]), // depth below the skin; short beside the headlight, so that the foot stays out of the lamp too
     slant: table([[1.3, 0], [1.8, 1.2], [2.7, 1.2], [3.1, 0]]), // the foot runs inboard as it goes down, away from the tyre at full lock
-    rivets: [0.95, 3.35], // the flange carries rivets from here to here; air dam, canard and sill cover the rest
+    rivets: [1.68, 3.35], // the flange carries rivets and the rubber welt from here to here; further forward it lies under the stock skin, beside the headlight
     holes: [panel(5, 2.24, 2.855, 0.09, 0.68), { kind: 'vent', on: 'top', u0: 3.50, u1: 4.36, w0: 0.16, w1: 0.90, depth: [0.030, 0.024], vanes: 3, chord: [0.012, 0.014, -0.022] }],
   },
   rear: {

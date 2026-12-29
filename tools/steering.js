@@ -57,12 +57,16 @@ const read = file => steering(shcb.toText(shcb.parse(fs.readFileSync(file))));
 module.exports = { rods, steering, read, DIR };
 
 if (require.main === module) {
-  const T = require('./tune.js'), dir = path.join(__dirname, '..', 'cars'), want = process.argv.slice(2).map(s => s.toLowerCase());
+  const T = require('./tune.js'), dir = path.join(__dirname, '..', 'cars'), args = process.argv.slice(2), at = args.indexOf('--build');
+  // --build <folder> looks at a scratch build. It ends with code 1 when a car is not built, cannot reach its lock or passes a gain of 3, the builder's own limit.
+  const built = at < 0 ? DIR : path.join(path.resolve(args.splice(at, 2)[1]), 'cars/vehicles/physics/suspension'), want = args.map(s => s.toLowerCase()); let seen = 0, bad = 0;
   console.log('car                 lock   wheel angles there    gain there   lock where the gain passes 2 / 3 / 5   last lock it can reach');
   for (const f of fs.readdirSync(dir).filter(f => /^Drift_.*\.json$/.test(f) && (!want.length || want.some(w => f.toLowerCase().includes(w))))) {
     const s = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), c = T.loadCar(s).chassis['[CONTROLS]'], lock = c.SteerLockRange[0] + c.SteerLockRange[1] * (c.SteerLockSetting || 0);
-    const file = path.join(DIR, f.replace('.json', '.sdfbin').toLowerCase()); if (!fs.existsSync(file)) { console.log(`${f.replace('.json', '').padEnd(18)} is not in build/cars yet`); continue; }
-    const l = read(file), a = l.at(lock), n = (v, d = 1) => v.toFixed(d);
+    const file = path.join(built, f.replace('.json', '.sdfbin').toLowerCase()); seen++; if (!fs.existsSync(file)) { bad++; console.log(`${f.replace('.json', '').padEnd(18)} is not in ${path.relative(path.join(__dirname, '..'), built)} yet`); continue; }
+    const l = read(file), a = l.at(lock); if (!a || a.gain > 3) bad++; const n = (v, d = 1) => v.toFixed(d);
     console.log(`${f.replace('.json', '').padEnd(18)} ${n(lock).padStart(5)}   ${(a ? a.angles.map(v => n(v)).join(' / ') : 'cannot be reached').padEnd(20)} ${(a ? n(a.gain, 2) : '-').padStart(8)}   ${[2, 3, 5].map(g => n(l.lockAtGain(g))).join(' / ').padStart(24)}   ${n(l.maxLock).padStart(20)}`);
   }
+  if (!seen) console.log(`No car fits "${want.join(' ')}"`);
+  process.exitCode = bad || !seen ? 1 : 0;
 }

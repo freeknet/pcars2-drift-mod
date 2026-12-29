@@ -36,9 +36,12 @@ const DRAW = {
   headlamp(s, t) { // square lamp: the polished bowl with soft upright flutes; it mirrors the dark road in its lower half
     const x = 2 * s - 1, y = 2 * t - 1, bowl = Math.exp(-(x * x * 0.8 + y * y * 1.1)), r = Math.hypot(x, y * 0.7), core = Math.exp(-r * r * 7), edge = Math.max(Math.abs(x) ** 4, Math.abs(y) ** 4), sky = 0.5 - 0.5 * y;
     const flute = 0.5 + 0.5 * Math.cos(x * TAU * 9), road = Math.exp(-(((y - 0.30 - 0.25 * x * x) / 0.20) ** 2)), top = Math.exp(-(((y + 0.78) / 0.22) ** 2)), k = 0.66 + 0.16 * flute + 0.16 * sky - 0.40 * road - 0.26 * top;
-    let l = { d: [150, 154, 161].map(v => v * k * (1 - 0.30 * edge)), s: [206, 208, 212].map(v => v * (0.80 + 0.20 * bowl)), g: 246, e: [255, 248, 230].map(v => v * (0.62 + 0.22 * bowl + 0.26 * core) * (1 - 0.18 * edge)) };
+    let l = { d: [150, 154, 161].map(v => v * k * (1 - 0.30 * edge)), s: [206, 208, 212].map(v => v * (0.80 + 0.20 * bowl)), g: 246, e: [255, 249, 236].map(v => v * (0.86 + 0.10 * bowl + 0.08 * core) * (1 - 0.06 * edge)) }; // lit it is one even white, as on photos 04 and 05
     return blend(l, { d: [212, 214, 218], s: [200, 202, 206], g: 250, e: [255, 252, 242] }, 0.25 * (1 - soft(0.10, 0.20, r)));
   },
+  // The bulb and the small cap in front of it. Both shine with the lamp: without a glow of their own they would be a dark spot in the white.
+  lampBulb: () => ({ d: [214, 216, 220], s: [120, 122, 126], g: 240, e: [255, 253, 246] }),
+  lampShield(s, t) { const k = 0.80 + 0.20 * Math.sin(Math.PI * clamp(t)); return { d: [128, 131, 137].map(v => v * k), s: [206, 208, 212], g: 236, e: [246, 240, 226] }; },
   headlampUp: (s, t, px) => DRAW.headlamp(1 - s, t, px),
   tailOut: (s, t, px) => lampRed(s, t),
   tailField(s, t) { // smoked red glass round the two tail lamps: s runs from the inner end round to the fender
@@ -48,10 +51,17 @@ const DRAW = {
   fogLens(s, t) { const k = 0.75 + 0.25 * Math.sin(clamp(s) * Math.PI); return { d: [226 * k, 206 * k, 168 * k], s: [90, 88, 84], g: 200, e: [255 * k, 206 * k, 120 * k] }; }, // the warm strips over the rear plate
   plateFront: (s, t, px) => plateArt(s, t, px, true), plateRear: (s, t, px) => plateArt(s, t, px, false),
   centreBrake(s, t) { const n = (s * 3) % 1, seg = Math.min(n, 1 - n), led = Math.exp(-((n - 0.5) ** 2) * 9) * (0.75 + 0.25 * Math.exp(-((t - 0.5) ** 2) * 9)); const l = { d: mix([96, 6, 8], [214, 44, 24], led), s: [60, 40, 40], g: 238, e: mix([176, 12, 3], [255, 150, 36], led) }; return blend({ ...look('smoke'), e: [40, 2, 0] }, l, soft(0.01, 0.05, seg)); },
-  reverse(s, t) { const f = Math.abs(((s * 16) % 1) - 0.5) * 2, k = (0.80 + 0.20 * f) * (0.88 + 0.12 * Math.cos((t - 0.35) * 3)); return { d: [222 * k, 224 * k, 227 * k], s: [90, 90, 92], g: 244, e: [0, 0, 0] }; }, // clear lens with upright ribs
+  reverse(s, t) { const f = Math.abs(((s * 16) % 1) - 0.5) * 2, k = (0.80 + 0.20 * f) * (0.88 + 0.12 * Math.cos((t - 0.35) * 3)); return { d: [222 * k, 224 * k, 227 * k], s: [90, 90, 92], g: 244, e: [255, 252, 244].map(v => v * k) }; }, // clear lens with upright ribs, white when reversing
   reflector(s, t) { const u = s * 44, v = t * 9, p = Math.abs(((u + (Math.floor(v) % 2) / 2) % 1) - 0.5) * 2, q = Math.abs((v % 1) - 0.5) * 2, k = 0.70 + 0.34 * (1 - Math.max(p, q)) + 0.10 * (1 - t); return { d: [178 * k, 13 * k, 18 * k], s: [84, 42, 42], g: 244, e: [70 * k, 2, 2] }; }, // small prisms
-  carbon(s, t) { const u = s * 32, v = t * 32, i = Math.floor(u), j = Math.floor(v), over = ((i + j) % 4 + 4) % 4 < 2, a = over ? u - i : v - j, k = 0.35 + 0.65 * Math.sin(Math.PI * a), n = over ? 1 : 0.62; return { d: [30, 31, 34].map(c => c * (0.55 + 0.6 * k * n)), s: [70, 72, 76].map(c => c * (0.4 + 0.9 * k * n)), g: 170 }; },
-  cloth(s, t) { const a = Math.sin(s * 512 * 0.9) * Math.sin(t * 512 * 0.9), n = hash(Math.floor(s * 512), Math.floor(t * 512), 3); return { d: [30, 30, 33].map(c => c * (1 + 0.28 * a + 0.12 * n)), s: [12, 12, 12], g: 10 }; },
+  carbon(s, t) { const u = s * 100, v = t * 128, i = Math.floor(u), j = Math.floor(v), over = ((i + j) % 4 + 4) % 4 < 2, a = over ? u - i : v - j, k = 0.35 + 0.65 * Math.sin(Math.PI * a), n = over ? 1 : 0.74; return { d: [23, 24, 26].map(c => c * (0.55 + 0.6 * k * n)), s: [58, 60, 63].map(c => c * (0.5 + 0.8 * k * n)), g: 170 }; }, // the back of the seats, 0.8 m round and 1 m high: threads of 8 mm both ways
+  // A bucket seat laid out flat: s across it, t from the front of the cushion to the top of the back, 0.95 m. Suede on the raised sides, a quilted
+  // panel in the middle with a seam and green stitches along it, dark where cushion and back meet.
+  seat(s, t) {
+    const x = Math.abs(2 * s - 1), y = t * 0.95, n = hash(Math.floor(s * 512), Math.floor(t * 512), 3), soft1 = noise(s * 9, t * 16, 4), fold = 1 - 0.45 * Math.exp(-(((t - 0.43) / 0.05) ** 2)), c = (y / 0.048 % 1 + 1) % 1, puff = Math.sin(Math.PI * c) ** 0.6, middle = 1 - soft(0.585, 0.605, x);
+    let l = blend({ d: [31, 31, 34].map(v => v * (1 + 0.10 * n + 0.10 * soft1)), s: [34, 34, 36], g: 14 }, { d: [50, 50, 54].map(v => v * (0.46 + 0.62 * puff) * (1 + 0.12 * n)), s: [44, 44, 46], g: 22 }, middle);
+    l = blend(l, look('dark'), 1 - soft(0.006, 0.014, Math.abs(x - 0.605))); if (((y / 0.011) % 1 + 1) % 1 < 0.62) l = blend(l, look('stitch'), 0.8 * (1 - soft(0.004, 0.010, Math.abs(x - 0.645))));
+    return tint(l, fold);
+  },
   gauges(s, t, px) { // five dials side by side behind one dark glass, the big rev counter in the middle
     let l = look('dark'), d = [[0.13, 0.62, 0.105, 2], [0.32, 0.55, 0.14, 1], [0.56, 0.50, 0.20, 0], [0.80, 0.42, 0.095, 3], [0.90, 0.70, 0.085, 4]]; l.e = [0, 0, 0];
     for (const [cx, cy, R, n] of d) { const x = (s - cx) / R, y = (t - cy) / (2 * R), r = Math.hypot(x, y), m = px / R; if (r > 1.12) continue; l = blend(l, { ...look('black'), e: [0, 0, 0] }, 1 - soft(1.02, 1.08, r)); l = blend(l, { ...look('alu'), e: [0, 0, 0] }, soft(0.98, 1.0, r) - soft(1.06, 1.08, r)); const v = r < 0.98 ? TEXT.at(1128 + n * 196 + x * 95, 340 + y * 95) : 0; l = blend(l, { d: [226, 230, 222], s: [20, 20, 20], g: 30, e: [60, 88, 44] }, v);
@@ -74,8 +84,24 @@ const DRAW = {
     return blend(l, look('dark'), 1 - soft(0.585, 0.60, r)); },
   badge(s, t, px) { return blend(look('chrome'), look('black'), text('rx7', s * 1.5 - 0.05, t * 1.3 - 0.15)); },
   sideLamp(s, t) { const r = Math.hypot(2 * s - 1, 2 * t - 1), k = 1 - 0.25 * soft(0.6, 1, r); return { d: [225 * k, 60 * k, 20 * k], s: [84, 60, 52], g: 242, e: [190 * k, 46 * k, 4] }; }, // smooth, deep orange
+  // What the driver's side of a mirror shows: sky, a row of trees, road, and on the inner side the car's own flank. The game only mirrors its blurred
+  // surroundings on it, and that alone looks like a grey plate. s = 0 is the outer end.
+  mirror(s, t) {
+    const far = 0.47 + 0.015 * noise(s * 4, 3.5, 12), trees = far - 0.045 - 0.055 * (0.5 + 0.5 * noise(s * 11, 1.5, 13)) - 0.03 * (0.5 + 0.5 * noise(s * 30, 7.5, 14)), sky = mix([70, 98, 124], [138, 150, 156], clamp(t / far)), road = mix([74, 73, 72], [50, 50, 51], clamp((t - far) / (1 - far))), flank = 0.93 - 0.30 * Math.max(0, t - far) / (1 - far) - 0.10 * Math.max(0, far - t);
+    let d = mix(sky, [20, 27, 17], soft(trees - 0.012, trees + 0.012, t)); d = mix(d, road, soft(far - 0.008, far + 0.008, t));
+    const line = 0.955 - 0.012 * t, body = t > far - 0.06 ? mix([104, 168, 14], [62, 104, 10], soft(far, 1, t)) : [16, 18, 20]; d = mix(d, s > line ? body.map(v => v * 0.55) : body, soft(flank - 0.008, flank + 0.008, s) * soft(0.12, 0.20, t)); // window dark, door green
+    return { d, s: [128, 134, 142], g: 250 };
+  },
   pedals(s, t) { const x = (s * 6) % 1 - 0.5, y = (t * 4) % 1 - 0.5; return blend(look('alu'), look('rubber'), 1 - soft(0.24, 0.30, Math.hypot(x, y))); },
-  alloy(s, t) { const k = 1 + 0.05 * hash(Math.floor(t * 512), 1, 8) + 0.03 * noise(s * 9, t * 200, 4), l = look('alu'); return { d: l.d.map(v => v * k), s: l.s.map(v => v * k), g: l.g }; },
+  // The dashboard laid out flat: s across the car from right to left, 1.42 m, t from the foot of the windscreen (0) down the front (1), 0.62 m.
+  dashTop(s, t) {
+    const x = Math.abs(s - 0.5) * 1.42, y = t * 0.62, grain = hash(Math.floor(s * 512), Math.floor(t * 512), 5), l0 = look('dash'), on = (l, name, d, k = 1, m = 0.0015) => blend(l, look(name), k * (1 - soft(-m, m, d)));
+    let l = { d: l0.d.map(v => v * (1 + 0.07 * grain + 0.10 * noise(s * 7, t * 5, 6)) * (1.10 - 0.18 * t)), s: l0.s.map(v => v * (1 + 0.08 * grain)), g: l0.g };
+    const slot = rr(x - 0.265, y - 0.040, 0.200, 0.011, 0.005); l = on(l, 'trim', slot - 0.004); l = on(l, 'dark', slot); if (slot < -0.002) l = on(l, 'trim', Math.abs((x / 0.016 % 1 + 1) % 1 - 0.5) * 0.016 - 0.0018); // slots that blow air at the windscreen
+    const hole = [(x / 0.0075 % 1 + 1) % 1 - 0.5, (y / 0.0075 % 1 + 1) % 1 - 0.5], cone = Math.hypot(x - 0.590, y - 0.105); l = on(l, 'trim', cone - 0.046, 0.7); if (cone < 0.042) l = on(l, 'dark', (Math.hypot(...hole) - 0.30) * 0.0075); // small loudspeakers in the corners
+    for (const [q, w] of [[0.232, 0.0012], [0.244, 0.0009]]) l = on(l, q < 0.24 ? 'dark' : 'button', Math.abs(y - q) - w, q < 0.24 ? 0.8 : ((x / 0.010) % 1) < 0.6 ? 0.55 : 0); // seam over the front edge with its stitches
+    return l;
+  },
   steer(s, t, px) { const x = 2 * s - 1, y = 2 * t - 1, r = Math.hypot(x, y); let l = look('glossBlack'); l = blend(l, look('red'), soft(0.62, 0.66, r) - soft(0.76, 0.80, r)); l = blend(l, look('white'), text('rx7', (x + 0.42) / 0.84, (y + 0.17) / 0.34)); return l; },
 };
 
@@ -90,27 +116,32 @@ function partsSheet() {
     const l = DRAW[name](clamp((x + 0.5 - 1.5) / (w - 3)), clamp((y + 0.5 - 1.5) / (h - 3)), 1 / (w - 3)); set(X + x, Y + y, l); }
   return { diff, spec, glow };
 }
-// Polished aluminium: bright in itself as well, so that the spokes stay light where they mirror something dark. Squares: the order is SQUARE in parts/wheels.js.
-const POLISH = { d: [112, 113, 116], s: [236, 237, 239], g: 244 }, SQUARES = [[[96, 97, 99], [200, 201, 204], 160], [[84, 85, 88], [206, 207, 210], 215], [[5, 5, 5], [14, 14, 14], 20], [[14, 14, 14], [26, 26, 26], 20], [[90, 91, 93], [170, 171, 173], 90], [[9, 9, 10], [56, 56, 60], 235], [[60, 61, 64], [160, 161, 166], 210], [[104, 105, 108], [234, 235, 237], 250]];
-// The four bands of the rim, 128 lines each: bright lip, dark wall behind it, bright inner ring, black barrel (photos 01, 02, 04 and 05 all show it so).
-const BANDS = [POLISH, { d: [16, 16, 18], s: [96, 98, 102], g: 240 }, POLISH, { d: [20, 20, 22], s: [52, 53, 56], g: 120 }];
+// Polished aluminium. In this game a metal looks bright through what it mirrors, not through its colour: with a colour of 112 the wheels were an
+// even dull grey on the track (docs/images/car-rx7.jpg). The donor's own lip has 64, mirror 208, sharpness 176 in the same material, and that one
+// looks polished (docs/images/car-mx5.jpg). See also visuals/materials.md. The flat spokes look sideways at dark trees, so they keep a little more
+// colour than the lip. Squares: the order is SQUARE in parts/wheels.js.
+const POLISH = { d: [58, 59, 62], s: [242, 243, 245], g: 244 }, FACE = { d: [82, 83, 86], s: [238, 239, 241], g: 226 }, SQUARES = [[[74, 75, 77], [204, 205, 208], 160], [[62, 63, 66], [212, 213, 216], 215], [[5, 5, 5], [14, 14, 14], 20], [[14, 14, 14], [26, 26, 26], 20], [[90, 91, 93], [170, 171, 173], 90], [[9, 9, 10], [56, 56, 60], 235], [[52, 53, 56], [160, 161, 166], 210], [[42, 43, 45], [240, 241, 243], 250]];
+// The four bands of the rim, 128 lines each: lip, the deep wall behind it, inner ring, black barrel. The wall is polished too: on photos 01, 02 and 05
+// it shows the bright sky in its lower half and the dark ground in the upper one, as only a mirror does. Towards the bottom it gets duller, there is
+// less light down there.
+const WALL = { d: [36, 37, 39], s: [226, 227, 230], g: 240 }, DEEP = { d: [24, 24, 26], s: [150, 152, 156], g: 226 }, BANDS = [POLISH, WALL, POLISH, { d: [20, 20, 22], s: [52, 53, 56], g: 120 }];
 function wheelSheet() {
-  const W = 2048, H = 1024, k = Object.fromEntries(['diff', 'spec', 'nmp', 'blurDiff', 'blurSpec'].map(n => [n, blank(W, H)])), fans = blurTexture(H), line = (r, t, s) => 0.6 * noise(r / 1.3, t * 9, s) + 0.4 * noise(r / 5, t * 5, s + 1), flat = [128, 128, 0];
+  const W = 2048, H = 1024, k = Object.fromEntries(['diff', 'spec', 'nmp', 'blurDiff', 'blurSpec'].map(n => [n, blank(W, H)])), fans = blurTexture(H), line = (r, t, s) => 0.6 * noise(r / 1.3, t * 9, s) + 0.4 * noise(r / 5, t * 5, s + 1), flat = [128, 128, 0], cloud = (x, y, s) => 0.7 * noise(x / 70, y / 70, s) + 0.3 * noise(x / 23, y / 23, s + 1); // cloud: large soft patches, no polished metal is the same all over
   for (let y = 0; y < H; y++) for (let x = 0; x < H; x++) { // the star: brushed along the spokes a little, bright flat faces, darker towards the hub hollows
-    const dx = (x + 0.5) / H * 2 - 1, dy = 1 - (y + 0.5) / H * 2, r = Math.hypot(dx, dy), t = Math.atan2(dx, dy) / TAU + 0.5, g = line(r * 512, t * 20, 11), v = 1 + 0.03 * g; put(k.diff, x, y, POLISH.d.map(c => c * v)); put(k.spec, x, y, POLISH.s.map(c => c * (1 + 0.012 * g)), POLISH.g + 7 * g); put(k.nmp, x, y, flat);
-    const a = fans[4 * (y * H + x) + 3]; put(k.blurDiff, x, y, POLISH.d, a); put(k.blurSpec, x, y, POLISH.s.map(c => c * 0.9), 150);
+    const dx = (x + 0.5) / H * 2 - 1, dy = 1 - (y + 0.5) / H * 2, r = Math.hypot(dx, dy), t = Math.atan2(dx, dy) / TAU + 0.5, g = line(r * 512, t * 20, 11), v = 1 + 0.03 * g; put(k.diff, x, y, FACE.d.map(c => c * v)); put(k.spec, x, y, FACE.s.map(c => c * (1 + 0.012 * g)), FACE.g + 7 * g + 14 * cloud(x, y, 31)); put(k.nmp, x, y, flat);
+    const a = fans[4 * (y * H + x) + 3]; put(k.blurDiff, x, y, FACE.d, a); put(k.blurSpec, x, y, FACE.s.map(c => c * 0.9), 150);
   }
   for (let y = 0; y < H; y++) for (let x = H; x < W; x++) {
-    if (y < H / 2) { const g = line(y, (x + 0.5 - H) / H * 3, 21), w = (y + 0.5) / 128, i = Math.min(3, Math.floor(w)), side = w - i < 0.5 ? -1 : 1, near = BANDS[clamp(i + side, 0, 3)], t = 0.5 * (1 - soft(0, 0.03, Math.abs(w - i - (side > 0 ? 1 : 0)))), b = BANDS[i], fine = b === POLISH ? 1 : 0.4;
-      for (const [a, c, q] of [['diff', 'spec', 1], ['blurDiff', 'blurSpec', 0.5]]) { put(k[a], x, y, mix(b.d, near.d, t).map(v => v * (1 + 0.03 * q * fine * g))); put(k[c], x, y, mix(b.s, near.s, t).map(v => v * (1 + 0.010 * q * g)), b.g + (near.g - b.g) * t + 6 * q * fine * g); } }
+    if (y < H / 2) { const g = line(y, (x + 0.5 - H) / H * 3, 21), w = (y + 0.5) / 128, i = Math.min(3, Math.floor(w)), side = w - i < 0.5 ? -1 : 1, wall = blend(WALL, DEEP, soft(1.25, 1.95, w)), at = j => j === 1 ? wall : BANDS[j], near = at(clamp(i + side, 0, 3)), t = 0.5 * (1 - soft(0, 0.03, Math.abs(w - i - (side > 0 ? 1 : 0)))), b = at(i), fine = b === POLISH ? 1 : 0.4, turn = (x + 0.5 - H) / H * TAU, haze = i < 3 ? 8 * noise(3 + 2.5 * Math.cos(turn), 3 + 2.5 * Math.sin(turn), 41 + i) : 0;
+      for (const [a, c, q] of [['diff', 'spec', 1], ['blurDiff', 'blurSpec', 0.5]]) { put(k[a], x, y, mix(b.d, near.d, t).map(v => v * (1 + 0.03 * q * fine * g))); put(k[c], x, y, mix(b.s, near.s, t).map(v => v * (1 + 0.010 * q * g)), b.g + (near.g - b.g) * t + 6 * q * fine * g + q * haze); } }
     else { const [d, s, g] = SQUARES[(x - H >> 8) + 4 * (y - H / 2 >> 8)]; for (const a of ['diff', 'blurDiff']) put(k[a], x, y, d); for (const a of ['spec', 'blurSpec']) put(k[a], x, y, s, g); }
     put(k.nmp, x, y, flat);
   }
   return k;
 }
-function tyreSheet() { // a dark wall with raised rings and lettering
+function tyreSheet() { // two dark walls, one ring inside the other, with raised lines and lettering
   const N = 1024, diff = blank(N, N), spec = blank(N, N), nmp = blank(N, N), high = new Float32Array(N * N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x + 0.5 - 512, y + 0.5 - 512) / N, a = Math.atan2(y + 0.5 - 512, x + 0.5 - 512) / TAU, tick = r > 0.474 && r < 0.486 && ((a * 180) % 1 + 1) % 1 < 0.42 ? 0.6 : 0; high[y * N + x] = Math.max(TEXT.at(x, y), tick, soft(0.0008, 0.0002, Math.abs(r - 0.4585)) * 0.8, soft(0.0008, 0.0002, Math.abs(r - 0.4045)) * 0.8); }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot(x + 0.5 - 512, y + 0.5 - 512) / N, a = Math.atan2(y + 0.5 - 512, x + 0.5 - 512) / TAU, h = r - (r > (L.TYRE.front[1] + L.TYRE.rear[0]) / 2 ? L.TYRE.rear : L.TYRE.front)[0], tick = h > 0.099 && h < 0.111 && ((a * 180) % 1 + 1) % 1 < 0.42 ? 0.6 : 0; high[y * N + x] = Math.max(TEXT.at(x, y), tick, soft(0.0008, 0.0002, Math.abs(h - 0.0835)) * 0.8, soft(0.0008, 0.0002, Math.abs(h - 0.0295)) * 0.8); }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const h = high[y * N + x], n = 1 + 0.06 * hash(x, y, 5), at = (i, j) => high[Math.min(N - 1, Math.max(0, y + j)) * N + Math.min(N - 1, Math.max(0, x + i))]; put(diff, x, y, [20, 20, 21].map(c => c * n + 15 * h)); put(spec, x, y, [22, 22, 22].map(c => c + 16 * h), 24 + 22 * h); put(nmp, x, y, [128 - 46 * (at(1, 0) - at(-1, 0)), 128 - 46 * (at(0, 1) - at(0, -1)), 0]); }
   return { diff, spec, nmp };
 }

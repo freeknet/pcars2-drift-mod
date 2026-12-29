@@ -2,10 +2,13 @@
 // surface it shows, whether a kit part stands in front of it, and which places of the sheet meet where body and kit touch.
 //   survey()            the map, the same for every livery: { places, seams }
 //   judge(map, im)      one line per graphic of a drawn livery (im.marks, from designs.js), and jumps(map, im) one line per seam
+//                       and per small stock spot with a place of its own (spots): rib and end walls of the bonnet opening, mirrors
 // A kit part counts as MARGIN metres larger than it is, because the stand-in body and the panel map are only good to a few centimetres.
 //   Do not make an exception for the wing flap: from 10 degrees up the main blade hides the lower half of it, but those views are flatter than LOOK
 //   and do not count, so only the margin catches it. A word there reads as cut off from the driving camera.
-// - word: numbers, words and the plates behind them. The whole of it must lie on ONE surface, free of every kit part.
+// - word: numbers, words and the plates behind them. The whole of it must lie on ONE surface, free of every kit part. On doors and bonnet it also keeps
+//   S.AIR away from the edges of the real car, which the stand-in body does not have (S.EDGES), on the doors as much from the kit, and everywhere
+//   ROOM away from paint of another colour.
 // - field: stripes and colour fields. Paint that lies under a kit part does no harm if the kit part goes on with it. What the eye sees is
 //   the seam, so the test looks there: the paint on both sides must be the same, within MARGIN along the car's skin.
 // A kit part that stands more than NEAR away from the paint (the wing above the deck) only passes in front of it. It counts as hiding when it does
@@ -15,6 +18,7 @@
 const os = require('os'), { Worker, isMainThread, workerData, parentPort } = require('worker_threads'), V = require('./view.js'), S = require('./sheet.js'), D = require('./draw.js');
 const STEP = .03; // share of a seam that may show a step: corners, where a few pixels of two edges meet
 const MARGIN = .025, NEAR = .2, LOOK = 65, G = 512, CELL = S.SIZE / G; // one cell is about 8 mm across the car and 12 mm along it. LOOK: flattest view that counts, degrees off straight on
+const ROOM = .030; // a white number closer than this to a white line reads as one shape from a distance
 const RAD = Math.PI / 180, MIN = Math.cos(LOOK * RAD);
 const CAMERAS = [...[2, 6, 18, 35].flatMap(up => Array.from({ length: 13 }, (_, i) => [i * 15, up])), [0, 60], [90, 60], [180, 60], [90, 85]].map(([round, up]) => { // round: 0 in front, 90 the car's left, 180 behind
   const d = 9, a = round * RAD, e = up * RAD; return { eye: [d * Math.sin(a) * Math.cos(e) + .001, .5 + d * Math.sin(e), -d * Math.cos(a) * Math.cos(e)], target: [0, .55, -.05], fov: 31, width: 800, height: 520 };
@@ -80,23 +84,67 @@ function jumping(im, [, ax, ay, bx, by]) {
   const like = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 90, found = (c, x, y) => { for (let v = -8; v <= 8; v += 2) for (let u = -13; u <= 13; u++) if (like(c, at(x + u, y + v))) return true; return false; };
   return !found(at(ax, ay), bx, by) || !found(at(bx, by), ax, ay);
 }
+// Small stock parts with a place of their own where the designs paint something else: the rib and the end walls of the bonnet opening, the mirrors, and the edge behind the rear side window. Each must
+// have the one colour it should have, and no kit part may use the place, near or far. Otherwise the whole spot counts as a step. The same shape as jumps().
+let taken; const boxes = { rib: S.RIB.box, 'end wall': S.WALL.box, 'window edge': S.RECESS.box, mirror: S.MIRROR };
+// The new places of the two fender pieces that made room (MOVED): only the front fender may use them, and each of its triangles there must lie inside as a whole,
+// because the paint is copied into the box and not beside it. A thin lip that stuck out was black on #06 instead of lime.
+// The wing fins lie right beside them. Once the fender's inner lip was moved along with the strip, landed on the fins and had their paint.
+const homes = { ...Object.fromEntries(S.MOVED.map(m => [m.name, m.box])), 'wing fin outside': S.FIN, 'wing fin inside': S.FIN_IN }, owner = name => /^wing fin/.test(name) ? /^REAR_WING_ENDS$/ : /^FLARE_[LR]F$/;
+const whole = (p, name, T, [x0, y0, x1, y1]) => owner(name).test(p.name) && T.every(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+const users = () => taken ||= Object.fromEntries(Object.entries({ ...boxes, ...homes }).map(([name, box]) => [name, [...new Set(['near', 'far'].flatMap(detail => require('../build-kit.js').body(detail)).filter(paintPart).filter(p => {
+  const [x0, y0, x1, y1] = box;
+  for (let t = 0; t < p.indices.length; t += 3) { // does a triangle reach into the box, on either half of the sheet? Cut it to the box, side by side
+    let T = [0, 1, 2].map(k => { const i = p.indices[t + k]; return [p.sheet[2 * i], p.sheet[2 * i + 1]]; }); if (T.some(q => q[0] > S.MID + 1)) T = T.map(([x, y]) => [S.SIZE - x, y]);
+    if (homes[name] && whole(p, name, T, box) || /^wing fin/.test(name) && S.MOVED.some(m => whole(p, m.name, T, m.box))) continue; // the strip's place is a corner of the fin's field that the fin leaves empty
+    for (const d of [q => q[0] - x0, q => x1 - q[0], q => q[1] - y0, q => y1 - q[1]]) T = T.flatMap((a, k) => { const b = T[(k + 1) % T.length], u = d(a), v = d(b); return [...(u > 0 ? [a] : []), ...(u > 0 !== v > 0 ? [a.map((q, i) => q + (b[i] - q) * u / (u - v))] : [])]; });
+    if (T.length > 2) return true;
+  }
+  return false;
+}).map(p => p.name))]]));
+function spots(im) {
+  const room = Object.keys(homes).map(name => ({ name: `${name}${users()[name].length ? ', in the way: ' + users()[name].join(' and ') : ''}`, share: users()[name].length ? 1 : 0, all: 1, bad: users()[name].map(p => [p]) }));
+  return [...room, ...Object.entries(boxes).flatMap(([name, [x0, y0, x1, y1]]) => ['left', 'right'].map(side => {
+    const at = (x, y) => y * im.w + (side === 'left' ? x : S.SIZE - 1 - x), like = { rib: S.RIB, 'end wall': S.WALL, 'window edge': S.RECESS }[name]?.like, i = like && at(...like), want = like ? [...im.rgb.slice(3 * i, 3 * i + 3), im.gloss[i]] : [...im.base.colour, im.base.gloss], bad = [], by = users()[name]; let all = 0;
+    for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) { const j = at(x, y); all++; if (by.length || [0, 1, 2].some(k => Math.abs(im.rgb[3 * j + k] - want[k]) > 2) || Math.abs(im.gloss[j] - want[3]) > 2) bad.push([name, x, y]); }
+    return { name: `${name}, ${side}${by.length ? ', used by ' + by.join(' and ') : ''}`, share: bad.length / all, all, bad };
+  }))];
+}
 // Both sides of the car, one line per kit part: how much of its seam with the body jumps, and where.
 function jumps(map, im) {
   const out = {};
   for (const r of map.seams) for (const side of ['left', 'right']) { const o = out[r[0].replace(/_[LR]([FR]?)$/, '_$1').replace(/_$/, '') + ', ' + side] ||= { all: 0, bad: [] }, q = side === 'left' ? r : [r[0], S.SIZE - 1 - r[1], r[2], S.SIZE - 1 - r[3], r[4]]; o.all++; if (jumping(im, q)) o.bad.push(r); }
-  return Object.entries(out).map(([name, { all, bad }]) => ({ name, share: bad.length / all, all, bad }));
+  return [...Object.entries(out).map(([name, { all, bad }]) => ({ name, share: bad.length / all, all, bad })), ...spots(im)];
 }
+// How near a word comes to the edges of the real car: { air: metres, to: name of the edge, door }. {} on a panel without such edges.
+function edges(rings) {
+  const all = rings.flat(); if (!all.length) return {}; const mid = [0, 1].map(k => (Math.min(...all.map(p => p[k])) + Math.max(...all.map(p => p[k]))) / 2), out = { air: 9 };
+  for (const { area: [x0, y0, x1, y1], sides, metres, lines } of S.EDGES) for (const turn of sides ? [false, true] : [false]) {
+    const x = turn ? S.SIZE - mid[0] : mid[0]; if (x < x0 || x > x1 || mid[1] < y0 || mid[1] > y1) continue;
+    const word = rings.map(r => r.map(([u, v]) => metres([turn ? S.SIZE - u : u, v]))), closed = word.map(r => [...r, r[0]]), least = (pts, r) => { let d = 9; for (const p of pts) for (let i = 1; i < r.length; i++) d = Math.min(d, apart(p, r[i - 1], r[i])); return d; };
+    for (const [name, r] of Object.entries(lines)) { const loop = r[0][0] === r.at(-1)[0] && r[0][1] === r.at(-1)[1], d = loop && word.flat().some(p => inside(r, ...p)) ? 0 : Math.min(least(word.flat(), r), ...closed.map(c => least(r, c))); if (d < out.air) Object.assign(out, { air: d, to: name }); }
+    out.door = !!sides; return out;
+  }
+  return {};
+}
+const apart = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(a[0] + x * t - p[0], a[1] + y * t - p[1]); }; // from a point to a line
+// The cells round one cell that lie within the rest of S.AIR. MARGIN is in the map already. A cell counts as kit here if the kit covers it for more than
+// half of the cameras: this is the distance on the skin. From flat angles the fender hides more, and there the MARGIN rule above decides alone. On the door 1 m is 530 pixels across and 335 along.
+const ROUND = [-2, -1, 0, 1, 2].flatMap(x => [-1, 0, 1].map(y => [x, y])).filter(([x, y]) => Math.hypot(x / 530, y / 335) * CELL < S.AIR - MARGIN + .0005).map(([x, y]) => y * G + x);
 function judge(map, im) {
-  return im.marks.map(({ name, kind, rings }) => {
+  return im.marks.map(({ name, kind, rings, beside }) => {
     const all = cells(rings), row = { name, kind, cells: all.length }, surfaces = Object.entries(map.places);
     if (kind === 'word') { // the surface that shows most of it. 3 of 100 cells may fall between two pixels of the cameras
       const best = surfaces.map(([s, o]) => ({ s, seen: all.filter(i => o[0][i]).length, free: all.filter(i => free(o, i)).length })).sort((a, b) => b.free - a.free)[0];
-      row.on = best.s; const scoop = best.s === 'body' ? all.filter(i => { const x = (i % G + .5) * CELL, y = ((i / G | 0) + .5) * CELL; return inside(S.SCOOP, Math.min(x, S.SIZE - x), y); }).length / (all.length || 1) : 0; // the step in the door
-      row.hidden = scoop + (all.length ? (best.seen - best.free + Math.max(0, all.length * .97 - best.seen)) / all.length : 1); row.ok = row.hidden <= .01;
+      row.on = best.s; row.hidden = all.length ? (best.seen - best.free + Math.max(0, all.length * .97 - best.seen)) / all.length : 1; row.why = [];
+      if (row.hidden > .01) row.why.push(`is cut off, ${(row.hidden * 100).toFixed(1)} % lie under or within ${MARGIN * 1000} mm of a kit part`);
+      if (best.s === 'body') Object.assign(row, edges(rings)); if (row.air < S.AIR) row.why.push(`comes within ${Math.floor(row.air * 1000)} mm of ${row.to}, ${S.AIR * 1000} must stay free`);
+      if (row.door) { const o = map.places.body, near = all.filter(i => ROUND.some(d => o[1][i + d] > o[0][i + d] * .5)).length / all.length; if (near > .01) row.why.push(`has a kit part within ${S.AIR * 1000} mm along ${(near * 100).toFixed(1)} % of it`); }
+      if (beside) row.why.push(`has paint of another colour within ${ROOM * 1000} mm`); row.ok = !row.why.length;
     } else { // for the list only: the part of the visible sheet under it that no surface shows freely. The seams decide.
       const seen = all.filter(i => surfaces.some(([, o]) => o[0][i])); row.on = surfaces.filter(([, o]) => seen.filter(i => o[0][i] > o[1][i]).length > seen.length * .02).map(([s]) => s).join('+'); row.hidden = seen.length ? seen.filter(i => !surfaces.some(([, o]) => o[0][i] > o[1][i] + o[2][i])).length / seen.length : 0; row.ok = true;
     }
     return row;
   });
 }
-module.exports = { survey, judge, jumps, free, STEP, MARGIN, G, CELL };
+module.exports = { survey, judge, jumps, spots, free, STEP, MARGIN, ROOM, G, CELL };

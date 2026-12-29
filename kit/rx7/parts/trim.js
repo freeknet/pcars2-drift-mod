@@ -2,7 +2,7 @@
 // Everything stands on the skin of shape/surface.js, so it follows when that shape changes. Lamps and number plates are in lights.js.
 //   EXHAUSTS     where flames and smoke come out, for tools/build-cars.js
 'use strict';
-const S = require('../textures/shapes.js'), K = require('../textures/skin.js'), { spot, place, paint, plainPaint } = require('../textures/sheet.js');
+const S = require('../textures/shapes.js'), K = require('../textures/skin.js'), { spot, picture, place, paint, plainPaint } = require('../textures/sheet.js');
 const { Shape, lerp, range, smooth, clamp } = S;
 const pair = (name, material, shape, o) => [S.part(name + '_L', material, shape, o), S.part(name + '_R', material, shape.map(S.mirror), o)];
 
@@ -49,17 +49,24 @@ const MIRROR = [0.902, 0.851, -0.150]; // middle of the housing; its sticker is 
 function mirrors(far) {
   const rows = far ? 5 : 11, seg = far ? 8 : 28, yaw = -20 * S.RAD, [X, Y, Z] = MIRROR, turn = ([x, y, z]) => [X + x * Math.cos(yaw) + z * Math.sin(yaw), Y + y, Z - x * Math.sin(yaw) + z * Math.cos(yaw)];
   // Seen from behind an oval with a flat side towards the car, 0.20 wide and 0.13 high; it bulges forwards like a drop.
-  const oval = (k, z) => range(seg, i => { const a = i / seg * S.TAU, c = Math.cos(a), s = Math.sin(a), e = 2 / 2.7; return turn([Math.sign(c) * Math.abs(c) ** e * 0.098 * k + (1 - k) * -0.020, Math.sign(s) * Math.abs(s) ** e * (0.064 - 0.007 * c) * k + (1 - k) * -0.006, z]); });
+  // Its points lie close together where it bends most, so the corners look round.
+  const bend = a => { const c = Math.cos(a), s = Math.sin(a), e = 2 / 2.7; return [Math.sign(c) * Math.abs(c) ** e * 0.098, Math.sign(s) * Math.abs(s) ** e * 0.064]; }, angles = (() => {
+    const n = 1440, p = range(n + 1, i => bend((i + 0.5) / n * S.TAU)), way = i => { const a = p[(i + n - 1) % n], b = p[i % n], c = p[(i + 1) % n], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]]; return Math.sqrt(Math.hypot(...v) * (Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])) + 1e-4)); }, sum = [0]; for (let i = 0; i < n; i++) sum.push(sum[i] + way(i));
+    return range(seg, k => { const want = sum[n] * k / seg; let i = 1; while (sum[i] < want) i++; return (i - 0.5 - (sum[i] - want) / (sum[i] - sum[i - 1])) / n * S.TAU; });
+  })();
+  const oval = (k, z) => angles.map(a => { const c = Math.cos(a), s = Math.sin(a), e = 2 / 2.7; return turn([Math.sign(c) * Math.abs(c) ** e * 0.098 * k + (1 - k) * -0.020, Math.sign(s) * Math.abs(s) ** e * (0.064 - 0.007 * c) * k + (1 - k) * -0.006, z]); });
   const shell = S.loft(range(rows, i => { const t = i / (rows - 1) * 0.985, k = Math.sqrt(1 - t * t); return oval(k, 0.045 - 0.125 * t); }), { caps: [false, true] }), outwards = (s, o = MIRROR) => s.t.reduce((a, t) => a + S.dot(S.sub(t[0], o), S.cross(S.sub(t[1], o), S.sub(t[2], o))), 0) < 0 ? s.flip() : s; outwards(shell);
   const open = { closed: true, caps: [false, false] };
   // From behind: a broad rim in body colour, a black inner ring, and the glass 14 mm down in it, as in photos 00 and 03.
-  const edge = S.loft(far ? [oval(1, 0.045), oval(0.80, 0.048)] : [oval(1, 0.045), oval(0.985, 0.0485), oval(0.94, 0.0510), oval(0.86, 0.0515), oval(0.815, 0.0500), oval(0.80, 0.0475)], open).facing([0, 0, 1]), lip = S.loft(far ? [oval(0.80, 0.048), oval(0.715, 0.036)] : [oval(0.80, 0.0475), oval(0.785, 0.0380), oval(0.775, 0.0360), oval(0.715, 0.0355)], open).facing([0, 0, 1]), glass = S.loft([oval(0.715, 0.0355), oval(0.01, 0.0370)], open).facing([0, 0, 1]);
+  const edge = S.loft(far ? [oval(1, 0.045), oval(0.80, 0.048)] : [oval(1, 0.045), oval(0.985, 0.0485), oval(0.94, 0.0510), oval(0.86, 0.0515), oval(0.815, 0.0500), oval(0.80, 0.0475)], open).facing([0, 0, 1]), lip = S.loft(far ? [oval(0.80, 0.048), oval(0.715, 0.036)] : [oval(0.80, 0.0475), oval(0.785, 0.0380), oval(0.775, 0.0360), oval(0.715, 0.0355)], open).facing([0, 0, 1]), glass = S.loft(far ? [oval(0.715, 0.0355), oval(0.02, 0.0370)] : [oval(0.715, 0.0355), oval(0.60, 0.0361), oval(0.36, 0.0367), oval(0.02, 0.0370)], { closed: true, caps: [false, true] }).facing([0, 0, 1]);
+  // The picture of the road behind the car lies flat on the glass, s = 0 at its outer end (textures/make-textures.js).
+  const view = picture('mirror', p => { const x = Math.abs(p[0]) - X, z = p[2] - Z; return [0.5 - (x * Math.cos(yaw) - z * Math.sin(yaw)) / 0.142, 0.5 - (p[1] - Y) / 0.100]; });
   // The foot: a thick arm that rises from the door and flows into the front of the housing, so that both make one drop (measured on photos 00,
   // 01, 02, 04 and 06). [middle of the cut, half its height, half its width].
   const path = [[0.776, 0.716, -0.322, 0.024, 0.017], [0.800, 0.745, -0.293, 0.024, 0.019], [0.820, 0.783, -0.262, 0.027, 0.023], [0.841, 0.822, -0.234, 0.036, 0.027], [0.860, 0.851, -0.204, 0.045, 0.029], [0.886, 0.866, -0.160, 0.040, 0.026]], keys = far ? [0, 2, 5] : range(11, i => i / 2), cutAt = t => { const i = Math.min(4, Math.floor(t)); return path[i].map((v, k) => lerp(v, path[i + 1][k], t - i)); };
   const arm = outwards(S.loft(keys.map(t => { const c = cutAt(t), d = S.sub(cutAt(Math.min(5, t + 0.5)), cutAt(Math.max(0, t - 0.5))), w = S.cross(d, [0, 1, -1]), l = Math.hypot(...w), side = w.map(v => v / l), u = S.cross(side, d), m = Math.hypot(...u); return S.circle(1, far ? 5 : 16).map(([a, b]) => c.slice(0, 3).map((v, k) => v + u[k] / m * a * c[3] + side[k] * b * c[4])); }), { closed: true, caps: true }), [0.832, 0.792, -0.243]);
   const out = [], front = side => { const v = paint(side > 0 ? 'left' : 'right'); return p => v([p[0], 1.045 + 1.22 * (p[1] - 0.876), -1.52 + 0.85 * (Math.abs(p[0]) - 0.926 + p[2] + 0.217)]); }; // the picture lies flat on the side that looks forwards and outwards; it is drawn in the empty part of the side views
-  for (const side of [1, -1]) { const w = side > 0 ? '_L' : '_R', f = s => side > 0 ? s : s.map(S.mirror); out.push(S.part('MIRROR' + w, 'paint', f(shell), { crease: 50, uv: front(side) }), S.part('MIRROR_FOOT' + w, 'paint', [f(arm), f(edge)], { crease: 45, uv: plainPaint }), S.part('MIRROR_GLASS' + w, 'chrome', f(glass), { crease: 30, uv: spot('mirrorGlass') })); out.push(S.part('MIRROR_RIM' + w, 'plastic', f(lip), { crease: 40, uv: spot('dark') })); }
+  for (const side of [1, -1]) { const w = side > 0 ? '_L' : '_R', f = s => side > 0 ? s : s.map(S.mirror); out.push(S.part('MIRROR' + w, 'paint', f(shell), { crease: 50, uv: front(side) }), S.part('MIRROR_FOOT' + w, 'paint', [f(arm), f(edge)], { crease: 45, uv: plainPaint }), S.part('MIRROR_GLASS' + w, 'chrome', f(glass), { crease: 30, uv: view })); out.push(S.part('MIRROR_RIM' + w, 'plastic', f(lip), { crease: 40, uv: spot('dark') })); }
   return out;
 }
 

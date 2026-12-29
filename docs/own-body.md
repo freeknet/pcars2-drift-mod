@@ -61,6 +61,10 @@ Kept from the donor without a change: collision hull, driver, animations, tyre p
 
 ### From the driver's seat
 
+**Which material may be used in the cockpit view.** A lamp material with the switch `BROKEN_LIGHT` shows nothing there, although it is fine from outside. The Ferrari 288 GTO has it, the Radbul has not. In the first version of the DeLorean cabin only the painted edges were to be seen, no dashboard and no floor. The donor's dashboard material (`…_COCKPIT_GLOW`) has the same pictures and lamp numbers without that switch, so `kit/delorean/build-body.js` uses it for everything in the cockpit model. **[game]**
+
+**The bonnet camera** is in the donor's `.cgp`, 0x5C in its data: x, y, z. If something of ours stands there, move it with `"bonnetCamera": [0, 1.22, -0.8]` in the `kit` block of the car. **[game]**
+
 The cockpit archive stays the donor's: dashboard, gauges, cage, gear lever, handbrake and hands are those of the Radbul. Its cockpit model also holds a stock bonnet, front bumper, body and chassis, and those would show. So the car has a cockpit model of its own, `Drift_RX7_Cockpit.vhf`, in which **BODY_CPIT is our body** and those stock parts are gone. The driver looks over our bonnet, from a Radbul's seat: the eye point in the donor's file is x -0.373, y 0.942, z 0.480, about 20 cm under our roof. The Radbul is an open car, so its cockpit has no roof. `build-body.js` makes one: the painted skin round the cabin, turned inside out and dark, with the windows left open. `Drift_RX7_Cockpit.bin` is the donor's settings file with the new name written into it.
 
 - The donor's cage takes its colour from one spot of the paint sheet: pixel (41, 4055) of 4096. The painter fills that corner with silver. **[files]**
@@ -120,8 +124,11 @@ Never take over a stock body mesh. Their sideways positions are scrambled on pur
 
 ## Not proven or not there
 
-- Not looked at in the game yet: the cockpit view, the car from more than 60 m away, the lamp glow in the dark, and the tyres against the fenders on hard bumps.
+- Not looked at in the game yet: the car from more than 60 m away, and the steered front tyres against the fenders over kerbs and hard bumps.
+- Small things on the RX-7 that the check of 28 December 2026 found in our own pictures and nobody has seen in the game: the black rubber ends square, 1 cm wide, at both lower corners of the windscreen. From 30 m on there is no black cowl, so a gap of 3 to 4 cm shows the road between bonnet and glass from behind. The rear tyre stands in the cabin trim, black in black.
 - The glow corners: in stock they were read as "all four corners sit on the lamp". That is a guess.
 - No damage and no opening parts. The wipers one sees from outside do not move, and the pop-up lamps are always up. This is as planned. **[game]**
-- At full compression (50 mm) the tyres reach up to 5 mm into the front fenders and 14 mm into the rear ones. At rest and at any steering angle the front is free. **[files]**
+- Front tyres and fenders of the RX-7: the tyre keeps at least 2 mm to the fender at every steering angle and every detail level, up to 42 mm above the place in `stance.json`. Before, it was 28 to 30 mm, and at 50 mm the steered tyre stood in the edge. The edge of the fender is now 6 mm higher and 9 mm further out at its top, and its lip there is rolled flat. Straight ahead 50 mm are free. Behind, 7 mm are left at 55 mm of travel. `kit/rx7/shape/check.js` moves the wheel on the rods of the car in `build/cars` and calls less than 2 mm a fault. It looks no higher than `bump` in `stance.json`, which was 50 mm and is now 42 in front and 55 behind. **[files]**
+- Above 42 mm a front wheel steered to about 45 degrees still touches: 4 mm deep at 50 mm. The physics is unchanged, because the wheel should not get there. In the game the standing car hangs lower on its wheels than `stance.json` says, by about 34 mm in front and 31 mm behind, give or take 5, measured on a picture of the standing car **[game]**. So the front wheel has about 76 mm from standing to that point. The recordings hold no suspension travel. From their forces, the springs and the weight, nine runs used 21 mm, and 30 mm if the anti-roll bars did nothing. As we read the bump stop, it would take about eight times the standing load of the wheel to get there. **[guess]**
+- The edge of the windscreen of the RX-7: the white strip lies in the plane of the glass and reaches to its edge, and a black rubber closes the groove to the roof and the pillars at all detail levels. `check.js` sends rays at that edge from 54 sides and counts those that pass through or end on the shining edge of the paint. **[files]** In the game the line of light is gone: seen on 28 December 2026 from the front and from the side, close up, at 16:00. **[game]**
 - `tools/tune.js` works out the yaw figure with the donor's 2.33 m wheelbase, so it reads about 8 percent high for this car.

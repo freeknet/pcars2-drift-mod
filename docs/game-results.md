@@ -3,11 +3,195 @@
 Everything on this page was seen or measured in the real game, version 7.1.0.1.1108 (AVX). There were three rounds on the same day. All were driven with the keyboard, by the assistant and by a script. What is still open is in the last section.
 
 ## In short
-- All eight cars have been driven in the game with the tuning they have now.
+- All nine cars load in the game. The eight older ones have been driven in all tests, the DeLorean in the donut test, in laps and in the tests to the right.
 - All four drift tracks load and can be driven: Drift Lot, Drift Yard, Drift Long Beach, Drift Silverstone.
 - Alt+Tab works when the game is started with the "PCARS2 Drift" icon.
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
+
+## The DeLorean at 88 mph, 28 December 2026
+
+Codex's time travel effect and the new lights and cabin parts, driven by a script and filmed from the screen at 2560x1440. Places: Monza by day, Fuji at 21:00, Drift Yard by day and at night. What the effect is: [PARTS.md](../kit/delorean/PARTS.md#time-travel-at-88-mph).
+
+**Works**
+
+- The effect came at 88.0 to 88.2 mph in every run, by day and at night, after 130 to 210 m from a standstill. On Drift Yard 140 m are enough, straight on from the start.
+- A second jump in the same run: braked to 73 mph, faster again, fired again 3.5 s after the first. Speed that wobbles round 88 (down to 85.4) does not fire twice.
+- `PCARS2 Drift 88.cmd` starts the game and the effect, and nothing stays open after the game closes. Driven past 88 this way once, with shared memory on.
+- Seen from the chase camera the lightning, flash, sparks and fire sit on the car when it drives straight.
+- Head, tail and brake lamps, blue light strips, time display and switches light up at night.
+- Handling is as before: handbrake to 30 degrees 0.66 s, to 60 degrees 0.92 s, full throttle to 15 degrees 0.70 s. A lap of Seven Swings 44.8 s, no cone, 54 % sideways. The held slide lasted 6.7 s and ended in a spin (one run, no older one to compare).
+
+**Faults**
+
+| Fault | What one sees | Cause |
+|---|---|---|
+| Shared memory is off in the owner's settings | No effect at all. The hint stands in a small window behind the game | Option in the game, Options, System |
+| Lightning stands still | Half a second shows only 3 different pictures, the first 0.1 to 0.2 s late. The game itself runs smoothly | Drawing one picture takes 160 to 180 ms, nearly all of it for the soft glow |
+| Effect beside the car in a slide | The car moves one way on the screen, the effect a little the other way, and it does not follow | Sign in `Jump.cs`, and the angle is sent only once |
+| Red glow of the tail lamps in the wrong place | 14 cm too far out and 5 cm too low, so it lies on the bumper and beside the car | `glows()` in `build-body.js` takes the middle of all parts marked `tail`, and the side markers on the wings are marked so too [code] |
+| Bumper camera and driver's view | Lightning round a car that is not there, fire on the dashboard | Made for the chase camera only, as PARTS.md says |
+| Pause during the effect | It is gone and does not go on | Made so |
+| Speed display, needles | Stay at 00 and at rest, also at 87 mph | Fixed parts, as PARTS.md says |
+
+Not tried: other screen sizes (calculated: too wide on screens that are not 16:9), Alt+Tab during the effect, a pad, reversing lamps.
+
+**Since then** the effect has been made new as a part of the picture ([how it works](../kit/delorean/fx/README.md)), and the tail glow and eleven small flaws of the add-on parts were repaired. That answers every line of the table except the speed display.
+
+### The new effect in the game, same day
+
+Drift Yard at 16:00 and 22:00, 2560x1440, driven by the test script and filmed from the screen.
+
+- Fires at 88 mph in every run, straight on and in slides to both sides up to 24 degrees. Lightning, flash, shadow, sparks and fire stay on the car, the fire follows the wheel tracks and glows through the tyre smoke. A second jump came 3.5 s after the first. In the pause menu it hides, and goes on afterwards.
+- Chase camera, bonnet, cockpit, wide cockpit and bumper were each driven through a jump. In the bumper camera ReShade has no usable depth, so there the effect takes a flat road 61 cm below the camera.
+- At night flash and fire light up the road and the tail of the car. The red glow sits on the lamps, the blue strips shine.
+- 144 pictures per second before, during and after a jump, the longest gap 7.3 ms. The load of the graphics card goes from 43 to 55 % (RTX 4080, car standing still, two jumps).
+- The desktop icon starts game and effect, the game comes to the front, and the effect program ends with the game. Shared memory is now on in the owner's own settings, and the game delivers data with them.
+
+The effect also draws over the speedometer and the lap display, because ReShade gets the finished picture. Not tried: other screen sizes, Alt+Tab during a jump, a jump driven with the pad, the repaired front parts at full steering lock.
+
+## Supra and Eclipse, first runs, 28 December 2026
+
+Drift Yard, by day, driven by the test scripts with the driving keys. Both cars load, start, drive and look whole from the chase, bonnet and cockpit cameras. Gauges, wipers, mirrors and the driver's hands sit right. Each drove a clean lap of the 937 m course from a standing start without touching a cone: Eclipse 56.6 s, Supra 56.2 s.
+
+The Eclipse held a slide for 9.0 s with its first setup. **The Supra spun after 0.6 s.** Two causes: only 44 degrees of steering lock (the cars that hold have 48 to 65) and a handbrake that threw it round too hard. First and second gear were also nearly the same length in both cars.
+
+| Car | Setup | Handbrake to 30° / 60° | Full throttle to 15° / 45° | Slide held |
+|---|---|---|---|---|
+| Supra | first | 0.72 / 1.00 s | 0.76 / 1.49 s | 0.6 s, then a spin (two runs) |
+| Supra | lock 52, weaker handbrake, less yaw inertia, gears of the 288 GTO | 0.67 / 0.94 s | 0.67 / 1.65 s | 3.8 s (two runs). The hard entry swings to 100°, the car catches itself, then a steady 24° up to 80 km/h |
+| Eclipse | first | 0.76 / 1.06 s | 1.03 / 1.70 s | 9.0 s |
+| Eclipse | lock 50, gears of the 288 GTO | 0.76 / 1.05 s | 0.97 / 1.78 s | 5.0 s, broken by a gear change |
+
+After these runs the Supra got 540 instead of 455 hp and both cars got shorter gears, because their push in second and third was below that of the other drift cars. **Not driven yet with those last values.**
+
+**The rev limiter.** `RevLimitLogic` in the engine file is the width of the bounce in rpm [game]. Measured in a slide in second gear:
+
+| Value | Revs swing over | |
+|---|---|---|
+| 50 (nearly all stock cars) | about 50 rpm | flat drone |
+| 90 | about 80 rpm | |
+| 250 (stock Lotus 49, now Supra and Eclipse) | about 240 rpm, 12 times a second | hard bounce |
+
+Not judged yet: how the borrowed engine sounds and the new limiter sound. A script cannot hear.
+
+## Tyre smoke and tyre marks, 28 December 2026
+
+F40 on Drift Yard at 16:00, a donut and a held slide, driven by `tools/test-driver.js`. How it is made: [visuals/fx](../visuals/fx/README.md).
+
+| Run | What was in the game | What one saw | New states a second, donut / slide |
+|---|---|---|---|
+| Probe | everything red | smoke and marks were red, so the game takes our files | 53 / 128 |
+| 1 | our numbers, the game's smoke picture | thick at once, but it filled the car and shone white through the open tail | 121 / 139 |
+| 2 | smoke starts behind the tyre, new marks | car stays clear, dark rings on the ground, dark cracks in the smoke near the wheel | 143 / 119 |
+| 3 | our own smoke picture as well | soft billows without cracks | 133 / 144 |
+
+One run each, so small differences in the last column mean nothing. The low number of the probe was not looked into.
+
+- **Night**, Mustang 1966 at 22:00: the smoke is dark where no light falls and pale in the headlights.
+- **Drift laps on Seven Swings**, F40. With the game's own slip limits: 44.7 s, 0 cones, and no smoke in the bends at 40 to 55 mph. With ours: 44.5 s, 1 cone probably touched, and smoke all through the same bends.
+- The old rubber painted on the course shows as wanted. No flicker was seen in the stills.
+- **Clean lap on Seven Swings**, GT86, no drifting, 28 to 47 mph in the four stills: 55.5 s, 0 cones, no smoke in any of them. So the lower limits do not make normal driving smoke there.
+- Not tried: rain, a full grid, stock cars in fast bends (they could smoke too easily now).
+
+## F40 nose and RX-7 windscreen, 28 December 2026
+
+Looked at in the game's own opening shots (front, side, rear from close up) at 16:00 on Drift Yard, and for the RX-7 also in the replay of a drift lap.
+
+| What | Seen |
+|---|---|
+| F40, bonnet opening, all six liveries | Rib and end walls have the colour of the bonnet beside them. No red rib on #32 any more. The light spot on the rib is the sky in the paint |
+| F40, front corners, all six | No black triangle, no dark wedge on the splitter. The black seal meets the bumper |
+| F40, mirrors and windscreen strip, all six | Mirrors in one colour from the front, no wedges on the pillars |
+| RX-7, windscreen | No line of light beside the white strip. A thin black rubber line runs round the glass |
+| RX-7, front tyres | One drift lap, 44.2 s, 0 cones. In the stills of the replay the steered tyre stays under the fender |
+
+An independent check of that repair found four faults more. They were repaired the same day and looked at again in the opening shots of #32, #73 and #48:
+
+| What | Before | Now |
+|---|---|---|
+| F40, lower end of the black seal | ran on 3 cm past the painted corner as a dark point | ends where the paint ends, on both sides |
+| F40, painted strakes on the ends of the splitter | their feet and screws had sunk into the sheet, two screws cut into each other | stand on their bolted foot, three screws in a row |
+| F40, lowest screws of the front fangs | stuck out 3 mm over the front edge | sit on the side of the fang |
+| F40 #32, edge behind the rear side window | a long red triangle in the black pillar | black like the pillar. On #73 it is red like the pillar |
+
+Not looked at: the inner lip of the front fender, which had the paint of the wing fin in the files and has that of the bonnet now. The mirrors of the F40 from behind, the lower corners of the RX-7's windscreen from close up, a kerb or a hard bump at full lock.
+
+## Laps on Seven Swings
+
+**Night of 28 December 2026, new driver:** 12 laps with six cars, no cone touched. Sliding laps take 43 to 45 s and are 38 to 68 % sideways, clean laps take 56 s. The table is in [own-map.md](own-map.md#driving-a-lap-by-itself). The replay of these laps, filmed by the map's own cameras, shows the car on the whole lap.
+
+**Later that night, while filming**, one sliding lap each, cones counted with the real size of the car:
+
+| Car | Lap | Cones | Sideways |
+|---|---|---|---|
+| F40, ten laps by day, sunset and night | 44.4 to 45.2 s | 1 in two laps (both at x 170, z 92), 0 in the others | 44 to 59 % |
+| RX-7, four laps | 44.1 to 44.4 s | 0 | 53 to 59 % |
+| RX-7 in the rain | 45.7 s | 0 | 54 % |
+| DeLorean, four laps | 44.8 to 45.1 s | 0 | 52 to 55 % |
+| BMW 1M | 43.6 s | 0 | 63 % |
+| Mustang | 46.8 s | 0 | 67 % |
+| MX-5, easy | 44.5 s | 0 | 46 % |
+| Escort, R34 | 45.0 and 44.8 s | 0 | |
+| GT86, two laps | 43.2 and 44.4 s | 0 and **12**, in the last two bends | 65 % in the first |
+
+So the driver is good, not perfect: the GT86 lost the line once and drove the same lap at the same hour without a cone twenty minutes later.
+
+What follows are the laps of the evening before, **with the old driver**:
+
+The cone course on Drift Yard, 937 m, driven by `tools/lap.js` with the game's driving keys. Dry, one lap per line, from a standing start. The script times the lap itself. Cones are worked out from the place of the car, because the game does not tell. Nobody spun or got stuck.
+
+| Car | Style | Lap | Cones touched | Sideways | Mean angle | Farthest off the line |
+|---|---|---|---|---|---|---|
+| RX-7 | clean | 52.6 s | 0 | 0 % | | 1.0 m |
+| F40 | clean | 54.0 s | 0 | 0 % | | 0.9 m |
+| DeLorean, torque x1.3, without the kit | sliding | 47.7 s | 0 | 32 % | 28 degrees | 4.7 m |
+| DeLorean, earlier body with torque x1.42 | sliding | 48.0 s | 0 | 30 % | 31 degrees | 5.5 m |
+| RX-7 | sliding | 53.8 s | 6 | 35 % | 30 degrees | 11.1 m |
+| F40, two laps | sliding | 54.8 and 53.3 s | 4 and 5 | 28 and 37 % | 28 and 27 degrees | 4.8 m |
+| Escort | sliding | 50.9 s | 7 | 40 % | 29 degrees | 6.0 m |
+| RX-7, `--speed 0.92 --tune off=1.2,edge=15` | sliding | 58.4 s | 14 | 22 % | 29 degrees | 8.6 m |
+| F40, same options | sliding | 65.1 s | 9 | 24 % | 30 degrees | 11.7 m |
+
+- **Slower is worse.** With less speed the slides collapse, the car straightens and runs wide.
+- An earlier version of the driver took the RX-7 round in 46.5 s with no cone, but only 23 % sideways. The same version touched 9 cones with the F40.
+- The cones at x 208, z -83 and at x 199, z -10 were touched most often, by three cars.
+
+## Night round: how the rebuilt cars look
+
+Between 22:30 and 23:15, Drift Yard, by day (16:00) and in the dark (22:00). Looked at in the game's own opening shots (front, side and rear from close up), from behind, and in the inside views.
+
+| Car | Seen |
+|---|---|
+| **F40**, all six liveries | Numbers on doors and bonnet are whole. No body colour in the headlights, smooth fangs, clean end plates. The exhaust glows evenly, by day and in the dark. The cockpit view is whole, and the livery goes on inside |
+| **RX-7** | Straight bumper edge, smooth corners, no patch on the rear fender. In the dark: headlamps, tail lamps, side markers and number plate lamps are lit. The reversing lamps come on in reverse gear. The cockpit view is whole. It has the dashboard of the stock Radbul |
+| **DeLorean**, Part III drive-in car | Body, whitewalls, lamps and the box on the bonnet look right. The cabin has its dashboard, time display and wiring, by day and in the dark. The bonnet camera looks over the box |
+
+- **The headlights come on by themselves** in the dark, in all three cars.
+- **Traction control switch**, F40, test `power`, one run each. Off: 45 degrees after 1.68 s, rear wheels at 1.45 times slip. On: never reached 15 degrees, 0.26. So the switch works. It is off again.
+- **Two picture patches** (`visuals/patch.js`): finer reflections made no difference one can see, other colours made the sky a little bluer. The game's data then came 137 times a second instead of 142. Both stay out.
+- **Drift Yard:** the chequered band, START, and the green and red cones at the line are clean and easy to read.
+
+**After midnight:** the blue line on the door of #48 is gone. The front arch of the F40 is clean from close up, seen in the replay: even gap, rivets, vents, no red strip. The RX-7 keeps its banner, stripes and front lip at a distance. On #32 the walls of the small nose vent were red in the black stripe. They are painted black now, not yet seen in the game. The rib in the big bonnet opening stays in the base colour, because our wide fender uses the same place of the paint sheet.
+
+### To the right
+
+Handbrake, throttle and steering tests to the right, one run each from 70 km/h. No car stopped dead. Seconds until the rear wheels lock and until the car stands at an angle:
+
+| Car | Rear wheels locked | Handbrake 30° | Handbrake 60° | Throttle 15° | Throttle 45° |
+|---|---|---|---|---|---|
+| Escort | 0.19 | 0.67 | 0.94 | 1.14 | 2.63 |
+| R34 | 0.18 | 0.74 | 1.02 | 0.71 | 1.37 |
+| Mustang | 0.11 | 0.70 | 0.97 | 0.64 | 1.27 |
+| GT86 | 0.22 | 0.70 | 0.97 | 0.56 | 1.07 |
+| MX-5, easy | 0.24 | 0.73 | 1.01 | 0.98 | never |
+| RX-7 | 0.30 | 0.78 | 1.08 | 0.72 | 1.57 |
+| F40 | 0.19 | 0.69 | 0.97 | 0.85 | 1.67 |
+| DeLorean | 0.24 | 0.66 | 0.92 | 0.71 | never |
+
+## Loading, evening round
+
+All nine cars were started with `tools/go.js` and stood on the track after 19 to 28 seconds: eight on Drift Yard or on one of the other three drift tracks one after another, and the F40 once with each of its six liveries.
 
 ## Rounds 2 and 3, afternoon and evening: the tuned cars and two new tracks
 
@@ -116,14 +300,14 @@ Loads, has the right menu page, and body, green livery, wheels and lights look r
 
 | Track | Seen in the game |
 |---|---|
-| **Drift Yard**, our own map | Loads in under 30 seconds the first time and in about 7 after that. All eight cars were driven here. The outer wall is solid at full speed. About 140 frames per second. Tyre smoke works, tyre marks are faint. The race display has no lap map. Not tested: night, rain, replay |
+| **Drift Yard**, our own map | Loads in under 30 seconds the first time and in about 7 after that. All nine cars were driven here. The outer wall is solid at full speed. About 140 frames per second. Tyre smoke works, tyre marks are faint. The race display has no lap map. In rain it gets wet, with drops on the windows, and the F40 did its donut there. Not tested: night, replay |
 | **Drift Lot** | Loads and drives, about 143 frames per second. The grandstand and the trucks have no collision: the car drives into them. About 12 m behind the grandstand is a solid wall that is part of the stock track |
 
 The Yard first loaded for ever. The replay cameras store half sizes for their zones, we had written full ones, and one zone then held the whole lap. Fixed, and `tools/map-check.js` now looks for it (`docs/own-map.md`).
 
 ### Game and settings
 - **Alt+Tab:** three times away and back while driving, with the borderless icon. No black window.
-- **Traction control** is off by default in our cars, also with the game's own aid on High. The key bound to traction control in the game (K here) is set to switch it. The left end of the garage slider only limits wheelspin above about 85 km/h. For the full stock aid: `node tools/tune.js <car> set traction-control on`, then build and install.
+- **Traction control** is off by default in our cars, also with the game's own aid on High. The key bound to traction control in the game (K here) is set to switch it. The left end of the garage slider only limits wheelspin above about 85 km/h. For the full stock aid: `traction-control.cmd`.
 - **One crash,** at 13:54, on the start screen with nobody driving, seconds after the PC was unlocked. Probably not the mod. **Quit the game before you lock the PC or let the screen go to sleep.** Details: `docs/testing.md`, "After a crash".
 
 ## Round 1, morning: does it load?
@@ -168,8 +352,8 @@ The F40 turns in like the stock Radbul, and quicker than the stock Mustang. The 
 
 ## Still open in the game
 - Long drifts by a person, on a pad or a steering wheel.
-- Full lock above 65 km/h in the Escort, R34 and Mustang, and the tests to the right in all cars but the BMW.
-- F40: the front arch without the red strip from close up (dark in a replay picture), the black covers in the arches of the white car.
-- RX-7: cockpit view, the car from far away, the lamp glow at night, stiff bumps.
-- Drift Yard at night, in rain and in the replay. Drift Lot: lap time, restart with all cones up.
+- Full lock above 65 km/h in the Escort, R34 and Mustang.
+- F40: the black covers in the rear arches of the white car, the nose vent of #32.
+- RX-7: stiff bumps.
+- Drift Lot: lap time, restart with all cones up.
 - Drift Long Beach: the hairpin and FINISH.

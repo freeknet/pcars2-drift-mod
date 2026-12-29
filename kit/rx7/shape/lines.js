@@ -101,17 +101,34 @@ L.scoop = SCOOP.rim('SCOOP'); L.sideIntake = SCOOP.grille('SCOOP');
   L.slotEdge = ends(side([[-0.560, y], [-0.558, 0.44], [-0.553, 0.36], [-0.547, 0.28], [-0.543, 0.245], [-0.541, Q[1]]]), L.slotTop.at(-1)); L.slotFoot = metres([[-0.541, Q[1]], [-0.52, Q[1]], [Q[2], Q[1]]], skin); L.slotFoot[0] = L.slotEdge.at(-1); L.slotFoot[L.slotFoot.length - 1] = Q; }
 L.apronEnd = ends(rear([tip, [J.x, J.mid], [J.x, L.bellyCrease.at(-1)[1]]]), L.apronFoot.at(-1), L.bellyCrease.at(-1)); [L.apronShelf, L.apronEnd] = split(L.apronEnd, S.rear(J.x, J.mid));
 for (const k of Object.keys(L)) L[k] = L[k].filter((p, i, l) => p[0] !== 0 || i === 0 || i === l.length - 1); // only the end of a line lies on the middle of the car
-// Lines on the apron: along the fold, over the flared part below it, and beside its upright rear edge.
-const beside = d => crease.map(p => { const c = [0.60, 0.36], l = Math.hypot(p[0] - c[0], p[1] - c[1]), q = 1 + d / l; return [c[0] + (p[0] - c[0]) * q, c[1] + (p[1] - c[1]) * q]; }); // the crease of the belly, moved d outwards
-const onRear = l => l.map(([x, y]) => S.rear(x, y)).filter((p, i, a) => p && (!i || !a[i - 1] || Math.abs(p[2] - a[i - 1][2]) < 0.02));
+// Lines on the apron: along the fold, over the flared part below it, and its upright rear corner, where side and rear face meet at 45 degrees.
+function apronCorner() {
+  const { CHART } = require('./panels.js'), a = CHART.tail.to(S.side(1.94, 0.3))[0], b = CHART.tail.to(S.rear(K.APRON.joint.x + 0.04, 0.25))[0], flat = (s, y) => { const p = CHART.tail.from(s, y, S.field), n = S.normal(...p); return n[0] < n[2]; }, out = [];
+  for (let y = K.APRON.foot(2.045) + 0.004; y < 0.335; y += 0.004) { let lo = a, hi = a; while (hi < b && !flat(hi, y)) hi += 0.004; if (hi >= b) break; lo = hi - 0.004; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (flat(m, y)) hi = m; else lo = m; } out.push(CHART.tail.from(lo, y, S.field)); }
+  return out;
+}
 function apronRidges() {
   const { CHART } = require('./panels.js'), { fold, foot, joint } = K.APRON, a = CHART.tail.to(S.side(1.60, 0.2))[0], b = CHART.tail.to(S.rear(joint.x + 0.01, 0.23))[0], n = 64, row = y => Array.from({ length: n + 1 }, (_, i) => { const s = a + (b - a) * i / n; let z = 1.8; for (let k = 0; k < 5; k++) z = CHART.tail.from(s, y(z), S.field)[2]; return CHART.tail.from(s, y(z), S.field); });
-  return [0.022, 0.008, -0.004].map(d => row(() => fold + d)).concat([0.7, 0.42, 0.14].map(t => row(z => foot(z) + (fold - foot(z)) * t)), [0.006, 0.013].map(d => onRear(beside(d))));
+  return [0.022, 0.008, -0.004].map(d => row(() => fold + d)).concat([0.7, 0.42, 0.14].map(t => row(z => foot(z) + (fold - foot(z)) * t))).map(l => Object.assign(l, { apart: 0.0062 })); // they give way to the rows of the corner
 }
 // Lines along the sharp bends of the kit: five for each step, from its start to its end.
 const along = (steps, at, parts = [0, 0.2, 0.5, 0.8, 1]) => parts.map(t => at(z => { const [a, b] = steps(z); return a + (b - a) * t; }));
 const flankLine = (z0, z1, y) => { const n = Math.ceil((z1 - z0) / 0.012); return Array.from({ length: n + 1 }, (_, i) => { const z = z0 + (z1 - z0) * i / n; return S.side(z, y(z)); }).filter(Boolean); };
 const roundNose = (sEnd, y) => { const { CHART } = require('./panels.js'), n = Math.ceil(sEnd / 0.012); return Array.from({ length: n + 1 }, (_, i) => { let z = -2; for (let k = 0; k < 4; k++) z = CHART.nose.from(sEnd * i / n, y(z), S.field)[2]; return CHART.nose.from(sEnd * i / n, y(z), S.field); }); };
 const nose = require('./panels.js').CHART.nose, RIDGES = { nose: [...along(K.RIM.lip, y => roundNose(nose.to(L.archBumper[0])[0], y), [0, 0.2, 0.4, 0.6, 0.8, 1, 1.3]), ...along(K.RIM.brow, y => roundNose(nose.to(S.front(0.79, 0.37))[0], y))], fender: [...along(K.RIM.ventTop, y => flankLine(-0.86, -0.565, y)), ...along(K.RIM.ventFoot, y => flankLine(-0.86, -0.55, y))], skirt: [0.216, 0.176, 0.136, 0.100].map(y => flankLine(L.archSkirt.at(-1)[2] + 0.02, L.archRear[0][2] - 0.02, () => y)), apron: apronRidges(),
-  bumper: [0.176, 0.184, 0.192].flatMap(x => [rear([[x, 0.27], [x, 0.36], [x, 0.448]])]).concat([0.432, 0.440, 0.448].map(y => rear([[0, y], [0.09, y], [0.176, y]])), [-0.005, -0.011, -0.019].map(d => onRear(beside(d)))) };
-module.exports = { RIDGES, L, A, FOOT, SEAM, arch, smooth, fromSide, fromTop, fromRear, side, top, rear, front, metres, onto, straight, join, back, split, nearest };
+  bumper: [0.176, 0.184, 0.192].flatMap(x => [rear([[x, 0.27], [x, 0.36], [x, 0.448]])]).concat([0.432, 0.440, 0.448].map(y => rear([[0, y], [0.09, y], [0.176, y]]))) };
+// Where the paint changes from the side view to the view from above (facing in sheet.js). The big triangles of the mid level reach further over this
+// border than the two drawings overlap, and a stripe would break there. With points along the border every triangle stays on its side.
+// On the fender the line starts in front of the bumper gap: points outside a panel are left out, and a line that ends too early gives a kink in the stripe.
+const viewBorder = (z0, z1) => { const { from } = require('./panels.js').CHART.flank, n = Math.ceil((z1 - z0) / 0.02); return Array.from({ length: n + 1 }, (_, i) => { const z = z0 + (z1 - z0) * i / n; let lo = 0.10, hi = 0.36; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2, q = S.normal(...from(z, m, S.field)); if (q[1] * 1.05 < q[0]) lo = m; else hi = m; } return from(z, (lo + hi) / 2, S.field); }); };
+const VIEW_BORDER = { FENDER_FRONT: viewBorder(-1.80, -0.61), SHELL: viewBorder(1.0, 1.86) };
+// Rows of points beside the seams of the tail (see `strips` in panels.js): over the bend above the bumper at fixed heights, and on both sides of the soft
+// valley between bumper and apron. The top row on the tail panel stands where the bend has run out (0.600): right on the bend (0.584) the uneven net above it
+// showed as a faint comb in the reflection.
+const creaseLine = join(L.tailCrease, L.bellyCrease), level = (chart, y) => s => { const c = require('./panels.js').CHART[chart]; let v = y; for (let i = 0; i < 8; i++) { const p = c.from(s, v, S.field); if (!p) return null; v += y - p[1]; } return [s, v]; };
+const STRIPS = {
+  apron: [{ line: creaseLine, d: [0.010, 0.020, 0.031, 0.044, 0.060] }, { line: apronCorner(), d: [0, -0.008, 0.008, -0.018, 0.018], leg: false }],
+  bumper: [{ line: L.shelf, d: [0.516, 0.496, 0.480, 0.468, 0.459, 0.450, 0.441].map(y => level('tail', y)) }, { line: creaseLine, d: [0.010, 0.021, 0.036], only: (s, v) => v < 0.428 }],
+  tail: [{ line: L.shelf, d: [0.562, 0.569, 0.578, 0.600].map(y => level('lamps', y)) }],
+};
+module.exports = { RIDGES, STRIPS, VIEW_BORDER, L, A, FOOT, SEAM, arch, smooth, fromSide, fromTop, fromRear, side, top, rear, front, metres, onto, straight, join, back, split, nearest };

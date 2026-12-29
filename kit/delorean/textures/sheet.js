@@ -14,29 +14,76 @@ const PLAIN = {
   belt: [[20, 20, 22], [22, 22, 22], 20], cream: [[206, 192, 158], [50, 48, 44], 225], carpet: [[34, 34, 35], [6, 6, 6], 5], cage: [[122, 125, 129], [74, 76, 78], 150],
   grille: [[12, 12, 13], [30, 30, 32], 50], shell: [[18, 18, 20], [58, 58, 60], 200], brass: [[112, 84, 34], [214, 176, 100], 190], screen: [[10, 22, 30], [60, 64, 68], 240],
   number: [[226, 226, 222], [40, 40, 40], 90], underbody: [[14, 14, 15], [12, 12, 12], 8], glow: [[236, 150, 60], [60, 50, 40], 200], smoke: [[12, 7, 8], [70, 66, 68], 250],
+  rimRed: [[149, 38, 19], [78, 43, 33], 175],
+  enamel: [[228, 227, 220], [65, 64, 62], 190],
+  blueGrey: [[91, 110, 128], [71, 79, 85], 95],
+  alloy: [[133, 134, 132], [168, 170, 174], 146],
+  lead: [[43, 45, 48], [70, 75, 80], 68],
+  bronze: [[154, 105, 46], [174, 136, 92], 140],
+  strap: [[100, 38, 23], [40, 28, 24], 44],
+  cable: [[12, 13, 16], [66, 68, 74], 152],
+  navy: [[24, 51, 85], [42, 57, 70], 98],
+  yellow: [[224, 169, 37], [69, 55, 40], 124],
+  vermilion: [[200, 34, 18], [81, 52, 45], 148],
+  purple: [[95, 50, 125], [50, 46, 55], 110],
+  tubeGlass: [[65, 50, 38], [138, 116, 93], 230],
+  vent: [[38, 39, 42], [72, 72, 74], 90],
+  heatShield: [[113, 116, 117], [162, 164, 167], 110],
+  olive: [[82, 100, 59], [49, 57, 38], 88],
+  whiteWire: [[196, 198, 189], [38, 40, 43], 74],
+  ivory: [[212, 202, 160], [53, 47, 36], 88],
+  paleGreen: [[107, 129, 112], [57, 63, 61], 54],
+  ledRed: [[193, 28, 16], [55, 38, 30], 200, [255, 20, 8]],
+  ledGreen: [[16, 130, 65], [30, 59, 41], 200, [12, 255, 69]],
+  ledAmber: [[225, 105, 12], [66, 47, 35], 200, [255, 125, 7]],
+  ledCream: [[216, 202, 159], [67, 60, 50], 200, [255, 227, 144]],
+  bulb: [[214, 178, 130], [149, 119, 88], 225, [255, 190, 89]],
+  blueWire: [[24, 98, 170], [49, 51, 62], 94],
+  yellowWire: [[182, 151, 36], [44, 43, 34], 65],
+  gasket: [[26, 29, 30], [53, 54, 55], 115],
+  brown: [[86, 47, 25], [85, 59, 48], 109],
+  copperWire: [[116, 44, 25], [106, 70, 53], 143],
+  brassCan: [[155, 121, 53], [192, 154, 93], 170],
+  canGlass: [[62, 70, 74], [147, 149, 150], 216],
+  ledBlue: [[34, 97, 157], [95, 139, 177], 212, [57, 166, 255]],
 };
-const NAMES = Object.keys(PLAIN), cell = name => { const i = NAMES.indexOf(name); if (i < 0) throw new Error(`no colour called ${name}`); return [i % 16 * CELL, Math.floor(i / 16) * CELL]; };
-// Drawn areas: [x, y, width, height] in pixels. Free for more: y from 1536 down.
+const NAMES = Object.keys(PLAIN);
+// The original 32 swatches occupy the first two rows. The prop finishes fit
+// in two rows below the brake disc, clear of the lamp and instrument artwork.
+function cell(name) {
+  const i = NAMES.indexOf(name);
+  if (i < 0) throw new Error(`no colour called ${name}`);
+  if (i < 32) return [i % 16 * CELL, Math.floor(i / 16) * CELL, CELL];
+  if (i < 48) return [i % 8 * 64, 1920 + Math.floor((i - 32) / 8) * 64, 64];
+  return [1536 + i % 8 * 64, 768 + Math.floor((i - 48) / 8) * 64, 64];
+}
+// Drawn areas: [x, y, width, height] in pixels.
 const AREA = {
-  timekit: [512, 1536, 1536, 512],
+  mesh: [1536, 640, 512, 128], ventSkin: [512, 1408, 512, 128],
+  instruments: [1024, 1408, 512, 128], fluxLabel: [1536, 1408, 512, 128],
+  guard: [0, 1152, 512, 128], hoodVent: [0, 1280, 512, 128],
+  crate: [512, 1536, 1024, 128], timber: [512, 1664, 1024, 128],
+  reactor: [1536, 1536, 512, 128], warning: [1536, 1664, 512, 128],
+  timeCircuits: [512, 1792, 1024, 256], speed: [1536, 1792, 256, 128],
+  meter: [1792, 1792, 256, 256], keypad: [1536, 1920, 256, 128],
   headlamp: [0, 256, 512, 384], tailLamp: [512, 256, 1024, 384], turnLens: [1536, 256, 256, 128], markerFront: [1792, 256, 256, 128], markerRear: [1792, 384, 256, 128], plateLight: [1536, 384, 256, 128],
-  plateRear: [1536, 512, 512, 128], grille: [0, 640, 512, 256], bandRear: [512, 640, 1024, 256], louvre: [1536, 640, 512, 256], gauges: [0, 896, 512, 256], centreDash: [512, 896, 512, 384], leather: [1024, 896, 512, 512], carpet: [1536, 896, 512, 512],
-  steer: [0, 1152, 256, 256], mouth: [256, 1152, 256, 256], heat: [512, 1280, 512, 128], discFace: [0, 1408, 512, 512],
+  plateRear: [1536, 512, 512, 128], grille: [0, 640, 512, 256], bandRear: [512, 640, 1024, 256], gauges: [0, 896, 512, 256], centreDash: [512, 896, 512, 384], leather: [1024, 896, 512, 512], carpet: [1536, 896, 512, 512],
+  heat: [512, 1280, 512, 128], discFace: [0, 1408, 512, 512],
 };
 // Tail lamp picture: s = 0 at x 0.280, s = 1 at x 0.745, t = 0 at y 0.850, t = 1 at y 0.664. Its nine by three windows in car metres (read from the tail photo).
 const TAIL_LAMP = { x: [0.280, 0.745], y: [0.850, 0.664], columns: [[0.290, 0.337, 'clear'], [0.344, 0.421, 'red'], [0.428, 0.517, 'red'], [0.525, 0.599, 'red'], [0.604, 0.660, 'amber'], [0.665, 0.735, 'amber']], rows: [[0.8175, 0.7750], [0.7660, 0.7280], [0.7200, 0.6810]] };
 const tailLamp = p => place('tailLamp', (Math.abs(p[0]) - TAIL_LAMP.x[0]) / (TAIL_LAMP.x[1] - TAIL_LAMP.x[0]), (TAIL_LAMP.y[0] - p[1]) / (TAIL_LAMP.y[0] - TAIL_LAMP.y[1]));
 // The wheel sheet: left half a round picture of spun metal (centre of the wheel in the middle, edge at radius 0.200 m), right half above four bands of
 // 128 lines that run round the rim, below eight plain squares of 256.
-const WHEEL = { size: [2048, 1024], radius: 0.200, bands: ['chrome', 'cream', 'steel', 'black'], squares: ['chrome', 'cream', 'teal', 'copper', 'steel', 'black', 'iron', 'dark'] };
+const WHEEL = { size: [2048, 1024], radius: 0.200, bands: ['chrome', 'cream', 'steel', 'rimRed'], squares: ['chrome', 'cream', 'teal', 'copper', 'steel', 'rimRed', 'iron', 'dark'] };
 const wheelFace = (a, b) => [(512 + a / WHEEL.radius * 505) / 2048, (512 - b / WHEEL.radius * 505) / 1024];                                             // a, b: metres from the middle
 const wheelBand = (name, turn, across) => { const i = WHEEL.bands.indexOf(name); if (i < 0) throw new Error('no band ' + name); return [0.5 + 0.5 * turn, (i * 128 + 3 + across * 122) / 1024]; }; // turn 0 to 1 once round, across 0 to 1
 const wheelSpot = name => { const i = WHEEL.squares.indexOf(name); if (i < 0) throw new Error('no square ' + name); return (a, b) => [(1024 + (i % 4) * 256 + 128 + a * 200) / 2048, (512 + (i >> 2) * 256 + 128 + b * 200) / 1024]; };
 // The tyre sheet: the whitewall lies between these radii of the picture (bead 0.375, tread edge 0.49).
-const WHITEWALL = [0.390, 0.446];
+const WHITEWALL = [0.385, 0.472];
 
 // One plain colour. The uv still moves a little with the point, so that the game finds a direction for its shading.
-const spot = name => { const [x, y] = cell(name), u = (x + CELL / 2) / SIZE, v = (y + CELL / 2) / SIZE; return p => [u + (p[2] + 0.37 * p[0]) * 0.006, v - (p[1] + 0.21 * p[0]) * 0.006]; };
+const spot = name => { const [x, y, size] = cell(name), u = (x + size / 2) / SIZE, v = (y + size / 2) / SIZE; return p => [u + (p[2] + 0.37 * p[0]) * 0.006, v - (p[1] + 0.21 * p[0]) * 0.006]; };
 // A place in a drawn area. s and t run from 0 to 1, t = 0 is the top edge. One pixel is kept free all round.
 const place = (name, s, t) => { const a = AREA[name]; if (!a) throw new Error(`no area called ${name}`); return [(a[0] + 1.5 + s * (a[2] - 3)) / SIZE, (a[1] + 1.5 + t * (a[3] - 3)) / SIZE]; };
 // A flat picture laid on a part: `at` gives [s, t] for a point.

@@ -58,6 +58,12 @@ function steering(d) {
   const arm = (a, w0, w1) => loft(range(pick(d, 6, 3, 2), (i, m) => { const t = i / (m - 1), r = lerp(0.036, R - 0.004, t), w = lerp(w0, w1, smooth(0, 0.8, t)), z = -0.036 * (1 - t) ** 1.4; return roundRect(2 * w, 0.013, 0.006, far ? 1 : 2).map(([b, c]) => [r, b, z + c]); })).map(turn('z', a));
   const outline = S.ccw(S.rounded([[-0.078, 0.030, 0.018], [-0.036, 0.046, 0.030], [0.036, 0.046, 0.030], [0.078, 0.030, 0.018], [0.070, -0.022, 0.018], [0.030, -0.050, 0.026], [0.024, -0.082, 0.012], [-0.024, -0.082, 0.012], [-0.030, -0.050, 0.026], [-0.070, -0.022, 0.018]], far ? 1 : 4)), pad = plate(outline, 0.030, { bevel: far ? 0 : 0.010, steps: 3, place: move(0, 0, -0.034) });
   const out = [P('STEER_RIM', 'interior', rim.map(put), 'black', 50), P('STEER_ARMS', 'interior', [arm(0, 0.020, 0.017), arm(180, 0.020, 0.017), arm(-90, 0.022, 0.017)].map(s => s.map(put)), 'black'), P('STEER_PAD', 'interior', pad.map(put), 'dash', 40)]; if (far) return out;
+  for (const [x, color] of [[-0.028, 'ledRed'], [-0.009, 'ledRed'], [0.023, 'ledGreen']]) {
+    const holder = box(0.016, 0.037, 0.006, { bevel: 0.002, place: chain(move(x, 0.006, -0.003), put) });
+    out.push(P('STEER_BASE_' + x, 'interior', holder, 'black'));
+    const button = box(0.011, 0.022, 0.009, { bevel: 0.002, place: chain(turn('x', 19), move(x, 0.013, 0), put) });
+    out.push({ ...P('STEER_BUTTON_' + x, 'interior', button, color), lamp: 'glow' });
+  }
   const seam = tube([...outline, outline[0]].map(p => put([p[0] * 0.90, p[1] * 0.90, -0.0036])), 0.0009, { seg: 4 }); return d === 'near' ? [...out, P('STEER_SEAM', 'interior', seam, 'dark')] : out;
 }
 
@@ -75,7 +81,18 @@ function pad(line, side, d, seams) { // side: +1 the cushion (its face looks up)
 }
 function seats(d) {
   const a = pad(CUSHION, 1, d, false), b = pad(BACK, -1, d, true), one = [a.top, b.top], shell = [a.shell, b.shell], both = l => [1, -1].flatMap(s => l.map(q => q.map(move(s * SEAT_X, 0, 0)))), out = [P('SEAT_FACES', 'interior', both(one), 'leather', 60), P('SEAT_SHELLS', 'interior', both(shell), 'leather', 60)]; if (d === 'far') return out;
-  const base = [box(0.36, 0.060, 0.40, { bevel: 0.012, place: move(0, 0.258, -0.03) }), ...[-1, 1].map(s => lathe([[-0.012, 0.030], [0.010, 0.030], [0.014, 0.024], [0.014, 0]], pick(d, 20, 10)).map(p => [s * (0.232 + p[0]), 0.352 + p[1], 0.180 + p[2]]).solid())]; out.push(P('SEAT_BASES', 'interior', both(base), 'black')); return out;
+  const base = [box(0.36, 0.060, 0.40, { bevel: 0.012, place: move(0, 0.258, -0.03) }), ...[-1, 1].map(s => lathe([[-0.012, 0.030], [0.010, 0.030], [0.014, 0.024], [0.014, 0]], pick(d, 20, 10)).map(p => [s * (0.232 + p[0]), 0.352 + p[1], 0.180 + p[2]]).solid())];
+  out.push(P('SEAT_BASES', 'interior', both(base), 'black'));
+  const { letter } = require('./lights');
+  const n = pick(d, 4, 2);
+  const logo = [[-1.75, 'C', -1], [0, 'M', 1], [1.75, 'C', 1]].map(([x, type, sign]) => {
+    const center = type === 'M' ? 0.82 : 0.72;
+    const points = letter(type, n).map(([u, v]) => [x + sign * (u - center), v - 0.5]);
+    return plate(points, 0.0015, { place: ([u, v, w]) => [u * 0.016, 0.895 + v * 0.016,
+      0.332 + v * 0.003 + u * u * 0.0003 - w] });
+  });
+  out.push(P('HEADREST_BADGES', 'interior', both(logo), 'cream'));
+  return out;
 }
 
 // ---- tunnel between the seats -------------------------------------------------------------------------------------------------------------------------

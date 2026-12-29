@@ -68,10 +68,11 @@ function indicators(d) {
   const face = T.sheet([y0, y0 + 0.003, y1 - 0.003, y1].map((y, j) => range(nx + 1, i => { const x = lerp(x0, x1, i / nx); return [x, y, z(x, y, j === 0 || j === 3 ? 0.002 : 0)]; })), { out: [0, 0, -1] }), ring = q => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => [x, y, z(x, y, q)]);
   const out = both('TURN_LENS', 'lamp_amber', d === 'far' ? face : [face, T.loft([ring(0.002), ring(0.032)], open).facing(p => [p[0] - 0.59, p[1] - 0.474, 0])], { crease: 40, uv: picture('turnLens', p => [(x1 - Math.abs(p[0])) / (x1 - x0), (y1 - p[1]) / (y1 - y0)]), lamp: 'side' }); return out;
 }
-// Markers in the rub strips: the same section as the strip, a little flatter.
+// Markers in the rub strips: the same section as the strip, a little flatter. The rear ones shine with the tail lamps but have a lamp name of their
+// own, because build-body.js puts the glow in the middle of everything called tail, and the markers pulled it off the lamps.
 function markers(d) {
   const section = d === 'near' ? B.SECTION : B.SECTION.filter((_, i) => [0, 3, 5, 8].includes(i)), one = (name, material, area, lamp, a, b) => { const P = new Part(name, material, { uvOf: p => place(area, clamp((p[2] - a) / (b - a), 0, 1), clamp((stripTop(p[2]) - p[1] + 0.0005) / (stripHeight(p[2]) + 0.001), 0, 1)), lamp }); return B.strip(P, a, b, { h: pick(d, 0.03, 0.12, 0.3), section, out: 0.92 }).both(); };
-  return [...one('MARKER_FRONT', 'lamp_amber', 'markerFront', 'side', -1.7925, -1.5805), ...one('MARKER_REAR', 'lamp_red', 'markerRear', 'tail', 1.6660, 1.8845)];
+  return [...one('MARKER_FRONT', 'lamp_amber', 'markerFront', 'side', -1.7925, -1.5805), ...one('MARKER_REAR', 'lamp_red', 'markerRear', 'marker', 1.6660, 1.8845)];
 }
 function inlet(d) { // wire mesh 3 cm behind the opening in the spoiler, with black walls to it; far away a larger mesh close behind it and no walls
   const z = x => skinZ(x, 0.30) + (d === 'far' ? 0.010 : 0.032), nx = pick(d, 8, 4, 2), o = d === 'far' ? 0.03 : 0, mesh = T.sheet([0.255 - o / 2, 0.357 + o / 2].map(y => range(nx + 1, i => { const x = lerp(0, 0.508 + o, i / nx); return [x, y, z(x)]; })), { out: [0, 0, -1] }), out = both('INLET_MESH', 'plastic', mesh, { uv: picture('grille', p => [Math.min(1, Math.abs(p[0]) / 0.508), clamp((0.357 - p[1]) / 0.102, 0, 1)]) });
@@ -121,4 +122,4 @@ function name(d) {
 
 const cache = new Map();
 function build({ detail = 'near' } = {}) { if (!cache.has(detail)) cache.set(detail, [...headlamps(detail), ...field(detail), ...grille(detail), ...badge(detail), ...indicators(detail), ...markers(detail), ...inlet(detail), ...tail(detail), ...name(detail)]); return cache.get(detail); }
-module.exports = { build, tailWindows };
+module.exports = { build, tailWindows, letter };

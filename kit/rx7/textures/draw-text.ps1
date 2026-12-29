@@ -13,15 +13,19 @@ function Fit([string]$text, [string]$font, [string]$style, [int]$x, [int]$y, [in
 }
 # A text along a circle, letters upright towards the outside. from: angle of its middle, 0 is up, clockwise.
 # The sidewall is lower than its ring on the picture, so the letters are drawn 1.45 times too tall.
-function Ring([string]$text, [string]$font, [string]$style, [double]$size, [double]$cx, [double]$cy, [double]$r, [double]$from, [double]$step) {
+# On the inner ring they are made narrower by as much as that circle is shorter, so both tyres show the same letters.
+function Ring([string]$text, [string]$font, [string]$style, [double]$size, [double]$cx, [double]$cy, [double]$r, [double]$from, [double]$step, [double]$wide = 1) {
   $f = New-Object Drawing.Font $font, $size, ([Drawing.FontStyle]$style), ([Drawing.GraphicsUnit]::Pixel); $n = $text.Length
-  for ($i = 0; $i -lt $n; $i++) { $a = $from + ($i - ($n - 1) / 2) * $step; $s = $g.Save(); $g.TranslateTransform($cx, $cy); $g.RotateTransform($a); $g.TranslateTransform(0, -$r); $g.ScaleTransform(1, 1.45); $g.DrawString($text[$i], $f, $white, 0, 0, $mid); $g.Restore($s) }
+  for ($i = 0; $i -lt $n; $i++) { $a = $from + ($i - ($n - 1) / 2) * $step; $s = $g.Save(); $g.TranslateTransform($cx, $cy); $g.RotateTransform($a); $g.TranslateTransform(0, -$r); $g.ScaleTransform($wide, 1.45); $g.DrawString($text[$i], $f, $white, 0, 0, $mid); $g.Restore($s) }
 }
-# The tyre's sidewall, 1024 x 1024: plain marks of our own.
+# The sidewalls, 1024 x 1024: plain marks of our own. Rear tyre on the outer ring, front tyre on the inner one. The sizes fit stance.json:
+# 275 mm wide and 640 mm high behind, 245 and 630 in front, both on 18 inch rims.
 Ring 'DRIFT SPORT' 'Arial Black' 'Regular' 40 512 512 442 0 6.4
 Ring 'DRIFT SPORT' 'Arial Black' 'Regular' 40 512 512 442 180 6.4
-Ring '265/35 R18' 'Arial' 'Bold' 26 512 512 442 90 4.0
-Ring '265/35 R18' 'Arial' 'Bold' 26 512 512 442 270 4.0
+foreach ($a in 90, 270) { Ring '275/35 R18' 'Arial' 'Bold' 26 512 512 442 $a 4.0 }
+$k = 309 / 442
+foreach ($a in 0, 180) { Ring 'DRIFT SPORT' 'Arial Black' 'Regular' 40 512 512 309 $a 6.4 $k }
+foreach ($a in 90, 270) { Ring '245/35 R18' 'Arial' 'Bold' 26 512 512 309 $a 4.0 $k }
 # Lines of text at the right.
 Fit '#SEWONSTUDIO35' 'Arial Black' 'Regular' 1032 8 900 76
 Fit 'INDEPENDENT' 'Arial Black' 'Regular' 1032 116 420 44

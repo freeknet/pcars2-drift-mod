@@ -198,6 +198,23 @@ test('a track that the new build no longer has goes out completely, the new one 
   assert.match(run('status'), / 0 changed, 0 missing/); run('uninstall'); isStock('after the change of tracks');
 });
 
+test('sound banks of our own go loose into Audio and come out again, a missing one is named', () => {
+  run('uninstall'); // the test before this one may have left the mod in
+  const bank = 'Audio/Cars/engine/Drift_Test.bank', ai = 'Audio/Cars/engine/AI/Drift_Test_AI.bank', stock = 'Audio/Cars/engine/Stock_Car.bank', before = snapshot(GAME), names = () => /sound banks are missing for [^\n]*/.exec(out)?.[0];
+  const csdbin = (...banks) => write(path.join(BUILD, 'cars/vehicles/Drift_Test/drift_test.csdbin'), banks.map(b => b.slice(0, -5) + '\0').join(''));
+  write(at(stock), 'stock bank'); fs.mkdirSync(at('Audio/Cars/engine/AI')); const withStock = snapshot(GAME); // the game has these folders already
+  try {
+    csdbin(bank, ai, stock); run('install', { dryRun: true }); assert.match(names(), /drift_test\.csdbin \(Audio\/Cars\/engine\/Drift_Test\.bank, Audio\/Cars\/engine\/AI\/Drift_Test_AI\.bank\)/);
+    for (const b of [bank, ai]) write(path.join(BUILD, 'cars', b.toLowerCase()), 'our ' + b); // the car builder writes lower-case names
+    run('install'); assert.equal(names(), undefined); assert.equal(text(bank), 'our ' + bank); assert.equal(text(ai), 'our ' + ai);
+    fs.rmSync(at(ai)); assert.match(run('status'), / 1 missing\n\s+audio\/cars\/engine\/ai\/drift_test_ai\.bank/); run('install'); assert.equal(text(ai), 'our ' + ai); // found, and put back by the next install
+    fs.rmSync(path.join(BUILD, 'cars/audio/cars/engine/ai'), { recursive: true }); run('install'); assert.match(names(), /\(Audio\/Cars\/engine\/AI\/Drift_Test_AI\.bank\)/); assert.ok(!fs.existsSync(at(ai)) && fs.existsSync(at(bank))); // dropped by the build: goes out, and is not counted as still there
+    write(path.join(BUILD, 'cars', stock), 'our own stock car'); fails(/are not ours and would be overwritten[\s\S]*Stock_Car/, 'install'); fs.rmSync(path.join(BUILD, 'cars', stock));
+    run('uninstall'); same(withStock, snapshot(GAME), 'after uninstall');
+  } finally { run('uninstall'); fs.rmSync(at('Audio'), { recursive: true }); }
+  same(before, snapshot(GAME), 'the test itself');
+});
+
 test('an error at any point of an install rolls back by itself', () => {
   firstTime();
   const total = steps('install').length;
@@ -404,4 +421,5 @@ test('the live process list and the Documents lookup work on this PC', () => {
 });
 
 console.log(`\n${passed} passed, ${failed} failed. ${failed ? 'The test tree was kept: ' + ROOT : ''}`);
-if (failed) process.exitCode = 1;
+if (!passed && !failed) console.log("No test has that pattern in its name"); // a mistyped pattern must not look like a pass
+if (failed || !passed) process.exitCode = 1;

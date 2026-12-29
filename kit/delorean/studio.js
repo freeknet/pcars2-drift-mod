@@ -2,11 +2,26 @@
 // preview.js is quicker and lays the drawing on the photos; this one shows what lamps, wheels, brakes and cabin really look like.
 //   node --no-warnings kit/delorean/studio.js --view hero,wheel,scoop --out folder        views: see LOOK below, and all of preview.js
 //   more: --parts wheels,trim (only these modules)  --option dressing (with an extra from options/)  --skin (the plain outline as body)  --bare (without glass)  --size 1600x900  --style clay (grey)  --lit (lamps on)  --detail near|mid|far  --quick (no soft shade)
+//   --menu   flat background for the menu image cutout
 //   --eye x,y,z --target x,y,z --angle degrees --name file      one free view
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { png } = require('../../tools/render.js');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; }, has = n => process.argv.includes('--' + n);
 const LOOK = { // eye, target, opening angle across the picture
+  cabinDetail: [[-0.42, 0.931, 0.098], [0.015, 0.688, -0.419], 88],
+  passenger: [[-0.655, 1.02, 0.445], [0.092, 0.748, -0.27], 74],
+  bulkhead: [[0.011, 0.889, -0.216], [0.02, 0.892, 0.536], 80],
+  reactor: [[-1.13, 1.56, 1.97], [0, 1.31, 1.38], 46],
+  dash: [[-0.175, 0.913, 0.112], [-0.243, 0.732, -0.446], 85],
+  overhead: [[-0.43, 0.778, -0.305], [0, 1.01, 0.323], 64],
+  front: [[1.1, 1.09, -3.93], [0, 0.58, -1.93], 51],
+  deckRight: [[-2.76, 1.706, 1.986], [0, 1.003, 1.307], 40],
+  menu: [[4.3, 1.85, -6.2], [0, 0.67, 0], 38],
+  drivein: [[4.3, 1.85, -6.2], [0, 0.67, 0], 34],
+  desert: [[8.6, 1.4, -3.6], [0, 0.69, 0], 28],
+  bonnet: [[1.05, 1.63, -2.63], [0, 0.88, -1.29], 41],
+  machinery: [[-1.9, 2.14, 3.86], [0, 0.88, 1.65], 51],
+  controls: [[0.27, 1.025, 0.12], [0, 0.671, -0.37], 74],
   hero: [[5.2, 1.25, -5.6], [0.05, 0.50, -0.05], 32], herorear: [[-4.6, 1.45, 6.0], [-0.02, 0.50, 0.15], 32], side: [[9, 0.85, 0.02], [0, 0.55, 0.02], 28], high: [[6.6, 4.4, -7.4], [0, 0.45, 0], 25], low: [[4.6, 0.55, -6.4], [0, 0.5, -0.2], 34],
   wheel: [[2.5, 0.52, -1.55], [0.86, 0.300, -1.204], 23], wheelrear: [[2.5, 0.50, 0.95], [0.86, 0.325, 1.204], 23], cap: [[1.75, 0.42, -1.42], [0.86, 0.30, -1.204], 24], inner: [[-0.4, 0.35, -0.5], [0.72, 0.30, -1.204], 36],
   scoop: [[1.25, 1.35, -2.75], [0.0, 0.80, -1.25], 24], mouth: [[0.35, 0.98, -2.55], [0, 0.80, -1.45], 20], scooprear: [[1.3, 1.5, 0.1], [0, 0.82, -1.2], 28], pipe: [[2.6, 0.55, -0.5], [0.86, 0.26, -0.05], 38], pipeend: [[1.9, 0.42, 1.25], [0.87, 0.26, 0.62], 24], pipefront: [[1.9, 0.42, -0.95], [0.87, 0.26, -0.55], 24], badge: [[1.9, 0.85, -0.95], [0.88, 0.700, -0.735], 12],
@@ -19,15 +34,15 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a
 // ---- textures: drawn once by textures/make-textures.js and kept in the scratch folder until its sources change ----
 const OPTION = process.argv.includes('--option') ? process.argv[process.argv.indexOf('--option') + 1] : ''; // an extra dressing from options/
 function sheets(kit) {
-  const has = f => fs.existsSync(f), files = ['textures/make-textures.js', 'textures/sheet.js', 'paint/make.js', 'paint/dressing.js', 'options/dressing-paint.js', 'shape/lines.js', 'sheet.json'].map(f => path.join(kit, f)).filter(has), out = {};
+  const has = f => fs.existsSync(f), files = ['textures/make-textures.js', 'textures/sheet.js', 'textures/prop-art.js', 'paint/make.js', 'paint/dressing.js', 'options/dressing-paint.js', 'shape/lines.js', 'sheet.json'].map(f => path.join(kit, f)).filter(has), out = {};
   const keep = (name, sources, make) => { // one group of pictures, drawn again only when one of its sources changed
     const dir = path.join(os.tmpdir(), 'delorean-sheets-' + name + '-' + sources.map(f => fs.statSync(f).mtimeMs | 0).join('-')); if (has(path.join(dir, 'done'))) return dir; const all = make(), tmp = dir + '.' + process.pid; fs.mkdirSync(tmp, { recursive: true });
     for (const [k, im] of Object.entries(all)) { const h = Buffer.alloc(8); h.writeUInt32LE(im.w, 0); h.writeUInt32LE(im.h, 4); fs.writeFileSync(path.join(tmp, k), Buffer.concat([h, im.px])); } fs.writeFileSync(path.join(tmp, 'done'), '');
     try { fs.renameSync(tmp, dir); return dir; } catch { return has(path.join(dir, 'done')) ? dir : tmp; } }; // several runs at once: the first one to finish gives the folder its name
   const read = dir => Object.fromEntries(fs.readdirSync(dir).filter(f => f !== 'done').map(f => { const b = fs.readFileSync(path.join(dir, f)); return [f, { w: b.readUInt32LE(0), h: b.readUInt32LE(4), n: 4, d: b.subarray(8) }]; })), { MAKE } = require(path.join(kit, 'textures/make-textures.js'));
-  for (const k of Object.keys(MAKE)) out[k] = read(keep(k, files.slice(0, 2), MAKE[k]));
+  for (const k of Object.keys(MAKE)) out[k] = read(keep(k, files.slice(0, 3), MAKE[k]));
   // The paint sheet: colour with the metal picture in its alpha, mirror colour with the sharpness in its alpha.
-  out.paint = read(keep(OPTION ? 'paint-' + OPTION : 'paint', files.slice(2), () => { const im = require(path.join(kit, 'paint/make.js')).make(); const more = path.join(kit, 'options', OPTION + '-paint.js'); if (OPTION && fs.existsSync(more)) require(more).draw(im); const N = 4096, d = Buffer.alloc(N * N * 4), s = Buffer.alloc(N * N * 4); for (let i = 0; i < N * N; i++) { for (let k = 0; k < 3; k++) { d[4 * i + k] = im.d[3 * i + k]; s[4 * i + k] = im.s[3 * i + k]; } d[4 * i + 3] = im.metal[i]; s[4 * i + 3] = im.g[i]; } return { diff: { w: N, h: N, px: d }, spec: { w: N, h: N, px: s } }; }));
+  out.paint = read(keep(OPTION ? 'paint-' + OPTION : 'paint', files.slice(3), () => { const im = require(path.join(kit, 'paint/make.js')).make(); const more = path.join(kit, 'options', OPTION + '-paint.js'); if (OPTION && fs.existsSync(more)) require(more).draw(im); const N = 4096, d = Buffer.alloc(N * N * 4), s = Buffer.alloc(N * N * 4); for (let i = 0; i < N * N; i++) { for (let k = 0; k < 3; k++) { d[4 * i + k] = im.d[3 * i + k]; s[4 * i + k] = im.s[3 * i + k]; } d[4 * i + 3] = im.metal[i]; s[4 * i + 3] = im.g[i]; } return { diff: { w: N, h: N, px: d }, spec: { w: N, h: N, px: s } }; }));
   return out;
 }
 // Colour at (u, v), smoothed between four pixels. The result goes into `o`.
@@ -77,10 +92,10 @@ function around(r, rough, o) {
   const y = r[1], h = 0.10 + 0.05 * Math.sin(Math.atan2(r[0], r[2]) * 7) + 0.03 * Math.sin(Math.atan2(r[0], r[2]) * 19), s = 0.02 + rough * 0.5, t = Math.max(0, Math.min(1, (y - h) / s * 0.5 + 0.5)), g = Math.max(0, Math.min(1, (y + 0.01) / s * 0.5 + 0.5)), up = Math.max(0, y), cloud = 0.12 * Math.sin(r[0] * 5 + 1) * Math.sin(r[2] * 4) * up;
   const sky = [0.62 + 0.50 * up + cloud, 0.74 + 0.42 * up + cloud, 0.95 + 0.30 * up + cloud], tree = [0.06, 0.075, 0.05], road = [0.17, 0.172, 0.178]; for (let k = 0; k < 3; k++) o[k] = (sky[k] * t + tree[k] * (1 - t)) * g + road[k] * (1 - g); return o;
 }
-function picture(parts, tex, { eye, target, angle, roll = 0, width = 1600, height = 900, ss = 2, clay = false, lit = false, quick = false }) {
+function picture(parts, tex, { eye, target, angle, roll = 0, width = 1600, height = 900, ss = 2, clay = false, lit = false, quick = false, menu = false }) {
   const W = width * ss, H = height * ss, f = unit(sub(target, eye)); let r = unit(cross([0, 1, 0], f)), u = cross(f, r); if (roll) { const c = Math.cos(roll), s = Math.sin(roll), R = r; r = r.map((v, i) => v * c + u[i] * s); u = u.map((v, i) => v * c - R[i] * s); }
   const cam = { eye, f, r, u, F: W / 2 / Math.tan(angle * Math.PI / 360) }, road = { material: '_road', positions: [], normals: [], uvs: null, indices: [] }; for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { road.positions.push(i * 1.4, 0, j * 1.4); road.normals.push(0, 1, 0); } for (let i = 0; i < 28; i++) for (let j = 0; j < 28; j++) { const a = i * 29 + j; road.indices.push(a, a + 1, a + 30, a, a + 30, a + 29); }
-  const all = [road, ...parts], A = new View(W, H), G = new View(W, H); raster(A, all, cam, p => !p.clear); raster(G, all, cam, p => p.clear);
+  const all = menu ? parts : [road, ...parts], A = new View(W, H), G = new View(W, H); raster(A, all, cam, p => !p.clear); raster(G, all, cam, p => p.clear);
   const sun = shadowMap(parts, SUN, 3000, 2.9), sky = quick ? [] : Array.from({ length: 48 }, (_, i) => { const y = 0.10 + 0.88 * (i + 0.5) / 48, a = i * 2.39996, l = Math.sqrt(1 - y * y); return shadowMap(parts, [l * Math.cos(a), y, l * Math.sin(a)], 1000, 2.9); });
   const acc = new Float32Array(width * height * 3), D = [0, 0, 0, 0], S = [0, 0, 0, 0], E = [0, 0, 0, 0], env = [0, 0, 0], v = [0, 0, 0], P = [0, 0, 0], col = [0, 0, 0];
   const shade = (B, i, x, y) => { // colour of what buffer B shows at pixel i, in linear light, into col. Returns how much of it covers what is behind
@@ -103,7 +118,7 @@ function picture(parts, tex, { eye, target, angle, roll = 0, width = 1600, heigh
     return cover;
   };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x; let a = 0, c0 = 0, c1 = 0, c2 = 0; if (G.id[i] >= 0 && G.z[i] < A.z[i]) { a = shade(G, i, x, y); [c0, c1, c2] = col; }
+    const i = y * W + x; if (menu && A.id[i] < 0 && G.id[i] < 0) continue; let a = 0, c0 = 0, c1 = 0, c2 = 0; if (G.id[i] >= 0 && G.z[i] < A.z[i]) { a = shade(G, i, x, y); [c0, c1, c2] = col; }
     shade(A, i, x, y); const o = ((y / ss | 0) * width + (x / ss | 0)) * 3, tint = a ? 1 - a : 1; acc[o] += Math.min(255, OUT(col[0] * tint + c0)); acc[o + 1] += Math.min(255, OUT(col[1] * tint + c1)); acc[o + 2] += Math.min(255, OUT(col[2] * tint + c2));
   }
   const rgb = Buffer.alloc(width * height * 3); for (let i = 0; i < acc.length; i++) rgb[i] = Math.min(255, acc[i] / (ss * ss)); return { w: width, h: height, rgb };
@@ -116,10 +131,21 @@ function load(kit, detail, names) { // all parts, or those of some modules; whee
 }
 // The steering wheel is drawn at the tilt where build-body.js looks for it. Here it is hung up the way the builder does it.
 function hang(p, { at, drawn, hung }) { const { turn } = require('./textures/shapes.js'), r = turn('x', hung - drawn); for (let i = 0; i < p.positions.length; i += 3) { const q = r([0, 1, 2].map(k => p.positions[i + k] - at[k])), n = r(p.normals.slice(i, i + 3)); for (let k = 0; k < 3; k++) { p.positions[i + k] = q[k] + at[k]; p.normals[i + k] = n[k]; } } }
+function stanceHeight(kit) {
+  const { front, rear } = require(path.join(kit, 'stance.json'));
+  return Math.max(front.radius - front.y, rear.radius - rear.y);
+}
 module.exports = { picture, load, sheets, LOOK };
 if (require.main === module) {
   const kit = __dirname, PRE = require('./preview.js'), detail = arg('detail', 'near'), names = arg('parts') && arg('parts').split(','), body = has('skin') ? PRE.skin(detail, false).map(p => ({ ...p, clear: p.material === 'glass' })) : [], tex = sheets(kit), out = arg('out', path.join(os.tmpdir(), 'delorean-studio')), [width, height] = arg('size', '1600x900').split('x').map(Number); fs.mkdirSync(out, { recursive: true });
   const parts = [...body, ...load(kit, detail, names)].filter(p => !(has('bare') && /^glass/.test(p.material)));
-  const o = { width, height, clay: arg('style') === 'clay', lit: has('lit'), quick: has('quick'), ss: +arg('ss', 2) }, num = s => s.split(',').map(Number), list = arg('eye') ? [[arg('name', 'free'), [num(arg('eye')), num(arg('target')), +arg('angle', 30)]]] : arg('view', 'hero,herorear').split(',').map(v => [v, LOOK[v] || PRE.LOOK[v]]);
-  for (const [name, look] of list) { if (!look) { console.error('no view ' + name); continue; } const d = picture(parts, tex, { eye: look[0], target: look[1], angle: look[2], roll: look[3] || 0, ...o }), file = path.join(out, name + '.png'); fs.writeFileSync(file, png(d.w, d.h, d.rgb)); console.log(file); }
+  // The desert car sits higher on its suspension. In model space the contact
+  // patches are below zero, so lift the assembly onto the studio floor.
+  const lift = stanceHeight(kit);
+  for (const p of parts) {
+    const [x, y, z] = p.offset || [0, 0, 0];
+    p.offset = [x, y + lift, z];
+  }
+  const o = { width, height, menu: has('menu'), clay: arg('style') === 'clay', lit: has('lit'), quick: has('quick'), ss: +arg('ss', 2) }, num = s => s.split(',').map(Number), list = arg('eye') ? [[arg('name', 'free'), [num(arg('eye')), num(arg('target')), +arg('angle', 30)]]] : arg('view', 'hero,herorear').split(',').map(v => [v, LOOK[v] || PRE.LOOK[v]]);
+  for (const [name, look] of list) { if (!look) { console.error('no view ' + name); continue; } const d = picture(parts, tex, { eye: look[0].map((v, i) => i === 1 ? v + lift : v), target: look[1].map((v, i) => i === 1 ? v + lift : v), angle: look[2], roll: look[3] || 0, ...o }), file = path.join(out, name + '.png'); fs.writeFileSync(file, png(d.w, d.h, d.rgb)); console.log(file); }
 }

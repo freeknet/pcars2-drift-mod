@@ -1,6 +1,6 @@
 # DMC-12: numbers and details
 
-The base is the real DMC-12 road car (1981 to 1983), and that is what we build, on whitewalls. Dressings of our own are extras, see `PARTS.md`.
+These are the dimensions of the 1981 to 1983 DMC-12 road car. The body in the mod carries the Part III drive-in equipment. See [PARTS.md](PARTS.md) for the film car references.
 
 Metres. x: left +, right -. y: up from the ground. z: nose negative, 0 halfway between the axles. All numbers are for the left side; the car is the same on the right unless it says so.
 
@@ -22,7 +22,7 @@ How each fact is known:
 | Track front / rear | 1.590 / 1.588. Ours 1.570, so that the tyres stay inside the arches at full lock | S / G |
 | Ground clearance | 0.142 to 0.155 | S |
 | Tyres | front 195/60 R14, rear 235/60 R15 | S |
-| Tyres, ours | front 0.215 wide, radius 0.300; rear 0.245 wide, radius 0.325. Rim radius 0.200 all round | G |
+| Tyres, ours | front 0.215 wide, radius 0.300, rear 0.245 wide, radius 0.325. Rim radius 0.184 all round. In body coordinates the axle heights are 0.240 and 0.265 | G |
 | Weight | 1290 kg with a full tank, 38 percent front, 62 rear | S |
 | Steering | 2.4 turns, turning circle 12.8 | S |
 | Skin | stainless steel 304, brushed, no paint, on a plastic tub | S |
@@ -40,7 +40,7 @@ How each fact is known:
 | Roof | highest y 1.141 at z 0.34; roof edge over the door y 1.10 to 1.11 at x 0.52 to 0.54 |
 | Belt line (foot of the door window) | y 0.784 in front to 0.813 at the rear |
 | Side glass | leans in 39.6 degrees from upright |
-| Widest line (rub strip) | y 0.555 in front to 0.610 at the rear, skin at x 0.915 |
+| Widest line (rub strip) | upper edge y 0.536 at the nose, 0.571 at the front of the door, 0.606 at the tail, skin at x 0.915 |
 | Steel lower edge | y 0.312 to 0.315 |
 | Black sill, lower edge | y 0.225 at z 0.85, 0.196 at z 0, 0.200 at z -0.86 |
 | Louvre deck | from y 1.120, z 0.880 to y 0.909, z 1.985; 10.8 degrees |
@@ -96,7 +96,7 @@ How each fact is known:
 | Slot behind the door | `L.slot`, two ribs inside | black | M |
 | Quarter window | `L.quarterWindow` | tinted | M |
 | Its slats | four, z 1.70 to 1.81, bent with the glass | black | M |
-| Rub strip | upper edge `stripTop(z)`, face y about 0.59, stands out 11 mm; in pieces, joints at z 0.328 and 0.458 | black, thin bright line | M; bright line G |
+| Rub strip | upper edge `stripTop(z)`, 22 mm high (25 mm at the front markers, 23 mm at the rear ones, `stripHeight(z)`), stands out 11 mm; in pieces, joints at z 0.328 and 0.458 | black, thin bright line | M; bright line G |
 | Mirror | on a black triangle in the front corner of the window | black | M; size of the housing G |
 | Sill | below the steel | black | M |
 | Wheel arch edges | steel turns in, about 14 mm | steel, dark liner behind | G |
@@ -105,12 +105,12 @@ How each fact is known:
 
 | Detail | Place | Material, colour | How |
 |---|---|---|---|
-| Louvres | frame edge `L.deckSide`: (0.493, 1.104, 0.934) to (0.607, 0.894, 1.996); five wide slats and a rib in the middle | black | M |
+| Rear deck | frame edge `L.deckSide` runs from (0.493, 1.104, 0.934) to (0.607, 0.894, 1.996). The time machine carries the exposed equipment here | black | M / G |
 | Tail piece | from `L.tailSeam` rearwards | plastic, painted silver, no grain | M |
 | Lamp field | `L.tailField`, y 0.668 to 0.846 | black frame | M |
 | Tail lamps | three rows; columns from the middle: clear, three red, two amber. Exact edges: `TAIL_LAMP` in `textures/sheet.js` | see there | M |
-| Between the lamps | plate field, x 0 to 0.28 | black, our own plate without writing | M / G |
-| Rear band | y 0.434 to 0.606, round the corner | black. The real one has the maker's name in it; ours stays plain | M |
+| Between the lamps | plate field, x 0 to 0.28 | orange barcode plate | M / G |
+| Rear band | y 0.434 to 0.606, round the corner | black with the maker's name in relief | M |
 | Under the band | bright strip with eight slots, then the skirt | silver, black | M |
 | Rear skirt | lower edge y 0.351 in the middle, 0.271 at the side (z 1.9), 0.255 behind the wheel (z 1.66) | black | M |
 | Exhausts | two, (0.507, 0.366, 2.03) | steel pipe, dark inside | M |
@@ -120,7 +120,7 @@ How each fact is known:
 | Detail | How |
 |---|---|
 | Dashboard, high middle tunnel, two seats, everything grey or black leather | S, shapes G |
-| Steering wheel, two spokes, hung at (0.320, 0.711, -0.424), 30 degrees | place from the donor's steering node, shape G |
+| Steering wheel, three spokes (left, right, down), hung at (0.320, 0.711, -0.424), 30 degrees | place from the donor's steering node, shape G |
 | Driver's eye in the game: x 0.337, y 0.942, z 0 | donor |
 
 ## Donor: Ferrari 288 GTO
@@ -146,11 +146,11 @@ The bare steel is the game's own metal, not grey paint.
 - Steel: colour about 66 to 70, shine about 191, sharpness about 66, the values of stock bare metal cars. The grain runs lengthwise.
 - Without the swap the car would be shiny dark grey paint, because the donor's own material has a fixed shine.
 
-Read from stock files and built without errors. **Not seen in the game yet.**
+The first Part III build loaded on Drift Yard. See [game results](../../docs/game-results.md) for the checks.
 
 ## Jet-age parts ("Nightjar 55")
 
-`parts/jetage.js`. Our own design in the style of 1955 show cars. It is **not** the film car: no part of that car was built, and no film pictures were used. All places and sizes are chosen by us (G); everything stands on the skin of `shape/surface.js`.
+`options/jetage.js` is an optional design in the style of 1955 show cars. It is available in the studio with `--option jetage`. Its positions and sizes are estimates (G).
 
 | Part | Place | Size | Material, colour |
 |---|---|---|---|

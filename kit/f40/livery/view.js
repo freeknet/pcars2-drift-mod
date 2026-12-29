@@ -64,7 +64,7 @@ function scene(view, { ss = 2, ground = true, kit = true } = {}) {
 }
 // Returns { w, h, d } with RGBA bytes. Without `ground` the background is see-through.
 function paint(s, im) {
-  const { W, H, ss } = s, w = W / ss, h = H / ss, col = new Float32Array(W * H * 4);
+  const { W, H, ss } = s, w = W / ss, h = H / ss, col = new Float32Array(W * H * 4), fine = im.w / sheet.SIZE; // fine: a sheet drawn larger than the plain one
   for (let i = 0; i < W * H; i++) {
     const m = s.id[i] < 0 ? null : s.mat[s.id[i]];
     if (!m) { // sky, and a plain floor that fades into it
@@ -72,12 +72,13 @@ function paint(s, im) {
       if (d[1] < 0) { const t = -s.eye[1] / d[1], x = s.eye[0] + d[0] * t, z = s.eye[2] + d[2] * t, far = Math.min(1, Math.max(0, (Math.hypot(x, z) - 3) / 16)), k = s.floor(x, z); c = [158, 161, 166].map((v, q) => v * k + (sky[q] - v * k) * far * (2 - far)); }
       col.set([...c, 255], 4 * i); continue;
     }
-    let c = m === 'gap' ? im.base.colour.map(v => v * .3) : s.colours[m] || [255, 0, 255], gloss = /tyre|tread|well|inside/.test(m) ? 0 : 200;
-    if (s.uv[2 * i] >= 0) { const j = Math.min(im.h - 1, Math.max(0, s.uv[2 * i + 1] | 0)) * im.w + Math.min(im.w - 1, Math.max(0, s.uv[2 * i] | 0)); c = [im.rgb[3 * j], im.rgb[3 * j + 1], im.rgb[3 * j + 2]]; gloss = im.gloss[j]; } else if (s.uv[2 * i] < -1) { c = im.base.colour; gloss = im.base.gloss; }
+    let c = m === 'gap' ? im.base.colour.map(v => v * .3) : s.colours[m] || [255, 0, 255], gloss = /tyre|tread|well|inside/.test(m) ? 0 : 200, metal = 0; // metal: 1 where open metallic paint shows
+    if (s.uv[2 * i] >= 0) { const j = Math.min(im.h - 1, Math.max(0, s.uv[2 * i + 1] * fine | 0)) * im.w + Math.min(im.w - 1, Math.max(0, s.uv[2 * i] * fine | 0)); c = [im.rgb[3 * j], im.rgb[3 * j + 1], im.rgb[3 * j + 2]]; gloss = im.gloss[j]; if (im.sticker) metal = 1 - im.sticker[j]; } else if (s.uv[2 * i] < -1) { c = im.base.colour; gloss = im.base.gloss; if (im.sticker) metal = 1; }
     const V = norm([s.eye[0] - s.pos[3 * i], s.eye[1] - s.pos[3 * i + 1], s.eye[2] - s.pos[3 * i + 2]]); let N = norm([s.nrm[3 * i], s.nrm[3 * i + 1], s.nrm[3 * i + 2]]); const front = dot(N, V) >= 0; if (!front) N = [-N[0], -N[1], -N[2]];
     const half = norm([L1[0] + V[0], L1[1] + V[1], L1[2] + V[2]]), k = gloss / 255, dif = .36 + .66 * Math.max(0, dot(N, L1)) + .22 * Math.max(0, dot(N, L2));
     const sky = k * 46 * Math.max(0, N[1]) * (1 - Math.max(0, dot(N, V))) ** 2, sp = gloss ? (12 + 90 * k) * Math.max(0, dot(N, half)) ** (4 + 40 * k) : 0;
-    for (let q = 0; q < 3; q++) col[4 * i + q] = Math.min(255, c[q] * dif * (front ? 1 : .55) + sp + sky); col[4 * i + 3] = 255;
+    const glow = metal && .8 * metal * Math.max(0, dot(N, half)) ** (im.metal.power / 2); // a guess at what the game makes of metallicColour: a wide glow round the highlight
+    for (let q = 0; q < 3; q++) col[4 * i + q] = Math.min(255, c[q] * dif * (front ? 1 : .55) + sp + sky + (glow && glow * im.metal.colour[q])); col[4 * i + 3] = 255;
   }
   const d = Buffer.alloc(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = [0, 0, 0, 0]; for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) { const q = 4 * ((y * ss + j) * W + x * ss + i); if (col[q + 3]) for (let k = 0; k < 4; k++) v[k] += col[q + k]; } const n = v[3] / 255; for (let k = 0; k < 3; k++) d[4 * (y * w + x) + k] = n ? v[k] / n : 0; d[4 * (y * w + x) + 3] = v[3] / ss / ss; }
