@@ -2,7 +2,7 @@
 
 For every coding agent in this repository (Claude Code, Codex, others). `CLAUDE.md` includes this file. People start at [README.md](README.md), the list of all pages is [docs/README.md](docs/README.md), and what works and what is open is in [docs/STATUS.md](docs/STATUS.md).
 
-A private drift mod for Project CARS 2 on Windows: nine drift cars, courses on stock tracks, one map made from nothing, handling for a gamepad, picture presets. The folder `_DriftMod` lies **inside the game folder**, next to `pCARS2AVX.exe`, and the tools find the game through that place.
+A private drift mod for Project CARS 2 on Windows: eleven drift cars, courses on stock tracks, one map made from nothing, handling for a gamepad, picture presets. The folder `_DriftMod` lies **inside the game folder**, next to `pCARS2AVX.exe`, and the tools find the game through that place.
 
 Plain JavaScript (CommonJS) for **Node.js 26**. No packages, no `package.json`, no linter, no compile step. A few helpers are PowerShell 5.1.
 

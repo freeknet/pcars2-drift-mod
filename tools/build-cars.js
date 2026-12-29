@@ -42,6 +42,7 @@ const prop = (crd, name) => (crd.match(new RegExp(`<prop name="${name}" data="([
 const allCrds = [...stock.keys()].filter(p => p.endsWith('.crd')).map(p => ({ path: p, text: text(p) }));
 const listed = new Map(text('vehicles\\vehiclelist.lst').split(/\r?\n/).filter(Boolean).map(l => [lc(base(l)).replace('.crd', ''), l]));
 const usedIds = new Set(allCrds.map(c => +prop(c.text, 'XLASTID')));
+const makers = new Set(allCrds.map(c => prop(c.text, 'VehicleManufacturer')));
 const classes = new Map(); // class -> its grid groupings
 for (const c of allCrds) { const k = prop(c.text, 'Vehicle Class'), g = prop(c.text, 'Grid Grouping'); if (!classes.has(k)) classes.set(k, new Set()); if (g) classes.get(k).add(g); }
 const rg = text(PHYS + 'driveline\\driveline.rg');
@@ -393,7 +394,7 @@ function bodyExhausts(body, crd) { // the donor's pipes may point anywhere, so t
 
 // ---- one car ----
 const REQUIRED = ['id', 'vehicleName', 'shortName', 'model', 'donor', 'vehicleClass', 'vehicleGroup', 'driveline'];
-const KEYS = new Set([...REQUIRED, ...EDITABLE, 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'menuTopSpeed', 'menuSixty', 'wheels', 'ownModel', 'kit', 'liveries', 'crd', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
+const KEYS = new Set([...REQUIRED, ...EDITABLE, 'manufacturer', 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'menuTopSpeed', 'menuSixty', 'wheels', 'ownModel', 'kit', 'liveries', 'crd', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
 
 function checkSpec(s, file) {
   if (!isObject(s)) fail('the spec must be one JSON object');
@@ -401,6 +402,7 @@ function checkSpec(s, file) {
   for (const k of REQUIRED) if (s[k] === undefined) fail(`"${k}" is missing`);
   for (const k of REQUIRED.slice(0, -1)) if (typeof s[k] !== 'string' || !s[k].trim() || /[^\x20-\x7e]/.test(s[k])) fail(`"${k}" must be plain ASCII text`);
   if (!/^[A-Za-z0-9_]{1,31}$/.test(s.id)) fail('"id" may hold letters, digits and _ only, 31 at most');
+  if (s.manufacturer !== undefined && !makers.has(s.manufacturer)) fail('"manufacturer" must name an existing manufacturer');
   if (file !== s.id + '.json') fail(`the file name must be ${s.id}.json`);
   if ([...stock.keys()].some(p => base(p).split('.')[0] === lc(s.id)) || listed.has(lc(s.id)) || allCrds.some(c => lc(prop(c.text, 'Name')) === lc(s.id))) fail(`"${s.id}" is a stock name`);
   for (const k of [...EDITABLE, 'tyre', 'physicsFrom', 'driveline', 'wheels', 'kit', 'crd']) if (s[k] !== undefined && !isObject(s[k])) fail(`"${k}" must be an object`);
@@ -509,6 +511,7 @@ function prepare(s, xlastId, packed) {
   const dlc = donor.crd.match(/.*"DLC ID" data.*/g) || [];
   const crd = setProps(donor.crd, {
     'Name': id, 'Vehicle Name': s.vehicleName, 'ShortVehicleName': s.shortName, 'XLASTID': xlastId, 'VehicleModel': s.model,
+    ...(s.manufacturer ? { VehicleManufacturer: s.manufacturer } : {}),
     'Vehicle Physics Model': id, 'Vehicle Properties': id, ...(s.ownModel || s.kit ? { 'Vehicle Render Model': id + '.vhf' } : {}), ...(s.kit?.exhausts ? exhaustProps(s.kit.exhausts, donor.crd) : {}), ...(body ? bodyExhausts(body, donor.crd) : {}), ...(body && !s.kit.stockCockpit ? { 'Cockpit properties': id + '_Cockpit.bin' } : {}), ...(s.crd || {}),
     ...(grouping ? { 'Grid Grouping': grouping } : {}), 'Vehicle Class': s.vehicleClass, 'Vehicle Group': s.vehicleGroup,
   }, log);

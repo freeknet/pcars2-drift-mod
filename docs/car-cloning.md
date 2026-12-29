@@ -21,6 +21,7 @@ node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out
 | `id` | New car name: letters, digits, `_`, 31 at most. The file must be called `<id>.json`. No stock name |
 | `vehicleName`, `shortName`, `model`, `vehicleClass`, `vehicleGroup` | Menu texts and class |
 | `donor` | A car from the stock vehicle list |
+| `manufacturer` | Optional name from the stock manufacturers. The car and menu picture use it for a body of our own |
 | `driveline` | `contents` = a group some stock car uses, plus `dl:` numbers |
 | `physicsFrom` | `{ "gearbox": "<car>" }`: take that part from another listed car. Parts: chassis, engine, gearbox, suspension, turbo, hybrid, tyre |
 | `chassis`, `engine`, `gearbox`, `suspension`, `turbo` | Section, then parameter, then value, named as `tools/shcb.js` prints them without the outer brackets. Two examples: `suspension`, `[BAR]#5` and `[BAR]#10` are the tie rods; `chassis`, `[CONTROLS]`, `UpshiftAlgorithm` is the shift point of the automatic gearbox |

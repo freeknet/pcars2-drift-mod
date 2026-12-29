@@ -1,6 +1,6 @@
 # Project CARS 2 Drift
 
-Nine drift cars, four places to throw them around, and handling made for long slides, also on a gamepad.
+Eleven drift cars, four places to throw them around, and handling made for long slides, also on a gamepad.
 A private mod for Project CARS 2 on Windows. Single player, offline, and one double-click takes it out again.
 
 ![Project CARS 2 Drift](docs/images/hero.jpg)
@@ -17,6 +17,8 @@ All of them are rear-wheel drive with a locked rear axle, a lot of steering angl
 | <img src="docs/images/car-rx7.jpg" width="300" alt="Mazda RX-7 FD3S Drift"> | **Mazda RX-7 FD3S**<br>450 hp, 1,180 kg | The whole body is our own, from the bonnet to the seats. Once it is sideways, it stays there. |
 | <img src="docs/images/car-f40.jpg" width="300" alt="Ferrari F40 Widebody Drift"> | **Ferrari F40 Widebody**<br>695 hp, 1,160 kg | The wild one. Our own wide body, big wing, gold wheels, and six liveries whose stripes run on over the wide body. The engine is in the middle, so it comes round fast. |
 | <img src="docs/images/car-delorean.jpg" width="300" alt="DeLorean Part III time machine"> | **DeLorean DMC-12 Time Machine**<br>about 570 hp, 1,290 kg | The 1955 drive-in car from Back to the Future Part III, with the hood box, red wheels, whitewall tyres, Mr. Fusion and a full cockpit. [Model and photo references](kit/delorean/PARTS.md) |
+| <img src="cars/Drift_Supra/menu.png" width="300" alt="Orange Toyota Supra"> | **Toyota Supra RZ**<br>455 hp, 1,510 kg | The orange car from the first Fast and Furious film. Five-spoke wheels, green flames, a silver gladiator and a turbo six. [Model and photo references](kit/street/README.md) |
+| <img src="cars/Drift_Eclipse/menu.png" width="300" alt="Green Mitsubishi Eclipse"> | **Mitsubishi Eclipse GS**<br>342 hp, 1,290 kg | The green car with blue tears, a dark hood, a roof scoop and seven-spoke wheels. Rear drive for drifting, with a two-litre turbo four. [Model and photo references](kit/street/README.md) |
 | <img src="docs/images/car-bmw1m.jpg" width="300" alt="BMW 1M Drift"> | **BMW 1M**<br>644 hp, 1,555 kg | The heaviest car here, with a lot of turbo torque. It holds a long slide without fuss. |
 | <img src="docs/images/car-gt86.jpg" width="300" alt="Toyota GT-86 Rocket Bunny Drift"> | **Toyota GT-86 Rocket Bunny**<br>714 hp, 1,373 kg | The most power of them all, and most of it high up. It wants a careful right foot. |
 | <img src="docs/images/car-r34.jpg" width="300" alt="Nissan Skyline R34 Drift"> | **Nissan Skyline R34**<br>703 hp, 1,455 kg (estimate) | Four-wheel drive taken out. The strongest push of all in third gear. |
@@ -25,7 +27,7 @@ All of them are rear-wheel drive with a locked rear axle, a lot of steering angl
 
 **What the mod changes:** a script drove the game's own BMW 1M and then ours, with the same keys. Handbrake and full steering: the game's car never got sideways. Ours was at 60 degrees after one second. In the next test it held a slide for 9 seconds, until the test was over.
 
-Power is worked out from the engine files, weight comes from the physics files. The game's menu can show slightly different numbers. The RX-7 and the DeLorean have no crash damage. The pop-up lights of the RX-7 are always up.
+Power is worked out from the engine files, weight comes from the physics files. The game's menu can show slightly different numbers. The RX-7, DeLorean, Supra and Eclipse have no crash damage. The pop-up lights of the RX-7 are always up.
 
 ## The tracks
 

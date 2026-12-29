@@ -21,7 +21,7 @@ How the game searches archives and loose files is in `docs/loader-notes.md`.
 - A new track needs its own `.trd`, a logo and a tilted map, both named after the `ScenegraphFile` in the `.trd`. The photo comes from the `Track Group` and can be borrowed. [code]
 - `Drift` is a stock class. A car joins it through one field in its `.crd`; no member list has to be edited. [code]
 - No text database has to be edited: a name without an entry is shown as it is written. [code]
-- `build/menu/` holds 147 images for the nine cars and four tracks, and the installer picks them up. [ran]
+- `build/menu/` holds 151 images for the eleven cars and four tracks, and the installer picks them up. [ran]
 - New tracks have no map on screen while driving. `build/patch/` fixes that with one extra file. It is optional and not part of the main install. [code, test 4]
 - One command makes the car pictures use a render of the new body: save it as `cars/<id>/menu.png` and run the tool. [ran]
 
@@ -238,7 +238,7 @@ Stock is not strict. One listed car picture is 512 x 128 without mip levels (For
 
 `tools/build-cars.js` and `tools/track-build.js` already copy the donor's images unchanged, so nothing is missing without `build/menu`. The images here replace those copies, so that a drift car or track can be told apart from its donor. [data]
 
-`tools/install.js` reads `build/menu/cars` and `build/menu/tracks` and lets them win. A dry run of stage "all" on 26 December (22:12) listed 135 car and 6 track pictures, four merged lists and no clash. Now there are 140 and 9. `build/patch/` is not part of it: copy that by hand. [ran]
+`tools/install.js` reads `build/menu/cars` and `build/menu/tracks` and lets them win. A dry run of stage "all" on 26 December (22:12) listed 135 car and 6 track pictures, four merged lists and no clash. Now there are 142 and 9. `build/patch/` is not part of it: copy that by hand. [ran]
 
 ## Tests in the game
 
