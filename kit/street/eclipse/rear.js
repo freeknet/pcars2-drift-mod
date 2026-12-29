@@ -319,7 +319,8 @@ module.exports = shape => {
     const wall=[.1625,...archAt].map((v,i)=>{
       const z=archZ(v), up=v-wheel.y, n=S.unit([0,Math.max(0,up)/wheel.high**2,(z-wheel.z)/wheel.long**2]), x=sideX(z,v), flat=up<0 ? lerp(.05,.125,smooth(wheel.y,.17,v)) : lerp(.05,.03,smooth(0,.14,up));
       const at=(x,k)=>[x,(i?v:x<.5?.184:v)+Math.max(0,up)*(k-1)+n[1]*.006,wheel.z+(z-wheel.z)*k+n[2]*.006];
-      return [at(.425,1.05),at(.4985,1.05),at(x-flat,1),at(x-.012,1)]; // the inner end reaches past the inner wall of the house
+      const [a,b,c]=at(.462,1.05); // here it turns forward and runs on 8 mm beside the inner wall of the house, which our own opening shortens
+      return [[a,b,c-.09],[a,b,c],at(.4985,1.05),at(x-flat,1),at(x-.012,1)];
     });
     const floor=hem.filter(p=>p[0]>sOfX(.533)).filter((p,i,l)=>i%pick(2,1,1)===0||i===l.length-1).map(([s,v],i,l)=>{ const p=out(s,v+.0065,-.007); return i===l.length-1 ? [[p[0],p[1],1.644],[.498,.158,1.644]] : [p,[.498,lerp(.21,.158,smooth(2.0,1.65,p[2])),Math.min(p[2],2.05)]]; });
     add('REAR_CLOSEOUTS',pair(new Shape().add([grid(wall,[0,0,-1]),grid(floor,[0,-1,0])])),'underbody');

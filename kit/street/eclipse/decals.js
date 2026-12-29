@@ -28,13 +28,14 @@ function draw({ fill, text, coat=()=>{} }) { // coat: colour and sharpness of th
   const signal = (x,y,w,h,c,rows=[[0,.45],[.12,.9],[0,1],[.3,.82],[.18,.5]]) => rows.forEach(([a,b],i)=>box(x+a*w,y+i*h/rows.length,(b-a)*w,h/rows.length*.62,c));
   const { mint, pink, base } = STATIC, black=[12,12,14], grey=[150,160,160];
 
-  ground('plum',[56,15,52],[46,42,46,96]); ground('deep',[34,9,34],[34,32,34,60]); ground('cage',[72,20,67],[70,62,70,130]);
+  ground('plum',[46,14,52],[46,42,46,96]); ground('deep',[34,9,34],[34,32,34,60]); ground('cage',[60,18,66],[70,62,70,130]);
 
   ground('mint',mint,[52,56,54,70]); ground('pink',pink,[56,52,54,70]);
 
   // Both screens: nearly black glass with a trace of plum, a fine grid and all bars that are off.
   const glass = (name,layout,grid) => {
     const [x,y,w,h]=cells[name], [W,H]=layout.size, sx=(w-6)/W, sy=(h-6)/H, X=a=>x+3+(a+W/2)*sx, Y=b=>y+3+(H/2-b)*sy;
+    coat(x,y,w,h,[28,28,30,200]);
     for (let i=0;i<14;i++) box(x,y+i*h/14,w,h/14+1,[9+i*.55,8+i*.12,13+i*.5]);
     for (const [a0,b0,a1,b1,step] of grid) {
       for (let a=a0;a<=a1+.01;a+=step) box(X(a)-.5,Y(b1),1,Y(b0)-Y(b1),[27,37,40]);
@@ -66,13 +67,13 @@ function draw({ fill, text, coat=()=>{} }) { // coat: colour and sharpness of th
   // Plate on the dashboard.
   { const [x,y,w,h]=cells.plaque; ground('plaque',[26,26,29],[90,90,94,120]); box(x+6,y+6,w-12,2,grey); box(x+6,y+h-8,w-12,2,grey);
     signal(x+24,y+18,62,34,mint); start('DRIFT YARD',x+110,y+h/2,30,[206,212,210],.17); }
-  { const [x,y,w,h]=cells.ampLabel; ground('ampLabel',black); signal(x+14,y+11,60,32,mint); start('STATIC',x+94,y+h/2,30,mint,.22); start('SIGNAL',x+270,y+h/2,16,pink,.2); box(x+270,y+h-9,120,3,pink); }
-  { const [x,y,w,h]=cells.switchLabel; ground('switchLabel',black); word('SIGNAL',x+w/2,y+h/2,20,grey,.18); }
+  { const [x,y,w,h]=cells.ampLabel; ground('ampLabel',black,[34,32,34,60]); signal(x+14,y+11,60,32,mint); start('STATIC',x+94,y+h/2,30,mint,.22); start('SIGNAL',x+270,y+h/2,16,pink,.2); box(x+270,y+h-9,120,3,pink); }
+  { const [x,y,w,h]=cells.switchLabel; ground('switchLabel',black,[34,32,34,60]); word('SIGNAL',x+w/2,y+h/2,20,grey,.18); }
   // Back and head of the seats.
   { const [x,y,w,h]=cells.seat; ground('seat',[26,27,30],[60,60,64,90]); signal(x+30,y+20,220,46,mint); word('STATIC',x+w/2,y+103,42,mint,.22); }
   // Stickers on the hydraulic handbrake and on the rack in the boot.
-  { const [x,y,w,h]=cells.brake; ground('brake',mint); box(x+8,y+8,w-16,h-16,[24,20,28]); word('DRIFT YARD',x+w/2,y+38,25,mint,.2); signal(x+30,y+64,200,28,pink,[[0,.3],[.1,.7],[.4,1]]); }
-  { const [x,y,w,h]=cells.rack; ground('rack',pink); box(x+7,y+7,w-14,h-14,base); word('SEVEN',x+w/2,y+36,30,pink,.2); word('SWINGS',x+w/2,y+76,30,pink,.2); }
+  { const [x,y,w,h]=cells.brake; ground('brake',mint,[34,32,34,60]); box(x+8,y+8,w-16,h-16,[24,20,28]); word('DRIFT YARD',x+w/2,y+38,25,mint,.2); signal(x+30,y+64,200,28,pink,[[0,.3],[.1,.7],[.4,1]]); }
+  { const [x,y,w,h]=cells.rack; ground('rack',pink,[34,32,34,60]); box(x+7,y+7,w-14,h-14,base); word('SEVEN',x+w/2,y+36,30,pink,.2); word('SWINGS',x+w/2,y+76,30,pink,.2); }
   // Gate of the gearbox for the top of the knob.
   {
     const [x,y,w,h]=cells.pattern, line=(a,b,c,d)=>box(x+a*w,y+b*h,(c-a)*w,(d-b)*h,mint);

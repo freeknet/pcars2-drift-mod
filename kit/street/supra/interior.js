@@ -212,7 +212,7 @@ function interior() {
     [.520, .848, -.553], [.615, .805, -.548], [.660, .748, -.535], [.672, .690, -.520]];
   const rail = [[-.122, .505, -.26], [-.120, .488, -.15], [-.118, .475, -.03], [-.117, .471, .073]];
   const ceiling = [[-.124, .500], [-.120, .527], [-.114, .552], [-.107, .575], [-.098, .603], [-.085, .636], [-.055, .692], [-.020, .748],
-    [.015, .784], [.06, .808], [.12, .825], [.19, .835], [.29, .839], [.40, .839], [.52, .825], [.615, .787], [.655, .742], [.672, .690]];
+    [.015, .784], [.06, .808], [.12, .820], [.19, .824], [.29, .826], [.40, .826], [.52, .820], [.615, .787], [.655, .742], [.672, .690]];
   const sill = [[-.124, .499], [-.112, .515], [-.10, .5196], [.12, .5196], [.135, .530], [.15, .56], [.175, .585], [.22, .597],
     [.35, .600], [.50, .605], [.58, .617], [.64, .650], [.672, .689]];
   const consoleY = z => along([[-.52, .530], [-.36, .5205], [-.30, .507], [-.22, .494], [-.10, .478], [0, .468], [.08, .464], [.50, .462]], z)[0];
@@ -243,7 +243,7 @@ function interior() {
     if (near) {
       // Two rows of thread on the roll always lie on the side that the driver sees.
       const way = (p, i) => { const d = unit(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)])), e = sub(EYE, p); return unit(sub(e, mul(d, dot(e, d)))); };
-      for (const s of [-.40, .40]) threads.push(stitches(path.map((p, i) => { const d = unit(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)])), w = way(p, i); return add(p, mul(unit(add(w, mul(cross(d, w), s))), .0098)); }), way));
+      for (const s of [-.40, .40]) threads.push(stitches(path.map((p, i) => { const d = unit(sub(path[Math.min(path.length - 1, i + 1)], path[Math.max(0, i - 1)])), w = way(p, i); return add(p, mul(unit(add(w, mul(cross(d, w), s))), .0094)); }), way));
       grooves.push(tube(path.map((p, i) => add(p, mul(way(p, i), .0099))), .0010, { seg: 4 }));
       // The seams of the passenger's side: along the front edge of the top and along the ledge over the footwell.
       for (const row of [4.75, 10.3]) {
@@ -366,8 +366,8 @@ function interior() {
       hard.push(spin([[-.004, R + .0024], [.0032, R + .0020], [.0042, R + .0004], [.0020, R - .0004]], pick(detail, 30, 16, 8), bias), spin([[-.004, .0186], [.0032, .0182], [.0040, .0168], [.0020, .0162]], pick(detail, 26, 14, 8), cutoff));
       printed.push(face('bias', R, pick(detail, 30, 16, 8), chain(by(0, 0, .0026), bias)), face('cut', .0166, pick(detail, 26, 14, 8), chain(by(0, 0, .0026), cutoff)));
       const grip = n => range(n * 2, i => { const a = i / n / 2 * TAU, r = i % 2 ? .0106 : .0118; return [r * Math.cos(a), r * Math.sin(a)]; });
-      copper.push(plate(grip(near ? 14 : 6), .0125, { bevel: .0012, place: chain(by(0, 0, .0030), bias) })); hard.push(spin([[.0153, .0080], [.0162, .0072], [.0162, 0]], round, bias));
-      bone.push(box(.0016, .0080, .0008, { place: chain(by(0, .0058, .0166), turn('z', 34), bias) }));
+      copper.push(plate(grip(near ? 14 : 6), .0125, { bevel: .0012, place: chain(by(0, 0, .0030), bias) })); hard.push(spin([[.0168, .0080], [.0177, .0072], [.0177, 0]], round, bias));
+      bone.push(box(.0016, .0080, .0008, { place: chain(by(0, .0058, .0181), turn('z', 34), bias) }));
       metal.push(spin([[.0024, .0072], [.0062, .0070], [.0070, .0060], [.0070, 0]], round, cutoff));
       guards.push(plate(rounded([[-.0046, -.0130, .003], [.0046, -.0130, .003], [.0030, .0010, .002], [.0030, .0120, .002], [-.0030, .0120, .002], [-.0030, .0010, .002]], near ? 3 : 1), .0060, { bevel: .001, place: chain(by(0, 0, .0070), turn('z', -52), cutoff) }));
       printed.push(sticker('spark', .0225, .0150, at(.0790, .0190)), sticker('yard', .0460, .0145, at(.0060, -.1385)));
@@ -384,7 +384,7 @@ function interior() {
     copper.push(tube(at3(-.0016, .0012), .0014, { closed: true, seg: near ? 5 : 3 }));
     const plaque = chain(by(-.030, -.012, .0044), wing);
     printed.push(card('plaque', .150, .035, chain(by(0, 0, .0024), plaque))); metal.push(surround(.150, .035, .0015, .003, .0024, plaque, near ? 3 : 1));
-    if (!far) for (const [u, v] of [[.128, -.026], [-.108, -.034], [-.118, .026], [.066, .012]]) fix.add(chain(by(u, v, .0040), wing), .0028);
+    if (!far) for (const [u, v] of [[.128, -.026], [-.060, -.0385], [-.118, .026], [.066, -.002]]) fix.add(chain(by(u, v, .0040), wing), .0028);
 
     // Slots for the windscreen air on top of the pad, one in front of each seat.
     const top = facing([0, .8226, -.655], [0, 1, -.03], [0, 0, -1]);
@@ -579,7 +579,7 @@ function interior() {
     for (const s of [-1, 1]) fix.add(facing([s * (SIT + .2250), .186, .272], [s, 0, 0]), .0070);
     const strap = curve([[0, .386, .092], [0, .372, .040], ...[.030, .012].map(k => onSeat(front + k, 0, .009)), onSeat(front, 0, -.002)], near ? 4 : 2); belts.push(webbing(strap, [0, 1, -.1], .044, near)); slot(lying(front, 0, .001), .048, .015);
     // The lock: a flat drum with a turning grip of three blades.
-    metal.push(spin([[-.004, .0290], [.0070, .0290], [.0092, .0265], [.0092, .0200]], pick(detail, 26, 14, 0), buckle));
+    metal.push(spin([[-.004, .0290], [.0070, .0290], [.0092, .0265], [.0092, .0200], [.0068, .0190], [.0068, 0]], pick(detail, 26, 14, 0), buckle));
     const grip = range(3, i => plate(rounded([[-.0055, .002, 0], [.0055, .002, 0], [.0085, .0215, .004], [-.0020, .0245, .003]], near ? 3 : 1), .0062, { bevel: .0012, place: chain(turn('z', i * 120), by(0, 0, .0090), buckle) }));
     out.push(piece('BELT_LOCK', both([...grip, spin([[.0088, .0115], [.0160, .0110], [.0172, .0090], [.0172, 0]], pick(detail, 16, 10, 0), buckle)]), 'copper'));
     // Copper piping in the seam beside the cushion, thread along the crown of the bolsters and along every wave.
@@ -613,7 +613,7 @@ function interior() {
     const ys = near ? [...DOOR.slice(0, 6).map(p => p[0]), ...curve(DOOR.slice(6), 2).map(p => p[0])] : far ? [.16, .69, .815, .858, .875] : DOOR.map(p => p[0]);
     out.push(piece('DOOR_CARDS', paired(sheet(ys.map(y => range(pick(detail, 15, 11, 5), (i, n) => { const z = lerp(-.69, .62, i / (n - 1)), p = cardPoint(z, y); return y > .2 && y < .84 ? [p[0] + .005, p[1], p[2]] : p; })), { out: [-1, .3, 0] })), VINYL, { crease: 60 }));
     // The rear edge of the door. Without it one could look from behind between the card and the side of the car.
-    out.push(piece('DOOR_ENDS', paired(sheet([[.16, .018], [.40, .045], [.69, .045], [.80, .045], [.858, .038], [.875, .028]].map(([y, w]) => { const p = cardPoint(.62, y); return [[p[0] + (y > .2 && y < .84 ? .005 : 0), p[1], .62], [p[0] + w, p[1], .626]]; }), { out: [0, 0, 1] })), VINYL));
+    out.push(piece('DOOR_ENDS', paired(sheet(ys.map(y => { const p = cardPoint(.62, y), w = along([[.16, .018], [.40, .045], [.69, .045], [.80, .045], [.858, .038], [.875, .028]], y)[0]; return [[p[0] + (y > .2 && y < .84 ? .005 : 0), p[1], .62], [p[0] + w, p[1], .626]]; }), { out: [0, 0, 1] })), VINYL));
     // The rubber lip that wipes the window closes the slit between the door and the glass.
     out.push(piece('DOOR_SEALS', paired(sheet(range(pick(detail, 15, 11, 5), (i, n) => { const z = lerp(-.545, .62, i / (n - 1)), a = cardPoint(z, .875), [x, y] = along(PANE, z); return [a, [lerp(a[0], x, .45), lerp(a[1], y, .4) + .004, z], [x - .015, y + .0095, z], [x - .0065, y + .0085, z]]; }), { out: [0, 1, 0] })), 'rubber', { crease: 60 }));
     // A flat skin on the door, thick in the middle and closed at its edges. low and high are its lower and upper line.
@@ -647,7 +647,7 @@ function interior() {
       for (const [at, k] of [[z => wave(z) + .0165, .0095], [z => wave(z) + .0235, .0108]]) { const line = range(90, i => { const z = lerp(-.60, .535, i / 89), y = at(z); return [doorX(z, y) - k, y, z]; }); thread.push(stitches(line, [-1, .1, 0], { lift: .0022 })); }
       out.push(piece('DOOR_THREAD', paired(thread), THREAD));
     }
-    labels.push(...stickers('door', .120, .042, wall(.405, .300, .0040)), ...stickers('yard', .076, .024, wall(-.500, .300, .0040)));
+    labels.push(...stickers('door', .120, .042, wall(.405, .300, .0040)), ...stickers('yard', .076, .024, wall(-.330, .300, .0040)));
     out.push(piece('DOOR_PLATES', paired([...plates, ...levers]), 'copper'), piece('DOOR_LATCHES', paired(cups), PLASTIC, { crease: 55 }), piece('DOOR_HOLLOWS', paired(dark), 'dark'), piece('DOOR_LABELS', labels, 'paint'));
     return [...out, ...fix.pieces()];
   }
