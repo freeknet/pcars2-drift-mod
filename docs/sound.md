@@ -33,7 +33,7 @@ The builder stops if a name is not in the game, so a typing slip does not end in
 3. An event is found by a number. The stock file `MasterBank.strings.bank` turns the event name into that number. We do not change stock files, so we cannot add names. But the list still has the names of cars that were cut from the game, and no bank uses them. Our banks answer to those. [tested]
 4. If two banks hold the same number, FMOD refuses the second one and that car is silent. So the builder gives every part of our banks a new number, and stops when two cars use the same `eventNames`. [code, tested]
 
-Free names with all seven events: `BMW_M3_GT` (Supra), `Audi_S1_EKS_RX` (Eclipse), `Ferrari_458`, `Ferrari_250GT`, `Toyota_TS050`, `Ferrari_512S`, `Audi_Sport_Quattro_S1`, `Porsche_919_Hybrid`, `Ferrari_FXX_K`, `Ferrari_F12`, `Ferrari_BB_512LM`, `Ford_Bronco_Ultra4`, `Porsche_961_GroupB`, `Porsche_959`, `Audi_R18`, `Porsche_908`.
+Free names with all seven events: `BMW_M3_GT` (Supra), `Audi_S1_EKS_RX` (Eclipse), `Ferrari_458` (orange Supra), `Ferrari_250GT` (green Eclipse), `Toyota_TS050`, `Ferrari_512S`, `Audi_Sport_Quattro_S1`, `Porsche_919_Hybrid`, `Ferrari_FXX_K`, `Ferrari_F12`, `Ferrari_BB_512LM`, `Ford_Bronco_Ultra4`, `Porsche_961_GroupB`, `Porsche_959`, `Audi_R18`, `Porsche_908`.
 
 ## What is in the bank
 

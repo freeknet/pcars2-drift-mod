@@ -20,6 +20,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 | [car-cloning.md](car-cloning.md) | How a new car is made from one of the game's cars |
 | [own-body.md](own-body.md) | A car with a complete body of our own: the RX-7, and the DeLorean made the same way ([its parts](../kit/delorean/PARTS.md)) |
 | [Supra and Eclipse](../kit/street/README.md) | Tidebreaker and Static, two street cars of our own: their bodies, cabins, paint and drift setups |
+| [Orange Supra and green Eclipse](../kit/film/README.md) | The two street cars Codex began, next to their sister cars |
 | [handling.md](handling.md) | Why the cars drive as they do: power, handbrake, traction control, steering |
 | [f40-handling.md](f40-handling.md) | The same for the F40 |
 | [sound.md](sound.md) | A car with its own engine sound, limiter and bangs: the Supra and the Eclipse |
@@ -86,7 +87,7 @@ The order matters.
 2. **F40 liveries:** `node --no-warnings --experimental-ffi tools/livery.js`. Copy the six `menu_<number>.png` (1, 2, 3, 51, 52, 53) from `kit/f40/livery/preview/` to `cars/Drift_F40/`. Then `node kit/f40/build-kit.js --menu`.
 3. **RX-7 body:** the four `kit/rx7` commands in [own-body.md](own-body.md#build-it). Without them the car builder leaves the RX-7 out.
    **DeLorean body:** the same with `kit/delorean`: `textures/make-textures.js`, `paint/make.js`, `build-body.js`.
-   **Supra and Eclipse:** `node --no-warnings --experimental-ffi kit/street/build.js` builds both bodies and their pictures. See [the two cars](../kit/street/README.md).
+   **Supra and Eclipse:** `node --no-warnings --experimental-ffi kit/street/build.js` builds both bodies and their pictures. See [the two cars](../kit/street/README.md). The orange and the green car are built the same way by `kit/film/build.js`: [how](../kit/film/README.md).
 4. **Cars, tracks, map and pictures:**
 
    ```powershell
