@@ -10,7 +10,7 @@ The icon is made once. Open PowerShell in the `_DriftMod` folder and run:
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\play-shortcut.ps1
 ```
 
-It starts `pCARS2AVX.exe -windowed -borderless`, nothing more. No game file and no setting changes. To go back, delete the icon and start the game as before.
+It starts `pCARS2AVX.exe -windowed -borderless`, and beside it a small program without a window that gives the DeLorean its [jump at 88 mph](../kit/delorean/fx/README.md) and ends with the game. No game file and no setting changes. With `-Plain` the icon starts the game alone. To go back, delete the icon and start the game as before.
 
 ## Good to know
 

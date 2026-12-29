@@ -29,6 +29,10 @@ The game uses the Ferrari 288 GTO for its chassis, sound and steering position. 
 
 The wheel centres sit 60 mm below the road car's centres in model space. The studio lifts the car by the same amount to put the tyres on the ground. The cockpit uses the driver's eye and the steering position from the donor. The builder splits the large panels and the cabin into meshes of at most 65,535 vertices.
 
+## Time travel at 88 mph
+
+Lightning, a flash, sparks and two tracks of fire when the car passes 88 mph. It is a ReShade effect, started with the desktop icon "PCARS2 Drift": [own page](fx/README.md). It does not change the car's position or speed. The light strips on the car itself use the game's headlights.
+
 ## Build and check
 
 Use these commands from the mod folder. The steel sheet needs a fresh build when the body shape or paint changes.

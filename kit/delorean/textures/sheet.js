@@ -45,6 +45,7 @@ const PLAIN = {
   copperWire: [[116, 44, 25], [106, 70, 53], 143],
   brassCan: [[155, 121, 53], [192, 154, 93], 170],
   canGlass: [[62, 70, 74], [147, 149, 150], 216],
+  ledBlue: [[34, 97, 157], [95, 139, 177], 212, [57, 166, 255]],
 };
 const NAMES = Object.keys(PLAIN);
 // The original 32 swatches occupy the first two rows. The prop finishes fit

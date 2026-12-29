@@ -21,6 +21,7 @@ const TECHNIQUES = {
   'MartysMods_SHARPEN.fx': 'MartyMods_Sharpen', 'MartysMods_FILMGRAIN.fx': 'MartyMods_FilmGrain', // these two really are written without the first s
   'MartysMods_LOCALLAPLACIAN.fx': 'MartysMods_LocalLaplacian', 'dh_uber_rt.fx': 'DH_UBER_RT', 'CinematicDOF.fx': 'CinematicDOF',
   'LiftGammaGain.fx': 'LiftGammaGain', 'Vibrance.fx': 'Vibrance', 'DisplayDepth.fx': 'DisplayDepth',
+  'TimeJump.fx': 'TimeJump', // our own, kit/delorean/fx
 };
 const DEFINES = ['MXAO_AO_TYPE', 'MXAO_USE_LAUNCHPAD_NORMALS', 'USE_MARTY_LAUNCHPAD_MOTION'];
 

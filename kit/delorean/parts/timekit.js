@@ -57,18 +57,26 @@ function assembly(name, detail, slot = 'CHASSIS') {
     }
     put(name, textured);
   }
-  function meshPanel(rows, width, depth, outward, finish = 'mesh') {
+  function meshPanel(rows, width, depth, outward, finish = 'mesh', lamp = 'glow') {
     const screen = new Shape();
-    const uv = (i, t) => place(finish, i / (rows.length - 1), t);
+    // Share the picture by the real way along the path. By row number the holes
+    // came out five times longer on a long straight than in a tight bend.
+    const way = [0];
+    for (let i = 1; i < rows.length; i++) {
+      way.push(way[i - 1] + Math.hypot(...sub(rows[i](0, depth), rows[i - 1](0, depth))));
+    }
+    const uv = (i, t) => place(finish, way[i] / way.at(-1), t);
     for (let i = 1; i < rows.length; i++) {
       const from = rows[i - 1], to = rows[i];
       screen.quad(from(-width, depth), to(-width, depth), to(width, depth), from(width, depth),
         uv(i - 1, 1), uv(i, 1), uv(i, 0), uv(i - 1, 0));
     }
-    put(finish, screen.facing(outward), finish === 'guard' ? 'glow' : undefined);
+    put(finish, screen.facing(outward), lamp);
   }
+  // As many sides as a cylinder of the same level. With fewer, the flats of a
+  // tight ring sink into the corners of its tube and only dots stay in sight.
   function band(color, point, axis, radius, width = 0.009) {
-    spin(color, point, [[-width / 2, radius], [width / 2, radius]], axis, near ? 16 : 8);
+    spin(color, point, [[-width / 2, radius], [width / 2, radius]], axis);
   }
   function finish(transform = p => p) {
     return Array.from(pieces, ([key, { shape, uv, lamp }]) => S.part(
@@ -140,6 +148,21 @@ function nose(detail) {
     a.cylinder('blueGrey', [x, 0.55, -1.778], 0.017, 0.024);
     a.band('whiteWire', [x, 0.599, -1.778], UP, 0.013, 0.006);
     a.band('iron', [x, 0.621, -1.676], UP, 0.016, 0.011);
+    // Two sockets at the front guard and the small braided jumper into the loom.
+    // It starts in the pin of the upper socket and ends inside the wires' gland.
+    a.cylinder('iron', [x, 0.48, -1.954], 0.015, 0.009, mul(BACK, -1));
+    a.band('steel', [x, 0.48, -1.952], BACK, 0.02, 0.004);
+    for (const y of [0.449, 0.506]) {
+      a.cylinder('lead', [x + sign * 0.044, y, -1.882], 0.011, 0.008, n);
+      a.cylinder('polish', [x + sign * 0.052, y, -1.882], 0.007, 0.003, n);
+    }
+    a.pipe('gasket', [[x + sign * 0.051, 0.506, -1.882], [x + sign * 0.07, 0.511, -1.879],
+      [x + sign * 0.069, 0.544, -1.852], [x + sign * 0.045, 0.576, -1.806],
+      [x + sign * 0.019, 0.567, -1.784], [x + sign * 0.003, 0.562, -1.778]], 0.005);
+    for (const z of [-1.85, -1.731, -1.607]) {
+      a.block('lead', [x, 0.411, z], [0.056, 0.021, 0.019]);
+      a.bolt([x + sign * 0.028, 0.411, z], n, 0.005);
+    }
     a.block('iron', [sign * 0.328, 0.304, -1.953], [0.016, 0.079, 0.193]);
     a.block('black', [sign * 0.344, 0.276, -1.975], [0.021, 0.03, 0.277]);
     a.block('lead', [sign * 0.343, 0.287, -2.11], [0.022, 0.014, 0.018]);
@@ -160,11 +183,12 @@ function harness(detail, sign) {
   const a = assembly(sign > 0 ? 'PORT_LOOM' : 'STARBOARD_LOOM', detail);
   const arch = L.archFront.filter((p, i) => i % (a.far ? 8 : 3) === 0 && p[1] > 0.39)
     .map(([x, y, z]) => [x + 0.014, y + 0.044, z + (z + 1.204) * 0.097]);
+  // The end dives into the quarter panel below the rail, clear of its channel.
   const path = [[0.918, 0.593, -1.494], ...arch, [0.91, 0.382, -0.852],
     [0.898, 0.281, -0.798], [0.88, 0.226, -0.725], [0.855, 0.212, -0.614],
     [0.855, 0.212, 0.626], [0.879, 0.231, 0.755], [0.912, 0.288, 0.801],
     [0.928, 0.432, 0.814], [0.931, 0.553, 0.849], [0.913, 0.695, 0.929],
-    [0.86, 0.793, 0.984]];
+    [0.871, 0.733, 0.956], [0.821, 0.758, 0.981]];
   a.pipe('cable', path, 0.017, false);
   const wires = ['yellowWire', 'vermilion', 'blueWire', 'whiteWire', 'yellowWire', 'copperWire', 'yellowWire'];
   for (const [i, color] of wires.entries()) {
@@ -180,7 +204,7 @@ function harness(detail, sign) {
     const angle = i * S.TAU / 31;
     return [sleeve[0] + h * Math.cos(angle), sleeve[1] + h * Math.sin(angle), w];
   });
-  a.meshPanel(sleeveRows, 0.437, 0.0266, p => sub(p, [sleeve[0], sleeve[1], p[2]]));
+  a.meshPanel(sleeveRows, 0.437, 0.0266, p => sub(p, [sleeve[0], sleeve[1], p[2]]), 'mesh', 'none');
   for (const z of [-0.487, 0.437]) a.cylinder('copper', [0.855, 0.212, z], 0.028, 0.05, BACK);
   if (a.near) {
     const ribs = [];
@@ -228,6 +252,7 @@ function rails(detail, sign) {
   a.meshPanel(crossSections, 0.053, 0.004, LEFT);
   for (const edge of [-0.054, 0.054]) {
     a.pipe('polish', crossSections.map(at => at(edge, 0.003)), 0.008, false);
+    a.pipe('ledBlue', crossSections.map(at => at(edge * 0.72, 0.004)), 0.0025, false);
   }
   for (const i of [1, 4, 7, 8, 10, 12, 14]) {
     const at = crossSections[i];
@@ -236,9 +261,18 @@ function rails(detail, sign) {
       a.bolt(at(w, 0.004), normal, 0.004);
       if (!a.far) a.pipe('steel', [at(w, 0.007), at(w * 1.45, 0.012), at(w * 1.72, 0.004)], 0.004, false);
     }
+    if (!a.far) {
+      a.pipe('alloy', [at(-0.055, 0.013), at(-0.047, 0.017), at(0.047, 0.017), at(0.055, 0.013)], 0.003, false);
+      a.block('lead', at(0, 0.012), [0.013, 0.012, 0.012]);
+    }
     const [x, y, z] = rail[i];
     const support = skin.side(z, Math.min(y, 0.92));
-    if (support && i > 3) a.pipe('iron', [support, [x, y, z]], 0.019);
+    if (support && i > 3) {
+      // The tube comes in at a slant and must end inside the channel, or the rim
+      // of its end stands above the mesh.
+      const back = mul(unit(sub(support, rail[i])), 0.018);
+      a.pipe('iron', [support, add(rail[i], back)], 0.019);
+    }
   }
   a.pipe('alloy', [[0.604, 1.123, 0.85], [0.657, 1.111, 0.928], [0.709, 1.075, 1.19],
     [0.73, 1.031, 1.46], [0.726, 1.001, 1.677]], 0.019, false);
@@ -252,6 +286,15 @@ function rails(detail, sign) {
   a.block('lead', [0.508, 0.245, 2.005], [0.163, 0.087, 0.085], 0.005);
   a.block('blueGrey', [0.507, 0.25, 2.05], [0.151, 0.066, 0.009]);
   for (const x of [0.449, 0.567]) for (const y of [0.229, 0.271]) a.bolt([x, y, 2.055], BACK, 0.004);
+  for (const x of [0.472, 0.507, 0.542]) {
+    a.cylinder('iron', [x, 0.248, 2.053], 0.01, 0.006, BACK);
+    a.cylinder('alloy', [x, 0.248, 2.059], 0.006, 0.004, BACK);
+    a.cylinder('dark', [x, 0.248, 2.063], 0.004, 0.001, BACK);
+  }
+  a.block('lead', [0.509, 0.297, 1.986], [0.084, 0.025, 0.055]);
+  for (const x of [0.478, 0.539]) a.bolt([x, 0.309, 1.989], UP, 0.005);
+  a.pipe('cable', [[0.518, 0.304, 1.955], [0.509, 0.327, 1.942],
+    [0.452, 0.347, 1.962], [0.346, 0.345, 1.941], [0.312, 0.277, 1.97]], 0.013);
   a.pipe('cable', [[0.427, 0.24, 2.008], [0.361, 0.236, 2.008], [0.301, 0.283, 2.005],
     [0.228, 0.287, 1.966]], 0.016);
   for (const [i, color] of ['yellowWire', 'vermilion', 'blueWire'].entries()) {
@@ -259,6 +302,7 @@ function rails(detail, sign) {
     a.pipe(color, [[0.425, y, 2.021], [0.358, y, 2.021], [0.298, y + 0.045, 2.02],
       [0.211, y + 0.052, 1.982]], 0.003);
   }
+  for (const x of [0.358, 0.403]) a.band('alloy', [x, 0.238, 2.01], LEFT, 0.018, 0.009);
   return a.finish(sign > 0 ? p => p : S.mirror);
 }
 
@@ -287,6 +331,14 @@ function roof(detail) {
     a.cylinder('polish', [x, 1.245, 0.773], 0.023, 0.064, mul(BACK, -1));
     a.cylinder('dark', [x, 1.245, 0.708], 0.019, 0.003, mul(BACK, -1));
     a.cylinder('brass', [x, 1.245, 0.704], 0.008, 0.003, mul(BACK, -1));
+    a.cylinder('ledAmber', [x, 1.245, 0.701], 0.005, 0.001, mul(BACK, -1));
+  }
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const x = sign * (0.095 + i * 0.039);
+      a.cylinder('black', [x, 1.163, 0.757], 0.009, 0.006, mul(BACK, -1));
+      a.cylinder(i === 4 ? 'ledAmber' : 'ledBlue', [x, 1.163, 0.751], 0.005, 0.002, mul(BACK, -1));
+    }
   }
   for (const x of [-0.354, -0.214, -0.112, 0.112, 0.214, 0.354]) {
     for (const z of [0.796, 0.844, 0.883]) a.bolt([x, 1.201, z], UP, 0.004);
@@ -569,9 +621,22 @@ function vents(detail, sign) {
   const roof = [[1.582, 1.127], [mouth, 1.295], [mouth, 1.281], [1.582, 1.115]];
   a.skin('ventSkin', loft([mid - half, mid + half].map(x => roof.map(([z, y]) => [x, y, z]))),
     ([x, y, z]) => [(z - 1.582) / (mouth - 1.582), (x - mid + half) / (2 * half)]);
-  a.block('dark', [mid, 0.928, 2.021], [0.33, 0.137, 0.037]);
+  // The tail panel of the car reaches z 2.046 in here, so the lower back block
+  // ends behind it and the light strips stand in front of both blocks.
+  a.block('dark', [mid, 0.928, 2.0265], [0.33, 0.137, 0.048]);
   a.block('dark', [mid, 1.048, 1.995], [0.329, 0.37, 0.055]);
-  a.block('vent', [mid, 1.065, 2.07], [0.013, 0.438, 0.08]);
+  for (const x of [mid - 0.129, mid + 0.129]) {
+    a.block('iron', [x, 1.048, 2.037], [0.026, 0.37, 0.034]);
+    a.block('ledBlue', [x, 1.048, 2.055], [0.009, 0.36, 0.004]);
+    for (let i = 0; i < 4; i++) {
+      const y = 0.902 + i * 0.11;
+      a.block('lead', [x, y, 2.059], [0.033, 0.011, 0.014]);
+      a.bolt([x, y, 2.066], BACK, 0.003);
+    }
+  }
+  // The top of the divider follows the slope and stays within the roof sheet.
+  a.put('vent', S.plate([[2.03, 0.846], [2.11, 0.846], [2.11, 1.288], [2.03, 1.262]], 0.013,
+    { place: ([z, y, w]) => [mid + w - 0.0065, y, z] }));
   a.block('vent', [mid, 0.849, 2.019], [0.34, 0.012, 0.183]);
   for (let i = 1; i < 4; i++) {
     const y = 0.846 + i * 0.111;
@@ -588,6 +653,9 @@ function vents(detail, sign) {
   a.block('dark', [mid, 0.819, 2.095], [0.309, 0.058, 0.01]);
   for (const x of [mid - 0.1, mid, mid + 0.1]) {
     a.block('vent', [x, 0.819, 2.109], [0.009, 0.062, 0.032]);
+  }
+  for (const x of [mid - 0.145, mid - 0.052, mid + 0.052, mid + 0.145]) {
+    a.block('ledBlue', [x, 0.822, 2.103], [0.034, 0.008, 0.003]);
   }
   for (const z of [1.658, 1.847]) {
     a.block('iron', [mid, 0.978, z], [0.316, 0.091, 0.089]);
@@ -688,6 +756,11 @@ function reactor(detail) {
   }
   a.cylinder('enamel', [0, 0.42, -0.084], 0.013, 0.012, mul(BACK, -1));
   a.band('lead', [0, 0.42, -0.094], BACK, 0.013, 0.002);
+  for (let i = 0; i < 12; i++) {
+    const angle = S.TAU * i / 12;
+    a.block('lead', [0.012 * Math.cos(angle), 0.42 + 0.012 * Math.sin(angle), -0.096],
+      [0.001, 0.003, 0.001], 0, turn('z', 30 * i));
+  }
   for (const sign of [-1, 1]) {
     const face = sign * 0.085;
     for (const [y, z] of [[0.423, 0.026], [0.423, -0.025], [0.32, -0.017]]) {
@@ -764,6 +837,7 @@ function machinery(detail) {
   a.cylinder('heatShield', [-0.144, 1.222, 1.24], 0.025, 0.288, LEFT);
   for (const x of [-0.128, -0.098, 0.098, 0.128]) a.band('polish', [x, 1.222, 1.24], LEFT, 0.026, 0.007);
   a.band('rimRed', [-0.082, 1.222, 1.24], LEFT, 0.0255, 0.021);
+  for (const x of [-0.061, 0.061]) a.band('ledBlue', [x, 1.222, 1.24], LEFT, 0.026, 0.006);
   a.block('steel', [0, 1.149, 1.207], [0.197, 0.038, 0.101], 0.003);
   for (const x of [-0.048, 0.048]) {
     for (let i = 0; i < 9; i++) a.block('polish', [x - 0.033 + i * 0.008, 1.184, 1.207], [0.003, 0.031, 0.076]);
@@ -789,6 +863,9 @@ function machinery(detail) {
         a.cylinder('blueWire', point, 0.024, 0.018, axis);
         a.cylinder('steel', add(point, mul(axis, 0.46)), 0.024, 0.023, axis);
         for (const d of [0.078, 0.368]) a.band('iron', add(point, mul(axis, d)), axis, 0.024, 0.016);
+        for (const d of [0.032, 0.448]) a.band('ledCream', add(point, mul(axis, d)), axis, 0.0225, 0.005);
+        a.pipe('cable', [add(point, mul(axis, 0.482)), [x - 0.036, 0.933 - i * 0.038, 1.603],
+          [-0.68, 0.891, 1.637]], 0.006);
       }
       a.block('alloy', [-0.672, 0.885, 1.618], [0.136, 0.088, 0.108], 0.006);
       a.pipe('copperWire', [[-0.393, 1.095, 1.064], [-0.43, 1.133, 1.174],
@@ -812,6 +889,7 @@ function machinery(detail) {
       a.cylinder('iron', [0.654, 0.994, z], 0.018, 0.018);
       a.cylinder('vermilion', [0.654, 0.987, z], 0.034, 0.011);
       a.cylinder('alloy', [0.654, 1.012, z], 0.014, 0.01);
+      a.band('ledRed', [0.654, 0.986, z], UP, 0.0325, 0.004);
       a.bolt([0.654, 1.022, z]);
       a.pipe('cable', [[0.654, 1.022, z], [0.644, 1.055, z + 0.009],
         [0.591, 1.059, z + 0.015], [0.545, 1.084, z + 0.024]], 0.009);
@@ -925,6 +1003,7 @@ function instruments(detail) {
     a.block('black', [x, 0.817, -0.63], [0.109, 0.031, 0.099], 0.003);
     for (const y of [0.813, 0.821]) a.block('lead', [x, y, -0.579], [0.087, 0.003, 0.004]);
     a.cylinder('ledRed', [x - 0.039, 0.817, -0.577], 0.004, 0.002, BACK);
+    a.cylinder('ledGreen', [x + 0.038, 0.817, -0.577], 0.003, 0.002, BACK);
     a.block('iron', [x, 0.798, -0.63], [0.113, 0.008, 0.1]);
     for (const dx of [-0.045, 0.045]) {
       a.bolt([x + dx, 0.832, -0.593], UP, 0.003);
@@ -1075,6 +1154,12 @@ function consoleBox(detail) {
   a.cylinder('polish', [0, 0.768, 0.06], 0.011, 0.006, mul(BACK, -1));
   a.cylinder('black', [0, 0.768, 0.054], 0.008, 0.003, mul(BACK, -1));
   a.block('rimRed', [0, 0.698, 0.162], [0.15, 0.004, 0.018]);
+  // Outside the foot of the red lamp, standing on the lid of the console.
+  for (const x of [-0.079, 0.079]) {
+    a.cylinder('lead', [x, 0.691, 0.264], 0.014, 0.016);
+    a.cylinder('polish', [x, 0.707, 0.264], 0.008, 0.004);
+    a.cylinder('black', [x, 0.711, 0.264], 0.006, 0.009);
+  }
   for (const x of [-0.091, 0.091]) {
     const axis = mul(LEFT, Math.sign(x));
     a.block('lead', [x, 0.606, 0.244], [0.019, 0.139, 0.329]);
@@ -1095,6 +1180,15 @@ function consoleBox(detail) {
     a.cylinder(color, [-0.109, 0.632, z], 0.007, 0.005, mul(LEFT, -1));
     a.bolt([-0.104, 0.593, z], mul(LEFT, -1), 0.006);
   }
+  for (const [i, color] of ['yellowWire', 'vermilion', 'whiteWire', 'blueWire', 'cable'].entries()) {
+    const y = 0.552 + i * 0.007;
+    a.pipe(color, [[-0.103, y, 0.112], [-0.115, y, 0.142], [-0.117, y, 0.178],
+      [-0.104, y, 0.213]], 0.0035);
+  }
+  // The passenger seat touches the console from z 0.22, so the wires go back in
+  // before it. A grommet at both ends hides the cuts.
+  a.block('whiteWire', [-0.117, 0.566, 0.18], [0.012, 0.041, 0.008]);
+  for (const z of [0.115, 0.209]) a.block('gasket', [-0.106, 0.566, z], [0.008, 0.041, 0.014]);
   a.block('bronze', [0, 0.62, 0.458], [0.22, 0.164, 0.114], 0.004);
   a.block('dark', [0, 0.618, 0.401], [0.202, 0.14, 0.01]);
   a.block('lead', [0, 0.695, 0.456], [0.211, 0.007, 0.107]);
@@ -1158,8 +1252,9 @@ function flux(detail) {
         a.block('lead', [x + dx, 0.917, 0.551], [0.047, 0.196, 0.021]);
         for (let i = 0; i < 5; i++) {
           const y = 0.84 + 0.036 * i;
-          a.cylinder('copper', [x + dx, y, 0.54], 0.015, 0.017, mul(BACK, -1));
+        a.cylinder('copper', [x + dx, y, 0.54], 0.015, 0.017, mul(BACK, -1));
           a.cylinder('alloy', [x + dx, y, 0.523], 0.011, 0.009, mul(BACK, -1));
+        if (i === 4) a.cylinder('ledBlue', [x + dx, y, 0.514], 0.009, 0.005, mul(BACK, -1));
         }
         a.pipe('navy', [[x + dx, 0.99, 0.523], [x + dx + 0.025, 0.949, 0.513],
           [x + dx + 0.02, 0.859, 0.502], [x - 0.011, 0.789, 0.526]], 0.006);
@@ -1233,6 +1328,28 @@ function overhead(detail) {
   for (const x of [-0.084, 0.084]) {
     a.pipe('black', [[x, 1.057, 0.586], [x, 1.046, 0.649], [x * 1.74, 1.027, 0.693]], 0.009);
     a.block('steel', [x, 1.04, 0.578], [0.04, 0.031, 0.045]);
+  }
+  // The loom and terminal junctions are visible between the ceiling panels.
+  for (const sign of [-1, 1]) {
+    for (const [i, color] of ['blueWire', 'yellowWire', 'copperWire'].entries()) {
+      const x = sign * (0.129 + 0.006 * i);
+      a.pipe(color, [[x, 1.058, -0.02], [x, 1.049, 0.198], [x, 1.051, 0.337],
+        [x, 1.063, 0.518], [x * 1.38, 1.05, 0.616]], 0.003);
+    }
+    // The first clamp covers the cut ends, the last one sits in front of the cage bar.
+    for (const [y, z] of [[1.057, -0.023], [1.055, 0.099], [1.055, 0.314], [1.061, 0.505]]) {
+      a.block('steel', [sign * 0.131, y, z], [0.028, 0.015, 0.014]);
+      a.bolt([sign * 0.121, y - 0.008, z], mul(UP, -1), 0.003);
+    }
+  }
+  // The junction box hangs in the gap between the first two switch panels.
+  // It is flat, so that it does not hide the lamps behind it.
+  a.block('lead', [0, 1.034, 0.115], [0.106, 0.047, 0.057], 0.004);
+  a.block('iron', [0, 1.0255, 0.086], [0.095, 0.025, 0.006]);
+  for (const x of [-0.033, 0.033]) {
+    a.cylinder('polish', [x, 1.0255, 0.083], 0.011, 0.007, mul(BACK, -1));
+    a.cylinder('black', [x, 1.0255, 0.076], 0.009, 0.008, mul(BACK, -1));
+    a.cylinder('ledAmber', [x * 0.36, 1.0255, 0.083], 0.0035, 0.003, mul(BACK, -1));
   }
   // The stunt car's tubular cage runs along the inner edge of the door aperture.
   for (const sign of [-1, 1]) {

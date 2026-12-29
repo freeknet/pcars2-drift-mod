@@ -28,7 +28,13 @@ const DRAW = {
     const x = u + (Math.floor(v) % 2) * 0.5;
     const hole = Math.hypot(x - Math.floor(x) - 0.5, v - Math.floor(v) - 0.5);
     const wear = 0.97 + 0.05 * noise(u * 0.17, v * 0.2, 6);
-    return blend(tint(look('alloy'), 0.43), tint(look('alloy'), wear), soft(0.19, 0.32, hole));
+    const metal = soft(0.19, 0.32, hole);
+    const screen = blend(tint(look('alloy'), 0.43), tint(look('alloy'), wear), metal);
+    // The two lamps are recessed behind the perforated sheet. Leave the
+    // metal between them dark so the mesh still shows at night.
+    const tube = Math.max(0, 1 - Math.abs(Math.abs(t - 0.5) - 0.32) * 13);
+    const light = (1 - metal) * (0.22 + 0.78 * tube);
+    return { ...screen, e: [48, 156, 240].map(c => c * light) };
   },
   ventSkin(s, t) {
     const burn = 0.5 + 0.5 * noise(s * 15, t * 6, 9);

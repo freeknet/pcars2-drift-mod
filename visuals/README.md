@@ -7,6 +7,7 @@ How to get the game as close to a photo as this PC allows. **State on 27 Decembe
 | `reshade/Drift-Drive.ini` | Preset for driving: contact shadows, edge smoothing, a little local contrast and sharpness |
 | `reshade/Drift-Photo.ini` | Preset for photos and video: ray traced light and reflections, depth blur, fine film grain |
 | `reshade/ReShade-additions.ini` | Lines for `ReShade.ini`: depth settings, keys, screenshot folder |
+| [`../kit/delorean/fx/TimeJump.fx`](../kit/delorean/fx/README.md) | Our own effect in both presets: the DeLorean's jump at 88 mph. Costs next to nothing until then |
 | `check.js` | Checks both presets, and reads ReShade's log after the first start |
 | `fx/` | Tyre smoke and tyre marks: [own page](fx/README.md) |
 | `patch.js` | Puts our small archives into the game and takes them out again |

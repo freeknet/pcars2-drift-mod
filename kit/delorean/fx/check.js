@@ -1,0 +1,23 @@
+// Tests jump.js and signal.js without the game:  node --no-warnings --experimental-ffi kit/delorean/fx/check.js
+'use strict';
+const assert = require('node:assert/strict'), { Drive, sample, CAR } = require('./jump'), { KEYS, REPEAT, bits, Link } = require('./signal'), T = require('../../../tools/telemetry'), MPH = 0.44704;
+const S = (mph, more = {}) => ({ state: 2, car: CAR, speed: mph * MPH, slip: 0, forward: true, ...more });
+function run(plan) { const d = new Drive(); let t = 0; const out = []; for (const [secs, f] of plan) for (let i = 0; i < secs * 60; i++, t += 1000 / 60) out.push({ t, ...d.step(typeof f === 'function' ? f(i / 60) : f, t) }); return out; }
+const jumps = o => o.filter(x => x.fired).length, tests = {
+  'one jump when the car passes 88': () => { const o = run([[4, t => S(70 + 6 * t)], [3, S(94)]]); assert.equal(jumps(o), 1); assert.ok(o.find(x => x.fired).charge === 1); },
+  'arcs build up from 78 to 88, none after the jump': () => { const o = run([[10, t => S(76 + 1.3 * t)], [2, S(90)]]), i = o.findIndex(x => x.fired); assert.equal(o[30].charge, 0); assert.ok(o[i - 60].charge > 0.6 && o[i - 60].charge < 1); assert.equal(o.at(-1).charge, 0); },
+  'no jump when the car is above 88 from the start': () => assert.equal(jumps(run([[2, S(95)]])), 0),
+  'wobbling around 88 jumps once': () => assert.equal(jumps(run([[2, t => S(80 + 5 * t)], [5, t => S(88 + 2 * Math.sin(9 * t))]])), 1),
+  'below 84 and up again jumps again, also within 2 s': () => assert.equal(jumps(run([[2, t => S(80 + 5 * t)], [0.8, t => S(90 - 9 * t)], [1, t => S(83 + 6 * t)]])), 2),
+  'a crossing right at the limit counts': () => assert.equal(jumps(run([[1, S(87.9)], [1, S(88)]])), 1),
+  'braking shows no arcs': () => { const o = run([[1, S(90)], [6, t => S(90 - 4 * t)]]); assert.ok(o.slice(80).every(x => x.charge < 0.15)); },
+  'reverse, other cars, menus and rubbish never jump': () => { for (const m of [{ forward: false }, { car: 'Ferrari F40' }, { state: 1 }, { state: 6 }, { speed: NaN }]) assert.equal(jumps(run([[1, S(80, m)], [1, S(90, m)]])), 0); assert.equal(jumps(run([[1, null]])), 0); },
+  'a pause holds everything and does not jump': () => { const o = run([[2, t => S(80 + 5 * t)], [20, S(0, { state: 3 })], [1, S(90)]]); assert.equal(jumps(o), 1); assert.ok(o.slice(121, 1300).every(x => x.alive === false)); assert.equal(o.at(-1).jump, 1); assert.equal(o.at(-1).alive, true); },
+  'a restart starts anew': () => { const o = run([[2, t => S(80 + 5 * t)], [1, S(0, { state: 5 })], [2, t => S(80 + 5 * t)]]); assert.equal(jumps(o), 2); assert.ok(o[120].off); },
+  'neighbouring numbers differ in one key': () => { for (const [k, n, f] of [['slip', 32, i => ({ slip: (i - 15.5) / 15.5 * 0.7854 })], ['charge', 16, i => ({ charge: i / 15 })], ['speed', 32, i => ({ speed: i * 1.78816 })]]) { let old; const seen = new Set(); for (let i = 0; i < n; i++) { const b = bits(f(i)), key = KEYS[k].map(c => +b.has(c)).join(''); assert.ok(!seen.has(key), k + i); seen.add(key); if (old) assert.equal([...key].filter((c, j) => c !== old[j]).length, 1); old = key; } } },
+  'the sender posts changes, repeats held keys and lets go': () => { const log = [], l = new Link((c, d) => log.push([c, d])); l.send({ alive: true, jump: 1, charge: 1 }, 0); assert.deepEqual(log.slice(-2), [[0x89, true], [0x88, true]]); const n = log.length; l.send({ alive: true, jump: 1, charge: 1 }, 10); assert.equal(log.length, n); l.send({ alive: true, jump: 1, charge: 1 }, REPEAT + 1); assert.equal(log.length, 2 * n); l.release(); assert.equal(log.length, 3 * n); assert.ok(log.slice(2 * n).every(x => !x[1])); },
+  'the codes are ones that Windows leaves free': () => { for (const c of Object.values(KEYS).flat()) assert.ok((c >= 0x88 && c <= 0x8F) || (c >= 0x97 && c <= 0x9F)); },
+  'slide angle: travel to the left means the nose points right': () => { const b = Buffer.alloc(T.SIZE), F = T.FIELD; b.writeUInt32LE(9, F.mVersion.at); b.writeUInt32LE(2, F.mGameState.at); b.write(CAR, F.mCarName.at); b.writeFloatLE(40, F.mSpeed.at); b.writeFloatLE(10, F.mLocalVelocity.at); b.writeFloatLE(-38, F.mLocalVelocity.at + 8); b.writeInt32LE(4, F.mGear.at); const s = sample(b); assert.ok(s.slip > 0.2 && s.slip < 0.3 && s.forward && s.car === CAR); b.writeUInt32LE(8, F.mVersion.at); assert.equal(sample(b), null); },
+};
+let bad = 0; for (const [n, f] of Object.entries(tests)) try { f(); console.log('ok    ' + n); } catch (e) { bad++; console.log('FAIL  ' + n + '\n      ' + e.message.split('\n').slice(0, 6).join('\n      ')); }
+console.log(bad ? bad + ' failed' : Object.keys(tests).length + ' tests, all good'); process.exitCode = bad ? 1 : 0;

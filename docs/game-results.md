@@ -36,6 +36,8 @@ Codex's time travel effect and the new lights and cabin parts, driven by a scrip
 
 Not tried: other screen sizes (calculated: too wide on screens that are not 16:9), Alt+Tab during the effect, a pad, reversing lamps.
 
+**Since then** the effect has been made new as a part of the picture ([how it works](../kit/delorean/fx/README.md)), and the tail glow and eleven small flaws of the add-on parts were repaired. That answers every line of the table except the shared memory and the speed display. All of it was checked outside the game only, in a test window with the real ReShade: **not seen in the game yet**.
+
 ## Tyre smoke and tyre marks, 28 December 2026
 
 F40 on Drift Yard at 16:00, a donut and a held slide, driven by `tools/test-driver.js`. How it is made: [visuals/fx](../visuals/fx/README.md).
