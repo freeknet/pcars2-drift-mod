@@ -69,7 +69,7 @@ layer(22, 1, 11, 'carcard', { name: 'TIDE', sub: 'Tidebreaker, on a Toyota Supra
 layer(25, 0, 8, 'carcard', { name: 'STATIC', sub: 'Static, on a Mitsubishi Eclipse', hp: 342, kg: 1290, facts: ['Our own body kit and paint', 'Our own engine sound'], accent: MINT, side: 'left' }, { glow: 0.12 });
 
 // 28-32  Breakdown: the map draws itself, then the crane camera comes out from under it
-clip(30, 0, 8, 'map-crane', { speed: 0.74, zoom: [1.06, 1] });
+clip(30, 0, 8, 'map-crane', { speed: 0.7, zoom: [1.06, 1] });
 layer(28, 0, 16, 'course', { mode: 'draw', back: at(2), land: at(2, 3) }, { glow: 0.35 });
 layer(28, 2, 5, 'words', { lines: ['OUR OWN MAP'], place: 'top', size: 's', shade: 0 });
 
