@@ -6,6 +6,7 @@ const { createBuilder, HUNG } = require('../delorean/build-body');
 const { picture } = require('../delorean/studio');
 const { MAKE, FILES } = require('../delorean/textures/make-textures');
 const { turn, add } = require('../delorean/textures/shapes');
+const { cell } = require('../delorean/textures/sheet');
 const { dds, half } = require('../../tools/livery');
 const { png } = require('../../tools/render');
 const DDS = require('../f40/wheel-material/dds');
@@ -46,7 +47,7 @@ function car(name) {
   const picturesDir = path.join(folder,'textures');
   const table = structuredClone(require('../delorean/materials.json'));
   table.liveries = [{name:supra?'Tidebreaker':'Static'}];
-  table.farSpots.wheel = 'alloy';
+  table.farSpots.wheel = 'iron'; // both wheels are dark
   table.swaps = require('../rx7/materials.json').swaps.map((s,i)=>({...table.swaps[i],ours:s.ours}));
   delete table.textures.common_paint_fresnel;
   for(const [key,value] of Object.entries(table.textures)) table.textures[key]=value.replace('drift_delorean_',prefix);
@@ -56,8 +57,21 @@ function car(name) {
   return {supra,id,folder,prefix,picturesDir,builder,spec};
 }
 
+// The shared sheet of small parts. The green light of the Eclipse takes the mint of its paint.
+function small(supra) {
+  const images=MAKE.parts();
+  if(!supra) {
+    const [x,y,size]=cell('ledGreen');
+    for(const [key,colour] of [['diff',[58,128,104]],['glow',[84,255,186]]]) {
+      const {w,px}=images[key];
+      for(let j=y;j<y+size;j++) for(let i=x;i<x+size;i++) for(let k=0;k<3;k++) px[4*(j*w+i)+k]=colour[k];
+    }
+  }
+  return images;
+}
+
 function pictures(c) {
-  const images = {paint:texture(c.supra),parts:MAKE.parts(),...textures(c.supra)};
+  const images = {paint:texture(c.supra),parts:small(c.supra),...textures(c.supra)};
   const save = (file,data)=>fs.writeFileSync(path.join(c.picturesDir,c.prefix+file+'.dds'),data);
   fs.mkdirSync(c.picturesDir,{recursive:true});
   const {diff,spec} = images.paint;
@@ -86,7 +100,7 @@ function preview(c,requested,detail,quick,out,only) {
     const lamp = ['reverse','brake'].includes(p.lamp) ? 'none' : p.lamp;
     return {...p,lamp,clear:p.material==='glass',offset:corner?c.builder.centre(corner[1]):[0,0,0]};
   });
-  const tex={paint:texture(c.supra),parts:MAKE.parts(),...textures(c.supra)};
+  const tex={paint:texture(c.supra),parts:small(c.supra),...textures(c.supra)};
   for(const [key,map] of Object.entries(tex)) {
     tex[key]=Object.fromEntries(Object.entries(map).map(([k,im])=>[k,{w:im.w,h:im.h,n:4,d:im.px}]));
   }

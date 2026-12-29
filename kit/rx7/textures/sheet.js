@@ -1,10 +1,15 @@
 // Which spot of our own pictures is what. Used by the parts (their uvs) and by make-textures.js (which draws the pictures).
-//   parts sheet  2048 x 2048  chrome, plastic, rubber, metal, carbon, interior and all lamps
-//   wheel sheet  2048 x 1024  the wheel alone, laid out like the F40's (kit/f40/wheel-material/make-textures.js)
-//   tyre sheet   1024 x 1024  two sidewalls, one circle inside the other: rear tyre outside, front tyre inside, see TYRE below
+//   parts sheet  2048 x 2048 units  chrome, plastic, rubber, metal, carbon, interior and all lamps
+//   wheel sheet  2048 x 1024 units  the wheel alone, laid out like the F40's (kit/f40/wheel-material/make-textures.js)
+//   tyre sheet   1024 x 1024 units  two sidewalls, one circle inside the other: rear tyre outside, front tyre inside, see TYRE below
+// The numbers here are units, not pixels. The uvs of all parts are made from them, so SIZE, CELL and AREA stay as they are when a picture gets sharper.
 // Painted parts do not use these: their uvs point at the shared 4096 paint sheet, see paint() below.
 'use strict';
 const SIZE = 2048, CELL = 128;
+// How many pixels the painter gives to one unit, each way. With these numbers the parts sheet is 4096 x 4096 (its glow 2048 x 2048), the wheel sheet
+// 4096 x 2048 (the pictures of the spinning wheel are drawn at 2048 x 1024 and stored at half of that) and the tyre sheet 2048 x 2048. Only whole powers
+// of two. After a change of the lettering size see draw-text.ps1 too.
+const SHARP = { parts: 2, wheel: 2, blur: 1, tyre: 2 };
 // Plain colours: colour, mirror colour, sharpness of the mirror (0 to 255). Sixteen squares in a row, two rows.
 const PLAIN = {
   chrome: [[30, 31, 32], [216, 217, 219], 250], polish: [[48, 49, 51], [206, 207, 209], 205], steel: [[62, 63, 65], [150, 151, 153], 120], iron: [[34, 33, 33], [84, 82, 80], 70],
@@ -17,7 +22,7 @@ const PLAIN = {
   number: [[226, 226, 222], [40, 40, 40], 90], underbody: [[14, 14, 15], [12, 12, 12], 8], button: [[80, 82, 86], [60, 60, 62], 70], smoke: [[12, 7, 8], [70, 66, 68], 250],
 };
 const NAMES = Object.keys(PLAIN), cell = name => { const i = NAMES.indexOf(name); if (i < 0) throw new Error(`no colour called ${name}`); return [i % 16 * CELL, Math.floor(i / 16) * CELL]; };
-// Drawn areas: [x, y, width, height] in pixels.
+// Drawn areas: [x, y, width, height] in units.
 const AREA = {
   headlamp: [0, 256, 512, 512], headlampUp: [512, 256, 512, 512], tailOut: [1024, 256, 512, 512], turnLens: [1536, 256, 256, 128], fogLens: [1792, 256, 256, 128],
   plateFront: [1536, 384, 512, 256], plateRear: [1536, 640, 512, 256], centreBrake: [1024, 768, 512, 64], reverse: [1024, 832, 256, 128], reflector: [1280, 832, 256, 128],
@@ -26,7 +31,7 @@ const AREA = {
 };
 // One plain colour. The uv still moves a little with the point, so that the game finds a direction for its shading.
 const spot = name => { const [x, y] = cell(name), u = (x + CELL / 2) / SIZE, v = (y + CELL / 2) / SIZE; return p => [u + (p[2] + 0.37 * p[0]) * 0.006, v - (p[1] + 0.21 * p[0]) * 0.006]; };
-// A place in a drawn area. s and t run from 0 to 1, t = 0 is the top edge. One pixel is kept free all round.
+// A place in a drawn area. s and t run from 0 to 1, t = 0 is the top edge. One unit is kept free all round.
 const place = (name, s, t) => { const a = AREA[name]; if (!a) throw new Error(`no area called ${name}`); return [(a[0] + 1.5 + s * (a[2] - 3)) / SIZE, (a[1] + 1.5 + t * (a[3] - 3)) / SIZE]; };
 // A flat picture laid on a part: `at` gives [s, t] for a point.
 const picture = (name, at) => p => place(name, ...at(p).map(v => Math.min(1, Math.max(0, v))));
@@ -48,4 +53,4 @@ const plainPaint = p => { const [x, y, w, h] = FREE.plainGreen; return [(x + w /
 // why the rear tyre has that one.
 const TYRE = { rear: [0.375, 0.490], front: [0.245, 0.360] };
 
-module.exports = { SIZE, CELL, PLAIN, NAMES, cell, AREA, spot, place, picture, VIEW, viewOf, paint, FREE, free, plainPaint, TYRE };
+module.exports = { SIZE, CELL, SHARP, PLAIN, NAMES, cell, AREA, spot, place, picture, VIEW, viewOf, paint, FREE, free, plainPaint, TYRE };

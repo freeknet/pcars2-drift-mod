@@ -5,6 +5,7 @@
 'use strict';
 const { curve, mirror, sheet, part, move, mix, lerp, clamp, range, tube, box } = require('../delorean/textures/shapes');
 const { spot } = require('../delorean/textures/sheet');
+const { woven } = require('./paint');
 
 // z, half width, top of the flank, crown, half width at the glass, sill, rise.
 // Half width is the widest line of the side, a little above the hub. The edge of the bonnet,
@@ -54,6 +55,7 @@ function body(supra) {
   const front = supra ? -2.24 : -2.285, rear = supra ? 2.215 : 2.13;
   const out = [];
   const add = (name, geometry, finish, uv, options = {}) => {
+    if (finish === 'carbon') { geometry = woven(geometry,supra); finish = 'paint'; } // the weave lies on the paint sheet
     const paint = finish === 'paint', glass = finish === 'glass' || finish === 'glass_black';
     const material = paint || glass ? finish : 'sheet';
     const map = uv || (paint ? () => [.5,.5] : glass ? p => [p[0],p[2]] : spot(finish));
@@ -108,7 +110,7 @@ function body(supra) {
   const shell = require('./shell')(shape), cabin = require('./cabin')(shape), own = supra ? './supra/' : './eclipse/';
   const frontEnd = require(own + 'front')(shape), { wing, tailEnd } = require(own + 'rear')(shape);
   return {
-    EXHAUSTS: [[supra?.542:.526,supra?.191:.209,rear+(supra?.014:-.022)]],
+    EXHAUSTS: [supra ? [.1175,.312,2.30] : [.526,.209,rear-.022]],
     build({stance,detail}) {
       out.length=0;
       shell(stance,detail);

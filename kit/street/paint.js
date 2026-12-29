@@ -2,7 +2,7 @@
 // with logos. Lettering reads the right way round on both sides.
 'use strict';
 const { text } = require('../../tools/menu-assets');
-const { clamp, range } = require('../delorean/textures/shapes');
+const { Shape, clamp, range, sub, cross } = require('../delorean/textures/shapes');
 const { TIDE, STATIC, tide, signal, bars } = require('./designs');
 const N = 4096;
 const sideUV = ([x,y,z]) => [(2048+Math.sign(x)*z*800)/N,((x>0?940:1930)-y*800)/N];
@@ -18,6 +18,37 @@ function cell([x,y,w,h],s,t) {
 const decal = (name,s,t) => cell(labels[name],s,t);
 const inside = (supra,name,s,t) => cell(own(supra).cells[name],s,t);
 const HOOD = [65,2350,1670,3940]; // the carbon bonnet of the Eclipse
+const CLOTH = supra => supra ? [2072,3120,4088,3600] : [80,3110,1660,3930]; // woven field for all other carbon parts
+const HEAT = [1700,2400,2040,3000]; // steel that has been hot: from the cold end (top) to the mouth of the pipe
+// Woven carbon for any part. Every triangle takes its own piece of the woven field. The pattern repeats
+// after 16 pixels and is only moved by whole repeats, so it runs on from triangle to triangle without a seam.
+const REPEAT=16, SCALE=1100;
+function woven(shape,supra) {
+  const [x0,y0,x1,y1]=CLOTH(supra), out=new Shape();
+  const fit=(list,lo,hi)=>{
+    const a=Math.min(...list), b=Math.max(...list), want=(lo+hi-a-b)/2;
+    for(const step of [Math.floor((hi-lo)/2/REPEAT)*REPEAT,REPEAT]) {
+      const move=Math.round(want/step)*step;
+      if(a+move>=lo+6&&b+move<=hi-6) return list.map(v=>v+move);
+    }
+    return null;
+  };
+  out.t=new Shape().add(shape).t.map(t=>{
+    const p=t.slice(0,3), n=cross(sub(p[1],p[0]),sub(p[2],p[0])).map(Math.abs), k=n.indexOf(Math.max(...n));
+    let u=p.map(q=>(k===0?q[2]:q[0])*SCALE), v=p.map(q=>(k===1?q[2]:q[1])*SCALE);
+    // The twill looks the same with both directions swapped, so a long piece may lie either way.
+    let s=fit(u,x0,x1), r=fit(v,y0,y1);
+    if(!s||!r) { s=fit(v,x0,x1); r=fit(u,y0,y1); }
+    if(!s||!r) { // larger than the field: a coarser weave
+      const small=.9*Math.min((x1-x0)/(Math.max(...u)-Math.min(...u)),(y1-y0)/(Math.max(...v)-Math.min(...v)),1);
+      s=fit(u.map(q=>q*small),x0,x1); r=fit(v.map(q=>q*small),y0,y1);
+    }
+    return [...p,...s.map((q,i)=>[q/N,r[i]/N])];
+  });
+  return out;
+}
+// d: metres in front of the mouth of the pipe (0) back to .16.
+const heat = (s,d) => [(HEAT[0]+20+clamp(s,0,1)*(HEAT[2]-HEAT[0]-40))/N,(HEAT[3]-12-clamp(d/.16,0,1)*(HEAT[3]-HEAT[1]-24))/N];
 const ink=[21,22,27];
 // Colour and sharpness of the reflection: lacquer, matt film, chrome film, and the wing's own metal and plates.
 const GLOSS=[62,63,66,196], SATIN=[44,45,48,110], CHROME=[98,97,102,186];
@@ -273,7 +304,7 @@ function brush(s) {
 function weave(im,[x0,y0,x1,y1]) {
   for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++) {
     const over=((x>>2)+(y>>2)&3)<2, t=((over?y:x)&3)/3;
-    const v=(over?27:21)+4*(1-Math.abs(2*t-1));
+    const v=(over?33:18)+5*(1-Math.abs(2*t-1));
     const o=4*(y*im.w+x);
     im.d[o]=v; im.d[o+1]=v+2; im.d[o+2]=v+4;
   }
@@ -284,7 +315,7 @@ function plate(im,[x,y,w,h]) {
   box(0,0,1,1,TIDE.deep); box(.05,.80,.95,.86,TIDE.copper);
   paint(im,words('EBB TIDE',[x+.08*w,y+.24*h,x+.92*w,y+.68*h],{ round:.6 }),TIDE.bone);
 }
-// Dark film is matt and the silver of the flying figure is chrome film. Both are free of colour, the lacquer is not.
+// Dark film is matt, silver film is chrome. Both are free of colour, the lacquer is not.
 function finish(im,shine) {
   const matt=Buffer.from(SATIN), chrome=Buffer.from(CHROME);
   for(let o=0;o<im.d.length;o+=4) {
@@ -307,7 +338,19 @@ function texture(supra) {
     });
   }
   if(!supra) { weave(diff,HOOD); bars(draw,[960,2560,1330,3000],9,5); }
+  else weave(diff,CLOTH(supra));
   finish(diff,shine);
+  const field=([x0,y0,x1,y1],each)=>{ for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++) each(4*(y*N+x),x,y); };
+  if(supra) {
+    field(CLOTH(supra),o=>{ for(let i=0;i<4;i++) shine.d[o+i]=GLOSS[i]; }); // clear lacquer over the weave
+    // Heat colours of steel: bare metal, straw, bronze, violet, blue and a grey blue at the mouth.
+    const tones=[[0,[128,126,122]],[.18,[134,128,112]],[.36,[150,122,72]],[.52,[132,80,58]],[.66,[92,56,104]],[.80,[44,62,132]],[.92,[62,96,136]],[1,[96,108,120]]];
+    field(HEAT,(o,x,y)=>{
+      const t=(y-HEAT[1])/(HEAT[3]-HEAT[1]), i=Math.max(1,tones.findIndex(q=>q[0]>=t)), [a,c]=tones[i-1], [b,d]=tones[i], k=(t-a)/(b-a);
+      for(let j=0;j<3;j++) diff.d[o+j]=c[j]+(d[j]-c[j])*k+.5;
+      for(let j=0;j<4;j++) shine.d[o+j]=METAL[1][j];
+    });
+  }
   // Words in the middle of their cell. coat is the reflection of the part the cell lies on.
   const label=(name,ground,string,tone,long,{ room=.9,coat,style={} }={})=>{
     const [x,y,w,h]=labels[name], wide=Math.min(w*room,h*.7*long), high=wide/long;
@@ -337,4 +380,4 @@ function texture(supra) {
   own(supra).draw({ fill:draw, text:(...line)=>text(diff,...line) });
   return { diff:{w:N,h:N,px:diff.d},spec:{w:N,h:N,px:shine.d} };
 }
-module.exports = { texture, sideUV, hoodUV, decal, inside };
+module.exports = { texture, sideUV, hoodUV, decal, inside, woven, heat };

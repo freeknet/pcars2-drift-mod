@@ -219,7 +219,7 @@ function keepSave(dir = saveDir(), keep = 8) {
 const controls = dir => { try { return fs.statSync(path.join(dir, 'default.controllersettings.v1.03.sav')).size; } catch { return 0; } }; // this file changes its size when the game starts afresh
 function checkSave(kept) {
   if (!kept || controls(kept.dir) === kept.size) return;
-  console.log(`!! The game may have started with an empty player profile (its controls file was ${kept.size} bytes, now ${controls(kept.dir)}).\n   The save from before the start is in ${kept.to}. Close the game and copy it back to ${kept.dir}`);
+  console.log(`!! The game may have started with an empty player profile (its controls file was ${kept.size} bytes, now ${controls(kept.dir)}).\n   The save from before the start is in ${kept.to}. Close the game and copy it back to ${kept.dir}\n   During a test with tools/profile.js: close the game, then "node tools/profile.js again"`);
 }
 
 // ---------- what the game says ----------

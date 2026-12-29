@@ -1,6 +1,7 @@
 // Swaps the player's saved settings for a test profile (keyboard, shared memory on) and back. Needs no clicks in the game's menus.
 //   node tools/profile.js test       game closed: saves the player's files in backup/, puts the test profile in
 //   node tools/profile.js restore    game closed: puts the player's files back, exactly as they were
+//   node tools/profile.js again      during a test, game closed: puts the test profile in anew. For when the game came up with an empty one
 //   node tools/profile.js status
 // The game writes its files anew when it closes, so everything a test changes there (race setup, weather, laps) goes away with "restore".
 'use strict';
@@ -17,7 +18,7 @@ function folder() { // the newest profile below the Documents folder that Window
 function main(cmd) {
   const dir = folder(), mark = fs.existsSync(MARK) ? JSON.parse(fs.readFileSync(MARK, 'utf8')) : null, controls = () => fs.statSync(path.join(dir, FILES[1])).size === PAD ? 'gamepad' : 'keyboard';
   if (!cmd || cmd === 'status') return console.log(`${mark ? `Test profile in use since ${mark.since}. The player's files: backup/${mark.saved}` : "The player's own profile is in place"}. Controls: ${controls()}.`);
-  if (!['test', 'restore'].includes(cmd)) fail('usage: node tools/profile.js test|restore|status');
+  if (!['test', 'again', 'restore'].includes(cmd)) fail('usage: node tools/profile.js test|again|restore|status');
   if (/^"pcars2(avx)?\.exe"/im.test(execFileSync('tasklist', ['/FO', 'CSV', '/NH'], { encoding: 'latin1', maxBuffer: 2 ** 26 }))) fail('Project CARS 2 is running. Close it first: it writes these files when it closes.');
   if (cmd === 'test') {
     if (mark) fail(`The test profile is in place already, since ${mark.since}`); // a second save would write the test profile over the player's
@@ -26,6 +27,7 @@ function main(cmd) {
     copy(dir, path.join(BACKUP, saved)); fs.writeFileSync(MARK, JSON.stringify({ since, saved }, null, 1)); copy(TEST, dir);
     return console.log(`The player's files are saved in backup/${saved}. Test profile in place, controls: ${controls()}. Afterwards: node tools/profile.js restore`);
   }
+  if (cmd === 'again') { if (!mark) fail('No test is running, so the profile in place is the player\'s own. Use: node tools/profile.js test'); copy(TEST, dir); return console.log(`Test profile put in anew, controls: ${controls()}. The player's files stay in backup/${mark.saved}`); }
   if (!mark) fail("Nothing to put back: the player's own profile is in place");
   copy(path.join(BACKUP, mark.saved), dir); fs.rmSync(MARK); console.log(`The player's files are back, controls: ${controls()}.`);
 }

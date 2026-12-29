@@ -15,6 +15,8 @@ Took something over, or finished? Change this table in the same commit.
 
 | What | Now |
 |---|---|
+| **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
+| **Engine sounds of our own** ([sound.md](sound.md)) | Tidebreaker and Static, with a hard, banging rev limiter. Recorded and measured in the game, not judged by a person yet |
 | **DeLorean** | The Part III drive-in car with its own cabin, built by Codex. Seen in the game by day and in the dark, outside and inside, and driven for a lap |
 | **Cone course "Seven Swings"** on Drift Yard | 937 m, seven linked bends, about 48 s |
 | **A script drives the lap** (`tools/lap.js`) | New driver: all nine cars, about 45 s, sideways for about half of the lap, nearly always without touching a cone. The replay films it with the map's own cameras. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
@@ -40,7 +42,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 | Part | Seen |
 |---|---|
-| Cars | All nine are in the class Drift with name, picture and livery, and drive |
+| Cars | All eleven are in the class Drift with name, picture and livery, and drive |
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |
@@ -69,7 +71,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
 - **88 mph effect** [game] Made new on 28 December and driven in the game by day, at night, in slides and from five cameras, at a steady 144 pictures per second. It starts with the desktop icon, and shared memory is on. Open: other screen sizes, and a look at the repaired front parts at full steering lock. [How it works](../kit/delorean/fx/README.md), [what the game showed](game-results.md#the-new-effect-in-the-game-same-day)
 - Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way.
-- F40: the black covers behind the rear wheel of the white car were not looked at in the game yet.
 - RX-7: a hard bump at full lock. By calculation the front tyre is free up to 42 mm above its drawn place, and touches the fender by up to 4 mm at 50 mm. The wheel probably never gets there.
 - Tyre smoke: rain, a full grid, and stock cars in fast bends. The new slip limits count for every car.
 - F40: whoever had chosen the stock red "Team France #40" should get "Drift Classic #48". Read from the files, not tried.
@@ -79,6 +80,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Tests that pass today
 
-Tuning 9,015 checks. Installer 26. Liveries 568. Menu pictures 147. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
+Tuning 9,015 checks. Installer 27. Liveries 857. Menu pictures 152. Sound banks: all. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

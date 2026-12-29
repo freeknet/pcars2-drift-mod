@@ -28,10 +28,11 @@ function tide({ fill,words }) {
   const roll=dice(7);
   for(let i=0;i<34;i++) {
     const t=i/34, z=mix(-.5,2.1,t)+.05*roll(), y=.62+.24*t+.10*roll(), a=.012+.03*roll()*(.4+t);
+    if(z<-.06&&y>.69) continue; // the words on the door
     fill([[z,y],[z+a*1.9,y+a*.8],[z+a*.7,y-a*.35]],[TIDE.bone,TIDE.copper,TIDE.foam][i%3]);
   }
-  words('TIDEBREAKER',[-.60,.262,.34,.318],TIDE.bone,{ slant:.2 });
-  words('SEVEN SWINGS',[-1.46,.705,-1.12,.735],TIDE.copper,{ slant:.2 });
+  words('TIDEBREAKER',[-.60,.282,.34,.338],TIDE.bone,{ slant:.2 });
+  words('SEVEN SWINGS',[-.50,.735,-.16,.765],TIDE.bone,{ slant:.2 });
 }
 function signal({ fill,words }) {
   fill([[-2.4,.05],[2.5,.05],[2.5,.25],[-2.4,.21]],STATIC.deep);
@@ -52,7 +53,7 @@ function signal({ fill,words }) {
     const [a,b]=pulse[i], l=Math.hypot(z-a,y-b), n=[-(y-b)/l*wide,(z-a)/l*wide], e=[(z-a)/l*wide*.6,(y-b)/l*wide*.6];
     fill([[a-e[0]+n[0],b-e[1]+n[1]],[z+e[0]+n[0],y+e[1]+n[1]],[z+e[0]-n[0],y+e[1]-n[1]],[a-e[0]-n[0],b-e[1]-n[1]]],c);
   });
-  words('STATIC',[-.55,.165,.25,.225],STATIC.mint,{});
+  words('STATIC',[-.55,.285,.25,.345],STATIC.mint,{});
   words('DRIFT YARD',[-1.42,.705,-1.12,.735],STATIC.pink,{});
 }
 // Loose bars for flat places: the bonnet and the roof of the Eclipse. Box in pixels.
