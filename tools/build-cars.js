@@ -396,38 +396,40 @@ function bodyExhausts(body, crd) { // the donor's pipes may point anywhere, so t
 // ---- our own sound (docs/sound.md) ----
 // Two things: a new engine bank made from our samples, and choices in two small files of the car. The .csdbin names the banks and events
 // (it starts as the one of "soundFrom", or of the donor), the .vdfm says how often the car pops and bangs.
-const OWN_BANK = ['samples', 'bank', 'donorBank', 'eventNames', 'limiter', 'levels'], FAMILIES = ['turbo', 'transmission', 'gearChange', 'backfire', 'splutter'], SOUND_KEYS = [...OWN_BANK, ...FAMILIES, 'shiftPop', 'loudness', 'bangs'];
-const BANGS = Object.keys(vdfm.BANGS).filter(k => !k.endsWith('Wait')), CHANCES = ['downshift', 'fullThrottle', 'lift', 'turboDump', 'loudDownshift', 'loudLift'], TONES = 'test tones', AUDIO = path.join(bff.GAME, 'Audio');
+const OWN_BANK = ['samples', 'bank', 'donorBank', 'eventNames', 'testTones'], FAMILIES = ['turbo', 'transmission', 'gearChange', 'backfire', 'splutter'], SOUND_KEYS = [...OWN_BANK, ...FAMILIES, 'shiftPop', 'loudness', 'bangs'];
+const BANGS = Object.keys(vdfm.BANGS).filter(k => !k.endsWith('Wait')), CHANCES = ['downshift', 'fullThrottle', 'lift', 'turboDump', 'loudDownshift', 'loudLift'], SOUND_KIT = path.join(MOD, 'kit', 'sound'), AUDIO = path.join(bff.GAME, 'Audio');
 let known; const soundPaths = () => known ||= fsb.readStrings(fs.readFileSync(path.join(AUDIO, 'MasterBank.strings.bank')));
 function checkSound(s) {
-  const o = s.sound, bad = m => fail('sound: ' + m), numbers = (k, names, max) => { if (!isObject(o[k])) bad(`"${k}" must be an object`); for (const [n, v] of Object.entries(o[k])) if (!names.includes(n)) bad(`${k}: unknown value "${n}". Known: ${names.join(' ')}`); else if (n !== 'wait' && !(Number.isFinite(v) && v >= (k === 'levels' ? -30 : 0) && v <= max(n))) bad(`${k}: "${n}" must be a number, at most ${max(n)}`); };
+  const o = s.sound, bad = m => fail('sound: ' + m), numbers = (k, names, max) => { if (!isObject(o[k])) bad(`"${k}" must be an object`); for (const [n, v] of Object.entries(o[k])) if (!names.includes(n)) bad(`${k}: unknown value "${n}". Known: ${names.join(' ')}`); else if (n !== 'wait' && !(Number.isFinite(v) && v >= 0 && v <= max(n))) bad(`${k}: "${n}" must be a number, 0 to ${max(n)}`); };
   for (const k of Object.keys(o)) if (!SOUND_KEYS.includes(k)) bad(`unknown key "${k}". Known: ${SOUND_KEYS.join(' ')}`);
-  for (const k of ['bank', 'donorBank', 'eventNames', ...FAMILIES]) if (o[k] === undefined ? o.samples && !FAMILIES.includes(k) : !/^\w+$/.test(o[k])) bad(`"${k}" must be a name of letters, digits and _`);
+  for (const k of [...OWN_BANK.slice(1, 4), ...FAMILIES]) if (o[k] === undefined ? o.samples && !FAMILIES.includes(k) : !/^\w+$/.test(o[k])) bad(`"${k}" must be a name of letters, digits and _`);
   if (o.samples === undefined) for (const k of OWN_BANK) if (o[k] !== undefined) bad(`"${k}" only makes sense with "samples"`);
   if (o.samples !== undefined) {
-    if (typeof o.samples !== 'string' || o.samples !== TONES && !fs.existsSync(path.resolve(MOD, o.samples))) bad(`"samples": ${o.samples} is missing`);
+    if (!/^kit\/sound\/\w+\.json$/.test(o.samples) || !fs.existsSync(path.join(MOD, o.samples))) bad(`"samples": ${o.samples} is not a file kit/sound/<car>.json`);
     // rebuild.js finds the files of a car by its name, and the installer never replaces a stock file.
     if (!lc(o.bank).startsWith(lc(s.id))) bad(`"bank" must start with ${s.id}`);
     if (Object.keys(soundPaths()).some(p => lc(p) === 'bank:/' + lc(o.bank))) bad(`"${o.bank}" is a stock bank`);
-    if (!(Array.isArray(o.limiter) && o.limiter.length === 2 && o.limiter[0] > 1000 && o.limiter[1] > o.limiter[0] && o.limiter[1] < 10000)) bad('"limiter" must be two revs: that sound is silent up to the first and full from the second');
+    if (o.testTones !== undefined && typeof o.testTones !== 'boolean') bad('"testTones" must be true or false');
   }
-  if (o.levels) numbers('levels', ['exhaust', 'engine', 'limiter'], () => 12);
   if (o.loudness) numbers('loudness', Object.keys(vdfm.LOUDNESS), () => 3);
   if (o.bangs) { numbers('bangs', [...BANGS, 'wait'], n => CHANCES.includes(n) ? 1 : 20); const w = o.bangs.wait; if (w !== undefined && !(Array.isArray(w) && w.length === 2 && w[0] >= 0.02 && w[1] >= w[0] && w[1] <= 10)) bad('bangs: "wait" must be the shortest and the longest wait in seconds, 0.02 at least'); }
   if (o.shiftPop !== undefined && typeof o.shiftPop !== 'boolean') bad('"shiftPop" must be true or false');
 }
 
 // Both banks of a car: the one for the driver, and the smaller one the game plays for cars of other people. Making the samples takes a while,
-// so finished banks are kept, under a name that changes with everything that goes in. --check writes nothing, so it does not keep them either.
+// so finished banks are kept, under a name that changes with everything that goes in. --check writes nothing, so without a finished bank it only tries the layers, with test tones.
+const LIMITER_SWING = 136; // rpm the revs fall below the limit while the limiter works: 136 at most in the Supra, 62 in the Eclipse [measured, runs/]
 let keepBanks = true;
 function soundBanks(o) {
   const stockOf = p => { const f = path.join(AUDIO, 'Cars', 'engine', p + '.bank'); return fs.existsSync(f) ? fs.readFileSync(f) : fail(`sound: ${p}.bank is missing in the game folder`); }, stock = stockOf(o.donorBank), others = stockOf(`AI/${o.donorBank}_AI`);
-  const kit = path.join(MOD, 'kit', 'sound'), sourceFile = path.resolve(MOD, o.samples), code = o.samples === TONES ? [] : [sourceFile, ...fs.readdirSync(kit, { recursive: true }).filter(f => f.endsWith('.js')).sort().map(f => path.join(kit, f))];
-  const h = require('crypto').createHash('sha256'); for (const b of [JSON.stringify(OWN_BANK.map(k => o[k])), stock, others, ...[path.join(__dirname, 'fsb.js'), ...code].map(f => fs.readFileSync(f))]) h.update(b).update('|');
+  // render() mixes in recordings from build/sound/ref where they exist, so their sizes count too.
+  const own = f => /\.js$/.test(f) || f === path.basename(o.samples), ref = path.join(MOD, 'build', 'sound', 'ref'), recordings = fs.existsSync(ref) ? fs.readdirSync(ref).sort().map(f => f + ' ' + fs.statSync(path.join(ref, f)).size) : [];
+  const h = require('crypto').createHash('md5'); /* on the PC this was made on, SHA-256 comes out wrong now and then, and a good bank would be thrown away */ for (const b of [JSON.stringify([OWN_BANK.map(k => o[k]), recordings]), stock, others, fs.readFileSync(path.join(__dirname, 'fsb.js')), ...fs.readdirSync(SOUND_KIT).filter(own).sort().map(f => fs.readFileSync(path.join(SOUND_KIT, f)))]) h.update(b).update('|');
   const dir = path.join(MOD, 'build', 'sound', 'cache'), stem = lc(o.bank) + '-', kept = [o.bank, o.bank + '_AI'].map(n => path.join(dir, `${stem}${h.copy().update(n).digest('hex').slice(0, 16)}.bank`));
   if (kept.every(f => fs.existsSync(f))) return kept.map(f => fs.readFileSync(f));
-  const slots = fsb.slotsOf(fsb.readBank(stock)), made = o.samples === TONES ? fsb.testTones(slots) : require(path.join(kit, 'engine.js')).render(JSON.parse(fs.readFileSync(sourceFile, 'utf8')));
-  const all = { ...o, slots: fsb.slotSamples(made, slots), strings: soundPaths(), donor: o.donorBank, events: o.eventNames }, banks = [fsb.ownBank({ ...all, name: o.bank, stock }), fsb.ownBank({ ...all, name: o.bank + '_AI', stock: others })].map(b => b.data);
+  const engine = require(path.join(SOUND_KIT, 'engine.js')), car = path.basename(o.samples, '.json'), plan = () => require(path.join(SOUND_KIT, 'layout.js')).layout(engine.carOf(car));
+  const kit = o.testTones || !keepBanks ? { ...plan(), samples: fsb.testTones(plan().layers) } : engine.render(car);
+  const all = { main: stock, kit, strings: soundPaths(), donor: o.donorBank, events: o.eventNames }, banks = [fsb.ownBank({ ...all, name: o.bank, stock }), fsb.ownBank({ ...all, name: o.bank + '_AI', stock: others })].map(b => b.data);
   if (keepBanks) { fs.mkdirSync(dir, { recursive: true }); banks.forEach((b, i) => { fs.writeFileSync(kept[i] + '.new', b); fs.renameSync(kept[i] + '.new', kept[i]); }); for (const f of fs.readdirSync(dir)) if (f.startsWith(stem) && !kept.includes(path.join(dir, f))) fs.rmSync(path.join(dir, f), { force: true }); }
   return banks;
 }
@@ -647,7 +649,9 @@ function prepare(s, xlastId, packed) {
   } else (s.sound ? put : putIf)(`${dir}${N}.csdbin`, `${dir}${id}.csdbin`, sounds);
   if (s.sound?.samples) { // our own banks are loose files, like the stock ones
     const banks = soundBanks(s.sound); [s.sound.bank, `ai\\${s.sound.bank}_AI`].forEach((n, i) => add(`audio\\cars\\engine\\${n}.bank`, banks[i]));
-    lines.push(`  sound banks: ${banks.map(b => (b.length / 2 ** 20).toFixed(1) + ' MB').join(' and ')}, from ${s.sound.samples}`);
+    lines.push(`  sound banks: ${banks.map(b => (b.length / 2 ** 20).toFixed(1) + ' MB').join(' and ')}, from ${s.sound.testTones ? 'TEST TONES' : s.sound.samples}`);
+    const rpm = k => oneField(docs.engine, k), range = docs.engine && rpm('RevLimitRange')?.v, limit = range && range[0] + range[1] * (rpm('RevLimitSetting')?.v || 0), full = JSON.parse(fs.readFileSync(path.join(MOD, s.sound.samples), 'utf8')).limiter?.fade?.[1];
+    if (limit && !(full <= limit - LIMITER_SWING && full > limit - 600)) log.warn(`the limiter sound is full from ${full} rpm, but the engine is held at ${limit}. Set "fade" in ${s.sound.samples} a little below ${limit - LIMITER_SWING}, or the sound flutters or stays away`);
   }
   for (const x of ['.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, liveries(x === '_hr.rcf'));
   if (own) for (const [p, data] of own.files) add(p, data);

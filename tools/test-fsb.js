@@ -55,4 +55,25 @@ for (const [name, codec] of Object.entries(F.CODECS)) {
   const two = lim(n).find(i => Math.abs(i.root - 7000) < 1), pop = n.instruments.find(i => i.kind === 'wave' && i.sounds[0].sample.name === 'own_pop');
   check(two && two.boxes[0].box.from === 6900 && two.curves[0].curve.points[1].x === 6950 && Math.abs(two.volume - 3) < 1e-6, 'changed limiter layer'); check(pop && pop.loops === 0 && pop.boxes[0].box.from === 7000 && pop.track.id === two.track.id && pop.curves.length === two.curves.length, 'added layer');
   console.log(`changed bank: ${n.instruments.length} instruments, ${map.size} new ids, events now ${n.events.map(e => pathOf.get(e.id).split('/').pop()).join(', ')}`); }
+
+// 5. The banks of our cars, with test tones in place of the engine sound, so that it takes seconds and needs no recordings. The cars are those
+// with "sound" and "samples" in cars/. No stock bank may answer to their event names, or FMOD refuses the second one and a car stays silent.
+{ const strings = F.readStrings(fs.readFileSync(path.join(AUDIO, 'MasterBank.strings.bank'))), dir = path.join(__dirname, '..', 'cars'), engine = path.join(AUDIO, 'Cars', 'engine'), used = new Map(), taken = new Map();
+  const cars = fs.readdirSync(dir).filter(f => f.endsWith('.json')).map(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).filter(c => c.sound?.samples);
+  if (cars.length) for (const f of walk(AUDIO)) { const b = F.readBank(fs.readFileSync(f)); if (F.child(b.tree, 'PROJ')) for (const e of F.readEvents(b).events) taken.set(e.id, path.basename(f)); }
+  const { layout } = cars.length ? require('../kit/sound/layout.js') : {};
+  for (const { id, sound: o } of cars) {
+    const recipe = JSON.parse(fs.readFileSync(path.join(__dirname, '..', o.samples), 'utf8')), plan = layout(recipe), kit = { ...plan, samples: F.testTones(plan.layers) }, read = p => fs.readFileSync(path.join(engine, p + '.bank')), main = read(o.donorBank);
+    check(!used.has(o.eventNames), `${id} and ${used.get(o.eventNames)} use the same event names`); used.set(o.eventNames, id);
+    for (const [name, stock] of [[o.bank, main], [o.bank + '_AI', read(`AI/${o.donorBank}_AI`)]]) {
+      const { data, events } = F.ownBank({ stock, main, name, kit, strings, donor: o.donorBank, events: o.eventNames }), back = F.readBank(data), m = F.readEvents(back), was = ids(F.readBank(stock));
+      for (const p of events) check(!taken.has(strings[p]), `${name}: ${taken.get(strings[p])} already answers to ${p}`);
+      check([...ids(back)].every(x => x.startsWith('mapping ') || !was.has(x)), name + ' shares ids with the stock bank'); check(back.fsb.samples.every(s => s.name.startsWith('tone_')), name + ' still holds a stock sample');
+      const lim = m.instruments.filter(i => i.kind === 'wave' && /limiter/.test(i.sounds[0].sample.name)), [a, b] = recipe.limiter.fade;
+      check(lim.length === (name === o.bank ? 4 : 2) && lim.every(i => i.boxes[0].box.from <= a && i.boxes[0].box.from + i.boxes[0].box.length >= 10000 && i.curves.some(c => c.curve.points[0].x === a && c.curve.points[1].x === b && c.curve.points[1].y === 1)), name + ': the limiter sound is not where the recipe wants it');
+      const rest = m.instruments.filter(i => i.kind === 'wave' && !lim.includes(i)), quiet = i => i.boxes[0].box.from + i.boxes[0].box.length <= b + 0.01 || i.track.curves.some(c => c.layout?.parameter.name === 'rpm' && c.curve.points.at(-1).x <= b && c.curve.points.at(-1).y <= -41);
+      check(rest.every(quiet), name + ': a steady sound goes on under the limiter: ' + rest.filter(i => !quiet(i)).map(i => i.sounds[0].sample.name).join(' '));
+      console.log(`${name}: ${back.fsb.samples.length} samples, ${(data.length / 1e6).toFixed(1)} MB with test tones, answers to ${o.eventNames}, limiter sound from ${a} to ${b} rpm`);
+    }
+  } }
 console.log(bad ? bad + ' checks failed' : 'all good'); process.exitCode = bad ? 1 : 0;

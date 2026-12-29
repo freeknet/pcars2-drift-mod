@@ -101,5 +101,33 @@
     "turbo": "BMW_1M_SW"
   },
   "soundFrom": "Nissan_Skyline_R34_SMSR",
+  "sound": {
+    "samples": "kit/sound/supra.json",
+    "bank": "Drift_Supra",
+    "donorBank": "Mitsubishi_Evo_IX",
+    "eventNames": "BMW_M3_GT",
+    "turbo": "Turbo10",
+    "backfire": "Loud_Generic",
+    "splutter": "GT",
+    "shiftPop": true,
+    "loudness": {
+      "turbo": 1.5,
+      "splutter": 1.2,
+      "backfire": 1.25,
+      "exhaustOnStab": 0.5
+    },
+    "bangs": {
+      "threshold": 0.012,
+      "downshiftFactor": 0.9,
+      "liftSpeed": 2,
+      "wait": [0.05, 0.16],
+      "downshift": 0.8,
+      "fullThrottle": 0.6,
+      "lift": 0.9,
+      "turboDump": 0.35,
+      "loudDownshift": 0.8,
+      "loudLift": 0.6
+    }
+  },
   "menuPower": 540
 }

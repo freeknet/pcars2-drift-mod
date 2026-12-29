@@ -18,24 +18,26 @@ function layout(car) {
     for (const [track, at, hand, load] of [['on', onAt, on, 1], ['off', offAt, off, 0]]) steps.forEach((step, i) => add({
       nr: nr[side][track][i], name: `${side}_${stock[track][i]}`, side, track, kind: 'engine', step, at: at[i], load: track === 'on' ? [.35, .75, .9, 1, 1][i] : load, s: seconds[track][i], db: loud[track][i],
       from: i ? hand[i - 1][0] : 0, to: hand[i][1], rise: i ? hand[i - 1] : null, fall: hand[i] }));
+    // volume: extra dB for this layer alone. The samples of the limiter are full of bangs and cannot be made louder themselves, but the limiter must be the loudest thing the car does.
     // The limiter sits on both tracks, as in the stock bank: at the end of a lift the revs are still up there.
-    for (const track of ['on', 'off']) add({ nr: nr[side].limiter, name: `${side}_limiter`, side, track, kind: 'limiter', at: L, load: 1, s: 8, db: -12.5, from: a - 20, to: 10000, rise: [a, b], fall: null });
+    for (const track of ['on', 'off']) add({ nr: nr[side].limiter, name: `${side}_limiter`, side, track, kind: 'limiter', at: L, load: 1, s: 8, volume: side === 'ex' ? 3.5 : 2, from: a - 20, to: 10000, rise: [a, b], fall: null });
   }
   // Extra layers. follow: false means that the game leaves the pitch alone.
   add({ nr: 9, name: 'ex_offhighrumble', side: 'ex', track: 'burble', kind: 'burble', at: 0, follow: false, s: 7, db: -21, from: 2000, to: L + 50 });
   add({ nr: 4, name: 'ex_drone', side: 'ex', track: 'drone', kind: 'drone', at: 1800, s: 4, db: -16, from: 0, to: 9982 });
   add({ nr: 7, name: 'in_shake', side: 'in', track: 'shake', kind: 'shake', at: 0, follow: false, s: 5, db: -20, from: 0, to: 10000 });
   add({ nr: 1, name: 'in_sub', side: 'in', track: 'sub', kind: 'sub', at: 4000, s: 3, db: -14, from: 500, to: 10002 });
+  // The pops must open at a small negative load: closed throttle is only about 100 Nm against 450 to 620 Nm of pull [measured in runs/], which gives a load of 0.43 to 0.48. The stock bank opens this layer below 0.4.
   // Loudness of each track in dB over load and revs. The extra layers must be silent on the limiter, or they would fill the gaps between the bangs.
-  const quiet = [[a - 60, null], [b, SILENT]], close = (rows) => { const last = rows.filter(q => q[0] < a - 60).at(-1)[1]; return [...rows.filter(q => q[0] < a - 60), [a - 60, last], [b, SILENT]]; };
+  const close = rows => { const last = rows.filter(q => q[0] < a - 60).at(-1)[1]; return [...rows.filter(q => q[0] < a - 60), [a - 60, last], [b, SILENT]]; };
   const tracks = {
     'ex on': { db: car.play.ex, load: [[.5, SILENT], [.8, 0]], rpm: [[0, -2], [3350, -1], [6750, 0]] }, 'ex off': { db: car.play.ex, load: [[.5, 0], [.8, SILENT]], rpm: [[0, -1], [3350, 0], [6750, 0]] },
     'in on': { db: car.play.in, load: [[.5, SILENT], [.8, 0]], rpm: [[0, 0], [10000, 0]] }, 'in off': { db: car.play.in, load: [[.5, 0], [.8, SILENT]], rpm: [[0, 0], [10000, 0]] },
-    'ex burble': { db: car.play.burble, load: [[.2, 0], [.4, SILENT]], rpm: close([[2150, SILENT], [2900, -3], [4800, 2], [L - 500, 2]]) },
+    'ex burble': { db: car.play.burble, load: [[.46, 0], [.495, SILENT]], rpm: close([[2150, SILENT], [2900, -3], [4800, 2], [L - 500, 2]]) },
     'ex drone': { db: car.play.drone, load: [[.25, -15], [.5, SILENT], [.75, 0], [1, 0]], rpm: close([[0, SILENT], [985, -22], [1400, -8], [3000, -3], [L - 1200, -4]]) },
     'in shake': { db: car.play.shake, load: [[0, -22], [.5, SILENT], [.65, 0]], rpm: close([[0, SILENT], [1000, -22], [1600, -6], [3000, -9], [5000, -3], [L - 400, 0]]) },
     'in sub': { db: car.play.sub, load: [[0, -6], [.2, -8], [.5, -18], [.7, 0]], rpm: close([[750, SILENT], [1200, -5], [4300, -2], [L - 300, 0]]) },
   };
-  return { layers, tracks, quiet: SILENT };
+  return { layers, tracks };
 }
 module.exports = { layout, SILENT };

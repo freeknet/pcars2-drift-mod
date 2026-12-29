@@ -22,6 +22,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 | [Supra and Eclipse](../kit/street/README.md) | The two film cars, their bodies, cabins, paint and drift setups |
 | [handling.md](handling.md) | Why the cars drive as they do: power, handbrake, traction control, steering |
 | [f40-handling.md](f40-handling.md) | The same for the F40 |
+| [sound.md](sound.md) | A car with its own engine sound, limiter and bangs: the Supra and the Eclipse |
 | [F40 body kit](../kit/f40/README.md) | Wide body, wheels, room around the tyres |
 | [Kit rules](../kit/CONTRACT.md) | The format of our body parts |
 

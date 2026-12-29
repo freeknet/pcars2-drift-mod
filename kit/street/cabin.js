@@ -35,8 +35,8 @@ const ARCS = {
   supra: [
     [-.473,.752,.887],[-.423,.736,.918],[-.35,.716,.955],[-.25,.694,1.005],[-.2,.682,1.035],[-.137,.665,1.069],
     [-.074,.646,1.101],[-.01,.628,1.128],[.05,.613,1.146],[.12,.601,1.161],[.18,.594,1.17],[.25,.59,1.176],
-    [.31,.588,1.178],[.38,.588,1.178],[.44,.589,1.176],[.57,.595,1.165],[.63,.601,1.154],[.7,.61,1.137],
-    [.76,.622,1.118],[.82,.637,1.092],[.88,.655,1.058],[.92,.669,1.035],[.945,.679,1.021],[.965,.688,1.007],[.978,.694,.994],[.985,.697,.983]
+    [.31,.588,1.178],[.38,.588,1.178],[.44,.589,1.177],[.57,.594,1.168],[.63,.599,1.159],[.7,.607,1.145],
+    [.76,.619,1.1275],[.82,.632,1.1055],[.87,.647,1.083],[.91,.661,1.0615],[.938,.674,1.042],[.956,.684,1.026],[.968,.69,1.0125],[.9735,.694,1]
   ],
   eclipse: [
     [-.7,.774,.84],[-.631,.739,.893],[-.5,.705,.98],[-.417,.672,1.036],[-.33,.648,1.081],[-.239,.627,1.117],
@@ -46,8 +46,8 @@ const ARCS = {
   ]
 };
 // Lower edge where it leaves the door line (height only), and the soft middle of the rear pillar.
-const SILLS = { supra: [[.66,0],[.72,.002],[.8,.006],[.86,.011],[.9,.018],[.93,.026],[.955,.037],[.97,.047],[.98,.058],[.985,.067]] };
-const HAUNCH = [[.7,.61,1.137],[.76,.622,1.118],[.82,.637,1.092],[.88,.655,1.058],[.93,.673,1.029],[.985,.691,1],[1.05,.708,.971],[1.15,.722,.95],[1.3,.73,.94],[1.45,.733,.935],[1.6,.73,.929]];
+const SILLS = { supra: [[.7,0],[.8,0],[.857,.0015],[.9,.0055],[.93,.0185],[.9475,.035],[.96,.052],[.968,.0645],[.9735,.0795]] };
+const HAUNCH = [[.7,.607,1.145],[.76,.62,1.122],[.82,.637,1.092],[.88,.655,1.058],[.93,.673,1.029],[.985,.691,1],[1.05,.708,.971],[1.15,.722,.95],[1.3,.73,.94],[1.45,.733,.935],[1.6,.73,.929]];
 
 // The doors and the tops of the wings are fuller than the plain stations of body.js. Bumpers and
 // lamps start on those stations, so the difference fades out before nose and tail.
@@ -58,7 +58,7 @@ const FULLER = {
   eclipse: [[-1.85,0,0,0,0],[-1.5,0,0,0,.9],[-1.1,.001,0,.01,1],[-.95,.014,0,.03,1],[-.88,.022,.002,.04,1],[-.79,.026,.014,.043,1],[-.7,.028,.052,.043,1],
     [-.6,.029,.046,.044,1],[-.46,.03,.038,.045,1],[.1,.029,.031,.044,1],[.59,.023,.025,.034,1],[.87,.012,.017,.026,1],[1.24,0,.004,.01,1],[1.45,0,0,0,.8],[1.8,0,0,0,0]]
 };
-const FULL = { supra: { hang:.05, late:4, bend:[.32,.75] }, eclipse: { hang:.022, late:3, bend:[.42,.7] } };
+const FULL = { supra: { hang:.05, late:4, bend:[.32,.75] }, eclipse: { hang:.025, late:4.5, bend:[.3,.68] } };
 function fuller(shape) {
   if (shape.fuller) return shape;
   const { supra } = shape, id = supra ? 'supra' : 'eclipse', more = table(FULLER[id],8), F = FULL[id];
@@ -66,14 +66,13 @@ function fuller(shape) {
   const hang = (z, top) => lerp((supra ? .05 : .08)*Math.min(1,(top-.16)/.6),F.hang,more(z)[4]);
   function flank(z, y) {
     const [,w,top,,,sill] = at(z), t = (y-.16)/(top-.16);
-    if (t < .5) return w-(w-sill)*(1-t/.5)**2+panel(z,y);
-    return w-hang(z,top)*((Math.min(t,1)-.5)/.5)**lerp(supra ? 3 : 2.2,F.late,more(z)[4])+panel(z,y);
+    if (t < .5) return w-(w-sill)*(1-t/.5)**2;
+    return w-hang(z,top)*((Math.min(t,1)-.5)/.5)**lerp(supra ? 3 : 2.2,F.late,more(z)[4]);
   }
-  // The skirt panel of the Supra bulges round the scoop.
-  const panel = (z, y) => supra ? .016*smooth(.56,.74,z)*smooth(1.35,1.1,z)*smooth(.56,.44,y) : 0;
+  // At the Supra the top of the rear wing is flatter, so a soft valley forms where the pillar stands on it.
   function shoulder(z) {
     const [,w,h,c,x] = at(z), k = more(z)[4], from = [w-hang(z,h),h,z], to = [x,c-.022,z];
-    const bend = [lerp(from[0],x,lerp(.38,F.bend[0],k)),lerp(h,to[1],lerp(.72,F.bend[1],k)),z];
+    const bend = [lerp(from[0],x,lerp(.38,F.bend[0],k)),lerp(h,to[1],lerp(.72,F.bend[1],k)+(supra ? .17*smooth(.62,.8,z)*smooth(1.8,1.4,z) : 0)),z];
     return range(7,(i,n) => mix(mix(from,bend,i/(n-1)),mix(bend,to,i/(n-1)),i/(n-1)));
   }
   function hood(z, x) {
@@ -157,7 +156,7 @@ function greenhouse(plain) {
     const a = belt(z), b = mid(z), c = edge(z), d1 = unit(sub(b,a)), d2 = unit(sub(c,b)), l1 = Math.hypot(...sub(b,a)), T = unit(plus(mul(d1,smooth(.004,.06,l1)),d2));
     const l2 = Math.hypot(...sub(c,b)), sh = shoulder(z), foot = unit(sub(sh[6],sh[5]));
     // Glass stands on the belt. Behind it the rear pillar flows out of the shoulder.
-    const s1 = unit(mix(plus(d1,mul(sub(d1,T),.5)),plus(d1,foot),supra ? smooth(.78,1.03,z) : smooth(to,to+.2,z)));
+    const s1 = unit(mix(plus(d1,mul(sub(d1,T),.5)),plus(d1,foot),supra ? smooth(.78,1.03,z)*lerp(.25,1,smooth(1.35,1.7,z)) : smooth(to,to+.2,z)));
     const g = v => v <= 1 ? hermite(a,mul(s1,l1),b,mul(T,l1),v) : hermite(b,mul(T,l2),c,mul(lean(z),l2),v-1);
     // The round end of the Supra window is cut out of the smooth pillar, so v 1 has to follow the cut.
     let cut = 1;
@@ -336,51 +335,116 @@ module.exports = plain => {
   }
 
   function mirrors(detail) {
+    if (supra) return bentMirror(detail);
     const n = detail === 'near' ? 6 : detail === 'far' ? 2 : 3;
     // Outline of the housing seen from the front, and how it closes from the glass to the nose.
-    const outline = S.rounded(supra
-      ? [[.822,.882,.03],[.9,.882,.05],[.976,.892,.034],[.991,.935,.03],[.984,.978,.028],[.838,.99,.032],[.826,.95,.05]]
-      : [[.764,.934,.013],[.88,.94,.013],[.884,.998,.013],[.766,.991,.013]],n);
-    const [cx,cy] = supra ? [.9,.934] : [.824,.966], back = supra ? x => -.228-.2*(.99-x) : x => -.508-.06*(.884-x);
-    const row = (k,d,s = 1,dx = 0) => outline.map(([x,y]) => { const X = cx+(x-cx)*k+dx; return [X,cy+(y-cy)*k*s,back(X)-d*(supra ? 1-5*(y-cy) : 1)]; });
-    const head = supra
-      ? [row(.93,.001),row(.985,-.003),row(1,.004),row(1,.018),row(.985,.036),row(.935,.058),row(.83,.079),row(.64,.095),row(.36,.104)]
-      : [row(.93,.001),row(1,-.002),row(1,.01),row(.98,.036),row(.9,.052),row(.7,.06)];
-    add('MIRRORS',pair(loft(head)),supra ? 'paint' : 'glossBlack');
+    const outline = S.rounded([[.764,.934,.013],[.88,.94,.013],[.884,.998,.013],[.766,.991,.013]],n);
+    const [cx,cy] = [.824,.966], back = x => -.508-.06*(.884-x);
+    const row = (k,d) => outline.map(([x,y]) => { const X = cx+(x-cx)*k; return [X,cy+(y-cy)*k,back(X)-d]; });
+    add('MIRRORS',pair(loft([row(.93,.001),row(1,-.002),row(1,.01),row(.98,.036),row(.9,.052),row(.7,.06)])),'glossBlack');
     const pane = (k,d,e) => loft([row(k,-d),row(k,-e)]);
     add('MIRROR_RIM',pair(pane(.9,-.002,.0035)),'black');
     add('MIRROR_GLASS',pair(pane(.84,.001,.0055)),'mirrorGlass');
-    if (supra) {
-      // The foot stands on the door corner and grows into the housing.
-      const seat = flank(-.335,.85), step = detail === 'near' ? 4 : 2;
-      // [x, y and z of the middle, half width across and along the car, how far the outer side hangs down]
-      const neck = curve([[seat-.03,.836,-.334,.052,.056,-.034],[seat-.014,.854,-.334,.044,.05,-.026],[seat+.004,.867,-.335,.036,.041,-.016],[.826,.884,-.336,.031,.035,-.006],[.84,.906,-.33,.031,.035,0],[.862,.935,-.31,.03,.034,0]],step);
-      add('MIRROR_BASES',pair(loft(neck.map(([x,y,z,w,d,h]) => S.circle(1,detail === 'near' ? 24 : 12).map(([a,b]) => [x+a*w,y+h*a,z+b*d])))),'paint');
-    } else {
-      const root = side(-.6,.4);
-      add('MIRROR_BASES',pair(new Shape().add(S.tube(curve([[root[0]-.004,root[1]-.004,-.6],[.752,.886,-.588],[.782,.905,-.562],[.802,.925,-.545],[.808,.945,-.54]],detail === 'near' ? 5 : 3),.0065,{seg:8}),
-        box(.012,.026,.03,{bevel:.004,place:move(root[0]+.003,root[1]-.004,-.6)}))),'black');
-    }
+    const root = side(-.6,.4);
+    add('MIRROR_BASES',pair(new Shape().add(S.tube(curve([[root[0]-.004,root[1]-.004,-.6],[.752,.886,-.588],[.782,.905,-.562],[.802,.925,-.545],[.808,.945,-.54]],detail === 'near' ? 5 : 3),.0065,{seg:8}),
+      box(.012,.026,.03,{bevel:.004,place:move(root[0]+.003,root[1]-.004,-.6)}))),'black');
+  }
+
+  // The Supra mirror is one bent body: from the glass it runs forward, turns down and inward and stands on a foot on the door.
+  function bentMirror(detail) {
+    const [points,steps,flare] = detail === 'near' ? [44,5,7] : detail === 'far' ? [14,1,2] : [24,2,4];
+    // More points where the outline turns, so the corners are round and the straight edges cost little.
+    const fine = range(720,i => { const t = i*Math.PI/360, c = Math.cos(t), s = Math.sin(t), r = (c**4+s**4)**-.25; return [t,.08*c*r,.055*s*r]; }), run = [0];
+    const way = i => Math.atan2(fine[(i+1)%720][2]-fine[i%720][2],fine[(i+1)%720][1]-fine[i%720][1]);
+    for (let i = 0; i < 720; i++) { const a = fine[i], b = fine[(i+1)%720], turned = Math.abs(Math.sin(way(i+1)-way(i))); run.push(run[i]+Math.hypot(b[1]-a[1],b[2]-a[2])/.48+turned/5); }
+    const round = range(points,k => fine[run.findIndex(v => v >= k*run[720]/points)][0]);
+    // Cuts through the body: inner and outer x, then z and y of the lower and of the upper edge, and how square the cut is.
+    const cuts = [[.853,1.006,-.231,.8805,-.231,.99,4.6],[.848,1.013,-.25,.879,-.259,.9915,4.4],[.841,.985,-.279,.8775,-.3035,.9825,4.2],[.8305,.944,-.293,.876,-.331,.9605,3.9],
+      [.8215,.908,-.3005,.8735,-.352,.9245,3.3],[.8145,.886,-.3035,.8705,-.3645,.897,2.6],[.81,.866,-.3045,.8665,-.373,.876,2.2]];
+    const ring = ([x0,x1,z0,y0,z1,y1,e],k = 1) => round.map(t => {
+      const c = Math.cos(t), s = Math.sin(t), r = k*(Math.abs(c)**e+Math.abs(s)**e)**(-1/e), u = (c*r+1)/2, v = (s*r+1)/2;
+      return [lerp(x0,x1,u)-.009*smooth(3,4.4,e)*u*(1-v),lerp(y0,y1,v),lerp(z0,z1,v)];
+    });
+    const low = (row,d,[x,y,z] = [.3,.9,.2]) => row.map(p => [p[0]-x*d,p[1]-y*d,p[2]-z*d]), seam = cuts.at(-1);
+    // The rim: `inset` goes in from the edge, `d` goes forward. The outer end of the glass lies a little further back.
+    const rim = (inset,d) => { const [x0,x1,,y0,,y1,e] = cuts[0]; return ring([x0+inset,x1-inset,0,y0+inset,0,y1-inset,e]).map(([x,y]) => [x,y,-.225-.13*(.93-Math.min(x,.93))+.1*Math.max(0,x-.93)-d]); };
+    const lip = detail === 'far' ? [rim(.0075,.012),rim(.006,0),rim(0,.002)] : [rim(.0078,.014),rim(.0072,.0025),rim(.0052,.0004),rim(.0022,.0004),rim(0,.003)];
+    const head = [...lip,...curve(cuts.slice(1),steps).map(c => ring(c)),low(ring(seam,.97),.001)];
+    // The foot follows the round top of the door.
+    const top = shape.shoulder(-.33), arc = top.reduce((o,p,i) => [...o,i ? o[i-1]+Math.hypot(p[0]-top[i-1][0],p[1]-top[i-1][1]) : 0],[]);
+    const door = (along,z,out) => { let i = 1; while (i < arc.length-1 && along > arc[i]) i++; const a = top[i-1], b = top[i], t = (along-arc[i-1])/(arc[i]-arc[i-1]), l = arc[i]-arc[i-1]; return [lerp(a[0],b[0],t)+out*(b[1]-a[1])/l,lerp(a[1],b[1],t)+out*(a[0]-b[0])/l,z]; };
+    const base = (k,out) => round.map(t => door(.06-.041*k*Math.cos(t),-.329-.058*k*Math.sin(t),out));
+    const start = low(ring(seam,.995),.0024), end = base(1,.0005);
+    const foot = [low(ring(seam,.96),.0018),...range(flare+1,i => { const t = i/flare, wide = .3*t+.7*t**3.5; return start.map((p,j) => [lerp(p[0],end[j][0],wide),lerp(p[1],end[j][1],t),lerp(p[2],end[j][2],wide)]); }),base(1,-.004)];
+    add('MIRRORS',pair(loft(head,{caps:[false,true]})),'paint');
+    add('MIRROR_BASES',pair(loft(foot)),'paint');
+    // Black: the rubber round the glass, the thin gap above the foot and the seal under it.
+    const rubber = loft([rim(.0074,.013),rim(.0074,.0052),rim(.0095,.004),rim(.0135,.005),rim(.0142,.013)]);
+    if (detail !== 'far') rubber.add(loft([low(ring(seam,.982),-.001),low(ring(seam,.982),.005)]),loft([base(1.022,-.003),base(1.022,.0008),base(.98,.0012)]));
+    add('MIRROR_RIM',pair(rubber),'black');
+    add('MIRROR_GLASS',pair(loft([rim(.0138,.012),rim(.0138,.0065)])),'mirrorGlass');
   }
 
   function handles(detail) {
-    const n = detail === 'near' ? 8 : 4;
-    const lay = (z,y,d) => [flank(z,y)+d,y,z];
-    const oval = (cz,cy,w,h,r,tilt = 0) => roundRect(w,h,r,n).map(([a,b]) => [cz+a,cy+b+a*tilt]);
+    const near = detail === 'near', [n,m] = near ? [52,7] : detail === 'far' ? [14,2] : [26,3];
+    const lay = (z,y,d) => [flank(z,y)+d,y,z], around = range(n,i => i*2*Math.PI/n);
+    const paint = new Shape(), dark = new Shape(), metal = new Shape();
+    // A ring of points between two curves over the length: `top` and `low` give the height for s = -1 (front) to 1 (rear).
+    const loop = (z0,z1,top,low) => around.map(t => { const s = Math.cos(t); return [lerp(z0,z1,(s+1)/2),Math.sin(t) >= 0 ? top(s) : low(s)]; });
+    const wall = (A,B,isDark) => A.forEach((p,j) => { const k = (j+1)%n; (isDark(p,A[k]) ? dark : paint).quad(p,A[k],B[k],B[j]); });
+    const cover = row => { const c = row.reduce((q,p) => plus(q,p),[0,0,0]).map(v => v/row.length); return row.map((p,j) => [p,row[(j+1)%row.length],c]); };
     if (supra) {
-      // A long oval dish in the door skin with a bar of the same colour across it.
-      const cz = .52, cy = .762, dish = (k,h,d) => oval(cz,cy,.262*k,.056*h,.028*h-.0001).map(([a,b]) => lay(a,b,d));
-      add('HANDLE_CUP',pair(loft([dish(1,1,-.002),dish(.975,.94,.0035),dish(.93,.8,.0045),dish(.88,.66,.002)],{caps:[false,true]})),'paint',sideUV);
-      add('HANDLES',pair(loft([oval(cz-.02,cy+.003,.19,.026,.0125).map(([a,b]) => lay(a,b,.002)),oval(cz-.02,cy+.003,.188,.026,.0125).map(([a,b]) => lay(a,b,.012)),oval(cz-.02,cy+.003,.176,.017,.008).map(([a,b]) => lay(a,b,.0185))],{caps:[false,true]})),'paint',sideUV);
-      add('LOCKS',pair(plate(S.circle(.0075,12),.004,{place:chain(turn('y',90),move(flank(cz+.108,cy)+.0035,cy,cz+.108))})),'iron');
+      // One long raised body with a dome in its upper half, the finger opening under the dome and the lock behind it.
+      const cz = .5245, cy = .762, L = .1305;
+      const top = s => cy+.006+.019*Math.sqrt(1-Math.min(1,Math.abs(s))**4.5), low = s => cy+.006-.0305*Math.sqrt(1-Math.min(1,Math.abs(s))**2.6);
+      const rise = ([z,y]) => { const s = clamp((z-cz)/L,-1,1), v = clamp((y-low(s))/(top(s)-low(s)+1e-6),0,1); return .0045+.0125*Math.sqrt(1-Math.abs(s)**3)*(v < .62 ? smooth(0,.62,v) : Math.sqrt(1-((v-.62)/.38)**2)); };
+      const edge = loop(cz-L,cz+L,top,low), slot = loop(cz-.0728,cz+.0488,s => cy-.0085+.0105*(1-Math.abs(s)**3.4),s => cy-.0085-.0092*(1-Math.abs(s)**3.6));
+      const between = t => edge.map(([z,y],j) => [lerp(slot[j][0],z,t),lerp(slot[j][1],y,t)]), out = (d,k,sink = 0) => edge.map(([z,y]) => lay(z+(z-cz)/L*k,y+(y-cy-.001)/.026*k-sink,d));
+      const skin = [...range(m+1,i => between(.97*i/m).map(p => lay(...p,rise(p)))),out(.0042,-.0004),out(.0022,.0004),out(-.002,.0004)];
+      for (let i = 0; i < skin.length-1; i++) wall(skin[i],skin[i+1],() => false);
+      // Under the dome the opening is dark, below it a bright dish shows.
+      const floor = (k,d) => slot.map(([z,y]) => lay(cz-.012+(z-cz+.012)*k,cy-.0112+(y-cy+.0112)*(k*.9),d));
+      const deep = (p,q) => (p[1]+q[1])/2 > cy-.0112 || Math.abs((p[2]+q[2])/2-cz+.012) > .05;
+      const rows = [skin[0],floor(.93,.0028),floor(.8,.002)];
+      wall(rows[1],rows[0],deep); wall(rows[2],rows[1],() => false); paint.t.push(...cover(rows[2]));
+      dark.add(loft([out(-.002,.0014,.0012),out(.0014,.0014,.0012),out(.0014,-.002)],{caps:[false,false]}));
+      if (detail !== 'far') { // joint at the rear end of the grip
+        const z = cz+.0495, line = range(8,i => cy-.0085+.0315*i/7), row = (dz,d) => line.map(y => lay(z+dz,y,rise([z,y])+d));
+        dark.add(sheet([row(-.0006,-.001),row(-.0003,.0008),row(.0003,.0008),row(.0006,-.001)],{out:[1,0,0]}));
+      }
+      const disc = (r,d) => S.circle(r,near ? 24 : 12).map(([u,v]) => { const p = [cz+.0942+u,cy+.0092+v]; return lay(...p,rise(p)+d); });
+      dark.add(loft([disc(.0104,-.002),disc(.0104,.0012),disc(.0085,.0018),disc(.008,.0004)],{caps:[false,false]}));
+      metal.add(loft([disc(.0083,-.002),disc(.008,.0009),disc(.004,.0004)],{caps:[false,true]}));
     } else {
-      // A flush plate with a dark slot for the fingers and the lock ahead of it.
-      const plateOf = (k,d) => oval(.42,.742,.182*k,.056*k,.022*k,.03).map(([a,b]) => lay(a,b,d));
-      add('HANDLE_CUP',pair(loft([plateOf(1,-.002),plateOf(.985,.003),plateOf(.94,.0042)],{caps:[false,true]})),'paint',sideUV);
-      const slot = (k,h,d) => oval(.442,.748,.108*k,.022*h,.004,.05).map(([a,b]) => lay(a,b,d));
-      add('HANDLES',pair(loft([slot(1,1,.003),slot(.99,.94,.0064)],{caps:[false,true]})),'dark');
-      add('LOCKS',pair(plate(S.circle(.008,12),.004,{place:chain(turn('y',90),move(flank(.35,.729)+.004,.729,.35))})),'polish');
+      // A flush plate up to the door edge. A flap with a groove over it covers the top of the finger opening.
+      const front = .333, rear = .528, crest = curve([[front,.735],[.337,.751],[.352,.7605],[.384,.7685],[.43,.7755],[.48,.7805],[rear,.783]],4);
+      const at = (list,z) => { let i = 1; while (i < list.length-1 && z > list[i][0]) i++; const [p,q] = [list[i-1],list[i]]; return lerp(p[1],q[1],clamp((z-p[0])/(q[0]-p[0]),0,1)); };
+      const roof = z => at(crest,z), sill = z => .7085+.002*smooth(.4,.52,z)+.02*(1-Math.sqrt(1-clamp((.353-z)/.02,0,1)**2));
+      const edge = loop(front,rear,s => roof(lerp(front,rear,(s+1)/2)),s => sill(lerp(front,rear,(s+1)/2)));
+      const slot = loop(.386,.496,s => .7435+.0035*(s+1)/2,s => .7435+.0035*(s+1)/2-.0315*(1-clamp((s+.5)/1.5,0,1)**2.3)*(s < -.97 ? Math.sqrt(Math.max(0,1-((-.97-s)/.03)**2)) : 1));
+      // At the rear the plate runs out into the door skin.
+      const high = .0042, end = z => 1-smooth(.497,rear,z), put = (row,d,k = 0) => row.map(([z,y]) => lay(z+(z-.43)/.1*k,y+(y-.745)/.035*k,d > 0 ? d*end(z)-.0012*(1-end(z)) : d));
+      const skin = [...range(m+1,i => slot.map(([z,y],j) => { const t = i/m, p = [lerp(z,edge[j][0],t),lerp(y,edge[j][1],t)]; return lay(...p,(high-.0006*t)*end(p[0])-.0012*(1-end(p[0]))); })),put(edge,.0016,.0012),put(edge,-.002,.0012)];
+      for (let i = 0; i < skin.length-1; i++) wall(skin[i],skin[i+1],() => false);
+      // The opening: black under the flap, the floor of the dish comes forward to its lower edge.
+      const inner = slot.map(([z,y]) => lay(.44+(z-.44)*.985,.7405+(y-.7405)*.96,.0016)), depth = y => .0014+.0022*smooth(.735,.713,y);
+      wall(inner,skin[0],p => p[1] > .728);
+      const half = n/2, steps = near ? 6 : 3;
+      for (let j = 0; j < half; j++) { // columns between the flat top and the curved bottom
+        const col = q => range(steps+1,i => { const a = inner[q], b = inner[(n-q)%n], y = lerp(a[1],b[1],i/steps); return lay(a[2],y,depth(y)); }), [A,B] = [col(j),col(j+1)];
+        for (let i = 0; i < steps; i++) (i < steps*.45 ? dark : paint).quad(A[i],A[i+1],B[i+1],B[i]);
+      }
+      // Groove over the flap, and the thin joint along the bottom and front.
+      const strip = (line,w,d) => sheet([[-1,-.0012],[-.6,0],[.6,0],[1,-.0012]].map(([k,e]) => line.map(([z,y],i) => lay(z,y+w*k*(.3+.7*Math.sin(Math.PI*i/(line.length-1))**.6),d*end(z)+e))),{out:[1,0,0]});
+      dark.add(strip(crest.slice(near ? 5 : 1).filter(p => p[0] < .512).map(([z,y]) => [z+.006,y-.0075]),.0013,high+.0008));
+      dark.add(loft([put(edge,-.002,.0021),put(edge,.0012,.0021),put(edge,.0012,-.001)],{caps:[false,false]}));
+      const disc = (r,d) => S.circle(r,near ? 20 : 10).map(([u,v]) => lay(.3575+u,.727+v,d));
+      dark.add(loft([disc(.0062,.001),disc(.0062,high+.001),disc(.0052,high+.0016),disc(.005,high+.0004)],{caps:[false,false]}));
+      metal.add(loft([disc(.0051,.001),disc(.005,high+.001),disc(.002,high+.0004)],{caps:[false,true]}));
     }
+    add('HANDLE_CUP',pair(paint),'paint',sideUV);
+    add('HANDLES',pair(dark),'dark');
+    add('LOCKS',pair(metal),'iron');
   }
 
   return cabin;

@@ -101,5 +101,33 @@
     "turbo": "Mitsubishi_Lancer_Evo_IX_FQ360"
   },
   "soundFrom": "Mitsubishi_Lancer_Evo_IX_FQ360",
+  "sound": {
+    "samples": "kit/sound/eclipse.json",
+    "bank": "Drift_Eclipse",
+    "donorBank": "Mitsubishi_Evo_IX",
+    "eventNames": "Audi_S1_EKS_RX",
+    "turbo": "Turbo12",
+    "backfire": "Loud_Generic",
+    "splutter": "GT",
+    "shiftPop": true,
+    "loudness": {
+      "turbo": 1,
+      "splutter": 1.4,
+      "backfire": 1.25,
+      "exhaustOnStab": 0.6
+    },
+    "bangs": {
+      "threshold": 0.007,
+      "downshiftFactor": 0.53,
+      "liftSpeed": 1.5,
+      "wait": [0.05, 0.16],
+      "downshift": 0.9,
+      "fullThrottle": 0.6,
+      "lift": 1,
+      "turboDump": 0.35,
+      "loudDownshift": 0.7,
+      "loudLift": 0.5
+    }
+  },
   "menuPower": 342
 }

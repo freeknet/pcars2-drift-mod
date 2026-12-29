@@ -81,7 +81,7 @@ function skin({rim,holes=[],spots=[],lift,gap=.006}) {
 }
 const cross2 = (a,b,p) => (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
 // Cuts openings out of a finished shape. flat maps a point to the plane of the outline,
-// near says which points can be meant at all.
+// near says which points can be meant at all. Corners that bring a uv keep it.
 function pierce(shape, openings) {
   const work = openings.map(o=>({...o,
     box:[0,1].map(k=>[Math.min(...o.path.map(p=>p[k])),Math.max(...o.path.map(p=>p[k]))]),
@@ -93,7 +93,7 @@ function pierce(shape, openings) {
       if (d>=-1e-9) left.push(p);
       if (d<=1e-9) right.push(p);
       if ((d>1e-9&&e<-1e-9)||(d<-1e-9&&e>1e-9)) {
-        const t=d/(d-e), m={p:mix(p.p,q.p,t),f:mix(p.f,q.f,t)};
+        const t=d/(d-e), m={p:mix(p.p,q.p,t),f:mix(p.f,q.f,t),t:p.t&&mix(p.t,q.t,t)};
         left.push(m); right.push(m);
       }
     });
@@ -102,13 +102,13 @@ function pierce(shape, openings) {
   const area = poly => poly.slice(2).reduce((s,p,i)=>s+cross2(poly[0].f,poly[i+1].f,p.f),0);
   const out = new Shape();
   for (const t of shape.t) {
-    let parts=[t.slice(0,3)];
+    let parts=[t.slice(0,3).map((p,i)=>({p,t:t[3+i]}))];
     for (const o of work) {
       if (!t.slice(0,3).every(o.near)) continue;
       const flat=t.slice(0,3).map(o.flat);
       if ([0,1].some(k=>flat.every(p=>p[k]<o.box[k][0])||flat.every(p=>p[k]>o.box[k][1]))) continue;
       parts=parts.flatMap(tri=>{
-        let polys=[tri.map(p=>({p,f:o.flat(p)}))];
+        let polys=[tri.map(q=>({...q,f:o.flat(q.p)}))];
         for (const bit of o.bits) polys=polys.flatMap(poly=>{
           const kept=[];
           let rest=poly;
@@ -119,10 +119,10 @@ function pierce(shape, openings) {
           }
           return rest.length>2&&Math.abs(area(rest))>1e-10 ? kept : [poly];
         });
-        return polys.flatMap(poly=>range(poly.length-2,i=>[poly[0].p,poly[i+1].p,poly[i+2].p]));
+        return polys.flatMap(poly=>range(poly.length-2,i=>[poly[0],poly[i+1],poly[i+2]]));
       });
     }
-    for (const p of parts) out.tri(...p);
+    for (const q of parts) out.tri(...q.map(c=>c.p),...(q[0].t?q.map(c=>c.t):[]));
   }
   return out;
 }
@@ -158,7 +158,8 @@ function shaded(shape, uv, ...more) {
 }
 const mirrored = shape => { const o=new Shape(); o.t=shape.t.map(([a,b,c])=>[flip(a),flip(c),flip(b)]); return o; };
 // Plain colour near the middle of the car, the artwork of the sides from there on.
-const artwork = limit => three => Math.min(...three.map(p=>Math.abs(p[0])))<limit ? three.map(()=>[.5,.5]) : three.map(sideUV);
+// The limit is a distance from the middle, or a function that gives it for each height.
+const artwork = limit => three => three.some(([x,y])=>Math.abs(x)<(limit.call?limit(y):limit)) ? three.map(()=>[.5,.5]) : three.map(sideUV);
 const coat = (shapes,limit) => { const o=new Shape().add(shapes); o.t=o.t.map(t=>[...t.slice(0,3),...artwork(limit)(t.slice(0,3))]); return o; };
 // How far an edge with a soft radius lies under the skin, d metres away from the opening.
 const soft = (d,r) => d>=r ? 0 : r-Math.sqrt(Math.max(0,r*r-(r-Math.max(0,d))**2));
@@ -274,11 +275,16 @@ module.exports = shape => {
   const vents = [
     S.rounded([[.080,-1.738,.004],[.18,-1.682,.06],[.30,-1.636,.06],[.436,-1.594,.008],[.408,-1.742,.008],[.30,-1.753,.05],[.18,-1.750,.05]],4),
     S.rounded([[.474,-1.588,.008],[.624,-1.540,.010],[.594,-1.708,.010],[.466,-1.728,.008]],4)];
-  const behind = S.rounded([[nose-.02,.09,0],[-1.73,.09,0],[-1.73,.50,0],[-1.80,.53,0],[-1.94,.5635,0],[-2.0,.568,0],[nose-.02,.568,0]],1);
+  const behind = S.rounded([[nose-.02,.07,0],[-1.73,.07,0],[-1.73,.50,0],[-1.80,.53,0],[-1.94,.5635,0],[-2.0,.568,0],[nose-.02,.568,0]],1);
+  // Rows of the side panel can climb higher than the panel itself ahead of the wheel. That fold goes too.
+  const fold = [...range(12,i=>{ const z=lerp(nose-.02,-1.80,i/11); return [z,at(z)[2]+.0025]; }),[-1.80,.70],[nose-.02,.70]];
   const openings = [-1,1].flatMap(k=>[
-    {path:lampPath.map(([x,y])=>[k*x,y]),flat:p=>[p[0],p[1]],near:p=>p[2]<-1.4&&p[1]>.5},
+    {path:fold,flat:p=>[p[2],p[1]],near:p=>p[0]*k>flank(p[2],at(p[2])[2])-.004&&p[2]<-1.76},
+    {path:k<0?lampPath.map(([x,y])=>[-x,y]):lampPath,flat:p=>[p[0],p[1]],near:p=>p[2]<-1.4&&p[1]>.5},
     ...vents.map(path=>({path:path.map(([x,z])=>[k*x,z]),flat:p=>[p[0],p[2]],near:p=>p[1]>.6})),
-    {path:behind,flat:p=>[p[2],p[1]],near:p=>p[0]*k>.5}]);
+    {path:behind,flat:p=>[p[2],p[1]],near:p=>p[0]*k>.45}]);
+  // The flat pan and the inner walls of the wheel houses would hang below the chin.
+  openings.push({path:[[-1.72,.05],[-1.50,.05],[-1.50,.172],[-1.72,.172]],flat:p=>[p[2],p[1]],near:p=>Math.abs(p[0])<.475&&Math.abs(p[0])>.44},{path:[[-2.3,-.7],[-1.66,-.7],[-1.66,.7],[-2.3,.7]],flat:p=>[p[2],p[0]],near:p=>p[1]<.1});
   // shell.js sends its panels through here. Without that the lamps lie flat on the bonnet.
   shape.cut = piece => { pierced=true; return pierce(piece,openings); };
 
@@ -320,13 +326,14 @@ module.exports = shape => {
     const patch=sheet(range(40,(i,n)=>{ const z=lerp(nose,-1.5,i/(n-1)), w=at(z)[4];
       return [[flank(z,at(z)[2]-.05),at(z)[2]-.05,z],...shoulder(z),...range(14,j=>{ const x=lerp(w,.2,(j+1)/14); return [x,hood(z,x),z]; })]; }),{out:[0,1,-.3]});
     const under=new Skin([nosePart,S.part('b','paint',patch,{crease:180})],.05);
-    const noseCut=pierce(flat,openings.filter((o,i)=>i===4));
+    const lampHole=openings.filter(o=>o.path===lampPath);
+    const noseCut=pierce(flat,lampHole);
     const hem=[];
     // Lower edge and rear edge turn inwards, so the bumper has a thickness from every side.
     hem.push(sheet(lowS.map(s=>[lift([s,foot(s)]),...[[-.004,-.005],[-.012,-.0075],[-.05,-.006]].map(([d,y])=>out(s,foot(s)+y,depth(s,foot(s))+d))]),{out:[0,-1,-.2]}));
     hem.push(sheet(sideV.map(v=>{ const p=lift([end(v),v]); return [p,[p[0]-.003,p[1],p[2]+.003],[p[0]-.012,p[1],p[2]+.004],[p[0]-.05,p[1],p[2]+.004]]; }),{out:[0,0,1]}));
     // The upper edge reaches a little under bonnet and wings, so no light shows in the gap.
-    const tuck=pierce(sheet(topS.map(s=>{ const p=lift([s,topV(s)]), e=downhill(upper(s)); return [p,p.map((x,i)=>x-e[i]*.014-(i===0?.004*smooth(.5,.8,s):i===1?.004*(1-smooth(.5,.8,s)):0))]; }),{out:[.4,.6,-.6]}),openings.filter((o,i)=>i===4));
+    const tuck=pierce(sheet(topS.map(s=>{ const p=lift([s,topV(s)]), e=downhill(upper(s)); return [p,p.map((x,i)=>x-e[i]*.014-(i===0?.004*smooth(.5,.8,s):i===1?.004*(1-smooth(.5,.8,s)):0))]; }),{out:[.4,.6,-.6]}),lampHole);
     hem.push(tuck);
     // Dark floor behind the lip. It stays clear of the turned wheels.
     const tray=lowS.filter(s=>find(0,s)[2]<-1.72).map(s=>out(s,foot(s)-.005,depth(s,foot(s))-.045)), back=tray.at(-1);
