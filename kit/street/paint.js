@@ -337,7 +337,7 @@ function texture(supra) {
       words:(string,[z0,y0,z1,y1],c,style)=>{ const [a,b]=[to([z0,y1]),to([z1,y0])]; paint(diff,words(string,[Math.min(a[0],b[0]),a[1],Math.max(a[0],b[0]),b[1]],style),c); }
     });
   }
-  if(!supra) { weave(diff,HOOD); bars(draw,[960,2560,1330,3000],9,5); }
+  if(!supra) { weave(diff,HOOD); bars(draw,[960,2685,1330,3125],9,5); }
   else {
     weave(diff,CLOTH(supra));
     const [x,y,w,h]=labels.roof, over=([z,x])=>[860+x*1100,2420+(-z-.69)*1020], up=([z,px])=>[x+3+(.5+px/1.30)*(w-6),y+3+(z+.05)/.88*(h-6)];
@@ -380,7 +380,7 @@ function texture(supra) {
     label('apr',STATIC.deep,'STATIC',STATIC.mint,4,{ coat:GLOSS });
     label('banner',ink,'STATIC',STATIC.mint,9);
     label('roof',colour);
-    const [x,y,w,h]=labels.roof; bars(draw,[x+w*.16,y+h*.12,x+w*.84,y+h*.9],8,11);
+    const [x,y,w,h]=labels.roof; bars(draw,[x+w*.16,y+h*.12,x+w*.84,y+h*.9],8,11,[x+w*.47,y+h*.61,x+w*.53,y+h*.73]); // free under the antenna
   }
   label('wing',METAL[0],'SEVEN SWINGS',ink,9,{ coat:METAL[1] });
   own(supra).draw({ fill:draw, text:(...line)=>text(diff,...line) });

@@ -228,14 +228,26 @@ module.exports = plain => {
       const back = u => Math.max(0,upright(e.z+e.out[0]*u,e.y+e.out[1]*u)[0]-flank(e.z+e.out[0]*u,Math.max(.17,e.y+e.out[1]*u))), lean = t => smooth(.15,1,t);
       for (let i = 0; i <= n; i++) {
         const t = i/n, u = -.006+R+wide*t, fall = back(u)*(lean(Math.min(1,t+.01))-lean(Math.max(0,t-.01)))/.02;
-        rows.push([u,h*(.5+.5*Math.cos(Math.PI*t))-.0010*t*t,Math.atan((h*Math.PI/2*Math.sin(Math.PI*t)+fall)/wide)/RAD*smooth(.97,.70,t),back(u)*lean(t)]);
+        rows.push([u,h*(.5+.5*Math.cos(Math.PI*t))-(.0010+.0022*smooth(.44,.30,e.y))*t*t,Math.atan((h*Math.PI/2*Math.sin(Math.PI*t)+fall)/wide)/RAD*smooth(.97,.70,t),back(u)*lean(t)]);
       }
       rows.push([rows.at(-1)[0]+.010,-.012,0,back(rows.at(-1)[0]+.010)]);
       return rows.map(([u,q,d,fall = 0]) => { const { p, n:N, out } = put(e,u,q,true); return [p[0]-fall,p[1],p[2],...unit(plus(mul(N,Math.cos(d*RAD)),mul(out,Math.sin(d*RAD))))]; });
     };
     const grid = stops.map(section), s = new Shape();
     for (let i = 0; i < grid.length-1; i++) for (let j = 0; j < grid[i].length-1; j++) s.quad(grid[i][j],grid[i][j+1],grid[i+1][j+1],grid[i+1][j]);
-    return { skin:s.facing([1,.2,0]) };
+    // The gap between bumper and wing runs on over the front arch, always at the same height.
+    let seam = null;
+    if (a.w.z < 0) {
+      const at = j => { let lo = 0, hi = .5; for (let k = 0; k < 24; k++) { const m = (lo+hi)/2; if (section(m)[j][1] < .507) lo = m; else hi = m; } return section((lo+hi)/2)[j]; };
+      const way = range(grid[0].length-2,j => at(j+1)), halfWide = .0011, [o,q0] = [way.at(-1),way.at(-3)], l = Math.hypot(...[0,1,2].map(k => o[k]-q0[k]));
+      way.push([...[0,1,2].map(k => o[k]+(o[k]-q0[k])/l*.019),...o.slice(3)]); // on to the gap of the bumper, which ends beside the arch
+      const over = j => .0030*smooth(.62,.92,j/(way.length-1)); // out there the wing lies over the edge of the arch
+      seam = loft(way.map((p,j) => {
+        const q = way[Math.max(0,j-1)], r = way[Math.min(way.length-1,j+1)], N = p.slice(3,6), T = unit(cross(N,[r[0]-q[0],r[1]-q[1],r[2]-q[2]])), P = p.slice(0,3);
+        return [[-1,-.0010],[-1,.0005],[1,.0005],[1,-.0010]].map(([k,h]) => plus(plus(P,mul(T,k*halfWide)),mul(N,h+over(j))));
+      }),{ closed:false }).facing([1,.2,0]);
+    }
+    return { skin:s.facing([1,.2,0]), seam };
   }
 
   // ---- vents behind the front wheel: outline, and how far a place lies from the front edge (0) to the rear edge (1)
@@ -371,9 +383,10 @@ module.exports = plain => {
     // A triangle over each place for the jack.
     for (const z of supra ? [-.70,.66] : [-.60,.62]) jack.push(...plate_(at1(z,supra ? (z < 0 ? .292 : .366) : .268,[[-.013,.011],[.013,.011],[0,-.011]])));
     // The arrow behind the rear wheel points to the tow hook.
-    const [z,y] = supra ? [1.80,.335] : [1.610,.716];
+    const [z,y] = supra ? [1.80,.335] : [1.80,.270];
     tow.push(...plate_(at1(z,y,[[-.040,-.006],[.010,-.006],[.010,-.016],[.040,0],[.010,.016],[.010,.006],[-.040,.006]])));
-    add('JACK_SIGNS',both(jack),supra ? 'enamel' : 'white'); add('TOW_SIGNS',both(tow),'yellow');
+    add('JACK_SIGNS',both(jack),supra ? 'enamel' : 'white'); const signs = new Shape().add(both(tow)); if (!supra) signs.t = signs.t.filter(t => t[0][0] < 0); // its tow eye is at the rear on the right only
+    add('TOW_SIGNS',signs,'yellow');
     // Main switch, on the left wing below the windscreen: a triangle with a flash, and the ring to pull.
     const [cz,cy] = supra ? [-.80,.742] : [-.90,.728], tri = k => [[-.024*k,-.0165*k],[.024*k,-.0165*k],[0,.0255*k]];
     ground.push(...plate_(at1(cz,cy,tri(1))));
@@ -488,6 +501,7 @@ module.exports = plain => {
     add('QUARTERS',new Shape(),'paint',null,packed(pierce(whole,holes)));
     if (lines.edges.length) add('PANEL_EDGES',lines.edges,'paint',p => Math.abs(p[0]) < .70 ? [.5,.5] : sideUV(p)); // on roof and hatch the plain colour
     add('SHUTLINES',cut(new Shape().add(lines.dark)),'black');
+    const arched = flares.map(a => a.seam).filter(Boolean); if (arched.length) add('ARCH_SEAMS',both(arched),'black');
     // The openings of the lamps would also cut the ceiling of the front wheel houses, so only the lower half is cut.
     const inner = new Shape().add(both(wells)), half = (y0,y1) => pierce(inner,[{ path:[[-3,y0],[3,y0],[3,y1],[-3,y1]], flat:p => [p[2],p[1]], near:() => true }]);
     add('WHEEL_HOUSES',[cut(half(.5,2)),half(-1,.5)],'underbody');

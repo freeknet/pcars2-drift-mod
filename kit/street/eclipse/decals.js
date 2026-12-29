@@ -47,8 +47,6 @@ function draw({ fill, text, coat=()=>{} }) { // coat: colour and sharpness of th
   {
     const { X, Y, sx } = glass('display',REV,[[-84,-50,84,-22,7]]);
     box(X(-134),Y(-17.6),268*sx,1.4,[70,38,66]); box(X(-134),Y(19.8),268*sx,1.4,[70,38,66]);
-    for (const [t,x,y] of [['OIL',-131,-25],['WATER',-131,-35],['BOOST',-131,-45],['FUEL',92,-25],['VOLT',92,-35],['AIR',92,-45]]) start(t,X(x),Y(y),7.4,grey,.17);
-    start('GEAR',X(-96),Y(25),8,grey,.17); start('KM/H',X(42),Y(25),9,grey,.17); start('X1000',X(42),Y(41),7,grey,.17);
   }
   {
     const { X, Y, sx } = glass('screen',TUNE,[]);
@@ -61,7 +59,7 @@ function draw({ fill, text, coat=()=>{} }) { // coat: colour and sharpness of th
     const [x,y,w,h]=cells.belt, roll=roller(5);
     ground('belt',[16,16,18],[24,24,25,30]);
     box(x,y+4,w,3,mint); box(x,y+h-7,w,3,mint);
-    word('STATIC',x+112,y+h/2,44,mint,.24);
+    word('STATIC',x+110,y+h/2,36,mint,.24);
     for (let j=0;j<5;j++) for (let a=218;a<w-14;) { const l=8+roll()*34*(1-(a-218)/320); box(x+a,y+15+j*11.6,Math.min(l,w-10-a),7,roll()<.7?mint:pink); a+=l+5+roll()*(6+(a-218)*.18); }
   }
   { const [x,y,w,h]=cells.beltTab; ground('beltTab',mint,[24,24,25,30]); word('SIGNAL',x+w/2,y+h/2,24,[24,20,28],.24); }

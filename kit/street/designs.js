@@ -50,33 +50,37 @@ function crest(fill,roof) {
   }
 }
 function signal({ fill,words }) {
-  fill([[-2.4,.05],[2.5,.05],[2.5,.25],[-2.4,.21]],STATIC.deep);
+  fill([[-2.4,.05],[2.5,.05],[2.5,.2455],[1.90,.2455],[-2.4,.21]],STATIC.deep); // level at the tail, where the corner of the bumper takes it on
   // Rows of broken bars. Calm at the front wheel, noise at the tail.
   const roll=dice(23), step=.034;
   for(let row=0;row<17;row++) {
-    const y=.30+row*step, middle=1-Math.abs(row-8)/9.5, begin=.30+.075*Math.abs(row-7)+.12*roll();
-    for(let z=begin;z<2.4;) { // the noise opens like a wedge behind the pulse
+    const y=.30+row*step, middle=1-Math.abs(row-8)/9.5, begin=.30+.075*Math.abs(row-7)+.12*roll(), end=1.80+.15*((row*.618)%1);
+    for(let z=y>.465&&y<.575?Math.max(.525,begin):begin;z<end;) { // the noise opens like a wedge behind the pulse
       const t=(z-.2)/2.2, long=mix(.20,.045,t)*(.35+roll()), gap=mix(.22,.022,t)*(.3+roll())*(1.7-middle);
       const tone=roll(), jump=roll()<.16*t?step*.5:0;
-      fill([[z,y+jump],[z+long,y+jump],[z+long,y+jump+step*.62],[z,y+jump+step*.62]],tone<.5?STATIC.mint:tone<.78?STATIC.pink:STATIC.haze);
+      const to=end-z-long<.03?end:z+long; // no splinters at the end
+      fill([[z,y+jump],[to,y+jump],[to,y+jump+step*.62],[z,y+jump+step*.62]],tone<.5?STATIC.mint:tone<.78?STATIC.pink:STATIC.haze);
       z+=long+gap;
     }
   }
   // One clean pulse runs through the noise.
   const pulse=[[-.98,.54],[-.52,.54],[-.42,.61],[-.31,.41],[-.16,.72],[-.02,.45],[.07,.57],[.14,.54],[.48,.54]];
-  for(const [wide,c] of [[.030,STATIC.deep],[.013,STATIC.mint]]) pulse.slice(1).forEach(([z,y],i)=>{
-    const [a,b]=pulse[i], l=Math.hypot(z-a,y-b), n=[-(y-b)/l*wide,(z-a)/l*wide], e=[(z-a)/l*wide*.6,(y-b)/l*wide*.6];
-    fill([[a-e[0]+n[0],b-e[1]+n[1]],[z+e[0]+n[0],y+e[1]+n[1]],[z+e[0]-n[0],y+e[1]-n[1]],[a-e[0]-n[0],b-e[1]-n[1]]],c);
-  });
-  words('STATIC',[-.55,.285,.25,.345],STATIC.mint,{});
-  words('DRIFT YARD',[-1.42,.705,-1.12,.735],STATIC.pink,{});
+  for(const [wide,c] of [[.030,STATIC.deep],[.013,STATIC.mint]]) {
+    // One closed outline: at every corner both sides meet in a point, a very sharp one is cut off a little.
+    const way=pulse.slice(1).map(([z,y],i)=>{ const [a,b]=pulse[i], l=Math.hypot(z-a,y-b); return [(z-a)/l,(y-b)/l]; });
+    const side=k=>pulse.map(([z,y],i)=>{ const p=way[Math.max(0,i-1)], q=way[Math.min(way.length-1,i)], m=[-(p[1]+q[1]),p[0]+q[0]], l=Math.hypot(...m), t=Math.min(2.6,2/l)*wide*k/l; return [z+m[0]*t,y+m[1]*t]; });
+    fill([...side(1),...side(-1).reverse()],c);
+  }
+  words('STATIC',[-.47,.296,.09,.366],STATIC.mint,{});
+  words('DRIFT YARD',[.08,.655,.40,.687],STATIC.pink,{});
 }
 // Loose bars for flat places: the bonnet and the roof of the Eclipse. Box in pixels.
-function bars(fill,[x0,y0,x1,y1],count,seed) {
+function bars(fill,[x0,y0,x1,y1],count,seed,skip) { // skip: a box that stays free
   const roll=dice(seed), high=(y1-y0)/count;
   for(let i=0;i<count;i++) for(let x=x0+roll()*(x1-x0)*.5;x<x1;) {
     const long=Math.min((x1-x0)*(.05+.22*roll()),x1-x), y=y0+i*high, tone=roll();
-    fill([[x,y],[x+long,y],[x+long,y+high*.6],[x,y+high*.6]],tone<.6?STATIC.mint:STATIC.pink);
+    const free=skip&&x<skip[2]&&x+long>skip[0]&&y<skip[3]&&y+high*.6>skip[1];
+    if(long>(x1-x0)*.04&&!free) fill([[x,y],[x+long,y],[x+long,y+high*.6],[x,y+high*.6]],tone<.6?STATIC.mint:STATIC.pink);
     x+=long+(x1-x0)*(.04+.3*roll());
   }
 }

@@ -322,8 +322,8 @@ module.exports = plain => {
       const inner = (z,t) => { const k = smooth(.6,1.16,z); return [lerp(.13,.2,k),lerp(.84,.62,k)][t]; };
       const a = .6, b = 1.13, frame = [];
       const zz = [...spread(postZ(1,.5),to-e,many(30,16,10)),a-e,a,b,b+e].sort((p,q) => p-q); // sharp ends of the glass
-      const edgeAt = (z,t) => pane(z,z < a || z > b ? .45 : inner(z,t),.003);
-      frame.push(sheet(zz.map(z => [pane(z,0,.003),edgeAt(z,0)]),{out:[1,.35,0]}),sheet(zz.map(z => [edgeAt(z,1),pane(z,1,.003)]),{out:[1,.35,0]}));
+      const reach = (z,t) => z < a || z > b ? .45 : inner(z,t), across5 = (z,from_,to_) => range(5,k => pane(z,lerp(from_,to_,k/4),.003)); // five points across, so the frame follows the curved glass
+      frame.push(sheet(zz.map(z => across5(z,0,reach(z,0))),{out:[1,.35,0]}),sheet(zz.map(z => across5(z,reach(z,1),1)),{out:[1,.35,0]}));
       add('QUARTER_FRAME',pair(new Shape().add(frame)),'glossBlack');
       const lineOf = [...spread(a+.001,b-.001,many(20,10,7)).map(z => pane(z,inner(z,0),.002)),...spread(a+.001,b-.001,many(20,10,7)).reverse().map(z => pane(z,inner(z,1),.002))];
       add('QUARTER_BORDER',pair(ring(lineOf,.0016)),'iron');
