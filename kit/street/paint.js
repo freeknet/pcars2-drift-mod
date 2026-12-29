@@ -3,14 +3,16 @@
 'use strict';
 const { text } = require('../../tools/menu-assets');
 const { Shape, clamp, range, sub, cross } = require('../delorean/textures/shapes');
-const { TIDE, STATIC, tide, crest, signal, bars } = require('./designs');
+const { TIDE, STATIC, GAPS, tide, crest, signal, bars, field:signalField } = require('./designs');
 const N = 4096;
 const sideUV = ([x,y,z]) => [(2048+Math.sign(x)*z*800)/N,((x>0?940:1930)-y*800)/N];
 const hoodUV = ([x,,z]) => [(860+x*1100)/N,(2420+(-z-.69)*1020)/N];
 const labels = { apr:[2072,2240,470,152], robo:[2072,2450,538,156], plate:[2072,2710,640,300],
   banner:[2072,3160,1920,205],
   emblem:[3334,2243,470,402], rear:[2750,2660,1260,210], wing:[2870,2900,1020,158],
-  roof:[2100,3620,1800,376], twelve:[2750,2240,560,190], second:[2750,2440,560,100], third:[2750,2550,560,100] };
+  roof:[2100,3620,1800,376], twelve:[2750,2240,560,190], second:[2750,2440,560,100], third:[2750,2550,560,100], caliper:[24,1966,704,240], block:[744,1966,64,64], steel:[824,1966,64,64] };
+// Plain names for two cells: the short dark word plate and the wide word on the nose. The old names stay for the parts that use them.
+labels.word=labels.apr; labels.nose=labels.robo;
 const own = supra => require(supra ? './supra/decals' : './eclipse/decals');
 function cell([x,y,w,h],s,t) {
   return [(x+3+clamp(s,0,1)*(w-6))/N,(y+3+clamp(t,0,1)*(h-6))/N];
@@ -19,6 +21,28 @@ const decal = (name,s,t) => cell(labels[name],s,t);
 const inside = (supra,name,s,t) => cell(own(supra).cells[name],s,t);
 const HOOD = [65,2350,1670,3940]; // the carbon bonnet of the Eclipse
 const CLOTH = supra => supra ? [2072,3120,4088,3600] : [80,3110,1660,3930]; // woven field for all other carbon parts
+// The cloth under Tidebreaker's roof lies on a place of the sheet that no part of the body reads, above the doors. It is one half from the middle to the edge: z from -.05 to .83 runs to the right, x from 0 to .52 down.
+const LINER = { box:[2786,802,780,340], z:[-.05,.88], x:.52 };
+const liner = {
+  at: (x,z) => cell(LINER.box,(z-LINER.z[0])/LINER.z[1],x/LINER.x),
+  plain: [(LINER.box[0]+14)/N,(LINER.box[1]+326)/N] // a corner without weave, for all cloth that has no picture
+};
+function roofCloth(im,shine) {
+  const [x0,y0,w,h]=LINER.box, put=(x,y,c)=>{ const o=4*(y*im.w+x); for(let i=0;i<3;i++) im.d[o+i]=c[i]; };
+  for(let y=y0;y<y0+h;y++) for(let x=x0;x<x0+w;x++) { // a coarse weave in petrol grey, every thread four pixels wide, some lighter
+    const i=(x-x0)>>2, j=(y-y0)>>2, over=(i+j)%2, k=grains[((over?j:i)*37+(over?0:211))&262143], edge=((over?y-y0:x-x0)&3)===0?-9:0, v=(over?14:0)+edge+(k>.86?12:k<.12?-7:0);
+    put(x,y,[64+v,74+v,79+v]);
+  }
+  for(let y=y0+h-28;y<y0+h;y++) for(let x=x0;x<x0+28;x++) put(x,y,[70,80,85]);
+  // Sewn seams: a dark fold between two rows of copper thread. One along the car, one across behind the hoop.
+  const X=z=>x0+3+(z-LINER.z[0])/LINER.z[1]*(w-6), Y=x=>y0+3+x/LINER.x*(h-6), row=Math.round(Y(.25)), col=Math.round(X(.720)), cross=Math.round(X(.300));
+  const line=(along,at,from,to)=>{ for(let a=from;a<to;a++) for(let d=-7;d<=7;d++) {
+    const e=Math.abs(d), c=e<2?[24,28,31]:e>=5&&e<=6&&a%11<7?[196,98,42]:null;
+    if(c) along?put(a,at+d,c):put(at+d,a,c);
+  } };
+  line(true,row,x0,x0+w); line(false,col,y0,y0+h); line(false,cross,y0,row-7);
+  for(let y=y0;y<y0+h;y++) shine.d.fill(Buffer.from([32,33,34,40]),4*(y*N+x0),4*(y*N+x0+w));
+}
 const HEAT = [1700,2400,2040,3000]; // steel that has been hot: from the cold end (top) to the mouth of the pipe
 // Woven carbon for any part. Every triangle takes its own piece of the woven field. The pattern repeats
 // after 16 pixels and is only moved by whole repeats, so it runs on from triangle to triangle without a seam.
@@ -174,7 +198,8 @@ const CAPS = {
   X:[.84,'0,0 1,1|0,1 1,0'], Y:[.82,'0,1 .5,.4 1,1|.5,0 .5,.46'], Z:[.72,'#0,1 1,1 0,0 1,0'],
   0:[.76,'@0,0o 1,0o 1,1o 0,1o'], 1:[.4,'0,.78 .55,1 .55,0'], 2:[.74,'0,.74 0,1o 1,1o 1,.54o 0,.4o 0,0 1,0'],
   3:[.74,'0,.8 0,1o 1,1o 1,.53o .35,.53|.35,.53 1,.53o 1,0o 0,0o 0,.2'], 4:[.8,'.72,0 .72,1 0,.28 1,.28'],
-  5:[.74,'1,1 0,1 0,.56 1,.56o 1,0o 0,0o 0,.22'], 7:[.7,'#0,1 1,1 .36,0'],
+  5:[.74,'1,1 0,1 0,.56 1,.56o 1,0o 0,0o 0,.22'], 6:[.74,'1,.80 1,1o 0,1o 0,0o 1,0o 1,.55o 0,.55'], 7:[.7,'#0,1 1,1 .36,0'],
+  8:[.76,'@0,.53o 1,.53o 1,1o 0,1o|@0,0o 1,0o 1,.53o 0,.53o'], 9:[.74,'0,.20 0,0o 1,0o 1,1o 0,1o 0,.45o 1,.45'], '/':[.46,'0,0 1,1'],
   ':':[0,'.5,.16 .5,.17|.5,.7 .5,.71'], '.':[0,'.5,0 .5,.01'], '-':[.4,'0,.45 1,.45'], '&':[.8,'1,0 .1,.8o .4,1o .7,.8o 0,.4o 0,0o .8,0o 1,.4']
 };
 // Small letters live in the lower part of the box, A stands for the top of a tall one.
@@ -288,6 +313,20 @@ function words(string,[x0,top,x1,foot],style) {
   const across=(x1-x0)/(width+(style.slant||0));
   return list.map(p=>p.map(([x,y])=>[x0+x*across,foot-y*high]));
 }
+// Words along an arch: { z, y, f, b, c } is an opening, its middle and the way to the edge ahead, behind and above. The foot of the
+// letters stands u metres outside of it, place says where their middle is: 0 ahead of the wheel, .5 on top, 1 behind.
+function archWords(string,{ z,y,f,b,c },u,place,high,style,left) {
+  const { list,width }=typeset(string,style), long=width*high, way=[0], dots=range(241,i=>{
+    const a=Math.PI*i/240, r=a<Math.PI/2?f:b, l=Math.hypot(Math.cos(a)/r,Math.sin(a)/c), out=[-Math.cos(a)/r/l,Math.sin(a)/c/l];
+    return { p:[z-r*Math.cos(a)+out[0]*u,y+c*Math.sin(a)+out[1]*u],out };
+  });
+  dots.forEach((d,i)=>{ if(i) way.push(way[i-1]+Math.hypot(d.p[0]-dots[i-1].p[0],d.p[1]-dots[i-1].p[1])); });
+  const from=way[Math.round(place*240)]-long/2;
+  return list.map(p=>p.map(([x,h])=>{
+    const s=clamp(from+(left?x*high:long-x*high),0,way.at(-1)-1e-6), i=Math.max(1,way.findIndex(l=>l>=s)), t=(s-way[i-1])/(way[i]-way[i-1]), A=dots[i-1], B=dots[i];
+    return [0,1].map(k=>A.p[k]+(B.p[k]-A.p[k])*t+(A.out[k]+(B.out[k]-A.out[k])*t)*h*high);
+  }));
+}
 // A brush line: "x,y,width ..." with round ends.
 function brush(s) {
   const p=s.trim().split(/\s+/).map(t=>t.split(',').map(Number)), n=p.length, line=[];
@@ -325,6 +364,51 @@ function finish(im,shine) {
     else if(r<222) chrome.copy(shine.d,o);
   }
 }
+// ---- what makes a flat colour look like lacquer ----
+// Two tables of chance that repeat after 512 pixels: single grains, and soft spots 8 pixels wide.
+const CHANCE=512, grains=new Float32Array(CHANCE*CHANCE), spots=new Float32Array(CHANCE*CHANCE);
+{
+  let seed=90210;
+  const next=()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0; return ((seed>>>8)^(seed>>>19))/16777216; };
+  for(let i=0;i<grains.length;i++) grains[i]=next()%1;
+  const n=CHANCE/8, coarse=Float32Array.from({ length:n*n },()=>next()%1), ease=t=>t*t*(3-2*t);
+  for(let y=0;y<CHANCE;y++) for(let x=0;x<CHANCE;x++) {
+    const i=x>>3, j=y>>3, a=ease((x&7)/8), b=ease((y&7)/8), at=(p,q)=>coarse[(q%n)*n+p%n];
+    spots[y*CHANCE+x]=(at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;
+  }
+}
+const grainAt=(x,y)=>grains[(y&511)*CHANCE+(x&511)], spotAt=(x,y)=>spots[(y&511)*CHANCE+(x&511)];
+const smooth=(a,b,v)=>{ const t=clamp((v-a)/(b-a),0,1); return t*t*(3-2*t); };
+// Shade along lines: the dirt and the shadow that sit at the edge of a panel. shade: one byte for each pixel of the sheet.
+function shadeAlong(shade,points,wide,strength,[x0,y0,x1,y1]=[0,0,N,N]) {
+  for(let i=1;i<points.length;i++) {
+    const [a,b]=points[i-1], [c,d]=points[i], X=c-a, Y=d-b, l=X*X+Y*Y||1e-9;
+    const u0=Math.max(x0,Math.floor(Math.min(a,c)-wide)), u1=Math.min(x1-1,Math.ceil(Math.max(a,c)+wide)), v0=Math.max(y0,Math.floor(Math.min(b,d)-wide)), v1=Math.min(y1-1,Math.ceil(Math.max(b,d)+wide));
+    for(let y=v0;y<=v1;y++) for(let x=u0;x<=u1;x++) {
+      const t=clamp(((x+.5-a)*X+(y+.5-b)*Y)/l,0,1), e=Math.hypot(x+.5-a-t*X,y+.5-b-t*Y)/wide;
+      if(e<1) { const v=255*strength*(1-e)**1.4, o=y*N+x; if(v>shade[o]) shade[o]=v; }
+    }
+  }
+}
+// Metal flake, a trace of orange peel, darker edges and road dust, only on lacquer. box: the part of the sheet.
+// flake(x, y): how strong the grain is there, 0 to 1. dust(x, y): 0 to 1. On average the colour stays as it was, so
+// the grain is gone a few metres away and nothing sparkles.
+const DUST=[118,108,92];
+function lacquer(diff,shine,shade,[x0,y0,x1,y1],{ flake=()=>1,dust=()=>0,tint }) {
+  const D=diff.d, S=shine.d;
+  for(let y=y0;y<y1;y++) for(let x=x0;x<x1;x++) {
+    const o=4*(y*N+x);
+    if(S[o]!==GLOSS[0]||S[o+3]!==GLOSS[3]) continue; // film, metal and plates have a finish of their own
+    const r=D[o],g=D[o+1],b=D[o+2], light=Math.max(r,g,b), f=flake(x,y)*smooth(170,96,light), dark=1-shade[y*N+x]/255, d=dust(x,y);
+    const n=grainAt(x,y), m=grainAt(x*7+131,y*5+77), k=(1+f*(.17*(n-.5)-.012)+(m>.972?f*.42:0)*n)*dark;
+    const glint=m>.972?f*n*.10:0;
+    for(let i=0;i<3;i++) { const v=(D[o+i]+(tint[i]-D[o+i])*glint)*k; D[o+i]=clamp(v+(DUST[i]-v)*d+.5,0,255); }
+    // The mirror picture is half as large, so its grains are two pixels wide. The peel is a slow swell in it.
+    const N2=grainAt((x>>1)+211,(y>>1)+37), swell=spotAt(x,y)-.5, q=1+.13*swell+f*(N2>.93?.34:0)-f*.024, w=(1-.55*d)*(.55+.45*dark);
+    for(let i=0;i<3;i++) S[o+i]=clamp(S[o+i]*q*w+.5,0,255);
+    S[o+3]=clamp(S[o+3]+14*swell-120*d-60*(1-dark)+.5,0,255);
+  }
+}
 function texture(supra) {
   const tones=supra?TIDE:STATIC, colour=tones.base, diff=blank(), shine=blank();
   diff.d.fill(Buffer.from([...colour,255]));
@@ -334,10 +418,12 @@ function texture(supra) {
     const to=([z,y])=>[2048+(left?1:-1)*z*800,(left?940:1930)-y*800];
     (supra?tide:signal)({
       fill:(points,c)=>draw(points.map(to),c),
-      words:(string,[z0,y0,z1,y1],c,style)=>{ const [a,b]=[to([z0,y1]),to([z1,y0])]; paint(diff,words(string,[Math.min(a[0],b[0]),a[1],Math.max(a[0],b[0]),b[1]],style),c); }
+      words:(string,[z0,y0,z1,y1],c,style)=>{ const [a,b]=[to([z0,y1]),to([z1,y0])]; paint(diff,words(string,[Math.min(a[0],b[0]),a[1],Math.max(a[0],b[0]),b[1]],style),c); },
+      arc:(string,arch,u,place,high,c,style)=>paint(diff,archWords(string,arch,u,place,high,style,left).map(p=>p.map(to)),c),
+      left
     });
   }
-  if(!supra) { weave(diff,HOOD); bars(draw,[960,2685,1330,3125],9,5); }
+  if(!supra) { weave(diff,HOOD); bars(draw,[960,2685,1330,3125],11,5); }
   else {
     weave(diff,CLOTH(supra));
     const [x,y,w,h]=labels.roof, over=([z,x])=>[860+x*1100,2420+(-z-.69)*1020], up=([z,px])=>[x+3+(.5+px/1.30)*(w-6),y+3+(z+.05)/.88*(h-6)];
@@ -380,11 +466,52 @@ function texture(supra) {
     label('apr',STATIC.deep,'STATIC',STATIC.mint,4,{ coat:GLOSS });
     label('banner',ink,'STATIC',STATIC.mint,9);
     label('roof',colour);
-    const [x,y,w,h]=labels.roof; bars(draw,[x+w*.16,y+h*.12,x+w*.84,y+h*.9],8,11,[x+w*.47,y+h*.61,x+w*.53,y+h*.73]); // free under the antenna
+    const [x,y,w,h]=labels.roof; signalField((points,c)=>draw(points.map(([a,z])=>[x+3+(.5+a/.847)*(w-6),y+3+(z-.147)/.526*(h-6)]),c),{ wide:.80,from:.175,to:.630,mast:[0,.500,.032,.034] }); // free under the antenna
   }
+  // The brake calipers: their colour, their bolts, and the plate with the word. Nothing shades them in the game, so all of it is a little darker.
+  const dim=c=>c.map(v=>v*.68);
+  label('block',dim(supra?TIDE.copper:[104,206,164]),'',null,1,{ coat:[44,45,47,150] }); label('steel',dim(METAL[0]),'',null,1,{ coat:[128,130,134,140] });
+  if(supra) label('caliper',TIDE.deep,'TIDE',dim(TIDE.bone),3.6,{ coat:GLOSS }); else label('caliper',STATIC.deep,'STATIC',dim(STATIC.mint),4.6,{ coat:GLOSS });
   label('wing',METAL[0],'SEVEN SWINGS',ink,9,{ coat:METAL[1] });
+  // The skin of the lacquer. It stays away from the edges of the pictures that go on past their end, and from all
+  // places that are read as one plain colour.
+  {
+    const shade=new Uint8Array(N*N), gaps=GAPS[supra?'supra':'eclipse'], flakeTint=supra?[70,150,160]:[170,96,190];
+    const roofAt=supra?([z,a])=>[labels.roof[0]+3+(.5+a/1.30)*(labels.roof[2]-6),labels.roof[1]+3+(z+.05)/.88*(labels.roof[3]-6)]:([z,a])=>[labels.roof[0]+3+(.5+a/.847)*(labels.roof[2]-6),labels.roof[1]+3+(z-.147)/.526*(labels.roof[3]-6)];
+    const [rx,ry,rw,rh]=labels.roof, roofBox=[rx,ry,rx+rw,ry+rh];
+    for(const line of gaps.top) for(const k of [1,-1]) shadeAlong(shade,line.map(([z,a])=>roofAt([z,a*k])),9,.42,roofBox);
+    for(const left of [true,false]) {
+      const to=([z,y])=>[2048+(left?1:-1)*z*800,(left?940:1930)-y*800], box=left?[0,0,N,941]:[0,941,N,1931];
+      for(const line of gaps.side) shadeAlong(shade,line.map(to),9,.46,box);
+      if(!left&&gaps.fuel) {
+        const { z,y,r,w,h }=gaps.fuel, ring=r?range(33,i=>[z+r*Math.cos(i*Math.PI/16),y+r*Math.sin(i*Math.PI/16)]):[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a,b])=>[z+a*w/2,y+b*h/2]);
+        shadeAlong(shade,ring.map(to),9,.42,box);
+      }
+      const way=left?1:-1, zero=left?940:1930;
+      // The dust that the wheels throw up: behind them, low down, in streaks that run up and to the rear.
+      const dust=(x,py)=>{
+        const y=(zero-py-.5)/800;
+        if(y>.56) return 0;
+        const z=way*(x+.5-2048)/800, front=z>-1.3?smooth(-.18,-.92,z):0, rear=z>1.25?smooth(supra?2.6:1.95,1.62,z):0; // on Static the bumper changes to one plain colour at 1.968
+        const low=.42*smooth(.31,.16,y), cast=Math.max(front,rear)*smooth(.56,.18,y);
+        const u=Math.round(x-way*py*.55), streak=.4*spotAt(u,(py>>1)+300)+.6*spotAt(x+77,py), speck=grainAt(x+300,py+90);
+        return .20*Math.max(low,cast)*(.42+.30*streak+.55*speck*speck+(speck>.985?.9:0));
+      };
+      // On the shoulders and at both ends the picture is stretched, so the grain fades out there.
+      const flake=(x,py)=>{ const y=(zero-py-.5)/800, z=way*(x+.5-2048)/800; return smooth(.86,.72,y)*(supra||z<0?smooth(2.12,1.90,Math.abs(z)):smooth(1.95,1.78,z)); };
+      lacquer(diff,shine,shade,box,{ flake,dust,tint:flakeTint });
+    }
+    if(supra) {
+      for(const k of [1,-1]) shadeAlong(shade,gaps.bonnet.map(([z,a])=>hoodUV([a*k,0,z]).map(v=>v*N)),8,.40);
+      shadeAlong(shade,range(17,i=>{ const t=i/8-1; return hoodUV([t*.72,0,-.722+.137*t*t]).map(v=>v*N); }),8,.40);
+      lacquer(diff,shine,shade,[24,2400,1698,4000],{ tint:flakeTint });
+    }
+    const edge=(x,y)=>smooth(4,26,Math.min(x-rx,rx+rw-x,y-ry,ry+rh-y));
+    lacquer(diff,shine,shade,roofBox,{ flake:edge,tint:flakeTint });
+  }
+  if(supra) roofCloth(diff,shine);
   own(supra).draw({ fill:draw, text:(...line)=>text(diff,...line),
     coat:(...q)=>{ const [x,y,w,h,c]=Array.isArray(q[0])?[...q[0],q[1]]:q; for(let row=y;row<y+h;row++) shine.d.fill(Buffer.from(c),4*(row*N+x),4*(row*N+x+w)); } });
   return { diff:{w:N,h:N,px:diff.d},spec:{w:N,h:N,px:shine.d} };
 }
-module.exports = { texture, sideUV, hoodUV, decal, inside, woven, heat };
+module.exports = { texture, liner, sideUV, hoodUV, decal, inside, woven, heat, words, typeset, paint };

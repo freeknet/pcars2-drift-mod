@@ -1,4 +1,4 @@
-// Small pictures for the cabin of "Static", drawn on a free strip of the paint sheet (x 2072 to 4090, y 1950 to 2230).
+// Small pictures for the cabin of "Static", drawn on two free strips of the paint sheet (x 2072 to 4090, y 1950 to 2230 and y 3388 to 3600).
 // The lit part of both screens is geometry in interior.js. Here is what lies behind it: grid, dark bars, frames.
 'use strict';
 const { STATIC } = require('../designs');
@@ -8,10 +8,12 @@ const cells = { // name: [x, y, width, height]
   plum: [2952,1950,60,60], deep: [3016,1950,60,60], cage: [3080,1950,60,60], beltTab: [2952,2014,188,56],
   weave: [3146,1950,280,280], fan: [3430,1950,136,136], warmth: [3570,1950,136,136], seat: [3430,2090,280,138],
   mint: [3090,2076,50,40], pink: [3090,2120,50,40],
-  brake: [3714,1950,260,110], rack: [3714,2064,260,110], pattern: [3978,1950,108,112]
+  brake: [3714,1950,260,110], rack: [3714,2064,260,110], pattern: [3978,1950,108,112],
+  cloth: [2080,3388,208,208], notes: [2300,3388,330,180], tank: [2642,3388,200,200], heather: [2854,3388,60,60], ash: [2918,3388,60,60],
+  lampLabel: [2854,3460,230,60], tag: [2854,3530,230,60]
 };
 // The weave repeats in squares. A margin all round keeps the seams between them clean.
-const WEAVE = { margin:28, row:16 };
+const WEAVE = { margin:28, row:16 }, CLOTH = { margin:24, row:8 };
 // What the screens show, in millimetres from their middle. Columns of short bars, `lit` of them are on.
 const REV = { size:[290,112], count:32, left:-129, pitch:8.1, wide:6.1, foot:-9, step:3.1, high:2.1, lit:14, hot:26, rows:i=>Math.round(3+5*(i/31)**1.3) };
 const TUNE = { size:[146,60], count:22, left:-66, pitch:6.05, wide:4.7, foot:-13.5, step:3.05, high:2, rows:()=>9,
@@ -21,8 +23,10 @@ const TAU = Math.PI*2;
 function draw({ fill, text, coat=()=>{} }) { // coat: colour and sharpness of the reflection of a box, if paint.js offers it
   const box = (x,y,w,h,c) => fill([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],c);
   const ground = (name,c,shine) => { box(...cells[name],c); if (shine) coat(...cells[name],shine); };
-  const word = (s,x,y,h,c,weight=.2) => text(s,x-(s.length*.933-.27)*h/2,y-h/2,h,c,{weight,slant:0});
-  const start = (s,x,y,h,c,weight=.2) => text(s,x,y-h/2,h,c,{weight,slant:0});
+  // Letter by letter, because I and 1 need only half a cell: [step, moved to the left], in heights.
+  const step = ch => ch==='I'||ch==='1' ? [.52,.205] : ch===' ' ? [.62,0] : [.933,0], long = s => [...s].reduce((l,ch)=>l+step(ch)[0],-.27);
+  const start = (s,x,y,h,c,weight=.2) => { for (const ch of s) { const [d,back]=step(ch); if (ch!==' ') text(ch,x-back*h,y-h/2,h,c,{weight,slant:0}); x+=d*h; } };
+  const word = (s,x,y,h,c,weight=.2) => start(s,x-long(s)*h/2,y,h,c,weight);
   const roller = seed => () => { seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
   // The mark of the car: rows of short bars, broken like a bad signal.
   const signal = (x,y,w,h,c,rows=[[0,.45],[.12,.9],[0,1],[.3,.82],[.18,.5]]) => rows.forEach(([a,b],i)=>box(x+a*w,y+i*h/rows.length,(b-a)*w,h/rows.length*.62,c));
@@ -91,6 +95,28 @@ function draw({ fill, text, coat=()=>{} }) { // coat: colour and sharpness of th
       fill([[X+s*r+c*k,Y+c*r-s*k],[X+s*(r+long)+c*k,Y+c*(r+long)-s*k],[X+s*(r+long)-c*k,Y+c*(r+long)+s*k],[X+s*r-c*k,Y+c*r+s*k]],tone);
     }
   }
+  // Cloth of the roof, the visors and the doors: a coarse weave in grey plum. By day the cabin gets little light, so it is
+  // much lighter than leather. Every second thread lies on top, and some short bars are woven in with another colour.
+  {
+    const [x,y,w,h]=cells.cloth, span=w-2*CLOTH.margin, r=CLOTH.row, roll=roller(77), n=Math.ceil(w/r);
+    ground('cloth',[62,57,70],[34,32,38,40]);
+    for (let j=0;j<n;j++) for (let i=0;i<n;i++) box(x+i*r+((i+j)%2?0:1),y+j*r+((i+j)%2?1:0),(i+j)%2?r:r-2,(i+j)%2?r-2:r,(i+j)%2?[86,80,97]:[70,64,79]);
+    for (let j=0;j<span/r;j+=2) for (let k=0;k<2;k++) {
+      const a=Math.floor(roll()*span/r)*r, l=(2+Math.floor(roll()*4))*r, c=roll()<.62?[92,48,92]:roll()<.7?[110,104,120]:[74,138,116];
+      for (const dx of [-span,0,span]) for (const dy of [-span,0,span]) {
+        const x0=Math.max(x,x+CLOTH.margin+a+dx), x1=Math.min(x+w,x+CLOTH.margin+a+l+dx), y0=y+CLOTH.margin+j*r+dy+2;
+        if (x1>x0 && y0>=y && y0+r-4<=y+h) box(x0,y0,x1-x0,r-4,c);
+      }
+    }
+  }
+  ground('heather',[76,70,86],[38,36,42,60]); ground('ash',[104,100,112],[52,50,56,80]);
+  // Card on the driver's visor: what to switch on before the start.
+  { const [x,y,w,h]=cells.notes, ink=[30,22,36]; ground('notes',[206,206,196],[40,40,42,60]); box(x,y,w,38,mint.map(v=>v*.86)); start('START LIST',x+16,y+20,20,ink,.2);
+    [['1  IGN','4  LOG'],['2  PUMP','5  LAMP'],['3  FAN','6  START']].forEach((row,i)=>row.forEach((t,k)=>{ start(t,x+16+k*164,y+66+i*42,20,ink,.17); box(x+16+k*164,y+83+i*42,132,2,[150,150,148]); })); }
+  // Plate on the fire extinguisher, the word on the map light, a small woven tag.
+  { const [x,y,w,h]=cells.tank; ground('tank',[214,214,206],[44,44,46,90]); box(x,y,w,30,[34,24,40]); box(x,y+h-30,w,30,[34,24,40]); word('FIRE',x+w/2,y+62,34,[34,24,40],.24); signal(x+40,y+92,120,44,pink.map(v=>v*.8)); word('2 KG  ABC',x+w/2,y+154,17,[34,24,40],.18); }
+  { const [x,y,w,h]=cells.lampLabel; ground('lampLabel',black,[34,32,34,60]); word('MAP LIGHT',x+w/2,y+h/2,22,grey,.18); }
+  { const [x,y,w,h]=cells.tag; ground('tag',mint,[24,24,25,30]); box(x+5,y+5,w-10,h-10,[24,20,28]); word('SEVEN SWINGS',x+w/2,y+h/2,17.5,mint,.2); }
   // Trim for the console and the doors: rows of short bars in graphite and plum on satin black.
   {
     const [x,y,w,h]=cells.weave, span=w-2*WEAVE.margin, roll=roller(41), rows=span/WEAVE.row;
@@ -105,4 +131,4 @@ function draw({ fill, text, coat=()=>{} }) { // coat: colour and sharpness of th
     }
   }
 }
-module.exports = { cells, draw, WEAVE, REV, TUNE };
+module.exports = { cells, draw, WEAVE, CLOTH, REV, TUNE };

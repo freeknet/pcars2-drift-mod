@@ -5,7 +5,9 @@
 const S = require('../../delorean/textures/shapes');
 const { spot, SIZE } = require('../../delorean/textures/sheet');
 const { inside } = require('../paint');
-const { WEAVE, cells, REV, TUNE } = require('./decals');
+const { WEAVE, CLOTH, cells, REV, TUNE } = require('./decals');
+// The lines of roof and windscreen. Only top() is used here, and that needs nothing of the body below.
+const ROOF = require('../cabin').greenhouse({ supra:false, fuller:true, tail:2.13, at:()=>[0,0,0,0,1,0,0], hood:()=>0, shoulder:()=>[] });
 const { TAU, Shape, range, lerp, clamp, smooth, curve, loft, box, tube, lathe, plate, roundRect, rounded,
   turn, move, chain, mirror, sheet, part, unit, add, sub, mul, dot, cross, len, frame, ccw, inset, triangles } = S;
 
@@ -158,15 +160,17 @@ const LETTERS = {
   H:'0006 4046 0343', I:'2026', K:'0006 400346', L:'000646', M:'0600234046', N:'06004640', O:'103041453616050110', P:'06003041423303', R:'06003041423303 2346',
   S:'413010010213334445361605', T:'0040 2026', U:'000516364540', V:'002640', W:'0016233640', X:'0046 4006', Y:'002340 2326'
 };
+const NARROW = { I:[1.6,.8], 1:[.8,1.6] }; // letters that need less than a whole cell: [empty on the left, width]
 // Big figures are built like everything on this car: seven rows of short bars. One number per row, five bits wide.
 const FIGURES = { 0:[14,17,17,17,17,17,14], 1:[4,12,4,4,4,4,14], 2:[14,17,1,14,16,16,31], N:[17,25,25,21,19,19,17] };
 
 // Letters as flat strips in the plane, x to the reader's right, centred.
 function words(text, height, weight=.17) {
-  const u=height/6, w=height*weight/2, all=new Shape(), width=text.length*5.6-1.6;
-  [...text].forEach((ch,n)=>{
+  const u=height/6, w=height*weight/2, all=new Shape(), cut=ch=>NARROW[ch]||[0,4], width=[...text].reduce((l,ch)=>l+cut(ch)[1]+1.6,-1.6); let left=0;
+  [...text].forEach(ch=>{
+    const from=left-cut(ch)[0]; left+=cut(ch)[1]+1.6;
     for (const line of (LETTERS[ch]||'').split(' ').filter(Boolean)) {
-      const p=line.match(/../g).map(q=>[(n*5.6+ +q[0]-width/2)*u,(3-q[1])*u]);
+      const p=line.match(/../g).map(q=>[(from+ +q[0]-width/2)*u,(3-q[1])*u]);
       for (let i=0;i<p.length-1;i++) {
         const [a,b]=[p[i],p[i+1]], l=Math.hypot(b[0]-a[0],b[1]-a[1])||1, d=l>1e-9&&(a[0]!==b[0]||a[1]!==b[1])?[(b[0]-a[0])/l,(b[1]-a[1])/l]:[1,0];
         const e=w*.55, q=(p,k,s)=>[p[0]+d[0]*e*k-d[1]*w*s,p[1]+d[1]*e*k+d[0]*w*s,0];
@@ -199,6 +203,22 @@ function bent(shape,f) {
   s.t=shape.t.map(([a,b,c,...uv])=>[f(a),f(b),f(c),...uv]);
   return dot(cross(x,y),z)<0?s.flip():s; // a mirroring keeps its outside
 }
+// Cuts every triangle along the lines y = at, so that a flat piece can be bent there without cracks.
+function sliced(shape,at) {
+  const s=new Shape();
+  let list=shape.t.map(t=>t.slice(0,3));
+  for (const v of at) list=list.flatMap(t=>{
+    const low=[], high=[];
+    t.forEach((p,i)=>{
+      const q=t[(i+1)%3], a=p[1]-v, b=q[1]-v;
+      if (a<=1e-7) low.push(p);
+      if (a>=-1e-7) high.push(p);
+      if (a<-1e-7&&b>1e-7||a>1e-7&&b<-1e-7) { const [l,h]=a<0?[p,q]:[q,p], m=S.mix(l,h,(v-l[1])/(h[1]-l[1])); m[1]=v; low.push(m); high.push(m); }
+    });
+    return [low,high].flatMap(p=>range(Math.max(0,p.length-2),i=>[p[0],p[i+1],p[i+2]]));
+  });
+  s.t=list; return s;
+}
 const bar = (x,y,w,h,z=0) => new Shape().quad([x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]); // seen from +z
 // A flat bar on any surface at(a, b, lift), with a small chamfer round its top. n: steps along a, if the surface bends.
 function tile(at,[a0,b0,a1,b1],low,high,cut=.0008,n=1) {
@@ -209,6 +229,36 @@ function tile(at,[a0,b0,a1,b1],low,high,cut=.0008,n=1) {
   return s.add(lid.facing(sub(at(a,b,high),at(a,b,low))));
 }
 const on3 = place => (a,b,w) => place([a,b,w]);
+// Flat shapes seen from +w get walls down to w - depth, for letters cut out of metal.
+function raised(shape,depth) {
+  const key=p=>p.map(v=>Math.round(v*1e7)).join(), open=new Map(), s=new Shape(); s.t=shape.t.slice();
+  for (const t of shape.t) for (let i=0;i<3;i++) { const a=t[i], b=t[(i+1)%3], back=key(b)+'|'+key(a); if (open.has(back)) open.delete(back); else open.set(key(a)+'|'+key(b),[a,b]); }
+  for (const [a,b] of open.values()) s.quad(add(a,[0,0,-depth]),add(b,[0,0,-depth]),b,a);
+  return s;
+}
+// Cuts a hole of a convex form into a shape: `place` puts the outline into space, only faces nearer to it than `reach` are cut.
+function holed(shape,place,outline,reach) {
+  const o=ccw(outline), O=place([0,0,0]), axes=[[1,0,0],[0,1,0],[0,0,1]].map(e=>sub(place(e),O)), local=p=>axes.map(a=>dot(sub(p,O),a)), s=new Shape();
+  for (const t of shape.t) {
+    const q=t.slice(0,3).map(local);
+    if (q.some(p=>Math.abs(p[2])>reach)) { s.t.push(t); continue; }
+    let rest=q; const keep=[];
+    for (let i=0;i<o.length&&rest.length>2;i++) { // what lies outside this edge stays, the rest goes on to the next edge
+      const a=o[i], b=o[(i+1)%o.length], far=[], near=[];
+      rest.forEach((p,j)=>{
+        const n=rest[(j+1)%rest.length], u=side(a,b,p), v=side(a,b,n);
+        if (u<=1e-12) far.push(p);
+        if (u>=-1e-12) near.push(p);
+        if (u<-1e-12&&v>1e-12||u>1e-12&&v<-1e-12) { const m=S.mix(p,n,u/(u-v)); far.push(m); near.push(m); }
+      });
+      if (far.length>2) keep.push(far);
+      rest=near;
+    }
+    if (rest.length<3) { s.t.push(t); continue; } // the hole does not touch this face
+    for (const p of keep) for (let i=1;i<p.length-1;i++) s.tri(place(p[0]),place(p[i]),place(p[i+1]));
+  }
+  return s;
+}
 // A plate with a few holes of any form, from w = 0 to w = depth. The edges at the front are broken by a small chamfer.
 function pierced(outline,holes,depth,{ cut=.0006, back=false }={}) {
   const o=ccw(outline), hs=holes.map(ccw), at=(l,w)=>l.map(([x,y])=>[x,y,w]), top=inset(o,cut), wide=hs.map(h=>inset(h,-cut)), s=new Shape();
@@ -290,17 +340,18 @@ function stitches(points,ups,{ long=.0056, gap=.0034, r=.0008, slant=0 }={}) {
 // its white and its red lamp field. A constant uv always reads the sharp picture.
 const DOTS = { pinkLight:[1151.86,64.5] };
 const LIGHT = { mint:'ledGreen', pink:'pinkLight' };
-const PAINTED = ['plum','deep','cage','mint','pink']; // plain cells of our own on the paint sheet
+const PAINTED = ['plum','deep','cage','mint','pink','heather','ash']; // plain cells of our own on the paint sheet
 const finishOf = name => {
   if (DOTS[name]) { const at=DOTS[name].map(v=>v/SIZE); return () => at; }
   if (PAINTED.includes(name)) { const at=inside(false,name,.5,.5); return () => at; }
   return spot(name);
 };
 const TILE=[.068,.068]; // the weave repeats after this many metres
-const weave=(a,b,mid)=>{
-  const [w,h]=TILE, m=WEAVE.margin/cells.weave[2], s=(a-Math.floor(mid[0]/w)*w)/w, t=(b-Math.floor(mid[1]/h)*h)/h;
-  return inside(false,'weave',m+s*(1-2*m),m+(1-t)*(1-2*m));
+const repeat=(name,margin)=>(a,b,mid)=>{
+  const [w,h]=TILE, m=margin/cells[name][2], s=(a-Math.floor(mid[0]/w)*w)/w, t=(b-Math.floor(mid[1]/h)*h)/h;
+  return inside(false,name,m+s*(1-2*m),m+(1-t)*(1-2*m));
 };
+const weave=repeat('weave',WEAVE.margin), linen=repeat('cloth',CLOTH.margin);
 
 function interior() {
   const pick = (detail,a,b,c) => detail==='near'?a:detail==='mid'?b:c;
@@ -463,7 +514,7 @@ function interior() {
   const PULSE=[[-55,4,3],[-34,-8,3],[-26,12.5,3.2],[-17,-10,3],[2,3,3.4],[27,9,3],[35,-11,2.8],[43,7,2.4],[60,2.5,2]];
   const pulse=x=>PULSE.reduce((s,[m,a,w])=>s+a*Math.exp(-(((x-m)/w)**2)),0);
   function displayLit(place,near) {
-    const mm=chain(S.scale(.001,.001,1),move(0,0,.0026),place), mint=[], white=[], pink=[], put=(list,...s)=>list.push(...s.flat().map(q=>q.map(mm)));
+    const mm=chain(S.scale(.001,.001,1),move(0,0,.0026),place), mint=[], white=[], pink=[], off=[], put=(list,...s)=>list.push(...s.flat().map(q=>q.map(mm)));
     for (let i=0;i<REV.count;i++) {
       const hot=i>=REV.hot;
       if (i<REV.lit||hot) for (let j=0;j<REV.rows(i);j++) put(hot?pink:mint,bar(REV.left+i*REV.pitch,REV.foot+j*REV.step,REV.wide,REV.high));
@@ -478,21 +529,27 @@ function interior() {
       [[5,1],[6,1],[3,2]].forEach(([n],row)=>{ for (let i=0;i<7;i++) put(i<n?mint:pink,i<n||i===6?bar(-108+i*3.1,-26.8-row*10,2.2,3.8):[]); });
       [[5],[6],[4]].forEach(([n],row)=>{ for (let i=0;i<n;i++) put(mint,bar(110+i*3.1,-26.8-row*10,2.2,3.8)); });
     }
+    for (let i=0;i<15;i++) put(i<5?mint:off,bar(-72+i*9.7,49.9,7.6,3)); // shift lights along the upper edge
     put(white,figure('N',-72,22.5,25),figure('0',18,22.5,25));
     put(mint,bar(-24,22.5,15.5,2.5),bar(-3,22.5,15.5,2.5)); // two empty places before the figure
-    return { mint, white, pink };
+    return { mint, white, pink, off };
   }
 
   function dashboard(detail) {
     const out=[], near=detail==='near', far=detail==='far', round=near?5:3;
-    out.push(piece('DASH_PAD',leather(detail),'gasket',{crease:60}));
+    // The oval vent beside the door sits in a hole of the leather, so its slats and vanes have real depth behind them.
+    const doorEnd=on(.629,.705,.0125), gap=[.054,.128,.010], pad=piece('DASH_PAD',far?leather(detail):leather(detail).map(s=>holed(s,doorEnd,roundRect(gap[0]+.003,gap[1]+.003,.0115,near?4:2),.06)),'gasket',{crease:60});
+    out.push(pad);
     // On to the glass and in under the edge of the bonnet, so that no light comes through there.
     const APRON=[[-.66,-.822],[-.50,-.912],[-.35,-.980],[-.18,-1.030],[0,-1.060],[.18,-1.030],[.35,-.980],[.50,-.912],[.66,-.822]]; // x, and where the foot of the glass lies
     const apron=[[.788,-.655,0],[.800,-.70,0],[.804,-.74,0],[.814,-.80,0],[.820,-.80,.34],[.826,-.80,.68],[.830,-.80,1]].map(([y,z,t])=>APRON.map(([x,foot])=>[x,y-.012*smooth(.35,.66,Math.abs(x)),lerp(z,foot,t)]));
     const corner=sheet([[[.648,.742,-.560],[.698,.840,-.560]],[[.652,.765,-.585],[.698,.843,-.585]],[[.655,.785,-.66],[.700,.848,-.66]],[[.655,.786,-.72],[.714,.850,-.72]],
       [[.655,.794,-.77],[.715,.848,-.77]],[[.655,.800,-.80],[.710,.843,-.80]],[[.655,.806,-.822],[.695,.834,-.822]]],{out:[-1,1,.2]});
     out.push(piece('DASH_APRON',[sheet(apron,{out:[0,1,.2]}),...pair(corner)],'gasket'));
-    const holes=far?[hole(SCREEN,1),BOOT]:[hole(SCREEN,round),hole(TUNER,2),hole(LOUVRE,near?4:2),BOOT];
+    // Where the shaft of the steering wheel goes through the trim there is a round hole with a rubber collar.
+    const axis=lean([0,0,1]), axisQ=(()=>{ let lo=.62, hi=.72; for (let i=0;i<30;i++) { const m=(lo+hi)/2, [,y,z]=face(wheelAt[0],m); if (wheelAt[1]+(z-wheelAt[2])/axis[2]*axis[1]>y) lo=m; else hi=m; } return (lo+hi)/2; })();
+    const shaftHole=outlineOn(wheelAt[0],axisQ,range(near?24:12,i=>[.0172*Math.cos(i*TAU/(near?24:12)),.0172*Math.sin(i*TAU/(near?24:12))]));
+    const holes=far?[hole(SCREEN,1),BOOT]:[hole(SCREEN,round),hole(TUNER,2),hole(LOUVRE,near?4:2),shaftHole,BOOT];
     out.push(piece('DASH_TRIM',new Skin(trimOutline(detail),holes,far?.09:.034,far?.08:.03,lifted(0)),'black'));
 
     // ---- the big display: a deep frame in the trim, dark glass at its end ----
@@ -503,6 +560,7 @@ function interior() {
     out.push(piece('DISPLAY_GLASS',printed('display',.290,.112,chain(move(0,0,.0004),glass)),'paint'));
     const lit=displayLit(glass,near);
     out.push(piece('DISPLAY_BARS',lit.mint,'mint',glows),piece('DISPLAY_FIGURES',lit.white,'white',glows),piece('DISPLAY_LIMIT',lit.pink,'pink',glows));
+    if (near) out.push(piece('DISPLAY_OFF',lit.off,'trim'));
     if (!far) {
       out.push(piece('DISPLAY_FRAME',pierced(low,[roundRect(.2885,.1105,.005,2)],.0042,{cut:.0012}).map(glass),'glossBlack'));
       out.push(piece('DISPLAY_HOOD',faceBead(edgeOn,.0036,near?4:2),'lead'));
@@ -517,6 +575,13 @@ function interior() {
     const shroud=(w,h,d,shift=0)=>roundRect(w,h,.018,near?4:2).map(([x,y])=>onColumn([x,y+shift,d]));
     out.push(piece('STEERING_COLUMN',loft([shroud(.066,.062,-.0765,-.004),shroud(.078,.074,-.0795,-.004),shroud(.084,.080,-.090,-.004),shroud(.100,.098,-.14,-.008),
       shroud(.114,.110,-.22,-.012)],{caps:[true,false]}),'black',{crease:50}));
+
+    if (!far) {
+      const n=near?24:12, ringOf=(r,d)=>range(n,i=>onColumn([r*Math.cos(i*TAU/n),r*Math.sin(i*TAU/n),d])), start=lineOn(shaftHole,-.0004);
+      const inner=start.map(p=>{ const v=turn('x',30)(sub(p,wheelAt)), l=Math.hypot(v[0],v[1]); return onColumn([v[0]/l*.0160,v[1]/l*.0160,-.0755]); }); // the same angles, so nothing twists
+      out.push(piece('COLUMN_COLLAR',loft([start,inner],{caps:[false,false]}).facing(p=>sub(add(wheelAt,mul(axis,dot(sub(p,wheelAt),axis))),p)),'rubber',{crease:60}),
+        piece('COLUMN_RING',faceBead(shaftHole,.0021,near?4:2),'steel'),piece('COLUMN_BUSH',loft([ringOf(.0158,-.0766),ringOf(.0156,-.0742),ringOf(.0146,-.0736),ringOf(.0118,-.0736)],{caps:[false,false]}).facing(p=>axis),'steel'));
+    }
 
     // ---- lower panels in plum ----
     const drop=[[-.006,-.012],[-.010,-.002],[-.030,.002],[-.055,-.004],[-.074,-.022],[-.082,-.055],[-.074,-.12],[-.03,-.21]];
@@ -543,8 +608,8 @@ function interior() {
 
     // ---- louvres: one low slot under the small screen, one tall frame beside the door ----
     const v0=louvres(on(LOUVRE.x,LOUVRE.q,-.001),LOUVRE.w-.002,LOUVRE.h-.002,.006,{slats:3,vanes:near?11:0},near);
-    const doorEnd=on(.629,.705,.0125), oval=roundRect(.074,.150,.020,near?5:3), gap=[.054,.128,.010];
-    const v1=louvres(chain(move(0,0,.001),doorEnd),...gap,{slats:7,vanes:near?3:0},near);
+    const oval=roundRect(.074,.150,.020,near?5:3);
+    const v1=louvres(chain(move(0,0,.001),doorEnd),...gap,{slats:7,vanes:near?3:0,depth:.020},near);
     out.push(piece('VENT_HOUSING',[new Skin(oval,[roundRect(...gap,near?4:2)],.4,.4,(a,b)=>doorEnd([a,b,.001])),
       loft([oval.map(p=>[...p,.001]),oval.map(([a,b])=>[a*1.05,b*1.025,-.003]),oval.map(([a,b])=>[a*1.06,b*1.03,-.014])],{caps:[false,false]}).map(doorEnd)],'black'),
       piece('AIR_VENTS',[v0.well,v1.well],'dark'),piece('VENT_SLATS',[v0.bars,v1.bars],'lead'),piece('VENT_RIMS',[v0.rim,v1.rim],'lead'));
@@ -608,22 +673,23 @@ function interior() {
     out.push(piece('LIGHT_SWITCHES',podCaps,'black'),piece('LIGHT_SWITCH_MARKS',podLights,'mint',glows));
     if (near) out.push(piece('LIGHT_SWITCH_WORDS',[['LOW',.030],['HIGH',0],['FOG',-.030]].map(([t,y])=>word(t,.0044,0,y+.0028,chain(move(0,0,.0096),pod))),'white',glows));
 
-    // Below the display: three guarded toggles on the left of the column, the start button on its right.
-    const nuts=[], levers=[], guards=[], back=on(.4550,.6510);
-    const plateRow=tile(on3(back),[-.0440,-.0190,.0440,.0190],-.004,.0026,.0012);
-    for (const x of [-.028,0,.028]) {
+    // Right of the column the start button, and between it and the stack three guarded toggles, one above the other. Nothing of the wheel hides them there.
+    const nuts=[], levers=[], guards=[], backAt=on(.1475,.6545), back=p=>backAt(p), drops=[.0290,0,-.0290];
+    const plateRow=tile(on3(back),[-.0185,-.0455,.0185,.0455],-.004,.0026,.0012);
+    for (const h of drops) {
+      const x=0, back=p=>backAt([p[0],p[1]+h+.0030,p[2]]);
       nuts.push(spun([[.0024,.0068],[.0062,.0068],[.0070,.0060],[.0070,0]],6,chain(move(x,0,0),back)));
       const up=1;
       levers.push(tube([[x,0,.006],[x,up*.0050,.0150],[x,up*.0085,.0215]].map(back),u=>.0022+.0014*u,{seg:near?8:5}));
-      if (near) for (const s of [-1,1]) guards.push(tube(curve([[x+s*.0105,-.0110,.002],[x+s*.0105,-.0105,.0190],[x+s*.0105,.0105,.0190],[x+s*.0105,.0110,.002]],3).map(back),.0014,{seg:5}));
+      if (near) for (const s of [-1,1]) guards.push(tube(curve([[x+s*.0115,-.0075,.002],[x+s*.0115,-.0070,.0165],[x+s*.0115,.0110,.0165],[x+s*.0115,.0115,.002]],3).map(back),.0014,{seg:5}));
     }
     out.push(piece('TOGGLE_PLATE',plateRow,'lead'),piece('TOGGLE_NUTS',nuts,'steel'),piece('TOGGLES',levers,'polish'));
-    if (near) out.push(piece('TOGGLE_GUARDS',guards,'black'),piece('TOGGLE_WORDS',['ECU','PUMP','FANS'].map((t,i)=>word(t,.0040,.028-i*.028,-.0150,chain(move(0,0,.0046),mirror,back))),'white',glows));
+    if (near) out.push(piece('TOGGLE_GUARDS',guards,'black'),piece('TOGGLE_WORDS',['ECU','PUMP','FANS'].map((t,i)=>word(t,.0040,0,drops[2-i]-.0112,chain(move(0,0,.0046),mirror,back))),'white',glows));
     const starter=reader(.2020,.6450);
     out.push(piece('START_RING',spun([[0,.0225],[.0048,.0218],[.0060,.0205],[.0060,.0180],[.0030,.0172]],near?28:14,starter),'lead'),
       piece('START_LIGHT',spun([[.0036,.0171],[.0050,.0168],[.0050,.0150],[.0036,.0146]],near?28:14,starter),'mint',glows),
       piece('START_BUTTON',spun([[.0010,.0142],[.0070,.0140],[.0082,.0128],[.0076,0]],near?24:12,starter),'black'));
-    if (near) out.push(piece('START_WORD',word('START',.0046,0,0,chain(move(0,0,.0100),starter),.2),'white',glows));
+    out.push(piece('START_WORD',word('START',.0046,0,0,chain(move(0,0,.0100),starter),.2),'white',glows));
 
     // ---- passenger's side: a dark band with rows of bars that break up towards the door ----
     const long=.33, over=(x,d,lift)=>{
@@ -646,13 +712,25 @@ function interior() {
     }
     out.push(piece('BAND_BARS',tones.lead,'lead'),piece('BAND_BARS_PLUM',tones.plum,'plum'),piece('BAND_LIGHTS',tones.lit,'mint',glows));
     if (near) {
-      const groove=range(40,i=>lerp(-.232,-.662,i/39)), lineAt=d=>({ points:groove.map(x=>over(x,d,0)), ups:groove.map(x=>sub(over(x,d,1),over(x,d,0))) });
+      // The leather is made of flat pieces and lies up to 2 mm beside the formula, so every seam is set down on the finished piece.
+      const mesh=new S.Skin([pad],.06), seat=(P,u)=>{ const h=mesh.hit(add(P,mul(u,.03)),mul(u,-1),{far:.06}); return h?h.p:P; };
+      const groove=range(60,i=>lerp(-.268,-.662,i/59)), lineAt=d=>{ const ups=groove.map(x=>unit(sub(over(x,d,1),over(x,d,0)))); return { points:groove.map((x,i)=>seat(over(x,d,0),ups[i])), ups }; };
       const upper=lineAt(.198), lower=lineAt(.308);
       out.push(piece('BAND_SEAMS',[upper,lower].map(l=>bead(l.points,l.ups,.0010,2,false)),'dark'));
       out.push(piece('BAND_STITCHES',[.1935,.3125].map(d=>{ const l=lineAt(d); return stitches(l.points,l.ups); }),'mint'));
       // Outlet for the windscreen: a row of short slots near the glass.
-      out.push(piece('DEFROST_SLOTS',range(11,i=>tile(over,[-.625+i*.035,.030,-.598+i*.035,.0365],-.001,.0022,.0006)),'dark'));
+      const outlet=grate(.392,.020,[[0,.0092,range(11,i=>[-.186+i*.034,-.186+i*.034+.0275])]],.0032,{ corner:.004,cut:.0007 }), outletAt=([a,b,w])=>{ const x=-.448-a, d=.0335-b, n=unit(sub(over(x,d,1),over(x,d,0))); return add(seat(over(x,d,0),n),mul(n,w)); };
+      out.push(piece('DEFROST_FRAME',bent(outlet,outletAt),'lead'),piece('DEFROST_SLOTS',tile(on3(outletAt),[-.190,-.0070,.190,.0070],-.002,.0006,.0006,11),'dark'),
+        piece('DEFROST_VANES',range(11,i=>tile((a,b,w)=>outletAt([a,b,w]),[-.186+i*.034,-.0008,-.186+i*.034+.0275,.0008],.0004,.0024,.0003)),'trim'));
+      // The name in metal letters on the leather, and bars that break up like a bad signal.
+      const badge=([a,b,w])=>{ const x=-.302-a, d=.1655-b, n=unit(sub(over(x,d,1),over(x,d,0))); return add(seat(over(x,d,0),n),mul(n,w)); }, rollName=dice(41), bits=[];
+      out.push(piece('DASH_NAME',bent(raised(words('STATIC',.0200,.19).map(move(.0535,0,.0034)),.0044),badge),'polish',{ crease:30 }));
+      for (let r=0;r<5;r++) for (let a=.118;a<.222;) { const l=Math.min((.008+.026*rollName())*(1.2-(a-.118)*5),.226-a), y=.0100-.0021-r*.0042; if (l>.002) bits.push(tile((p,q,w)=>badge([p,q,w]),[a,y-.0014,a+l,y+.0014],-.001,.0022,.0004)); a+=l+.0036+rollName()*(.003+(a-.118)*.13); }
+      out.push(piece('DASH_NAME_BARS',bits,'mint'));
     }
+
+    // Bright screws hold the trim, a small one in every corner that stays free.
+    if (near) out.push(piece('TRIM_SCREWS',[[.549,.628],[.527,.786],[.151,.829],[-.108,.718],[-.123,.602],[-.103,.500],[.100,.500],[.472,.616],[.446,.849]].map(([x,q])=>bolt(.0030,on(x,q,.0002),true)),'polish'));
 
     // Beads round the openings catch the light, one on the frame of the shift boot too.
     out.push(piece('TRIM_BEADS',[faceBead(BOOT,.0028,near?3:2),flatBead(oval,doorEnd,.0022,2,-.001)],'lead'));
@@ -809,10 +887,15 @@ function interior() {
       seat(u,v,far?.018:lerp(.0055,.0170,Math.sin(Math.PI*k)**.55)*smooth(.525,.46,Math.abs(u)+.004)+.001))),{out:a<.5?[0,1,-.2]:[0,.2,-1]}));
     // The pad of the headrest takes its normals from the form itself, so that no light breaks on it.
     const steps=pick(detail,[-1,-.98,-.92,-.80,-.58,-.30,0],[-1,-.93,-.7,0],[-1,-.7,0]), cuts=[...steps,...steps.slice(0,-1).reverse().map(v=>-v)];
-    const head=new Skin([[-1,-1],[1,-1],[1,1],[-1,1]],[],cuts,cuts,(a,b)=>headAt(a,b),{out:[0,.2,-1]});
+    const head=far?sheet([-1,-.86,0,.86,1].map(b=>[-1,-.86,0,.86,1].map(a=>{ const e=Math.max(Math.abs(a),Math.abs(b)); return seat(a*.66,lerp(...HEAD,(b+1)/2),e>.99?.002:e>.8?.013:.020); })),{out:[0,.2,-1]})
+      :new Skin([[-1,-1],[1,-1],[1,1],[-1,1]],[],cuts,cuts,(a,b)=>headAt(a,b),{out:[0,.2,-1]});
     out.push(piece('SEAT_RIBS',both([...ribs,head]),'plum',{crease:far?80:50}));
     out.push(piece('SEAT_BASES',both(block(.300,.060,.330,0,.224,.070,.004)),'black'));
-    if (far) return out;
+    if (far) { // two flat straps, so that the seats do not look empty from outside
+      const strip=(s,lo,hi,w,l)=>sheet(range(4,i=>{ const y=lerp(hi,lo,i/3), v=seatV(y), x=s*lerp(.026,.067,smooth(.40,.80,y)); return [-w,w].map(k=>seat(seatU(x+k,v),v,l)); }),{out:[0,.2,-1]});
+      out.push(piece('SHOULDER_HARNESSES',both([1,-1].map(s=>strip(s,.44,.80,.0225,.024))),'belt'),piece('BELT_LABELS',both([1,-1].map(s=>strip(s,.55,.72,.0200,.030))),'mint'));
+      return out;
+    }
 
     // Side cushions with round ends: one along each thigh, one along each side of the back. Rings step up from their edge.
     const threads=[], pads=[1,-1].flatMap(s=>[[.070,.500,.0145,.40],[.545,.850,.0165,.37]].map(([a,b,tall,L])=>{
@@ -1044,10 +1127,18 @@ function interior() {
     const upper=sheet(zs.map(z=>[H,...pick(detail,[.17,.34,.50,.64,.76,.86,.94,1],[.3,.55,.75,.9,1],[.6,1]).map(k=>k*tall(z))].map(h=>card(z,h))),{out:inward});
     const hs=pick(detail,[H,.011,.008,.005,.001,-.006,-.016,-.030,-.048,-.068,-.088],[H,.008,.002,-.010,-.032,-.058,-.088],[H,.002,-.03,-.088]);
     const low=sheet(zs.map(z=>[...hs.map(h=>card(z,h)),...(near?[.35,.7,1]:[1]).map(k=>card(z,lerp(-.088,.165-armLine(z)[0],k)))]),{out:[-1,0,0]});
-    out.push(piece('DOOR_CARDS',pair([upper,low]),'gasket',{crease:75}));
+    const flatOn=(z,h,lift)=>{ const e=.003, P=onCard(z,h,lift), U=unit(sub(card(z+e,h),card(z-e,h))), V0=unit(sub(card(z,h+e),card(z,h-e))),
+      N=unit(cross(V0,U)), W=N[0]>0?mul(N,-1):N; return frame(P,U,unit(cross(W,U)),W); };
+    // Square plate in front with the release. Behind its opening the card is cut, so the cup is really deep.
+    const plateAt=flatOn(-.390,.072,.0035), cup=roundRect(.092,.050,.010,near?4:2).map(([a,b])=>[a-.010,b+.004]);
+    const outlineP=rounded([[-.078,-.046,.012],[.078,-.046,.012],[.070,.050,.012],[-.062,.050,.012]],near?4:2);
+    out.push(piece('DOOR_CARDS',pair([far?upper:holed(upper,plateAt,inset(ccw(cup),-.0012),.03),low]),'gasket',{crease:75}));
     // Padded roll below the window.
-    out.push(piece('DOOR_CAPS',pair(tube(range(pick(detail,14,9,4),(i,n)=>{ const z=lerp(-.60,.66,i/(n-1)); const [x,y]=sill(z); return [x-.019,y-.003,z]; }),.0095,
+    out.push(piece('DOOR_CAPS',pair(tube(range(pick(detail,16,10,5),(i,n)=>{ const z=lerp(-.69,.66,i/(n-1)); const [x,y]=sill(z); return [x-.019,y-.003,z]; }),.0095,
       {seg:near?8:6,caps:[true,true]})),'black'));
+
+    // Between the roll and the rubber of the window the top of the door is closed.
+    out.push(piece('DOOR_LEDGES',pair(sheet(range(pick(detail,12,6,3),(i,n)=>{ const z=lerp(-.505,.655,i/(n-1)), t=(z+.527)/1.13; return [[.7070,sill(z)[1]+.0030,z],[lerp(.7572,.7507,t),.832+.0572*(z+.527),z]]; }),{ out:[0,1,0] })),'gasket'));
 
     // Plum cushion above the armrest: rows of padded bars, every row a little longer than the one above.
     const ROWS=[[.0330,.0560,-.262,.475],[.0580,.0810,-.232,.430],[.0830,.1060,-.202,.360],[.1080,.1300,-.172,.265]];
@@ -1057,6 +1148,12 @@ function interior() {
     };
     out.push(piece('DOOR_INSERTS',pair(ROWS.map(pillow)),'plum',{crease:60}));
     if (far) return out;
+    // The upper half of the card is covered with the cloth of the roof, with a cord round its edge.
+    const topOf=z=>tall(z)*.80, footOf=z=>lerp(.0195,.0285,smooth(-.330,-.275,z)), T0=topOf(-.492), m=near?18:6, foot=range(m,i=>{ const z=lerp(-.478,.600,i/(m-1)); return [z,footOf(z)]; }), top=range(m,i=>{ const z=lerp(.590,-.474,i/(m-1)); return [z,topOf(z)]; });
+    const front=[[-.487,T0-.005],[-.492,T0-.017],[-.492,.032],[-.488,.0225]], rearEnd=[[.605,.034],[.605,topOf(.6)-.012]], clothEdge=ccw([...foot,...rearEnd,...top,...front]);
+    const under_=inset(ccw(outlineP),.006).map(p=>{ const q=plateAt([...p,0]); return [q[2],q[1]-armLine(q[2])[0]]; }), hem=[...foot.slice(0,near?4:2).reverse(),...front.slice().reverse(),...top.slice().reverse()]; // the cord ends where the mint piping begins
+    out.push(piece('DOOR_CLOTH',pair(new Skin(clothEdge,[under_],near?TILE[0]:.14,near?TILE[1]/2:.05,(z,h)=>onCard(z,h,.0022),{ out:inward,...(near?{ uv:linen }:{}) })),near?'paint':'heather'),
+      piece('DOOR_CLOTH_CORD',pair(bead(hem.map(p=>onCard(...p,.0012)),hem.map(p=>cardUp(...p)),.0022,near?3:2,false)),'heather'));
     const line=(z0,z1,h,n=near?26:9)=>range(n,i=>{ const z=lerp(z0,z1,i/(n-1)); return [z,typeof h==='function'?h(z):h]; });
     const cord=(l,r,lift,steps=near?3:2)=>bead(l.map(p=>onCard(...p,lift)),l.map(p=>cardUp(...p)),r,steps,false);
     out.push(piece('DOOR_PIPING',pair(cord(line(-.262,.480,.0285),.0021,0)),'mint'));
@@ -1065,11 +1162,7 @@ function interior() {
     for (let z=-.250;z<.46;) { const t=(z+.25)/.71, l=Math.min(.012+.050*roll_()*(1.1-t),.47-z); (roll_()<.80-.25*t?strip:dark).push(tile(onCard,[z,.0195,z+l,.0232],-.001,.0024,.0005)); z+=l+.006+.022*roll_()*t; }
     out.push(piece('DOOR_LIGHTS',pair(strip),'mint',glows),piece('DOOR_LIGHTS_OFF',pair(dark),'trim'));
 
-    // Square plate in front with the release: a cup, a flat pull bar and the lock key.
-    const flatOn=(z,h,lift)=>{ const e=.003, P=onCard(z,h,lift), U=unit(sub(card(z+e,h),card(z-e,h))), V0=unit(sub(card(z,h+e),card(z,h-e))),
-      N=unit(cross(V0,U)), W=N[0]>0?mul(N,-1):N; return frame(P,U,unit(cross(W,U)),W); };
-    const plateAt=flatOn(-.390,.072,.0035), cup=roundRect(.092,.050,.010,near?4:2).map(([a,b])=>[a-.010,b+.004]);
-    const outlineP=rounded([[-.078,-.046,.012],[.078,-.046,.012],[.070,.050,.012],[-.062,.050,.012]],near?4:2);
+    // The release: a cup, a flat pull bar and the lock key.
     out.push(piece('RELEASE_PLATES',pair([pierced(outlineP,[cup],.0030,{cut:.0010}).map(plateAt),loft([outlineP.map(p=>[...p,0]),outlineP.map(([a,b])=>[a*1.03,b*1.03,-.014])],{caps:[false,false]}).map(plateAt)]),'black'),
       piece('RELEASE_CUPS',pair([loft([cup.map(p=>[...p,.0004]),inset(ccw(cup),.003).map(p=>[...p,-.0085])],{caps:[false,false]}).flip().map(plateAt),flat(inset(ccw(cup),.003),-.0085).map(plateAt)]),'lead'));
     const lever=loft([[-.040,.0070,.0030],[-.036,.0095,.0044],[.026,.0095,.0044],[.030,.0070,.0030]].map(([u,h,d])=>roundRect(2*h,2*d,d*.7,1).map(([a,b])=>[u-.004,a+.006,b+.0042])));
@@ -1084,12 +1177,33 @@ function interior() {
       piece('WINDOW_MARKS',pair([-.020,.020].map(x=>tile(on3(keysAt),[x-.0060,-.0012,x+.0060,.0012],.0095,.0112,.0003))),'mint',glows));
 
     // Speaker behind a grille of bars, low at the front.
-    const speaker=flatOn(-.405,.355-armLine(-.405)[0],0), n=near?28:14, bars=[], R=.0715;
-    for (let i=0;i<(near?9:6);i++) { const count=near?9:6, y=lerp(-R,R,(i+.5)/count), half=Math.sqrt(Math.max(0,R*R-y*y))-.001; bars.push(tile(on3(speaker),[-half,y-R/count*.50,half,y+R/count*.50],.0030,.0070,.0010)); }
+    const speaker=flatOn(-.405,.355-armLine(-.405)[0],0), n=near?28:14, bars=[], marks=[], R=.0715, rollCone=dice(33);
+    for (let i=0;i<(near?9:6);i++) { // rows of bars, broken like the mark of the car
+      const count=near?9:6, y=lerp(-R,R,(i+.5)/count), half=Math.sqrt(Math.max(0,R*R-y*y))-.001;
+      for (let a=-half;a<half-.004;) { const l=near?Math.min(.018+.060*rollCone(),half-a):2*half, b=half-a-l<.012?half:a+l; (near&&rollCone()>.80&&b-a<.05?marks:bars).push(tile(on3(speaker),[a,y-R/count*.50,b,y+R/count*.50],.0030,.0070,.0010)); a=b+.0045; }
+    }
     out.push(piece('DOOR_SPEAKERS',pair(spun([[.0012,.0715],[.0010,.060],[.0016,.030],[.0024,.026],[.0030,.012],[.0032,0]],n,speaker)),'dark'),
       piece('SPEAKER_BARS',pair(bars),'black'),
       piece('SPEAKER_BEZELS',pair(spun([[-.002,.0835],[.0055,.0828],[.0085,.0800],[.0088,.0740],[.0070,.0722],[.0012,.0716]],n,speaker)),'lead'));
     if (near) {
+      out.push(piece('SPEAKER_MARKS',pair(marks),'mint'));
+      // Pull strap above the cushion: a woven band in two steel plates with a screw each.
+      const strapRun=range(15,i=>{ const t=i/14, z=lerp(-.292,-.112,t), b=.0056+.0260*Math.sin(Math.PI*clamp((t-.06)/.88,0,1))**.8; return { z,b }; });
+      const across_=k=>strapRun.map(({ z,b })=>onCard(z,.1590+k,b)), ups_=strapRun.map(({ z })=>cardUp(z,.1590));
+      out.push(piece('PULL_STRAPS',pair(sheet(strapRun.map((_,i)=>[-.0140,-.0070,0,.0070,.0140].map(k=>across_(k)[i])),{ out:inward,thick:.0024 })),'ash',{ crease:60 }),
+        piece('STRAP_STITCHES',pair([-.0110,.0110].flatMap(k=>stitches(across_(k),ups_,{ long:.0062,gap:.0040 }))),'mint'));
+      const strapEnds=[-.2930,-.1110].map(z=>flatOn(z,.1590,.0064));
+      out.push(piece('STRAP_PLATES',pair(strapEnds.map(at=>tile(on3(at),[-.0095,-.0175,.0095,.0175],-.0075,.0030,.0010))),'steel'),piece('STRAP_SCREWS',pair(strapEnds.map(at=>bolt(.0036,chain(move(0,0,.0030),at),true))),'polish'));
+      // Net for small things between speaker and pocket. Its upper edge is a mint cord that stands off the door.
+      const netAt=flatOn(-.180,.352-armLine(-.180)[0],0), NW=.205, NH=.098, netLift=(a,b)=>.0045+.021*Math.max(0,1-(2*a/NW)**2)*smooth(-1,.9,2*b/NH), knot=(a,b)=>netAt([a,b,netLift(a,b)]), cords=[];
+      for (const s of [1,-1]) for (let c=-(NW+NH)/2+.011;c<(NW+NH)/2;c+=.0205) { // lines a = c + s b, cut at the edges
+        const lo=Math.max(-NH/2,s>0?-NW/2-c:c-NW/2), hi=Math.min(NH/2,s>0?NW/2-c:c+NW/2); if (hi-lo<.006) continue;
+        cords.push(tube(range(5,i=>{ const b=lerp(lo,hi,i/4); return knot(c+s*b,b); }),.00115,{ seg:3,caps:[false,false] }));
+      }
+      const rimOf=(a0,b0,a1,b1,n)=>range(n,i=>knot(lerp(a0,a1,i/(n-1)),lerp(b0,b1,i/(n-1))));
+      out.push(piece('NET_CORDS',pair(cords),'ash',{ crease:80 }),piece('NET_EDGES',pair(tube([...rimOf(-NW/2,NH/2,-NW/2,-NH/2,4),...rimOf(-NW/2,-NH/2,NW/2,-NH/2,5).slice(1),...rimOf(NW/2,-NH/2,NW/2,NH/2,4).slice(1)],.0020,{ seg:5 })),'black'),
+        piece('NET_TOPS',pair(tube(rimOf(-NW/2,NH/2,NW/2,NH/2,11),.0030,{ seg:6 })),'mint'),
+        piece('NET_BOLTS',pair([[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([a,b])=>bolt(.0032,chain(move(a*NW/2,b*NH/2,.0022),netAt),true))),'polish'));
       out.push(piece('SPEAKER_BOLTS',pair(range(4,i=>{ const a=(i+.5)*TAU/4; return bolt(.0022,chain(move(.0770*Math.cos(a),.0770*Math.sin(a),.0086),speaker),true); })),'steel'));
       // Seams with mint thread: along the armrest and under the roll at the window.
       const arm=line(-.50,.62,-.0245,34), cap=line(-.48,.62,z=>tall(z)*.875,34), made=l=>({ points:l.map(p=>onCard(...p,0)), ups:l.map(p=>cardUp(...p)) });
@@ -1108,15 +1222,20 @@ function interior() {
   // ---- floor, pedals, cage, rear ----------------------------------------------------------------------------------
   const facingDriver = (x,y,z,tilt) => chain(mirror,turn('x',tilt),move(x,y,z)); // a plate the driver looks at: x to his right, y up, z to him
   function room(detail) {
-    return [floor,pedals,cage,mirrorInside,rear,rack].flatMap(make=>make(detail));
+    return [floor,pedals,cage,header,pillars,mirrorInside,rear,rack].flatMap(make=>make(detail));
   }
 
   function floor(detail) {
-    const near=detail==='near', far=detail==='far', out=[], across=(y,z)=>[-.70,-.35,0,.35,.70].map(x=>[x,y,z]);
-    out.push(piece('FLOOR',sheet([across(.80,-.713),across(.50,-.715),across(.36,-.70),across(.24,-.62),across(.180,-.52),across(.165,-.46),...(far?[]:[-.25,-.04,.17,.38].map(z=>across(.165,z))),across(.165,.60),
-      across(.185,.632),across(.36,.650),across(.388,.665),across(.396,.70)],{out:[0,1,1]}),'carpet',{crease:50}));
-    const post=sheet(pick(detail,[-.60,-.55,-.50,-.45],[-.60,-.50,-.45],[-.60,-.45]).map(z=>[[.706,.80],[.704,.60],[.700,.40],[.690,.165]].map(([x,y])=>[x,y,z-.125])),{out:[-1,0,0]});
-    out.push(piece('KICK_PANELS',pair(post),'carpet'));
+    const near=detail==='near', far=detail==='far', out=[];
+    // The carpet is the cloth of the roof: at the feet it gets even less light, and plain black showed nothing there. b: way along the floor.
+    const run_=[[.775,-.713],[.50,-.715],[.36,-.70],[.24,-.62],[.180,-.52],[.165,-.46],[.165,.60],[.185,.632],[.36,.650],[.388,.665],[.396,.70]], ways=[0];
+    for (let i=1;i<run_.length;i++) ways.push(ways[i-1]+Math.hypot(run_[i][0]-run_[i-1][0],run_[i][1]-run_[i-1][1]));
+    const floorAt=(x,b)=>{ let i=1; while (i<ways.length-1&&ways[i]<b) i++; const t=(b-ways[i-1])/(ways[i]-ways[i-1]); return [x,lerp(run_[i-1][0],run_[i][0],t),lerp(run_[i-1][1],run_[i][1],t)]; };
+    const tiles=(from,to,step)=>{ const l=[]; for (let k=Math.ceil(from/step)*step;k<to-1e-6;k+=step) if (k>from+1e-6) l.push(k); return l; }, long=ways.at(-1), step=near?TILE[1]:TILE[1]*2, thread=near?linen:(a,b,mid)=>linen(a/2,b/2,[mid[0]/2,mid[1]/2]), look=far?{ uv:()=>inside(false,'heather',.5,.5) }:{ uv:thread };
+    const bends=[...tiles(0,long,step),...ways.slice(1,-1)].sort((a,b)=>a-b).filter((v,i,l)=>!i||v-l[i-1]>1e-4);
+    out.push(piece('FLOOR',new Skin([[-.70,0],[.70,0],[.70,long],[-.70,long]],[],far?.35:tiles(-.70,.70,step),far?ways.slice(1,-1):bends,floorAt,{ out:[0,1,1],...look }),'paint'));
+    const wallX=spline([[.165,.690],[.40,.700],[.60,.704],[.803,.706]]);
+    out.push(piece('KICK_PANELS',pair(new Skin([[-.725,.165],[-.570,.165],[-.570,.803],[-.725,.803]],[],far?.35:tiles(-.725,-.570,step),far?.32:tiles(.165,.803,step),(z,y)=>[wallX(y)[0],y,z],{ out:[-1,0,0],...look })),'paint'));
     if (far) return out;
     // Plates with bar-shaped slots on both sides, bent up along the front wall.
     const plateOn=(X,W,run,{ rows,seed })=>{
@@ -1126,11 +1245,36 @@ function interior() {
         const t=(d-way[i-1])/(way[i]-way[i-1]), N=unit(S.mix(slope[i-1],slope[i],t)); return add([X-x,lerp(run[i-1][0],run[i][0],t),lerp(run[i-1][1],run[i][1],t)],mul(N,w)); };
       const screws=[-1,1].flatMap(s=>[-1,-.02,.96].map(k=>{ const p=[s*(W/2-.012),k*(L/2-.012),.0045], o=at(p), h=.004; // set flat on the plate
         return bolt(.0036,frame(o,[-1,0,0],unit(sub(at([p[0],p[1]+h,p[2]]),o)),unit(sub(at([p[0],p[1],p[2]+h]),o))),near); }));
-      return [bent(grate(W,L,slotRows(W,L,{ rows,high:.0205,seed,edge:.023,long:[.045,.155],gap:.018 }),.0045,{ corner:.014,cut:.0009,round:1 }),at),screws];
+      const folds=way.slice(1,-1).filter((_,i)=>dot(unit([0,run[i+1][0]-run[i][0],run[i+1][1]-run[i][1]]),unit([0,run[i+2][0]-run[i+1][0],run[i+2][1]-run[i+1][1]]))<.99998).map(d=>d-L/2);
+      return [bent(sliced(grate(W,L,slotRows(W,L,{ rows,high:.0205,seed,edge:.023,long:[.045,.155],gap:.018 }),.0045,{ corner:.014,cut:.0009,round:1 }),folds),at),screws];
     };
     const left=plateOn(.340,.370,curve([[.1695,.090],[.1695,-.18],[.1695,-.42],[.1790,-.500],[.2290,-.590]],near?3:2),{ rows:near?12:8,seed:21 });
     const right=plateOn(-.410,.400,curve([[.1695,.090],[.1695,-.18],[.1695,-.42],[.1790,-.500],[.2430,-.610],[.3500,-.690]],near?3:2),{ rows:near?14:9,seed:8 });
-    out.push(piece('FLOOR_PLATES',[left[0],right[0]],'trim'),piece('FLOOR_PLATE_BOLTS',[left[1],right[1]],'steel'));
+    out.push(piece('FLOOR_PLATES',[left[0],right[0]],'alu'),piece('FLOOR_PLATE_BOLTS',[left[1],right[1]],'steel'));
+    // Foot board behind the pedals, in bare metal like them.
+    const toe=plateOn(.331,.298,[[.2370,-.6040],[.4080,-.6950]],{ rows:near?5:4,seed:5 });
+    out.push(piece('FOOT_BOARD',toe[0],'alu'),piece('FOOT_BOARD_BOLTS',toe[1],'polish'));
+    // Fire extinguisher across the passenger's footwell, in two cradles with mint straps.
+    const axisY=.2275, axisZ=-.222, tankR=.044, lying=([d,u,v])=>[-.300-d,axisY+u,axisZ+v], turnN=near?26:12;
+    out.push(piece('TANK',lathe([[0,0],[0,.016],[.006,.026],[.020,.038],[.036,tankR],[.225,tankR],[.238,.041],[.247,.032],[.250,0]],turnN).map(lying),'ash',{ crease:50 }),
+      piece('TANK_STRAPS',[.050,.200].map(d=>lathe([[d-.0085,.040],[d-.0085,tankR+.0016],[d+.0085,tankR+.0016],[d+.0085,.040]],turnN).map(lying)),'mint',{ crease:50 }),
+      piece('TANK_CRADLES',[.050,.200].map(d=>box(.026,.026,.062,{ bevel:.003,place:move(-.300-d,.186,axisZ) })),'black'));
+    if (!near) return out;
+    const label=new Shape(), LW=.074, LH=.066, L=(i,j)=>{ const a=(i/2-.5)*LW, f=.55-(.5-j/6)*LH/tankR; return [-.425-a,axisY+(tankR+.0007)*Math.cos(f),axisZ+(tankR+.0007)*Math.sin(f)]; }, T=(i,j)=>inside(false,'tank',i/2,j/6);
+    for (let i=0;i<2;i++) for (let j=0;j<6;j++) label.quad(L(i,j+1),L(i+1,j+1),L(i+1,j),L(i,j),T(i,j+1),T(i+1,j+1),T(i+1,j),T(i,j));
+    out.push(piece('TANK_LABEL',label.facing([0,1,.4]),'paint'));
+    const neck=p=>lying(p), clip=[-.300-.050,axisY+tankR+.0020,axisZ];
+    out.push(piece('TANK_NECK',lathe([[.002,.011],[-.012,.011],[-.012,.015],[-.022,.015],[-.022,.009],[-.032,.009],[-.032,0]],14).map(neck),'steel',{ crease:40 }),
+      piece('TANK_HANDLE',[tube([[-.018,.014,0],[-.028,.030,0],[-.010,.044,0],[.026,.050,0]].map(neck),1,{ section:roundRect(2,2,.4,1),flat:[.0065,.0018],up:[0,0,1] }),tube([[-.024,.012,0],[-.040,.022,0],[-.034,.034,0],[.012,.0605,0]].map(neck),1,{ section:roundRect(2,2,.4,1),flat:[.0065,.0016],up:[0,0,1] })],'black',{ crease:50 }),
+      piece('TANK_LATCHES',[0,-.150].map(d=>box(.013,.0050,.030,{ bevel:.0012,place:move(clip[0]+d,clip[1]+.0006,clip[2]) })),'polish'));
+    // Heel plate with the name of the yard.
+    const heel=([a,b,w])=>[.322-a,.1742+w,-.372-b];
+    out.push(piece('HEEL_PLATE',tile(on3(heel),[-.110,-.034,.110,.034],-.0005,.0030,.0010),'steel'),piece('HEEL_WORDS',[word('DRIFT YARD',.0150,0,.006,chain(move(0,0,.0036),heel),.19),...[-.0185,-.0245].map((y,i)=>bar([-.070,-.045][i],y,[.130,.105][i],.0032,.0036).map(heel))],'dark'),
+      piece('HEEL_BOLTS',[[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([a,b])=>bolt(.0034,chain(move(a*.101,b*.025,.0030),heel),true)),'polish'));
+    // Two brake lines come through the wall and run back along the foot of the tunnel, held by clips.
+    const linesAt=[[.1725,.398,-.6900],[.1725,.335,-.6685],[.1725,.285,-.6350],[.1725,.2480,-.5960],[.1725,.2230,-.5470],[.1720,.1960,-.4980],[.1630,.1870,-.4480],[.1475,.1820,-.385],[.1405,.1810,-.300],[.1365,.1810,-.180],[.1345,.1810,-.060]], run=curve(linesAt,3);
+    out.push(piece('BRAKE_LINES',tube(run,.0033,{ seg:7 }),'steel'),piece('BRAKE_LINES_MINT',tube(run.map((p,i)=>{ const D=unit(sub(run[Math.min(run.length-1,i+1)],run[Math.max(0,i-1)])), N=unit(cross(D,[1,0,0])); return add(p,mul(N,N[1]<0?-.0082:.0082)); }),.0028,{ seg:7 }),'mint'),
+      piece('LINE_ENDS',box(.0150,.0300,.0200,{ bevel:.0020,place:move(.1715,.4030,-.6950) }),'lead'),piece('LINE_CLIPS',[4,10,16,21,26].map(i=>{ const D=unit(sub(run[i+1],run[i-1])), V=unit(cross(D,[1,0,0])), N=V[1]<0?mul(V,-1):V; return box(.0100,.0200,.0100,{ bevel:.0012,place:frame(add(run[i],mul(N,.0042)),[1,0,0],N,cross([1,0,0],N)) }); }),'black'));
     return out;
   }
 
@@ -1157,7 +1301,7 @@ function interior() {
     plates.push(grate(.082,.186,restRows,.0050,{ corner:.010,cut:.0008,round:1 }).map(rest));
     arms.push(...[-.060,.060].map(v=>box(.050,.012,.050,{ place:chain(move(0,v,-.0262),rest) })));
     if (near) bolts.push(...[[-1,-1],[1,-1],[1,1],[-1,1]].flatMap(([a,b])=>bolt(.0030,chain(move(a*.0345,b*.0855,.0050),rest),true)));
-    out.push(piece('PEDAL_ARMS',arms,'black',{ crease:50 }),piece('PEDAL_PLATES',plates,'alu'),piece('PEDAL_GRIPS',rubbers,'rubber'));
+    out.push(piece('PEDAL_ARMS',arms,'lead',{ crease:50 }),piece('PEDAL_PLATES',plates,'alu'),piece('PEDAL_GRIPS',rubbers,'rubber'));
     if (near) out.push(piece('PEDAL_BOLTS',bolts,'steel'));
     return out;
   }
@@ -1165,13 +1309,13 @@ function interior() {
   // Slim cage: along the windscreen pillars, under the roof edges, one hoop behind the seats. Each front bar stands on the
   // line from the driver's eye to its pillar and covers no glass. That is why the two sides differ a little.
   function cage(detail) {
-    const near=detail==='near', far=detail==='far', out=[], R=.0145, seg=pick(detail,8,6,4), bend=p=>far?p:curve(p,near?4:2), bar=(p,r=R,n=seg)=>tube(p,r,{ seg:n });
+    const near=detail==='near', far=detail==='far', out=[], R=.0145, seg=pick(detail,8,8,4), bend=p=>far?p:curve(p,near?4:2), bar=(p,r=R,n=seg)=>tube(p,r,{ seg:n });
     // Middle of each pillar as the driver sees it, given as if the pillar were on the left.
     const nearPillar=[[.664,.960,-.545],[.641,1.000,-.475],[.619,1.040,-.401],[.597,1.080,-.323],[.573,1.119,-.242],[.540,1.153,-.158]];
     const farPillar=[[.654,.960,-.546],[.632,1.000,-.476],[.613,1.040,-.400],[.596,1.080,-.317],[.579,1.118,-.230],[.559,1.150,-.140]];
     const front=(pillar,eyeX,k)=>pillar.map(p=>{ const eye=[eyeX,1.04,.13]; return add(eye,mul(sub(p,eye),k)); });
     const rail=(...eye)=>[[.652,.172,-.585],[.652,.45,-.598],[.652,.64,-.606],[.653,.79,-.590],[.649,.885,-.548],...front(...eye),[.511,1.157,.00],[.500,1.168,.10],[.495,1.178,.25],[.492,1.177,.42],[.486,1.168,.56],[.478,1.157,.664]];
-    const leftRail=bend(rail(nearPillar,.30,.92)), rightRail=bend(rail(farPillar,-.30,.945)).map(mirror);
+    const leftRail=bend(rail(nearPillar,.30,.906)), rightRail=bend(rail(farPillar,-.30,.932)).map(mirror);
     const hoop=[[.624,.170,.596],[.628,.36,.612],[.628,.56,.644],[.630,.745,.662],[.632,.90,.665],[.616,1.00,.666],[.582,1.075,.667],[.533,1.124,.668],[.475,1.156,.668],[.39,1.183,.668],[.24,1.210,.668],[0,1.221,.668]];
     const whole=[...bend(hoop),...bend(hoop).slice(0,-1).reverse().map(mirror)];
     const sills=[[[.626,.318,.606],[.652,.300,.42],[.664,.282,.10],[.662,.268,-.30],[.652,.262,-.589]],[[.625,.244,.600],[.652,.228,.42],[.664,.216,.10],[.662,.204,-.30],[.652,.200,-.587]]];
@@ -1203,7 +1347,154 @@ function interior() {
     out.push(piece('CAGE_PADS',runs.map(p=>tube(p,.0225,{ seg:near?14:8 })),'cloth',{ crease:60 }));
     const straps=runs.flatMap(p=>[.12,.5,.88].map(t=>{ const i=Math.max(1,Math.min(p.length-2,Math.round(t*(p.length-1)))), D=unit(sub(p[i+1],p[i-1])); return tube([sub(p[i],mul(D,.0085)),add(p[i],mul(D,.0085))],.0236,{ seg:near?14:8 }); }));
     out.push(piece('CAGE_PAD_STRAPS',straps,'mint',{ crease:50 }));
+    // A second crossbar close behind the visors, with cloth pads, two clamps, and the cable of the radio.
+    const onRail=(l,z)=>{ const i=l.findIndex((q,k)=>k&&q[1]>1&&(l[k-1][2]-z)*(q[2]-z)<=0), a=l[i-1], b=l[i]; return S.mix(a,b,(z-a[2])/(b[2]-a[2])); }, headBar=[onRail(leftRail,-.185),...[.485,.40,.30,.20,.10,0,-.10,-.20,-.30,-.40,-.485].map(x=>under(x,-.245,.0500)),onRail(rightRail,-.185)], barAt=spline(headBar.map(p=>p.slice())), P=x=>[x,...barAt(x)], span=(a,b,n)=>range(n,i=>P(lerp(a,b,i/(n-1))));
+    out.push(piece('CAGE_HEADER_BAR',bar(near?[headBar[0],...span(.485,-.485,29),headBar.at(-1)]:headBar,.0125),'cage',{ crease:60 }));
+    const barPads=[1,-1].map(s=>span(s*.135,s*.375,near?11:4));
+    out.push(piece('HEADER_PADS',barPads.map(p=>tube(p,.0190,{ seg:near?14:8 })),'heather',{ crease:60 }),piece('HEADER_PAD_STRAPS',barPads.flatMap(p=>[p.slice(0,2),p.slice(-2)].map(([a,b])=>tube([S.mix(a,b,.15),S.mix(a,b,.75)],.0200,{ seg:near?14:8 }))),'mint',{ crease:50 }));
+    if (near) {
+      const round=(at,D,r,w,n=16)=>tube([sub(at,mul(D,w/2)),add(at,mul(D,w/2))],r,{ seg:n }), dirAt=x=>unit(sub(P(x+.004),P(x-.004))), clamps=[.460,-.460].map(x=>round(P(x),dirAt(x),.0160,.020));
+      out.push(piece('HEADER_CLAMPS',clamps,'lead',{ crease:50 }),piece('CLAMP_SCREWS',[.460,-.460].map(x=>{ const D=dirAt(x), W=unit(sub([0,-.45,1],mul(D,dot([0,-.45,1],D)))); return bolt(.0034,frame(add(P(x),mul(W,.0156)),D,unit(cross(W,D)),W),true); }),'polish'));
+      // The cable leaves a plug on the bar, runs to the left and down the front tube on the side of the driver.
+      const eye=[.30,.95,.10], onTube=(l,r)=>l.map((p,i)=>{ const D=unit(sub(l[Math.min(l.length-1,i+1)],l[Math.max(0,i-1)])), E=sub(eye,p), N=unit(sub(E,mul(D,dot(E,D)))); return { p,D,N,q:add(p,mul(N,r)) }; });
+      // On the bar it runs to the joint with the front tube, bends round it and goes down over the rubber sleeve, into which it runs through a small grommet.
+      const J=headBar[0], down=leftRail.filter(q=>q[1]>.774&&q[1]<J[1]-.013&&q[2]<-.17).reverse(), padded=x=>.0125+.0024+.0068*smooth(.106,.130,x)*smooth(.404,.380,x);
+      const barRun=[...span(.085,.485,18),S.mix(P(.485),J,.35),S.mix(P(.485),J,.68)], first=barRun.map((p,i)=>onTube(barRun,i<18?padded(p[0]):.0149)[i]);
+      const sleeve=y=>y>.862?R:lerp(.0216,.0166,smooth(.780,.850,y)), second=down.map((p,i)=>onTube(down,sleeve(p[1])+.0022)[i]), round_=unit(add(first.at(-1).N,second[0].N)), corner=add(J,mul(round_,R+.0050));
+      const last=second.at(-1), into=(d,k)=>add(last.q,add(mul(last.N,-d),mul(last.D,k))), way=[...first.map(w=>w.q),corner,...second.map(w=>w.q),into(.0015,.0050),into(.0060,.0095),into(.0110,.0120)];
+      out.push(piece('RADIO_CABLE',tube([...way.slice(0,16),...curve(way.slice(16,24),4),...way.slice(24)],.0026,{ seg:6 }),'pink'));
+      const clips=[...[3,14].map(i=>[first[i],.0125]),...[.12,.34,.52,.68].map(k=>[second[Math.round(k*(second.length-1))],R])];
+      const hole=add(into(.0024,.0068),mul(last.N,.0006)), run=unit(sub(into(.0060,.0095),into(.0015,.0050)));
+      out.push(piece('CABLE_GROMMET',lathe([[-.0030,.0001],[-.0030,.0050],[-.0012,.0062],[.0012,.0062],[.0030,.0050],[.0030,.0001]],10,{ place:frame(hole,unit(cross(run,[1,0,0])),unit(cross(run,cross(run,[1,0,0]))),run) }),'iron'));
+      out.push(piece('CABLE_CLIPS',clips.flatMap(([w,r])=>[round(w.p,w.D,r+.0008,.0085),box(.0100,.0085,.0060,{ bevel:.0014,place:frame(add(w.q,mul(w.N,.0008)),w.D,unit(cross(w.N,w.D)),w.N) })]),'black'),
+        piece('RADIO_PLUG',box(.030,.0150,.0110,{ bevel:.0020,place:frame(add(first[0].p,add(mul(first[0].N,.0165),[-.012,0,0])),first[0].D,unit(cross(first[0].N,first[0].D)),first[0].N) }),'lead'));
+    }
     if (near) out.push(piece('CAGE_BOLTS',pair(nuts),'steel'));
+    return out;
+  }
+
+  // ---- above the windscreen: strip, visors, map light, roof cloth ---------------------------------------------------
+  // The skin of glass and roof comes from cabin.js. x across, q along the car (its z in the middle), d below the skin.
+  const under=(x,q,d)=>{ const t=Math.abs(x)/ROOF.top(q,1)[0], p=ROOF.top(q,t), n=ROOF.topNormal(q,t), s=x<0?-1:1; return [s*(p[0]-n[0]*d),p[1]-n[1]*d,p[2]-n[2]*d]; };
+  const downAt=(x,q)=>sub(under(x,q,1),under(x,q,0));
+  const hang=(x,q,d)=>{ const h=.002, U=unit(sub(under(x+h,q,d),under(x-h,q,d))), N=unit(cross(U,sub(under(x,q+h,d),under(x,q-h,d)))); return frame(under(x,q,d),U,cross(N,U),N); };
+  // The black strip on the glass ends at q -.486. Nothing in here comes lower in the driver's view, so the road stays as free as before.
+  const VISOR={ q0:-.462, q1:-.357, x0:.084, x1:.448, base:.0140, top:.0262 };
+  const puff=(x,q)=>{ const e=Math.min(Math.abs(x)-VISOR.x0,VISOR.x1-Math.abs(x),q-VISOR.q0,VISOR.q1-q); return VISOR.top+.0030*smooth(.006,.026,e); }; // depth of the padded face
+  function header(detail) {
+    const near=detail==='near', far=detail==='far', out=[], down=[0,-1,.4];
+    if (far) return out;
+    const box4=(x0,q0,x1,q1,r)=>rounded([[x0,q0,r],[x1,q0,r],[x1,q1,r],[x0,q1,r]],near?4:2);
+    const along=(x0,x1,q,d,n=near?24:10)=>range(n,i=>under(lerp(x0,x1,i/(n-1)),q,d));
+    // Plum strip along the glass with a mint cord on its lower edge.
+    const stripEdge=ccw(box4(-.520,-.4675,.520,-.348,.022));
+    out.push(piece('SCREEN_STRIP',new Skin(stripEdge,[],near?.065:.13,.06,(x,q)=>under(x,q,.0130),{ out:down }),'plum'));
+    out.push(piece('SCREEN_STRIP_CORD',tube(along(-.500,.500,-.4680,.0142,near?34:14),.0024,{ seg:near?6:4 }),'mint'));
+    // Two padded visors in the light cloth.
+    const line=s=>{ const o=ccw(box4(VISOR.x0,VISOR.q0,VISOR.x1,VISOR.q1,.017)).flatMap((p,i,l)=>{ const q=l[(i+1)%l.length], n=Math.max(1,Math.ceil(Math.abs(q[0]-p[0])/(near?.045:.12))); return range(n,k=>S.mix(p,q,k/n)); }); return s>0?o:ccw(o.map(([x,q])=>[-x,q])); };
+    const pads=[], rims=[], cords=[], threads=[];
+    for (const s of [1,-1]) {
+      const o=line(s), ring=(e,d)=>inset(o,e).map(([x,q])=>under(x,q,typeof d==='function'?d(x,q):d)), inner=inset(o,.0065);
+      rims.push(loft([ring(0,VISOR.base),ring(0,.0210),ring(.0018,.0246),ring(.0065,puff)],{ caps:[false,false] }).facing(p=>{ const m=under(s*(VISOR.x0+VISOR.x1)/2,(VISOR.q0+VISOR.q1)/2,.02); return add(sub(p,m),[0,-.01,.004]); }));
+      pads.push(new Skin(inner,[],TILE[0],TILE[1]/2,(x,q)=>under(x,q,puff(x,q)),{ out:down,uv:(a,b,mid)=>linen(a,b,[mid[0],mid[1]]) }));
+      cords.push(tube(o.map(([x,q])=>under(x,q,.0226)),.0020,{ seg:near?6:4,closed:true }));
+      if (near) { const seam=inset(o,.0115); threads.push(stitches([...seam,seam[0]].map(([x,q])=>under(x,q,puff(x,q))),[...seam,seam[0]].map(([x,q])=>downAt(x,q)),{ long:.0062,gap:.0040 })); }
+    }
+    out.push(piece('VISOR_RIMS',rims,'heather',{ crease:60 }),piece('VISOR_PADS',pads,'paint'),piece('VISOR_CORDS',cords,'mint'));
+    // A soft roll covers the joint between the strip and the cloth of the roof.
+    out.push(piece('HEADER_ROLL',tube(along(-.505,.505,-.3340,.0275,near?30:12),.0088,{ seg:near?10:6 }),'heather',{ crease:60 }));
+    // The cloth under the roof, sewn in fields.
+    const X=.415, Q=[-.324,.750], sheetOf=d=>(x,q)=>under(x,q,d);
+    out.push(piece('ROOF_CLOTH',new Skin([[-X,Q[0]],[X,Q[0]],[X,Q[1]],[-X,Q[1]]],[],near?TILE[0]:TILE[0]*2,near?TILE[1]:TILE[1]*2,sheetOf(.0265),{ out:[0,-1,0],...(near?{ uv:linen }:{ uv:()=>inside(false,'heather',.5,.5) }) }),'paint'));
+    const run=(x,q0,q1,n)=>range(n,i=>under(x,lerp(q0,q1,i/(n-1)),.0265)), sides=[1,-1].map(s=>range(near?26:10,i=>under(s*X,lerp(...Q,i/(near?25:9)),.0250)));
+    out.push(piece('ROOF_CORDS',sides.map(p=>tube(p,.0042,{ seg:near?6:4 })),'mint'));
+    // Map light between the visors: a housing, five bars of light like the mark of the car, two push buttons.
+    const lampAt=(a,b,l)=>under(-a,b,.0135+l), L={ x:.0700, q0:-.4600, q1:-.3560 }, logo=[[-.0125,.0015],[-.0075,.0125],[-.0125,.0105],[-.0035,.0125],[-.0100,.0040]];
+    out.push(piece('MAP_LIGHT',tile(lampAt,[-L.x,L.q0,L.x,L.q1],0,.0130,.0024,6),'lead'),
+      piece('MAP_LIGHT_GLASS',tile(lampAt,[-.0490,-.4530,.0490,-.4040],.0110,.0142,.0008,4),'glossBlack'),
+      piece('MAP_LIGHT_BARS',logo.map(([a,b],i)=>tile(lampAt,[a*3.2,-.4108-i*.0089-.0052,b*3.2,-.4108-i*.0089],.0134,.0162,.0006,2)),'mint',glows));
+    if (!near) return out;
+    const lengths=[-.300,-.215,.215,.300].map(x=>({ p:run(x,...Q,26),u:range(26,i=>downAt(x,lerp(...Q,i/25))),x })), across=[.020,.360].flatMap(q=>[-1,1].map(s=>({ p:range(8,i=>under(s*lerp(.220,X,i/7),q,.0265)),u:range(8,i=>downAt(s*lerp(.220,X,i/7),q)),q })));
+    const aside=(l,k)=>l.p.map((p,i)=>{ const a=l.p[Math.max(0,i-1)], b=l.p[Math.min(l.p.length-1,i+1)]; return add(p,mul(unit(cross(sub(b,a),l.u[i])),k)); });
+    out.push(piece('ROOF_SEAMS',[...lengths,...across].map(l=>bead(l.p,l.u,.0014,2,false)),'dark'));
+    for (const l of [...lengths,...across]) for (const k of [-.0050,.0050]) threads.push(stitches(aside(l,k),l.u,{ long:.0062,gap:.0040 }));
+    const rollTop=range(60,i=>lerp(-.49,.49,i/59)).map(x=>({ p:under(x,-.3340,.0275+.0088),u:downAt(x,-.3340) }));
+    threads.push(stitches(rollTop.map(r=>r.p),rollTop.map(r=>r.u),{ long:.0062,gap:.0040 }));
+    out.push(piece('HEADER_STITCHES',threads,'mint'));
+
+    // Hinge of the visors: a steel rod in two clamps with a screw each.
+    const rods=[], clamps=[], screws=[];
+    for (const s of [1,-1]) {
+      rods.push(tube(range(9,i=>under(s*lerp(.118,.415,i/8),-.3500,.0300)),.0030,{ seg:8 }));
+      for (const x of [.150,.385]) {
+        const at=hang(s*x,-.3550,.0135);
+        clamps.push(box(.026,.015,.0220,{ bevel:.0020,place:chain(move(0,0,.0105),at) }));
+        screws.push(bolt(.0032,chain(move(0,-.0005,.0214),at),true));
+      }
+    }
+    // The name on the passenger's side, in thread, with bars that break up like a bad signal towards the mirror, which hides that end from the driver. On the driver's side a card with the start list.
+    const onVisor=(x,q,lift=.0022)=>([a,b,w])=>under(x-a,q+b,puff(x-a,q+b)+lift+w), mid=(VISOR.q0+VISOR.q1)/2, name=[words('STATIC',.0290,.21).map(p=>[p[0]+.052,p[1],p[2]])], roll=dice(27);
+    for (let r=0;r<5;r++) for (let a=.030;a<.106;) { const l=Math.min((.010+.026*roll())*(1.25-(a-.03)*5),.110-a), y=.0145-.0029-r*.0058; if (l>.003) name.push(bar(-a-l-.0010,y-.0018,l,.0037)); a+=l+.0042+roll()*(.004+(a-.03)*.14); }
+    out.push(piece('VISOR_NAME',name.map(s=>bent(s,onVisor(-.306,mid))),'mint'));
+    const laid=(cell,w,h,n,place)=>{ const s=new Shape(), P=(i,j)=>place([(i/n-.5)*w,(.5-j/2)*h,0]), T=(i,j)=>inside(false,cell,i/n,j/2); for (let i=0;i<n;i++) for (let j=0;j<2;j++) s.quad(P(i,j+1),P(i+1,j+1),P(i+1,j),P(i,j),T(i,j+1),T(i+1,j+1),T(i+1,j),T(i,j)); return s.facing(down); };
+    out.push(piece('VISOR_CARDS',[laid('notes',.1130,.0616,5,onVisor(.335,mid,.0034)),laid('tag',.0460,.0120,2,onVisor(.150,mid-.030,.0034))],'paint'));
+    const frame3=roundRect(.1190,.0676,.004,2);
+    out.push(piece('VISOR_CARD_FRAME',[tube(frame3.map(([a,b])=>onVisor(.335,mid,.0022)([a,b,0])),.0021,{ seg:6,closed:true })],'steel'));
+    out.push(piece('VISOR_RODS',rods,'steel'),piece('VISOR_CLAMPS',clamps,'lead'));
+
+    out.push(piece('MAP_LIGHT_WORD',laid('lampLabel',.0500,.0130,2,([a,b,w])=>under(-a,-.3925+b,.0135+.0152+w)),'paint'));
+    const push=[-.0420,.0420].map(x=>hang(x,-.3920,.0135+.0128));
+    out.push(piece('MAP_LIGHT_RINGS',push.map(at=>spun([[0,.0082],[.0022,.0078],[.0026,.0066],[.0010,.0062]],18,at)),'steel'),piece('MAP_LIGHT_BUTTONS',push.map(at=>spun([[.0004,.0058],[.0040,.0056],[.0048,.0046],[.0046,0]],16,at)),'mint'));
+    for (const x of [-.0590,.0590]) for (const q of [-.4500,-.3660]) screws.push(bolt(.0028,hang(x,q,.0135+.0126),true));
+    // Bright screws along the strip, beside the visors.
+    for (const x of [-.492,.492]) for (const q of [-.4440,-.3720]) screws.push(bolt(.0036,hang(x,q,.0130),true));
+    out.push(piece('HEADER_SCREWS',screws,'polish'));
+    return out;
+  }
+
+  // Cloth on the front pillars and along the edges of the roof. Per row: z, then five points (x, y) from the side window to the glass or the
+  // cloth of the roof, measured 5 mm in front of the lining of cabin.js. After the seventh row the glass ends and the roof begins.
+  const PILLAR=[[-.735,.7409,.8208,.7306,.8245,.7070,.8440,.6848,.8587,.6761,.8649],[-.7,.7528,.8265,.7405,.8323,.7090,.8590,.6788,.8797,.6668,.8862],
+    [-.64,.7203,.8728,.7119,.8788,.6856,.9015,.6596,.9163,.6487,.9232],[-.56,.6983,.9265,.6898,.9317,.6637,.9494,.6366,.9613,.6261,.9664],
+    [-.46,.6684,.9925,.6596,.9952,.6329,.9979,.6046,1.0051,.5955,1.0123],[-.36,.6345,1.0508,.6263,1.0529,.6012,1.0569,.5760,1.0572,.5660,1.0634],
+    [-.275,.6132,1.0879,.6045,1.0909,.5785,1.0936,.5523,1.1027,.5422,1.1084],[-.253,.6082,1.0961,.5985,1.1002,.5693,1.1083,.5402,1.1165,.4932,1.1367],
+    [-.235,.6041,1.1028,.5936,1.1078,.5618,1.1203,.5303,1.1278,.4553,1.1507],[-.14,.5881,1.1314,.5766,1.1383,.5429,1.1546,.5085,1.1618,.4397,1.1789],
+    [.02,.5702,1.1593,.5588,1.1657,.5230,1.1840,.4884,1.1902,.4238,1.2050],[.18,.5602,1.1693,.5478,1.1767,.5130,1.1960,.4773,1.2030,.4147,1.2166],
+    [.34,.5585,1.1680,.5459,1.1759,.5090,1.1970,.4713,1.2060,.4097,1.2196],[.5,.5634,1.1491,.5490,1.1589,.5080,1.1860,.4663,1.1997,.4057,1.2159]];
+  // Inside of the black corner at the front of the door window: z, then foot, middle and upper edge. It carries a small speaker.
+  const SAIL=[[.766,.817,-.689,.765,.827,-.689,.761,.836,-.689],[.766,.818,-.668,.758,.837,-.668,.747,.854,-.668],[.759,.824,-.631,.745,.857,-.630,.728,.885,-.628],
+    [.754,.827,-.581,.739,.877,-.579,.714,.919,-.577],[.751,.830,-.540,.735,.893,-.539,.705,.945,-.537],[.750,.832,-.502,.731,.908,-.501,.695,.970,-.499]];
+  // It closes down on to the roll of the door and the corner of the dashboard, and runs in under the cloth of the pillar. z, then the lowest
+  // point and the two rows in front of the table above: [lowest x, y] per row of the whole surface.
+  const SAIL_FRONT=[[.7265,.8120,-.790,.7280,.8145,-.790,.7270,.8175,-.790],[.7460,.8160,-.735,.7470,.8185,-.735,.7455,.8215,-.735]];
+  const SAIL_LOW=[[.7050,.8370],[.7080,.8415],[.7010,.8405],[.6940,.8380],[.6925,.8340],[.6930,.8325],[.6980,.8350],[.7020,.8385]];
+  const pillarEdge=spline(PILLAR.map(([z,a,b,c,d])=>[z,(a+c)/2+.0025,(b+d)/2+.0025]));
+  function pillars(detail) {
+    const near=detail==='near', far=detail==='far', out=[], split=(r,n)=>range(n,k=>r.slice(3*k,3*k+3));
+    const corner=(near?curve(SAIL,2):SAIL).map(r=>split(r,3)), whole=[...SAIL_FRONT,...SAIL].map((r,i)=>[...SAIL_LOW[i],r[2],...r,...(i?pillarEdge(r[8]):[.7170,.8260]),r[8]]);
+    const wide=(near?curve(whole,2):whole).map(r=>split(r,5)), end=wide.at(-1), face=sheet(wide,{ out:[-1,.3,.2] });
+    out.push(piece('WINDOW_CORNER_TRIM',pair([face,sheet([end,end.map(p=>add(p,[.0060,.0015,.001]))],{ out:[0,0,1] })]),'black',{ crease:60 }));
+    if (far) return out;
+    const cut=PILLAR.map(([z,...p])=>range(5,k=>[p[2*k],p[2*k+1],z]).flat()), n=near?3:1, rows=curve(cut,n).map(r=>split(r,5));
+    out.push(piece('PILLAR_CLOTH',pair(sheet(rows,{ out:[-1,-1,.2] })),'heather',{ crease:60 }));
+    if (!near) return out;
+    const upOn=(i,k)=>{ const a=rows[Math.max(0,i-1)][k], b=rows[Math.min(rows.length-1,i+1)][k], c=rows[i][Math.max(0,k-1)], d=rows[i][Math.min(4,k+1)], N=unit(cross(sub(b,a),sub(d,c))); return N[0]*1+N[1]>0?mul(N,-1):N; };
+    const seam=(k,from,to,lift=.0004)=>({ p:rows.slice(from,to).map((r,i)=>add(r[k],mul(upOn(i+from,k),lift))),u:rows.slice(from,to).map((r,i)=>upOn(i+from,k)) }), last=rows.length;
+    const aside=(l,k)=>l.p.map((p,i)=>{ const a=l.p[Math.max(0,i-1)], b=l.p[Math.min(l.p.length-1,i+1)]; return add(p,mul(unit(cross(sub(b,a),l.u[i])),k)); });
+    const lines=[seam(3,2,20),seam(1,2,last)];
+    out.push(piece('PILLAR_SEAMS',pair(lines.map(l=>bead(l.p,l.u,.0011,2,false))),'dark'),piece('PILLAR_STITCHES',pair(lines.flatMap(l=>[-.0040,.0040].flatMap(k=>stitches(aside(l,k),l.u,{ long:.0062,gap:.0040 })))),'mint'));
+    // Three clips with a screw hold the cloth of each pillar.
+    const clip=(i,k)=>{ const o=S.mix(rows[i][k],rows[i][k+1],.5), W=unit(add(upOn(i,k),upOn(i,k+1))), U=unit(cross(unit(sub(rows[i+1][k],rows[i-1][k])),W)); return frame(o,U,unit(cross(W,U)),W); };
+    const clips=[[5,2],[11,2],[27,1]].map(q=>clip(...q));
+    out.push(piece('PILLAR_CLIPS',pair(clips.map(at=>spun([[-.001,.0098],[.0020,.0092],[.0028,.0076],[.0016,.0060],[.0016,0]],18,at))),'black'),piece('PILLAR_SCREWS',pair(clips.map(at=>bolt(.0032,chain(move(0,0,.0016),at),true))),'polish'));
+
+    // Small speaker in the corner of the window.
+    const [A,B]=[.44,.60], at=(()=>{ const P=(u,v)=>{ const i=Math.min(corner.length-2,Math.floor(u*(corner.length-1))), t=u*(corner.length-1)-i, r=v*2, k=Math.min(1,Math.floor(r)); return S.mix(S.mix(corner[i][k],corner[i][k+1],r-k),S.mix(corner[i+1][k],corner[i+1][k+1],r-k),t); };
+      const o=P(.70,.44), a=sub(P(.78,.44),P(.62,.44)), b=sub(P(.70,.62),P(.70,.26)), W=unit(cross(b,a)), N=W[0]>0?mul(W,-1):W, U=unit(a); return frame(add(o,mul(N,.0012)),U,unit(cross(N,U)),N); })();
+    const R=.0205, bars=[];
+    for (let i=0;i<5;i++) { const y=lerp(-R,R,(i+.5)/5), half=Math.sqrt(R*R-y*y)-.0006, k=[.2,-.45,.5,-.1,.35][i]*half; bars.push([-half,k-.0014,y],[k+.0014,half,y]); }
+    out.push(piece('TWEETER_RINGS',pair(spun([[-.004,.0268],[.0040,.0264],[.0064,.0250],[.0066,.0222],[.0046,.0209],[.0004,.0206]],28,at)),'lead'),piece('TWEETER_CONES',pair(spun([[.0006,.0206],[.0002,.0100],[.0022,.0060],[.0030,0]],24,at)),'dark'),
+      piece('TWEETER_BARS',pair(bars.filter((_,i)=>i%4!==1).map(([a,b,y])=>tile(on3(at),[a,y-.0024,b,y+.0024],.0026,.0054,.0007))),'black'),piece('TWEETER_MARKS',pair(bars.filter((_,i)=>i%4===1).map(([a,b,y])=>tile(on3(at),[a,y-.0024,b,y+.0024],.0026,.0054,.0007))),'mint'));
     return out;
   }
 

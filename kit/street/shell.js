@@ -193,7 +193,10 @@ module.exports = plain => {
     // Both ends are closed, so nobody looks behind the arch.
     for (const q of [rows[0],rows.at(-1)]) { const r = q.flat(), s = loft([r,r.map(p => [Math.min(p[0],flank(p[2],Math.max(.17,p[1]))-.004),p[1],p[2]])],{ closed:false }); skin.add(s.facing([0,-1,0])); }
     const out = { skin, seal:null, dark:null, heads:[], washers:[], blade:null };
-    out.seal = loft(stops.map(v => { const e = edge(v), w = W(v)-.001; return [[w,-.002],[w+.0012,.0022],[w+.0032,.0022],[w+.0044,-.002]].map(([u,h]) => put(e,u,h-(sunk(e,w)-.006))); }),{ closed:false }).facing([1,.2,0]);
+    // Ahead of the front wheel the bumper stands further out than the side of the body, the more the lower. There the
+    // seal is lifted onto it: [height, by how much], measured on the bumper of supra/front.js.
+    const lift = follow([[.190,.0550],[.206,.0473],[.236,.0345],[.251,.0302],[.266,.0248],[.295,.0168],[.325,.0101],[.352,.0056],[.379,.0027],[.406,.0011],[.440,.0001],[.47,0]]);
+    out.seal = loft(stops.map(v => { const e = edge(v), w = W(v)-.001, up = end === 'front' && v < .3 ? lift(clamp(put(e,w,0)[1],.19,.47)) : 0; return [[w,-.002],[w+.0012,.0022],[w+.0032,.0022],[w+.0044,-.002]].map(([u,h]) => put(e,u,h-(sunk(e,w)-.006)+up)); }),{ closed:false }).facing([1,.2,0]);
     if (F.slot) {
       // The duct behind the inlet: deep at the tyre side, and a ramp up to the door.
       const some = stops.filter((v,i) => [i-1,i,i+1].some(j => stops[j] !== undefined && open(stops[j]) > 1e-4)), room = v => { const e = edge(v), [i,o] = slot(v), y = wallAt(v), t = Math.min(1,open(v)/.03), h = y(i)-.0055; return [[i-.0008,h],[i-.0010,lerp(h-.004,deep,t)],[lerp(i,o,.45),lerp(h-.006,deep,t)],[o+.0010,y(o)-.0046]].map(q => put(e,...q)); };
@@ -219,35 +222,50 @@ module.exports = plain => {
     return out;
   }
   // Static: one round swelling. It runs out into the side without an edge, so its light is that of the side there.
+  // It ends where it meets the side, and the side is cut away below it, so the two never lie close together.
   function smoothArch(end, a, detail) {
     const { W, H, edge, put, stops, many } = flare(end,a,detail), r = .009, n = many(11,7,4);
+    const back = (e, u) => { const z = e.z+e.out[0]*u, y = e.y+e.out[1]*u; return Math.max(0,upright(z,y)[0]-flank(z,Math.max(.17,y))); };
+    // Height over the side at t, and the place where it has fallen to a given height.
+    const rise = (e, h, t) => h*(.5+.5*Math.cos(Math.PI*t))-(.0010+.0022*smooth(.44,.30,e.y))*t*t;
+    const meets = (e, h, least) => { let lo = .5, hi = 1; if (rise(e,h,lo) < least) return lo; for (let k = 0; k < 24; k++) { const m = (lo+hi)/2; if (rise(e,h,m) > least) lo = m; else hi = m; } return lo; };
     const section = v => {
       const e = edge(v), w = W(v), h = H(v), R = Math.min(r,h*.9+.001), wide = w-.003, rows = [[-.006,-.030,-90],[-.006,h-R-.002,-90]];
       for (const d of many([-60,-30],[-45],[])) rows.push([-.006+R*(1-Math.cos((90+d)*RAD)),h-R+R*Math.sin((90+d)*RAD),d]);
       // Near the sill the side falls back under the upright arch, so the arch leans back to it on its way out.
-      const back = u => Math.max(0,upright(e.z+e.out[0]*u,e.y+e.out[1]*u)[0]-flank(e.z+e.out[0]*u,Math.max(.17,e.y+e.out[1]*u))), lean = t => smooth(.15,1,t);
+      const last = meets(e,h,.0004), lean = t => smooth(.15,last,t);
       for (let i = 0; i <= n; i++) {
-        const t = i/n, u = -.006+R+wide*t, fall = back(u)*(lean(Math.min(1,t+.01))-lean(Math.max(0,t-.01)))/.02;
-        rows.push([u,h*(.5+.5*Math.cos(Math.PI*t))-(.0010+.0022*smooth(.44,.30,e.y))*t*t,Math.atan((h*Math.PI/2*Math.sin(Math.PI*t)+fall)/wide)/RAD*smooth(.97,.70,t),back(u)*lean(t)]);
+        const t = last*i/n, u = -.006+R+wide*t, fall = back(e,u)*(lean(Math.min(1,t+.01))-lean(Math.max(0,t-.01)))/.02;
+        rows.push([u,rise(e,h,t),Math.atan((h*Math.PI/2*Math.sin(Math.PI*t)+fall)/wide)/RAD*smooth(last,.70*last,t),back(e,u)*lean(t)]);
       }
-      rows.push([rows.at(-1)[0]+.010,-.012,0,back(rows.at(-1)[0]+.010)]);
+      rows.push([rows.at(-1)[0]+.010,-.012,0,back(e,rows.at(-1)[0]+.010)]);
       return rows.map(([u,q,d,fall = 0]) => { const { p, n:N, out } = put(e,u,q,true); return [p[0]-fall,p[1],p[2],...unit(plus(mul(N,Math.cos(d*RAD)),mul(out,Math.sin(d*RAD))))]; });
     };
     const grid = stops.map(section), s = new Shape();
-    for (let i = 0; i < grid.length-1; i++) for (let j = 0; j < grid[i].length-1; j++) s.quad(grid[i][j],grid[i][j+1],grid[i+1][j+1],grid[i+1][j]);
+    for (let i = 0; i < grid.length-1; i++) for (let j = 0; j < grid[i].length-1; j++) {
+      const face = new Shape().quad(grid[i][j],grid[i][j+1],grid[i+1][j+1],grid[i+1][j]);
+      s.add(mark(face,j ? SIDE : PLAIN)); // the wall at the tyre has no picture, it would be drawn out into stripes there
+    }
+    // The outline of the side that is cut away, from beside the wheel opening to right before the end of the arch.
+    let hole;
+    if (detail !== 'far') {
+      const least = many(.0009,.0018), free = stops.filter((v,i) => i%2 === 0 && v > -.97 && v < 1.97 && H(v) > .009), flat2 = (v,u) => { const e = edge(v); return [e.z+e.out[0]*u,e.y+e.out[1]*u]; };
+      hole = S.ccw([...free.map(v => flat2(v,.010)),...free.map(v => { const h = H(v), R = Math.min(r,h*.9+.001); return flat2(v,-.006+R+(W(v)-.003)*meets(edge(v),h,least)); }).reverse()]);
+    }
     // The gap between bumper and wing runs on over the front arch, always at the same height.
     let seam = null;
     if (a.w.z < 0) {
       const at = j => { let lo = 0, hi = .5; for (let k = 0; k < 24; k++) { const m = (lo+hi)/2; if (section(m)[j][1] < .507) lo = m; else hi = m; } return section((lo+hi)/2)[j]; };
-      const way = range(grid[0].length-2,j => at(j+1)), halfWide = .0011, [o,q0] = [way.at(-1),way.at(-3)], l = Math.hypot(...[0,1,2].map(k => o[k]-q0[k]));
-      way.push([...[0,1,2].map(k => o[k]+(o[k]-q0[k])/l*.019),...o.slice(3)]); // on to the gap of the bumper, which ends beside the arch
-      const over = j => .0030*smooth(.62,.92,j/(way.length-1)); // out there the wing lies over the edge of the arch
+      const way = range(grid[0].length-2,j => at(j+1)), halfWide = .0011;
+      const past = v => { const e = edge(v), u = -.006+Math.min(r,H(v)*.9+.001)+W(v)-.003+.016, { p, n:N } = put(e,u,-.0001,true); return [p[0]-back(e,u),p[1],p[2],...N]; };
+      let lo = 0, hi = .5; for (let k = 0; k < 24; k++) { const m = (lo+hi)/2; if (past(m)[1] < .507) lo = m; else hi = m; }
+      way.push(past((lo+hi)/2)); // on to the gap of the bumper, which ends beside the arch
       seam = loft(way.map((p,j) => {
         const q = way[Math.max(0,j-1)], r = way[Math.min(way.length-1,j+1)], N = p.slice(3,6), T = unit(cross(N,[r[0]-q[0],r[1]-q[1],r[2]-q[2]])), P = p.slice(0,3);
-        return [[-1,-.0010],[-1,.0005],[1,.0005],[1,-.0010]].map(([k,h]) => plus(plus(P,mul(T,k*halfWide)),mul(N,h+over(j))));
+        return [[-1,-.0010],[-1,.0005],[1,.0005],[1,-.0010]].map(([k,h]) => plus(plus(P,mul(T,k*halfWide)),mul(N,h)));
       }),{ closed:false }).facing([1,.2,0]);
     }
-    return { skin:s.facing([1,.2,0]), seam };
+    return { skin:s.facing([1,.2,0]), seam, hole };
   }
 
   // ---- vents behind the front wheel: outline, and how far a place lies from the front edge (0) to the rear edge (1)
@@ -259,7 +277,7 @@ module.exports = plain => {
     : [[-.932,-.800,.672],[-.900,-.800,.640],[-.868,-.800,.608]].map(([a,b,y]) => ({ path:finer(S.roundRect(b-a,.0165,.0075,4).map(([u,v]) => [(a+b)/2+u,y+v])), back:z => clamp((z-a)/(b-a),0,1), a, b, y }));
 
   function vents(detail) {
-    const near = detail === 'near', far = detail === 'far', frame = [], dark = [], slats = [], heads = [], washers = [];
+    const near = detail === 'near', far = detail === 'far', frame = [], dark = [], slats = [], wires = [], heads = [], washers = [];
     for (const full of VENTS) {
       const v = near ? full : { ...full, path:full.path.filter((_,i) => i%2 === 0) }; // half the corners are enough from further away
       if (supra) {
@@ -274,6 +292,16 @@ module.exports = plain => {
           const y = lerp(v.y1,v.y0,(i+.62)/n), z = v.zf(y)-.001, rows = range(near ? 5 : 3,(k,m) => { const t = k/(m-1), q = z+v.wide*1.0*t, h = lerp(.004,-.0045,t), d = lerp(.030,.004,t), Y = y+.010*t; return [lay(q,Y,h),lay(q,Y-.0022,h),lay(q,Y-.012,h-d),lay(q,Y-.0098,h-d)]; });
           slats.push(loft(rows));
         }
+        if (near) for (const way of [1,-1]) for (let c = v.y1-.05; c < v.y0+.05; c += .0135) { // crossed wires behind them, they run on under the frame
+          const low = v.y1-.003, high = t => v.y0+.003+.014*t, y = t => c+way*.048*t, wide = y => v.wide*lerp(1,.86,(v.y0-y)/(v.y0-v.y1)), inside = range(25,i => i/24).filter(t => y(t) > low && y(t) < high(t));
+          if (inside.length < 3) continue;
+          const ends_ = [inside[0],inside.at(-1)], w = .0010;
+          wires.push(sheet(ends_.map(t => [[-w,-.0012],[0,0],[w,-.0012]].map(([o,h]) => lay(v.zf(y(t))+wide(y(t))*lerp(-.055,1.055,t),y(t)+o,lerp(-.0335,-.0052,t)+h+way*.0006))),{ out:[1,0,0] }));
+        }
+        if (near) for (const b of [[[0,v.y0-.0045],[0,v.y1+.0045]],[[0,v.y0-.0045],[1,v.y0+.0095]]]) { // a flat strip holds the wires in front and at the top
+          const strip = range(5,i => mix(b[0],b[1],i/4)), top = b[1][0], spot = ([t,y],o) => lay(v.zf(y)+v.wide*lerp(-.03,1.03,t)+(top ? 0 : o),y-(top ? o : 0),lerp(-.0318,-.0036,t));
+          wires.push(sheet(strip.map(q => [spot(q,0),spot(q,.0032)]),{ out:[1,0,0] }));
+        }
         if (near) for (const [y,k] of [[v.y0-.02,-.0052],[v.y1+.02,-.0052],[(v.y0+v.y1)/2,-.0052]]) { const z = v.zf(y)+v.wide*lerp(1,.90,(v.y0-y)/(v.y0-v.y1))-k, b = bolt(lay(z,y,.0036),outward(sideAt,z,y),.0032,false); heads.push(b.head); }
       } else {
         frame.push(collar(v.path,far ? [[.005,-.001],[.004,.0026],[0,.002],[0,-.003]] : [[.0056,-.0014],[.0053,.0016],[.0040,.0028],[.0012,.0028],[0,.0016],[0,-.004]]));
@@ -283,6 +311,7 @@ module.exports = plain => {
     flat('FENDER_VENTS',both(frame),supra ? CARBON : GRAPHITE,null,{ crease:40 });
     flat('FENDER_DUCTS',both(dark),'dark');
     if (slats.length) flat('FENDER_SLATS',both(slats),'copper',null,{ crease:30 });
+    if (wires.length) flat('FENDER_MESH',both(wires),'alloy');
     if (heads.length) flat('FENDER_RIVETS',both(heads),'steel');
   }
 
@@ -337,6 +366,9 @@ module.exports = plain => {
       if (!far) for (const k of [.40,.70]) { const b = bolt([x(z+long*k)-.0115,.1552,z+long*k],[0,1,0],.0036,near); heads.push(b.head); washers.push(b.washer); }
     }
     flat('SKIRT_BLADES',pair(blade),CARBON,null,{ crease:34 });
+    // A copper strip over its edge, like the one round the splitter.
+    const strip = [z0+.0125,...zs.filter((z,i) => z > z0+.03 && z < z1-.03 && (i%2 === 0 || z > .70)),z1-.0125].map(z => { const x = edge(z); return [[x-.0050,.1528,z],[x-.0049,.1552,z],[x+.0024,.1549,z],[x+.0024,.1464,z]]; });
+    flat('SKIRT_EDGES',pair(sheet(strip,{ out:[1,.6,0] })),'copper',null,{ crease:34 });
     flat('SKIRT_FINS',both(fins),CARBON,null,{ crease:34 });
     if (far) return;
     for (const z of range(9,i => lerp(z0+.17,.62,i/8))) {
@@ -353,10 +385,10 @@ module.exports = plain => {
     const disc = r => S.circle(r,seg).map(([u,v]) => [z+u,y+v]);
     // The cap lies in one plane, although the side under it is round.
     const p0 = sideAt(z,y), n0 = outward(sideAt,z,y), even = (q,v,h) => { const U = unit(cross([0,1,0],n0)), V = cross(n0,U); return plus(plus(p0,mul(n0,h)),plus(mul(U,-(q-z)),mul(V,v-y))); };
-    const turned = (rows, caps) => loft(rows.map(([r,h]) => S.circle(r,seg).map(([u,v]) => even(z+u,y+v,h))),{ caps }).facing(n0);
+    const turned = (rows, caps) => loft(rows.map(([r,h,teeth = 0]) => S.circle(1,seg).map(([u,v],i) => { const R = r-(i%2)*teeth; return even(z+u*R,y+v*R,h); })),{ caps }).facing(n0);
     if (supra) { // a bolted ring with a screwed cap in it
       add('FUEL_RING',flip(turned(far ? [[.058,-.006],[.056,.006],[.043,.006],[.042,-.002]] : [[.0585,-.006],[.0585,.0036],[.0570,.0056],[.0450,.0056],[.0438,.0044],[.0425,-.002]],false)),CARBON,null,{ crease:34 });
-      add('FUEL_CAP',flip([turned(far ? [[.0425,-.001],[.036,.008],[.001,.008]] : [[.0430,-.0015],[.0390,-.0010],[.0385,.0070],[.0370,.0086],[.0250,.0086],[.0240,.0074],[.001,.0074]],false)]),'alu',null,{ crease:30 });
+      add('FUEL_CAP',flip([turned(far ? [[.0425,-.001],[.036,.008],[.001,.008]] : [[.0430,-.0015],[.0392,-.0010,near ? .0016 : 0],[.0390,.0076,near ? .0016 : 0],[.0368,.0096],[.0250,.0096],[.0240,.0078],[.001,.0078]],false)]),'alu',null,{ crease:30 });
       add('FUEL_SINK',flip([turned([[.046,.0016],[.001,.0016]],false)]),'dark');
       if (far) return;
       const heads = [], washers = [];
@@ -364,6 +396,11 @@ module.exports = plain => {
       // The grip across the cap, and a small arrow for the way it opens.
       const bar = loft([[.0190,.0072],[.0190,.0150],[.0175,.0168]].map(([k,h]) => S.roundRect(k*2,.0095-(h > .016 ? .0025 : 0),.003,3).map(([u,v]) => even(z+u*.94+v*.34,y+v*.94-u*.34,h))));
       add('FUEL_GRIP',flip(bar),'copper',null,{ crease:34 });
+      if (near) { // the wire that keeps the cap on the car, and two marks that meet when it is closed
+        const hold = (r,a,h) => even(z+r*Math.cos(a),y+r*Math.sin(a),h), way = curve([hold(.031,-2.45,.0088),hold(.036,-2.43,.0125),hold(.048,-2.36,.0150),hold(.0585,-2.22,.0110),hold(.0600,-2.04,.0085),hold(.0565,-1.88,.0100),hold(.0508,-1.7671,.0135)],3);
+        add('FUEL_WIRE',flip([S.tube(way,.0011,{ seg:4 }),S.tube(S.circle(.0046,8).map(([u,v]) => even(z+.0508*Math.cos(-1.9635)+.0062+u,y+.0508*Math.sin(-1.9635)-.0012+v,.0132)),.0010,{ seg:4, closed:true })]),'steel');
+        add('FUEL_MARKS',flip([[.0285,.0350,.0112],[.0465,.0550,.0072]].map(([a,b,h]) => S.box(b-a,.0028,.0016,{ place:([u,v,d]) => even(z+((a+b)/2+u-v)*.7071,y+((a+b)/2+u+v)*.7071,h-.0008+d) }))),'enamel');
+      }
       add('FUEL_BOLTS',flip(heads),'iron'); add('FUEL_WASHERS',flip(washers),'copper');
       return;
     }
@@ -488,10 +525,10 @@ module.exports = plain => {
       const run = [...front.map(p => [p,front.at(-1)[0]-deep(p)]),...over.map(p => [p,p[0]-lerp(.05,.03,smooth(a.w.y,a.w.y+.14,p[1]))]),...rear.map(p => [p,rear.at(-1)[0]-deep(p)]).reverse()];
       const lip = run.map(([[x,y,z],end]) => [[x,y,z],[x-.012,y,z],[end,y,z]]);
       const s = new Shape(); grid(s,lip); wells.push(s.facing(p => [0,Math.min(0,a.w.y-p[1]),a.w.z-p[2]]));
-      // Further in the opening gets wider, because the turned tyre needs the room.
-      const wall = a.w.z < 0 ? .445 : .47, out = p => [wall,a.w.y+Math.max(0,p[1]-a.w.y)*1.05+Math.min(0,p[1]-a.w.y),a.w.z+(p[2]-a.w.z)*1.05];
+      // Further in the front opening gets wider, because the turned tyre needs the room. The rear one stays under the floor of the boot.
+      const [wall,open] = a.w.z < 0 ? [.445,1.05] : [.47,1.02], out = p => [wall,a.w.y+Math.max(0,p[1]-a.w.y)*open+Math.min(0,p[1]-a.w.y),a.w.z+(p[2]-a.w.z)*open];
       wells.push(sheet(lip.map(r => [r.at(-1),out(r.at(-1))]),{ out:p => [0,Math.min(0,a.w.y-p[1]),a.w.z-p[2]] }));
-      wells.push(sheet(over.map(p => [out(p),[wall,.135,out(p)[2]]]),{ out:[1,0,0] }));
+      wells.push(sheet(run.map(([p]) => [out(p),[wall,.135,out(p)[2]]]),{ out:[1,0,0] })); // all of the edge, or a slit stays open below the hub where it leans
     });
 
     // ---- everything that is cut out of the skin: bumpers, lamps, shut lines, vents
@@ -533,7 +570,7 @@ module.exports = plain => {
       if (f.blade) blades.push(f.blade);
     }
     const left = new Shape().add(paint);
-    add('ARCHES',new Shape(),'paint',null,packed(new Shape().add(left,across(left)),sideUV));
+    add('ARCHES',new Shape(),'paint',null,packed(new Shape().add(left,across(left))));
     if (!supra) return;
     add('ARCH_SEALS',both(seal),'gasket');
     add('ARCH_INTAKES',both(dark),'dark');
