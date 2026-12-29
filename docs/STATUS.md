@@ -1,4 +1,4 @@
-# Status, 28 December 2026
+# Status, 29 December 2026
 
 **The mod is installed.** Eleven cars and four tracks are in the build. All eleven cars and all four tracks have been driven in the game, the Supra and Eclipse since 28 December. [Game results](game-results.md)
 
@@ -6,17 +6,19 @@
 
 | Part | Who | Since |
 |---|---|---|
-| **Supra and Eclipse**: `kit/street/`, `cars/Drift_Supra*`, `cars/Drift_Eclipse*`, their files in `build/` | Claude, taken over from Codex | 28 December, 17:30 |
+| **Supra and Eclipse**: `kit/street/`, `cars/Drift_Supra*`, `cars/Drift_Eclipse*`, their files in `build/` | Claude | 28 December, 17:30 |
 | Everything else | free | |
 
 Took something over, or finished? Change this table in the same commit.
 
-## New this evening
+## New since the evening of 28 December
 
 | What | Now |
 |---|---|
 | **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
 | **Engine sounds of our own** ([sound.md](sound.md)) | Tidebreaker and Static, with a hard, banging rev limiter. Recorded and measured in the game, not judged by a person yet |
+| **RX-7** | Paint at double sharpness, new leather, cloth and carbon in the cabin. Seen in the game, 144 pictures per second |
+| **Steering wheel** | Supra, Eclipse and DeLorean had a steering ratio of 11.5, so full lock took about 1,150 degrees of wheel. Now 850 to 885. A pad does not notice it. Not driven with a wheel yet |
 | **DeLorean** | The Part III drive-in car with its own cabin, built by Codex. Seen in the game by day and in the dark, outside and inside, and driven for a lap |
 | **Cone course "Seven Swings"** on Drift Yard | 937 m, seven linked bends, about 48 s |
 | **A script drives the lap** (`tools/lap.js`) | New driver: all nine cars, about 45 s, sideways for about half of the lap, nearly always without touching a cone. The replay films it with the map's own cameras. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |

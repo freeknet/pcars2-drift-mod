@@ -161,6 +161,8 @@ Not looked at: the inner lip of the front fender, which had the paint of the win
 | Escort, R34 | 45.0 and 44.8 s | 0 | |
 | GT86, two laps | 43.2 and 44.4 s | 0 and **12**, in the last two bends | 65 % in the first |
 
+**Night to 29 December**, for the new film, one sliding lap each, no cone touched in any of them: RX-7 with its sharper paint and new cabin 44.28, 45.59 and 44.10 s, R34 44.65 s, Escort 45.48 s, Mustang 47.00 s, F40 in the green #15 44.98 s.
+
 So the driver is good, not perfect: the GT86 lost the line once and drove the same lap at the same hour without a cone twenty minutes later.
 
 What follows are the laps of the evening before, **with the old driver**:

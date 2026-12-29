@@ -181,8 +181,9 @@ function cockpit(list) {
   return inside;
 }
 // The lamp material shows nothing at all in the cockpit view [game]: it has the BROKEN_LIGHT switch, which hides a lamp by a picture. The
-// donor's dashboard material has the same pictures and lamp numbers without that switch.
-function indoors(p) { return p.material === 'sheet' ? { ...p, material: 'sheet_inside' } : p; }
+// donor's dashboard material has the same pictures and lamp numbers without that switch. The outside paint shows nothing there either [game]:
+// painted parts of the cabin need the paint for the cockpit, like the panels one sees from the seat.
+function indoors(p) { return p.material === 'sheet' || p.material === 'paint' ? { ...p, material: p.material + '_inside' } : p; }
 RECIPES.materials.sheet_inside = { ...TABLE.sheet, file: 'FERRARI_288GTO_COCKPIT_GLOW.mtx' };
 RECIPES.materials.paint_inside = { ...TABLE.materials.paint, file: 'FERRARI_288GTO_PAINT_CPIT.mtx' };
 

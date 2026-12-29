@@ -341,15 +341,18 @@ module.exports = plain => {
     const post = range(n*2,(i,N) => { const z = lerp(z0+.01,z1,i/(N-1)); return range(5,(j,m) => { const v = lerp(z > to ? .1 : .97,2.12,j/(m-1)); return plus(v <= 2 ? side(z,v) : top(G.qAt(z),1-(v-2)*.4),[-d,-d*.6,0]); }); });
     out.push(sheet(post,{out:p => [-1,-.5,0]}));
     // A wall under the foot of the windscreen, or one could look over the dash into the empty nose.
-    // Tidebreaker's gauges stand high, so there the wall ends behind the top of the dash.
+    // Tidebreaker's gauges stand high, so on the driver's side the wall ends behind the top of the dash. The passenger's side goes on down.
     const ends = [[0,.812],[.12,.822],[.20,.826],[.30,.832],[.40,.837],[.50,.836],[.56,.818],[.60,.812],[.80,.790]];
     const low = x => { if (!supra) return .5; const i = Math.max(1,ends.findIndex(e => e[0] >= x)), [a,b] = ends[i-1], [c,d_] = ends[i]; return lerp(b,d_,Math.min(1,(x-a)/(c-a))); };
-    out.push(sheet(range(supra ? 24 : near ? 12 : 6,(i,N) => { const t = i/(N-1), a = top(q0,t); return [[a[0]*1.02,a[1]-.007,a[2]+.012],[a[0]*1.02,low(a[0]*1.02),a[2]+.012]]; }),{out:[0,0,1]}));
+    const wall = (foot, s = 1) => sheet(range(supra ? 24 : near ? 12 : 6,(i,N) => { const t = i/(N-1), a = top(q0,t); return [[s*a[0]*1.02,a[1]-.007,a[2]+.012],[s*a[0]*1.02,foot(a[0]*1.02),a[2]+.012]]; }),{out:[0,0,1]});
+    if (!supra) out.push(wall(low));
     // Between skin and lining the pillars and the roof edge show their thickness: a dark wall, and a rubber lip on its edge.
     const some = near ? 46 : detail === 'far' ? 12 : 22, rim = [range(some,(i,N) => { const z = lerp(from+.02,to-.012,i/(N-1)); return [plus(side(z,1),mul(sideNormal(z,1),-.008)),plus(side(z,.97),[-d,-d*.6,0])]; })];
     for (const [q,s] of [[header,-1],[hatch,1]]) rim.push(range(near ? 18 : 6,(i,N) => { const t = i/(N-1)*.94; return [plus(top(q+s*.002,t),mul(topNormal(q,t),-.008)),plus(top(q+s*.012,t*.985),[0,-d,0])]; }));
     out.push(...rim.map((r,i) => sheet(r,{ out:i ? [0,0,i === 1 ? -1 : 1] : [0,-1,0] })));
-    add('LINING',pair(new Shape().add(out)),'cloth');
+    const cloth = [].concat(pair(new Shape().add(out)));
+    if (supra) cloth.push(wall(low),wall(() => .77,-1));
+    add('LINING',cloth,'cloth');
     if (detail !== 'far') add('LINING_LIPS',pair(new Shape().add(rim.map(r => S.tube(r.map(a => a[1]),.0048,{ seg:near ? 5 : 3 })))),'rubber');
   }
 
