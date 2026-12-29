@@ -9,6 +9,7 @@
 //                                        millimetres under it would turn black otherwise, and the seam would get a dark rim
 //   full, ground, room, least            brightness of a point that sees the whole sky (250), share of light from the ground (0.2), share that
 //                                        still comes from inside walls (0.07: closed stock cabins stand at 15 to 30, not at 0), darkest value (8)
+//   indoor, inner: p => true, 80         parts of the cabin, and the light they get at least [game: without it bone dials were black by day]
 //   note: function                       gets one line with numbers and time
 //
 // The rule was measured on the stock MX-5, GT86, 288 GTO and F40 LM, from normals and colours alone: an open face has
@@ -99,7 +100,7 @@ function road(blocked) {
   return (x, z) => { const a = x / S + X, b = z / S + Z; if (a < 0 || b < 0 || a >= w - 1 || b >= h - 1) return 1; const i = a | 0, j = b | 0, u = a - i, v = b - j, k = j * w + i; return (g[k] * (1 - u) + g[k + 1] * u) * (1 - v) + (g[k + w] * (1 - u) + g[k + w + 1] * u) * v; };
 }
 
-function shade(parts, { blockers = [], skin = [], full = 250, ground = 0.2, room = 0.07, least = 8, note, ...where } = {}) {
+function shade(parts, { blockers = [], skin = [], full = 250, ground = 0.2, room = 0.07, least = 8, indoor = () => false, inner = 80, note, ...where } = {}) {
   const t0 = Date.now(), spun = p => /_BLUR$/.test(p.slot || p.node || ''); // the blurred wheel stands at the same place as the sharp one
   const real = parts.map(p => placed(p, where)), solid = parts.map((p, i) => isClear(p) || spun(p) ? null : real[i]).filter(Boolean);
   const blocked = wall([...solid, ...blockers.filter(p => !isClear(p)).map(p => placed(p, where))], skin.map(p => placed(p, where))), light = road(blocked);
@@ -139,6 +140,6 @@ function shade(parts, { blockers = [], skin = [], full = 250, ground = 0.2, room
     return Math.max(least, Math.round(full * v));
   });
   if (note) note(`shade: ${spots.length} points, ${(rays / 1e6).toFixed(1)} million rays, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  return parts.map((p, k) => { if (!wanted[k]) return p; const at = home[k], colour = new Uint8Array(4 * at.length); at.forEach((s, i) => { const v = value[s]; colour[4 * i] = colour[4 * i + 1] = colour[4 * i + 2] = v; colour[4 * i + 3] = 255; }); return { ...p, streams: { ...p.streams, colour } }; });
+  return parts.map((p, k) => { if (!wanted[k]) return p; const at = home[k], colour = new Uint8Array(4 * at.length); const dim = indoor(p) ? inner : 0; at.forEach((s, i) => { const v = Math.round(value[s] + dim * (1 - value[s] / full)); colour[4 * i] = colour[4 * i + 1] = colour[4 * i + 2] = v; colour[4 * i + 3] = 255; }); return { ...p, streams: { ...p.streams, colour } }; });
 }
 module.exports = { shade };

@@ -91,7 +91,7 @@ const moved = (p, by) => ({ ...p, parent: 'body', positions: p.positions.map((v,
 
 // Sky shade for every level, as stock cars have it in their vertex colour, before the pieces are shared out.
 function shaded(list) {
-  if (sky) for (const detail of ['near', 'mid', 'far']) { const all = pieces(list, detail); shade(all, { centre, hung: HUNG, note: s => console.log(`  ${detail}: ${s}`) }).forEach((p, i) => { all[i] = p; }); }
+  if (sky) for (const detail of ['near', 'mid', 'far']) { const all = pieces(list, detail); shade(all, { centre, hung: HUNG, indoor: p => /^(INTERIOR|STEERINGWHEEL)$/.test(p.node), note: s => console.log(`  ${detail}: ${s}`) }).forEach((p, i) => { all[i] = p; }); }
 }
 
 function whole(list) { // the car from far away: the far version of everything outside in one mesh, wheels in plain colours of the parts sheet
@@ -163,7 +163,7 @@ function cockpit(list) {
   const exterior = near.filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node));
   const panels = exterior.filter(p => !/^glass/.test(p.material))
     .map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p);
-  const lined = lining(exterior), inside = M.split([...panels, ...(sky ? shade(lined, { blockers: near, centre, hung: HUNG }) : lined)]).map((parts, i) => ({
+  const lined = lining(exterior), inside = M.split([...panels, ...(sky ? shade(lined, { blockers: near, centre, hung: HUNG, indoor: () => true }) : lined)]).map((parts, i) => ({
     name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts: parts.map(indoors)
   }));
   const room = near.filter(p => p.node === 'INTERIOR');

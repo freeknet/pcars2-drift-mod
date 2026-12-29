@@ -284,7 +284,7 @@ module.exports = plain => {
     }
     if (!supra) {
       // The word STATIC right under the roof, on a dark strip across the glass.
-      const wide = 1.12, tall = .152, rows = range(many(9,6,4),(i,n) => range(many(31,17,9),(j,m) => { const q = lerp(header-.004,header-.004-tall,i/(n-1)); return sunk(q,.965*(2*j/(m-1)-1),.0034); }));
+      const wide = 1.12, tall = .152, rows = range(many(9,6,4),(i,n) => range(many(31,17,9),(j,m) => { const q = lerp(header-.004,header-.004-tall,i/(n-1)); return sunk(q,.965*(2*j/(m-1)-1),.0012); }));
       const strip = sheet(rows,{out:[0,1,0]});
       add('BANNER',strip,'paint',p => { const t = p[0]/.552; return decal('banner',.5+p[0]/wide,(header-.004+.095*t*t-p[2])/tall); });
     }

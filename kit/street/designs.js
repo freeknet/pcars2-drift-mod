@@ -2,7 +2,7 @@
 // Side artwork is drawn in metres on the car: z to the tail, y up from the ground.
 'use strict';
 const TIDE = { base:[6,62,78], deep:[4,30,42], copper:[178,92,44], bone:[224,211,184], foam:[92,158,160] };
-const STATIC = { base:[64,15,60], deep:[32,6,34], mint:[122,232,186], pink:[240,176,202], haze:[112,42,104] };
+const STATIC = { base:[40,13,46], deep:[18,6,24], mint:[122,232,186], pink:[240,176,202], haze:[86,36,92] };
 const mix = (a,b,t) => a+(b-a)*t;
 // The same row of numbers on every build, so both sides and all pictures agree.
 const dice = seed => () => { seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };

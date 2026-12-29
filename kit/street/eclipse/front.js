@@ -1,5 +1,6 @@
 // Front end of the Eclipse, design "Static": a round nose with hard electronic details. Bumper with the
-// equalizer mouth and brake ducts, splitter with upright fins, wing tips, bonnet edge, headlamps.
+// equalizer mouth, a stepped groove and brake ducts, splitter with upright fins, wing tips, bonnet edge,
+// louvres in the bonnet, headlamps.
 // The bumper is one skin. A point on it is given by s, metres along the plan line from the
 // middle to the wheel arch, and v, the height. round() and relief() below push the skin in and out.
 'use strict';
@@ -216,6 +217,10 @@ module.exports = shape => {
   const TIP=-1.90, dip=clamp(hood(-2.056,0)-.570,0,.05);
   const lid = (z,x) => top(z,x)-dip*smooth(TIP,-2.05,z);
 
+  // Which way the bonnet looks at x,z on the left half of the car, and the point h metres over it.
+  const lidUp = (x,z) => { const h=.002; return S.unit([-(lid(z,x+h)-lid(z,Math.max(0,x-h)))/(h+Math.min(x,h)),1,-(lid(z+h,x)-lid(z-h,x))/(2*h)]); };
+  const overLid = (x,z,h) => { const n=lidUp(x,z); return [x+n[0]*h,lid(z,x)+n[1]*h,z+n[2]*h]; };
+
   // ---- the lamp: its outline in the view from the front, with the depth of the edge -----------------
   // The outline was measured on one side only, so it is spread a little towards the middle.
   const spread = list => list.map(([x,...p])=>[x+.0135*clamp(1-(x-.264)/.539,0,1),...p]);
@@ -246,11 +251,14 @@ module.exports = shape => {
   const seam = range(13,i=>{ const x=cornerX*i/12, z=bonnetZ(x); return [x*.28/cornerX,x,lid(z,x),z,.490+.009*smooth(.2,cornerX,x)]; });
   const lowerS=[[.334,.331],[.383,.412],[.43,.470],[.50,.565],[.557,.647],[.63,.755],[.70,.862],[.76,.955],[.803,1.028]];
   // Next to the inner tip of the lamp the skin goes on under the lamp, a little lower than its edge, and climbs behind the glass.
-  for(const [s,far,climb,down] of [[.331,.085,.083,.0005],[.352,.085,0,.0025],[.412,.05,0,.0025],[.445,.018,0,.0015]]) {
+  for(const [s,far,climb,down] of [[.331,.085,.083,.0012],[.352,.085,0,.0025],[.412,.05,0,.0025],[.445,.018,0,.0015]]) {
     const [,x,y,z]=read(low.slice(4).map(p=>[read(lowerS,p[0])[1],...p]),s), [,px,pz]=planAt(s), l=Math.hypot(x-px,z-pz);
     const flat=y-down+(y-down-S0-browRise(s))/l*far;
     seam.push([s,x+(x-px)/l*far,flat+climb,z+(z-pz)/l*far,flat]);
   }
+  // From the corner of the bonnet to there the skin rises with the round edge of the lamp, or a pit stays open under it.
+  seam[11][4]-=.0025; seam[12][4]+=.003;
+  seam.splice(13,0,...[[.2,.007],[.5,.006]].map(([t,h])=>{ const q=mix(seam[12],seam[13],t); q[4]+=h; return q; }));
   for(const [x,y,z] of low.slice(6)) seam.push([read(lowerS,x)[1],x,y,z,y]);
   const wingFoot=[[.803,-1.768],[.826,-1.72],[.848,-1.665],[.866,-1.615],[archX(seamY),archZ(seamY)]];
   const sEnd=sRear(seamY);
@@ -275,6 +283,11 @@ module.exports = shape => {
   const DUCT_EDGE=.010;
   const duct = n => S.ccw(S.rounded([[.560,.367,.050],[.738,.375,.058],[.728,.247,.058],[.566,.234,.050]],n));
   const ductLine = duct(6);
+  // Between both a stepped groove takes up four rows of the mouth. From and to in s for each row, from the second row up.
+  const GROOVE=[[.479,.524],[.479,.508],[.479,.531],[.443,.510]], GROOVE_LOW=MOUTH_LOW+PITCH, GROOVE_EDGE=.0035;
+  const groove = n => { const y=i=>GROOVE_LOW+PITCH*i, side=j=>GROOVE.flatMap((r,i)=>[0,1].map(k=>[r[j],y(i+k),.0078]));
+    return S.ccw(S.rounded([...side(1),...side(0).reverse()].filter((p,i,all)=>{ const a=all.at(i-1), b=all[(i+1)%all.length]; return a[0]!==p[0]||b[0]!==p[0]; }),n)); };
+  const grooveLine = groove(4);
 
   // The front is one round shape like a pebble: widest at S0, and it curls under to its lower edge.
   const FOOT=.150;
@@ -287,6 +300,7 @@ module.exports = shape => {
     let d=round(s,v);
     if(s<.50&&v>MOUTH_LOW-.02&&v<MOUTH_TOP+.02) d-=soft(away([s,v],mouth),EDGE);
     if(s>.50&&s<.80&&v>.20) d-=soft(away([s,v],ductLine),DUCT_EDGE);
+    if(s>.41&&s<.54&&v>.24&&v<.37) d-=soft(away([s,v],grooveLine),GROOVE_EDGE);
     return d;
   };
   const memo=new Map();
@@ -328,6 +342,16 @@ module.exports = shape => {
       const p=lift([s,v]), h=.001, a=lift([s+h,v]), b=lift([s,v+h]), ex=x-p[0], ey=y-p[1];
       const [ax,ay,bx,by]=[(a[0]-p[0])/h,(a[1]-p[1])/h,(b[0]-p[0])/h,(b[1]-p[1])/h], d=ax*by-ay*bx||1e-6;
       s=clamp(s+clamp((ex*by-ey*bx)/d,-.02,.02),.2,.5); v=clamp(v+clamp((ax*ey-ay*ex)/d,-.02,.02),S0,S0+upper(s).run);
+    }
+    return lift([s,v]);
+  };
+  // The point of the skin straight below or above x,z, for the part under the lamp.
+  const shelfAt = (x,z) => {
+    let s=.30, v=S0+.15;
+    for(let i=0;i<60;i++) {
+      const p=lift([s,v]), h=.0005, a=lift([s+h,v]), b=lift([s,v+h]), ex=x-p[0], ez=z-p[2];
+      const [ax,az,bx,bz]=[(a[0]-p[0])/h,(a[2]-p[2])/h,(b[0]-p[0])/h,(b[2]-p[2])/h], d=ax*bz-az*bx||1e-6;
+      s=clamp(s+clamp((ex*bz-ez*bx)/d,-.01,.01),.2,.6); v=clamp(v+clamp((ax*ez-az*ex)/d,-.01,.01),S0,S0+upper(s).run);
     }
     return lift([s,v]);
   };
@@ -375,10 +399,20 @@ module.exports = shape => {
     ...range(12,i=>{ const p=joinAt(1-(i+1)/12); return [p[2],p[1]]; }),[JOIN.top,1.2],[nose-.3,1.2]];
   const lidEnd=(()=>{ let a=cornerX, b=.65; for(let i=0;i<30;i++) { const m=(a+b)/2; if(upperZ(m)<TIP) a=m; else b=m; } return a; })();
   const ahead = [[0,TIP],[lidEnd,TIP],...highZ.filter(p=>p[0]>lidEnd+.002&&p[0]<.65).map(p=>[p[0],p[2]]),[lampTop[0]+.0005,lampTop[1]],[1.2,lampTop[1]],[1.2,nose-.3],[0,nose-.3]];
-  const beside = z => at(z)[4]+.0008;
+  // The edge of the wing. The bonnet and the floor of the gap beside it end a little further in and stay whole.
+  const beside = z => at(z)[4]-.0003;
+  // The bonnet has two fields of louvres in rows of uneven length, like an equalizer that grows outwards from the middle.
+  // One list for each row from the front one to the rear one, with the lengths of its louvres in millimetres.
+  const VENT={x:.125,z:-1.650,pitch:.037,edge:.010,gap:.012,rows:[[104],[146,64],[66,118],[196,84],[92,148],[212,70],[76,108]]};
+  const ventEnd = i => VENT.x+2*VENT.edge+VENT.rows[i].reduce((a,b)=>a+b/1000,0)+VENT.gap*(VENT.rows[i].length-1);
+  // The stepped outline of a field in x and z, moved inwards by o.
+  const ventLine = (o,r=0,n=0) => { const m=VENT.rows.length;
+    const steps=S.inset(S.ccw([[VENT.x,VENT.z],...VENT.rows.flatMap((_,i)=>[0,1].map(k=>[ventEnd(i),VENT.z+VENT.pitch*(i+k)])),[VENT.x,VENT.z+VENT.pitch*m]]),o);
+    return S.rounded(steps.map(p=>[...p,r]),n); };
   let pierced=false;
   const openings=[-1,1].flatMap(k=>[
-    {path:behind,flat:p=>[p[2],p[1]],near:p=>p[0]*k>.30&&p[2]<-1.2&&(p[0]*k>beside(Math.max(nose,p[2]))-.004||p[1]<.3)},
+    {path:behind,flat:p=>[p[2],p[1]],near:p=>p[0]*k>.30&&p[2]<-1.2&&(p[0]*k>beside(Math.max(nose,p[2]))||p[1]<.3)},
+    {path:ventLine(.006).map(([x,z])=>[k*x,z]),flat:p=>[p[0],p[2]],near:p=>p[0]*k>-.01&&p[0]*k<.64&&p[1]>.64&&p[2]>-1.83&&p[2]<-1.20},
     {path:ahead.map(([x,z])=>[k*x,z]),flat:p=>[p[0],p[2]],near:p=>p[2]<-1.4&&p[1]>.45&&Math.abs(p[0])<at(Math.max(nose,p[2]))[4]+.004}]);
   // The panels of the shell go through here before they are added. Without that the
   // straight box of the side panels stands in front of the lamps.
@@ -404,21 +438,22 @@ module.exports = shape => {
 
     // ---- bumper --------------------------------------------------------------------------------------------------
     const topV=s=>S0+upper(s).run;
-    const vAt=(s,y)=>{ let a=S0, b=topV(s); for(let i=0;i<20;i++) { const m=(a+b)/2; if(lift([s,m])[1]<y) a=m; else b=m; } return a; }; // the v at a height above S0
+    const vAt=(s,y)=>{ if(y<=S0) return y; let a=S0, b=topV(s); for(let i=0;i<20;i++) { const m=(a+b)/2; if(lift([s,m])[1]<y) a=m; else b=m; } return a; }; // the v at a height
     const endS=v=>v<=S0 ? sRear(v) : sRear(Math.min(seamY,lift([sEnd,Math.min(v,topV(sEnd))])[1]));
     const cols=[...across(0,.52,pick(17,10,6)),...across(.52,.80,pick(14,8,4)),...across(.80,sRear(FOOT)-.01,pick(14,8,4))];
     const topS=[...across(0,.366,pick(11,8,5)),...across(.366,sEnd,pick(35,22,12)),sEnd,.28].sort((a,b)=>a-b); // the bonnet ends at .28
     // An opening gets a collar of even strips along its edge, so the light runs smoothly over the soft radius.
     // It returns the outer line of the collar for the skin, the inner line for the walls, and the strips.
-    const collar=(path,wide,closed)=>{
+    const collar=(path,wide,closed,steps=pick([0,.10,.24,.42,.68,1],[0,.35,1],[0,1]))=>{
       const n=path.length, at=i=>closed ? path[(i+n)%n] : i<0 ? [-path[1][0],path[1][1]] : i>=n ? [-path[n-2][0],path[n-2][1]] : path[i];
       const out=path.map((p,i)=>{ const a=at(i-1), b=at(i+1), e=S.unit([p[0]-a[0],p[1]-a[1],0]), f=S.unit([b[0]-p[0],b[1]-p[1],0]), x=-e[1]-f[1], y=e[0]+f[0], k=2/Math.max(.5,x*x+y*y); return [x*k,y*k]; });
       const way=closed&&S.ccw(path)===path ? -1 : 1, row=t=>path.map((p,i)=>[p[0]+out[i][0]*wide*t*way,p[1]+out[i][1]*wide*t*way]);
-      const rows=pick([0,.10,.24,.42,.68,1],[0,.35,1],[0,1]).map(row), ends=r=>closed?[...r,r[0]]:r;
+      const rows=steps.map(row), ends=r=>closed?[...r,r[0]]:r;
       return {path:rows.at(-1),strips:loft(rows.map(r=>ends(r).map(p=>lit(p))),{closed:false}).facing([0,.1,-1])};
     };
     const mouthHalf=finer(steps(pick(4,2,1)),pick(.022,.045,.12)), ductPath=duct(pick(7,4,2));
-    const lips=collar(mouthHalf,.0072,false), brim=collar(ductPath,.0118,true);
+    const lips=collar(mouthHalf,.0056,false), brim=collar(ductPath,.0118,true);
+    const groovePath=finer([...groove(pick(3,1,1)),groove(pick(3,1,1))[0]],pick(.012,.014,.03)).slice(0,-1), ditch=far ? null : collar(groovePath,.0045,true,pick([0,.22,.55,1],[0,1]));
     const foot=[...cols,sRear(FOOT)].map(s=>[s,FOOT]);
     const clear=pick(.009,.014,.03);
     // The heights of the points above one place of the plan line. The edges in the middle and at the wheel use
@@ -434,17 +469,18 @@ module.exports = shape => {
     const main=skin({
       rim:[...foot,...rearV.map(v=>[endS(v),v]),...topS.slice().reverse().map(s=>[s,topV(s)]),...middle.filter(v=>v>lipTop+.004).map(v=>[0,v]),
         ...lips.path,...middle.filter(v=>v<lipLow-.004).map(v=>[0,v])],
-      holes:[{path:brim.path}],lift:lit,gap:pick(.005,.010,.02),squeeze:.5,
+      holes:[{path:brim.path},...(ditch?[{path:ditch.path}]:[])],lift:lit,gap:pick(.005,.010,.02),squeeze:.5,
       spots:cols.slice(1).flatMap(s=>rowsAt(s).map(v=>[s,v])).filter(p=>away(p,mouth)>.0072+clear)}).facing(p=>[p[0]*.6,.2,-1]);
     // Above the inner tip the skin would cover the glass, so it is cut along the lamp, and beyond the corner of the
     // bonnet everything above the lamp goes. The cut lies a little outside the edge, under the rubber collar.
     const above=p=>p[0]>cornerX+.004&&p[1]>.54;
+    // Below the lamp the cut is right at the edge, so the skin goes on a little under the glass.
     const lampCut=S.inset(lampEdge,-.0009).flatMap((p,i,all)=>{
-      if(!above(p)) return [p];
+      if(!above(p)) return [p[1]<.53 ? mix(p,lampEdge[i],smooth(.306,.33,p[0])) : p];
       const next=all[(i+1)%all.length], x=cornerX-.0015, up=[p[0],p[1]+.04];
       return above(next) ? [up] : [up,[x,up[1]],[x,lerp(p[1],next[1],(x-p[0])/(next[0]-p[0]))]];
     });
-    const flat=pierce(new Shape().add([main,lips.strips,brim.strips]),
+    const flat=pierce(new Shape().add([main,lips.strips,brim.strips,...(ditch?[ditch.strips]:[])]),
       [{path:lampCut,flat:p=>[p[0],p[1]],near:p=>p[0]<.46&&p[1]>.48}]);
     add('NOSE',new Shape(),'paint',null,shaded(new Shape().add([flat,mirrored(flat)]),around));
     // Every free edge turns inwards, so the bumper has a thickness from all sides.
@@ -467,10 +503,10 @@ module.exports = shape => {
       const a=end ? S.sub(joinAt(w,h),joinAt(w,-h)) : S.sub(tip(t+h,w),tip(Math.max(0,t-h),w)), b=end ? S.sub(joinAt(u1),joinAt(u0)) : S.sub(tip(t,u1),tip(t,u0));
       const n=S.unit(S.cross(a,b)); return [...tip(t,u),...(n[0]<0 ? n.map(v=>-v) : n)];
     };
-    const wing=loft(range(rows,i=>{ const u=i/(rows-1), p=range(wideRow,j=>litTip(j/(wideRow-1),u)), q=joinAt(u,.008); return [...p,[q[0]-.003,q[1],q[2],...p.at(-1).slice(3)]]; }),{closed:false}).facing([1,.4,-.2]);
+    // The last points go on under the side panel, beside the bonnet a little outwards, clear of the gap there.
+    const wing=loft(range(rows,i=>{ const u=i/(rows-1), p=range(wideRow,j=>litTip(j/(wideRow-1),u)), q=joinAt(u,.008), n=p.at(-1).slice(3); return [...p,[...q.map((v,j)=>v-n[j]*.003+(j?0:.004*smooth(.1,0,u))),...n]]; }),{closed:false}).facing([1,.4,-.2]);
     add('WING_TIPS',new Shape(),'paint',null,shaded(new Shape().add([wing,mirrored(wing)]),three=>three.map(sideUV)));
-    add('BUMPER_SEAM',pair(new Shape().add([line(across(1.028,sEnd,pick(10,6,4)).concat(sEnd).map(s=>{ const q=seamAt(s); return [q[0]+.0004,q[1],q[2]-.0002]; }),.0022,pick(5,4,3)),
-      line(range(9,(i,n)=>{ const q=tip(i/(n-1),0); return [q[0],q[1]+.0006,q[2]]; }),.0022,pick(5,4,3))])),'black');
+    add('BUMPER_SEAM',pair(line(across(1.028,sEnd,pick(10,6,4)).concat(sEnd).map(s=>{ const q=seamAt(s); return [q[0]+.0004,q[1],q[2]-.0002]; }),.0022,pick(5,4,3))),'black');
 
     // A rubber ring over two buttons pulls bumper and wing together, so the bumper comes off without tools.
     if(!far) {
@@ -483,7 +519,18 @@ module.exports = shape => {
     }
 
     bonnetEdge(level,pick,across,screw);
-    mouthParts(level,pick,{half,upto,behindSkin,mouthHalf});
+    bonnetVents(level,pick,finer);
+    // A flat bar with round ends, the same in mouth and groove: from s on, in the middle of the row at v.
+    const HIGH=.0062; // half its thickness
+    const section=pick([[-.0006,-.62],[-.0006,.62],[.0022,1],[.0100,1],[.0250,.52],[.0250,-.42],[.0100,-.86],[.0022,-1]],[[0,-1],[0,1],[.022,.5],[.022,-.5]],[[0,-1],[0,1]]);
+    const bar=(s,long,v,deep,edge)=>{
+      const n=Math.max(2,Math.round(long/pick(.03,.06,.2))+1), cut=pick([[0,.45],[.0022,.86],[.0055,1]],[[0,1]],[[0,1]]);
+      const at=[...cut.map(([a,h])=>[s+a,h]),...upto(s,s+long,n).slice(1,-1).map(a=>[a,1]),...cut.map(([a,h])=>[s+long-a,h]).reverse()];
+      const rows=at.map(([a,h])=>section.map(([b,y])=>behindSkin(a,v+y*h*HIGH,deep+b,-edge)));
+      return far ? loft(rows,{closed:false}).facing([0,0,-1]) : loft(rows).solid();
+    };
+    mouthParts(level,pick,{half,upto,behindSkin,mouthHalf,bar});
+    grooveParts(level,pick,{groovePath,behindSkin,bar});
     brakeDuct(level,pick,{ductPath,screw});
     splitter(level,pick,{on,across,upto,screw});
 
@@ -501,13 +548,17 @@ module.exports = shape => {
     // ---- artwork on the nose ---------------------------------------------------------------------------------------------------
     // The rows are even in height, so that the letters keep their shape in the view from the front.
     const stamp=(name,s0,s1,y0,y1,t0,t1)=>{
-      const n=pick(25,13,7), k=pick(15,8,4), grid=range(n,i=>{ const s=lerp(s0,s1,i/(n-1)); return range(k,j=>over(s,vAt(Math.abs(s),lerp(y0,y1,j/(k-1))),.0030)); });
-      const uv=(i,j)=>decal(name,i/(n-1),lerp(t1,t0,j/(k-1))), g=new Shape();
-      for(let i=0;i<n-1;i++) for(let j=0;j<k-1;j++) g.quad(grid[i][j],grid[i][j+1],grid[i+1][j+1],grid[i+1][j],uv(i,j),uv(i,j+1),uv(i+1,j+1),uv(i+1,j));
-      add(name,g.facing([0,.3,-1]),'paint');
+      // Every point has the normal of the skin, or the sticker would show its own reflection.
+      const n=pick(25,13,7), k=pick(15,8,4), film={positions:[],normals:[],uvs:[],indices:[]};
+      range(n,i=>range(k,j=>{
+        const s=lerp(s0,s1,i/(n-1)), v=vAt(Math.abs(s),lerp(y0,y1,j/(k-1))), m=normal(Math.abs(s),v), a=i*k+j;
+        film.positions.push(...over(s,v,pick(.0020,.0030,.0036))); film.normals.push(...(s<0 ? S.mirror(m) : m)); film.uvs.push(...decal(name,i/(n-1),lerp(t1,t0,j/(k-1))));
+        if(i<n-1&&j<k-1) film.indices.push(a,a+1,a+k+1,a,a+k+1,a+k);
+      }));
+      add(name,new Shape(),'paint',null,film);
     };
     stamp('robo',-.200,.193,.4860,.5545,.17,.82); // the cell has empty strips above and below the word
-    stamp('third',.500,.610,.4555,.4775,.08,.92); // a small sticker below the lamp, on the car's left only
+    stamp('third',.598,.700,.3985,.4190,.08,.92); // a small sticker over the brake duct, on the car's left only
 
     lamps(pick);
   }
@@ -517,8 +568,7 @@ module.exports = shape => {
     const GAP=.0045, open=x=>GAP*smooth(cornerX,cornerX-.02,x); // the gap closes where the lamp begins
     const front=x=>x<=cornerX ? bonnetZ(x)+open(x) : upperZ(x);
     const acrossLid=[...across(0,cornerX,pick(12,6,3)),...across(cornerX,lidEnd,pick(16,8,4)),lidEnd];
-    const up=(x,z)=>{ const h=.002; return S.unit([-(lid(z,x+h)-lid(z,Math.max(0,x-h)))/(h+Math.min(x,h)),1,-(lid(z+h,x)-lid(z-h,x))/(2*h)]); };
-    const lidRow=x=>range(pick(11,6,3),(j,n)=>{ const z=lerp(front(x),TIP,j/(n-1)); return [x,lid(z,x),z,...up(x,z)]; });
+    const lidRow=x=>range(pick(11,6,3),(j,n)=>{ const z=lerp(front(x),TIP,j/(n-1)); return [x,lid(z,x),z,...lidUp(x,z)]; });
     const lidHalf=loft(acrossLid.map(lidRow),{closed:false}).facing([0,1,0]);
     add('BONNET_TIP',new Shape(),'paint',null,shaded(new Shape().add([lidHalf,mirrored(lidHalf)]),three=>three.map(hoodUV)));
     const xs=range(pick(25,13,7),(i,n)=>lerp(-cornerX,cornerX,i/(n-1))), edge=(x,dy,dz)=>{ const z=front(Math.abs(x)); return [x,lid(z,x)+dy,z+dz]; };
@@ -527,7 +577,7 @@ module.exports = shape => {
     add('BONNET_GAP',sheet(xs.map(x=>{ const z=bonnetZ(Math.abs(x)); return [[x,lid(z,x)-.0085,z-.001],[x,lid(z,x)-.0070,z+GAP*.5],[x,lid(z,x)-.0085,z+GAP+.002]]; }),{out:[0,1,0]}),'black');
     if(level===2) return;
     // A latch is a tray in the skin with a lever along the car and a round button at its front end.
-    const X=.225, Z=-1.975, n=up(X,Z), U=S.unit(S.cross(n,[0,0,-1])), V=S.cross(U,n), o=[X,lid(Z,X),Z];
+    const X=.225, Z=-1.975, n=lidUp(X,Z), U=S.unit(S.cross(n,[0,0,-1])), V=S.cross(U,n), o=[X,lid(Z,X),Z];
     const place=([a,b,c])=>{ const p=o.map((v,i)=>v+U[i]*a+V[i]*b); p[1]=lid(p[2],p[0]); return p.map((v,i)=>v+n[i]*c); };
     const plateOf=(w,h,r,cx,cy,d0,d1,bevel)=>plate(S.roundRect(w,h,r,pick(5,3,2)).map(([a,b])=>[a+cx,b+cy]),d1-d0,{bevel,steps:pick(2,1,1),back:false,place:([a,b,c])=>place([a,b,c+d0])}).facing(n);
     add('LATCHES',pair(new Shape().add([plateOf(.034,.094,.011,0,0,-.001,.0022,.0010)])),'gasket');
@@ -535,8 +585,60 @@ module.exports = shape => {
     add('LATCH_BUTTONS',pair(plateOf(.016,.011,.0045,0,.0275,.002,.0046,.0010)),'paint',MINT);
   }
 
+  // A field of louvres: a flat panel in a narrow frame, every louvre pressed up out of it and open to the rear, where hot
+  // air leaves. The bonnet has a hole under the panel, a dark tray lies below it.
+  function bonnetVents(level,pick,finer) {
+    const near=!level, far=level===2, LIFT=.0028, HIGH=.0100, LONG=.024, LIP=.0022, { x:X, z:Z, pitch, rows }=VENT;
+    const top=[], edges=[], dark=[], cuts=[];
+    if(far) { // from far away each row is one step
+      rows.forEach((_,i)=>{
+        const xs=[0,.5,1].map(t=>lerp(X-.005,ventEnd(i)+.005,t)), z=Z+pitch*i, row=(q,h)=>xs.map(x=>overLid(x,q,h));
+        // Every step reaches a little under the one in front of it, so no gap opens between them.
+        top.push(sheet([row(z-.002,LIFT-.001),row(z+.028,LIFT+HIGH*.8)],{out:[0,1,0]}));
+        edges.push(sheet([row(z+.028,LIFT+HIGH*.8),row(z+.031,LIFT+HIGH*.8)],{out:[0,1,0]}));
+        dark.push(sheet([row(z+.031,LIFT+HIGH*.8),row(z+pitch,LIFT)],{out:[0,.3,1]}));
+      });
+      add('BONNET_VENT_EDGES',pair(new Shape().add(edges)),'paint',MINT);
+      add('BONNET_VENTS',pair(new Shape().add(top)),'lead',null,{crease:20});
+      add('BONNET_VENT_TRAY',pair(new Shape().add(dark)),'dark');
+      return;
+    }
+    rows.forEach((list,i)=>{
+      let a=X+VENT.edge;
+      for(const mm of list) {
+        const b=a+mm/1000, z0=Z+pitch*i+.0065, ends=pick([0,.0018,.0052,.0108,.0180],[0,.006,.018]), n=Math.max(1,Math.round((b-a-.036)/pick(.022,.06)));
+        const xs=[...ends.map(d=>a+d),...range(n-1,k=>lerp(a+.018,b-.018,(k+1)/n)),...ends.map(d=>b-d).reverse()];
+        // The ends are round, so a louvre closes to both sides.
+        const rise=x=>{ const t=Math.min(1,(Math.min(x-a,b-x))/.018); return HIGH*Math.sqrt(Math.max(0,1-(1-t)**2)); };
+        const ts=[0,pick(.42,.5),1-LIP/LONG], up=(x,t,d=0)=>overLid(x,z0+LONG*t,LIFT+rise(x)*(Math.sin(t*Math.PI/2)-d));
+        top.push(loft(xs.map(x=>ts.map(t=>up(x,t))),{closed:false}).facing([0,1,0]));
+        edges.push(loft(xs.map(x=>[up(x,ts.at(-1)),up(x,1),up(x,1,.17)]),{closed:false}).facing([0,1,.6]));
+        // From behind one looks up under the louvre as well, so it has a dark inside.
+        if(near) dark.push(loft([xs[0],xs[2],xs[xs.length>>1],xs.at(-3),b].map(x=>[up(x,1,.17),overLid(x,z0+.0015,LIFT-.0030)]),{closed:false}).facing([0,-.5,1]));
+        if(near) cuts.push(S.ccw([...xs.map(x=>[x,z0]),...ts.slice(1).map(t=>[b,z0+LONG*t]),...xs.slice().reverse().map(x=>[x,z0+LONG]),...ts.slice(1).reverse().map(t=>[a,z0+LONG*t])]));
+        else dark.push(loft(xs.map(x=>[up(x,1,.17),overLid(x,z0+LONG+.0010,LIFT+.0004)]),{closed:false}).facing([0,0,1]));
+        a=b+VENT.gap;
+      }
+    });
+    const line=ventLine(-.005,.0085,pick(3,1)), rim=finer([...line,line[0]],pick(.022,.05)).slice(0,-1);
+    top.push(skin({rim,holes:cuts.map(path=>({path})),gap:.012,spots:near?[]:range(8*5,i=>[X+.05*(i%8+.5),Z+.052*(Math.floor(i/8)+.5)]),lift:([x,z])=>overLid(x,z,LIFT)}).facing([0,1,0]));
+    add('BONNET_VENTS',pair(new Shape().add(top)),'lead',null,{crease:26});
+    add('BONNET_VENT_EDGES',pair(new Shape().add(edges)),'paint',MINT,{crease:40});
+    const section=pick([[-.0046,-.0008],[-.0042,.0036],[-.0024,.0050],[.0024,.0050],[.0042,.0036]],[[-.0046,-.0008],[-.0030,.0056],[.0042,.0050]]);
+    const round=ventLine(-.005,.0085,pick(2,1)), path=finer([...round,round[0]],pick(.060,.080)).slice(0,-1);
+    add('BONNET_VENT_FRAME',pair(loft(section.map(([o,h])=>S.inset(path,o).map(([x,z])=>overLid(x,z,h))),{caps:false}).facing([0,1,0])),'gasket',null,{crease:50});
+    if(near) {
+      const hole=finer([...ventLine(.0045),ventLine(.0045)[0]],.05).slice(0,-1);
+      dark.push(loft([-.0008,-.045].map(h=>hole.map(([x,z])=>overLid(x,z,h))),{caps:[false,true]}).flip());
+      const studs=rows.map((_,i)=>[i%2 ? ventEnd(i)-.0050 : X+.0050,Z+pitch*(i+.5)]).map(([x,z])=>{ const o=overLid(x,z,LIFT), n=lidUp(x,z), U=S.unit(S.cross(n,[0,0,1])), V=S.cross(n,U);
+        return S.lathe([[-.0004,.0042],[.0016,.0036],[.0024,.0001]],8,{place:([a,b,c])=>o.map((v,j)=>v+n[j]*a+U[j]*b+V[j]*c)}); });
+      add('BONNET_VENT_STUDS',pair(new Shape().add(studs)),'alu');
+    }
+    add('BONNET_VENT_TRAY',pair(new Shape().add(dark)),'dark');
+  }
+
   // Everything inside the mouth: walls, bars, mesh and the cooler behind it.
-  function mouthParts(level,pick,{half,upto,behindSkin,mouthHalf}) {
+  function mouthParts(level,pick,{half,upto,behindSkin,mouthHalf,bar}) {
     const near=!level, far=level===2, COOL=-2.108; // the flat front of the cooler
     const loop=both(mouthHalf), rowOf=b=>loop.map(([s,v])=>behindSkin(s,v,b,-EDGE));
     // The lip starts at the very points of the skin, or a hair-thin slit stays open between them.
@@ -545,17 +647,13 @@ module.exports = shape => {
     // The bars, from the bottom row up. The numbers are lengths in millimetres from the car's right to its left,
     // the last length on each side is the peak, drawn in mint.
     const lengths=[[34,92,48,140,66,104,38],[52,70,164,40,118,86,60,46],[38,120,58,88,176,46,110,72,56],[44,60,132,96,54,150,40],[56,104,42,70,128,190,50,36],[36,150,64,52,96,120,42]];
-    const GAP=.010, bars=[], peaks=[], rails=[], HIGH=.0062; // HIGH is half the thickness of a bar
-    const section=pick([[-.0006,-.62],[-.0006,.62],[.0022,1],[.0100,1],[.0250,.52],[.0250,-.42],[.0100,-.86],[.0022,-1]],[[0,-1],[0,1],[.022,.5],[.022,-.5]],[[0,-1],[0,1]]);
+    const GAP=.010, bars=[], peaks=[], rails=[];
     ROWS.forEach((w,i)=>{
       const v=MOUTH_LOW+PITCH*(i+.5), list=lengths[i], room=2*w-.012-GAP*(list.length-1), ends=list[0]+list.at(-1), middle=list.reduce((a,b)=>a+b,0)-ends;
       let s=-w+.006;
       list.forEach((mm,k)=>{
-        const peak=!k||k===list.length-1, long=peak ? mm/1000 : mm/middle*(room-ends/1000), n=Math.max(2,Math.round(long/pick(.03,.06,.2))+1);
-        // The ends are rounded in the view from the front.
-        const cut=pick([[0,.45],[.0022,.86],[.0055,1]],[[0,1]],[[0,1]]), at=[...cut.map(([a,h])=>[s+a,h]),...upto(s,s+long,n).slice(1,-1).map(a=>[a,1]),...cut.map(([a,h])=>[s+long-a,h]).reverse()];
-        const rows=at.map(([a,h])=>section.map(([b,y])=>behindSkin(a,v+y*h*HIGH,.011+b,-EDGE)));
-        (peak?peaks:bars).push(far ? loft(rows,{closed:false}).facing([0,0,-1]) : loft(rows).solid());
+        const peak=!k||k===list.length-1, long=peak ? mm/1000 : mm/middle*(room-ends/1000);
+        (peak?peaks:bars).push(bar(s,long,v,.011,EDGE));
         s+=long+GAP;
       });
       if(!far) rails.push(loft(upto(-w,w,pick(18,9,2)).map(a=>[[.0355,-.004],[.0355,.004],[.0415,.004],[.0415,-.004]].map(([b,y])=>behindSkin(a,v+y,b,-EDGE)))));
@@ -595,6 +693,16 @@ module.exports = shape => {
       for(const k of [-1,1]) tubes.push(S.box(.080,y1-y0-.004,.016,{bevel:.006,steps:pick(2,1),place:S.move(k*(X+.042),(y0+y1)/2,COOL-.004)}));
       add('COOLER_TUBES',tubes,'steel');
     }
+  }
+
+  // The groove beside the mouth: a shallow tray with one graphite bar in each row. From far away it is a dark patch on
+  // the skin with flat bars on it, because the skin has no opening there.
+  function grooveParts(level,pick,{groovePath,behindSkin,bar}) {
+    const far=level===2, DEEP=.0125, floor=skin({rim:groovePath,gap:.008,spots:range(15,i=>[.45+.018*(i%5+.5),.265+.034*Math.floor(i/5)]),
+      lift:([s,v])=>far ? over(s,v,.0025+GROOVE_EDGE) : behindSkin(s,v,DEEP,-GROOVE_EDGE)}).facing([0,0,-1]);
+    const wall=far ? [] : [loft([groovePath.map(lift),groovePath.map(([s,v])=>behindSkin(s,v,DEEP,-GROOVE_EDGE))],{caps:false}).flip()];
+    add('GROOVE_TRAY',pair(new Shape().add([floor,...wall])),'black');
+    add('GROOVE_BARS',pair(new Shape().add(GROOVE.map(([a,b],i)=>bar(a+.0065,b-a-.013,GROOVE_LOW+PITCH*(i+.5),far?-.0075:.0030,far?0:GROOVE_EDGE)))),'lead');
   }
 
   // The brake duct: a bowl that narrows to a flat plate, and the end of the hose in the middle of it.
@@ -686,8 +794,10 @@ module.exports = shape => {
     const spot=(x,y,d)=>[x,y,lampZ(x,y,d)];
     const edgeLine=S.ccw(curve(lampEdge,pick(3,2,1),true)), centre=[.56,.553];
     const ringAt=(o,d)=>S.inset(edgeLine,o).map(([x,y])=>spot(x,y,d));
-    // Dark gap and rubber round the glass. At the inner tip it reaches forward to the nose, below the glass it hangs down behind the skin.
-    const reachOut=edgeLine.map(p=>p[1]<.53&&p[0]>.318&&p[0]<.475 ? spot(p[0],p[1]-.014,.0012) : p[0]<cornerX||(p[0]<.32&&p[1]<.53) ? noseAt(p[0]+(p[0]-.33)*.02,p[1]+(p[1]-.54)*.02).map((v,i)=>v+[-.0003,.0002,-.0008][i]) : null);
+    // Dark gap and rubber round the glass. At the inner tip it goes on to just behind the cut in the nose. Below the glass it
+    // goes straight down to 1 mm under the skin, so it runs out by itself where the skin meets the lamp.
+    const reachOut=S.inset(edgeLine,-.0017).map((q,i)=>{ const p=edgeLine[i];
+      return p[1]<.53&&p[0]>.306&&p[0]<.436 ? S.add(shelfAt(p[0],lampZ(...p)),[0,-.0010,0]) : p[0]<(p[1]<.53 ? .306 : cornerX) ? S.add(noseAt(...q),[0,0,.0008]) : null; });
     const from=reachOut.findIndex((p,i)=>p&&!reachOut.at(i-1)), n=edgeLine.length;
     const tipRun=range(n,i=>(from+i)%n).filter(i=>reachOut[i]);
     add('LAMP_COLLAR',pair(sheet(tipRun.map(i=>[reachOut[i],spot(...edgeLine[i],.0008)]),{out:[-1,.3,-1]})),'gasket');

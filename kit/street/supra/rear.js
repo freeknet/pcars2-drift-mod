@@ -88,7 +88,7 @@ module.exports = shape => {
   const { tail, rear, add, pair, line, at, flank, shoulder, hood } = shape;
 
   // ---- shape of the tail ---------------------------------------------------------------------------
-  // The heights are those of the production car. Our body may be wider and lower where the tail
+  // The heights are those of the narrow base body. Our body may be wider and lower where the tail
   // starts: wider says how much, and up() takes a real height to its place on our car.
   const belt = .56, back = rear+.047;
   const wide = flank(tail,belt), deck = hood(tail,0);
@@ -204,7 +204,7 @@ module.exports = shape => {
   };
 
   // ---- openings ------------------------------------------------------------------------------------
-  // The lamps keep the outline and size of the production car, only their distances grow a little.
+  // The outline and size of the lamps stay with the basic body, only their distances grow a little.
   const lampAt = (x,y) => [.42+(x-.42)*(1+.9*wider)+.53*wider,up(y)];
   const lampPath = S.ccw(finer(curve([[.176,.800],[.1755,.822],[.181,.850],[.194,.873],[.218,.889],[.262,.8975],[.34,.8995],[.44,.9000],[.54,.897],[.605,.8895],
     [.640,.872],[.660,.846],[.6645,.824],[.659,.803],[.640,.787],[.60,.7815],[.50,.7805],[.34,.7815],[.215,.784],[.193,.7865],[.181,.792]],4,true),.024,true)
@@ -228,8 +228,8 @@ module.exports = shape => {
   const bolts = near => {
     const heads=new Shape(), rings=new Shape();
     return { heads, rings, put:(p,n,r=.0052)=>{
-      heads.add(spin(p,n,near?[[.0012,r],[.0052,r],[.0060,r*.82],[.0060,.0001]]:[[-.001,r],[.0055,r],[.0055,.0001]],6));
-      if (near) rings.add(spin(p,n,[[-.0015,r*1.75],[.0012,r*1.75],[.0019,r*1.6],[.0019,r*.9]],12));
+      heads.add(spin(p,n,near?[[.0018,r],[.0058,r],[.0066,r*.82],[.0066,.0001]]:[[-.001,r],[.0055,r],[.0055,.0001]],6));
+      if (near) rings.add(spin(p,n,[[-.0015,r*1.75],[.0019,r*1.75],[.0026,r*1.6],[.0026,r*.9]],12));
     } };
   };
 
@@ -291,13 +291,15 @@ module.exports = shape => {
       ...middle.filter(v=>v>p0).map(v=>[0,v]),...plateEdge.foot,...middle.filter(v=>v<p1).map(v=>[0,v])];
     const cut=skin({rim,holes:[{path:lampEdge.foot,rings},...gills.map(g=>({path:g.foot,rings:[.004]}))],spots:[...loose,...gaps],lift:q=>lit(q),gap:pick(.0025,.005,.01)}).facing(p=>[p[0]*.5,.3,1]);
     cut.add(dressed(cutEdge.rows),dressed(plateEdge.rows),...[lampEdge,...gills].map(e=>dressed(e.rows,true)));
-    // A strip with the same light runs on under the body and hides the joint.
-    const strip=(points,behind)=>points.slice(1).forEach((p,i)=>{
-      const [a,b]=[points[i],p].map(q=>lit(q)), [c,d]=[a,b].map(q=>[...behind(q),...q.slice(3)]), t=new Shape();
-      t.quad(a,b,d,c); cut.add(t.facing(a.slice(3)));
-    });
-    strip([[sEnd,low0],...wall,[sEnd,top(sEnd)]],q=>[q[0]-.0008,q[1],q[2]-.012]);
-    strip([...cols,sEnd].map(s=>[s,top(s)]),q=>[q[0],q[1]-.0010,q[2]-.012]);
+    // A channel with the same light runs on under the body and hides the joint. It lies deep enough not
+    // to flicker, and its front side rises again, so no look through the joint gets past it.
+    const channel=[[0,0],[.0015,pick(.0028,.0032,.0045)],[.0100,pick(.0028,.0032,.0045)],[.0125,.0009]];
+    const strip=points=>{
+      const rows=points.map(q=>{ const p=lit(q), n=p.slice(3), t=S.unit([-n[2]*-n[0],-n[2]*-n[1],n[2]*n[2]-1]); return channel.map(([l,d])=>[...[0,1,2].map(k=>p[k]+t[k]*l-n[k]*d),...n]); });
+      for (let i=1;i<rows.length;i++) for (let k=1;k<channel.length;k++) cut.add(new Shape().quad(rows[i-1][k-1],rows[i][k-1],rows[i][k],rows[i-1][k]).facing(rows[i][0].slice(3)));
+    };
+    strip([[sEnd,low0],...wall,[sEnd,top(sEnd)]]);
+    strip([...cols,sEnd].map(s=>[s,top(s)]));
     add('TAIL',new Shape(),'paint',null,shaded(new Shape().add(cut,mirrored(cut)),artwork(artEnd)));
 
     // A copper bead sits in the cut edge.
@@ -305,11 +307,20 @@ module.exports = shape => {
     const beads=bead.filter((p,i)=>p[0]<.748);
     add('CUT_BEAD',line([...beads.slice(1).reverse().map(S.mirror),...beads],pick(.0026,.0026,.004),pick(6,4,3)),COPPER);
     // Dark room behind the cut: up behind the edge, over to the crash beam and down to the diffuser.
-    const room=hem.map((p,i)=>{
-      const [s,v]=under[i], [x,z]=planAt(s), [ox,oz]=outward(s), high=s<sAt(CREST[0])?Math.min(.535,v+.028):.535;
-      return [p.slice(0,3),[x-ox*.062,high,z-oz*.062],[x,high,1.90],[x*1.02,rampY(Math.min(x,.80),1.90)+.002,1.90]];
+    // Its front wall steps back near the side, where the duct of the vent needs the room.
+    const wallZ=x=>lerp(1.90,1.945,clamp((x-.70)/.04,0,1)), ground=(x,z)=>rampY(Math.min(x,.80),z)+.002;
+    // It starts a little behind the wall of the edge, or the light would shine between them.
+    const start=cutEdge.rows.at(-2).map((p,i)=>mix(p,hem[i],.9).slice(0,3).map((c,k)=>c-p[k+3]*.0015));
+    const room=start.map((p,i)=>{
+      const [s,v]=under[i], [x,z]=planAt(s), [ox,oz]=outward(s), high=s<sAt(CREST[0])?Math.min(.535,v+.028):.535, w=wallZ(x);
+      return [p,[x-ox*.062,high,z-oz*.062],[x,high,w],[Math.min(x*1.02,bladeX(w)-.0045),ground(x,w),w]];
     }).filter((p,i,l)=>!i||i===l.length-1||i%pick(3,2,1)===0);
-    add('TAIL_ROOM',pair(new Shape().add([0,1,2].map(k=>sheet(room.map(r=>[r[k],r[k+1]]),{out:p=>[-.2*p[0],.36-p[1],2-p[2]]})))),'dark');
+    const walls=new Shape().add([0,1,2].map(k=>sheet(room.map(r=>[r[k],r[k+1]]),{out:p=>[-.2*p[0],.36-p[1],2-p[2]]})));
+    // A wall from the last point of the edge to the end of the front wall. It stops the look
+    // that comes from the other side of the car and slips past the edge.
+    const [e0,e1,e2,e3]=room.at(-1), e4=[e0[0],ground(e0[0],e0[2]),e0[2]];
+    walls.add(new Shape().tri(e0,e1,e2).tri(e0,e2,e3).tri(e0,e3,e4).facing([-.3,0,-1]));
+    add('TAIL_ROOM',pair(walls),'dark');
 
     // The gills end in a dark box.
     if (!far) add('GILL_DUCTS',pair(new Shape().add(gills.map(g=>{
@@ -319,18 +330,18 @@ module.exports = shape => {
 
     // ---- gaps -------------------------------------------------------------------------------------------
     const gap=seen(0,up(.842))[1], inner=seen(...lampAt(.184,.842))[0];
-    add('BOOT_GAP',line(range(pick(17,9,5),(i,n)=>on(lerp(-inner,inner,i/(n-1)),gap,-.0008)),.0042,pick(6,4,3)),'dark');
+    add('BOOT_GAP',line(range(pick(17,9,5),(i,n)=>on(lerp(-inner,inner,i/(n-1)),gap,pick(-.0008,-.0008,.0006))),.0042,pick(6,4,3)),'dark');
     // The joint of the bumper climbs up the side and bends round to the lamp.
     const sideAt=(z,y)=>{
-      if(y<=at(z)[2]) return [flank(z,y)+.0003,y,z];
+      if(y<=at(z)[2]) return [flank(z,y)+.0007,y,z];
       let a=.4, b=flank(z,y); for(let i=0;i<24;i++) { const m=(a+b)/2; if(shape.top(z,m)>y) a=m; else b=m; }
-      return [a+.0003,y+.0002,z];
+      return [a+.0006,y+.0005,z];
     };
     const joint=[...curve([[.310,1.9765],[.345,1.967],[.38,1.962],[.44,1.960],[.66,1.960],[.715,1.9605],[.764,1.9625],[.789,1.967],[.805,1.975],[.814,1.984]],pick(4,2,2)).map(([y,z])=>sideAt(z,up(y))),
       ...curve([[.815,tail+.001],[.823,1.998],[.828,2.010],[.831,2.023],[.833,2.036],[.833,2.052],[.833,2.066]],pick(3,2,2)).map(([y,z])=>onSide(z,up(y))).filter(p=>p)];
-    const thin=pick(.0018,.0018,.0028), few=(l,n)=>l.filter((p,i)=>i%n===0||i===l.length-1);
-    add('REAR_SEAM',pair(new Shape().add(line(joint,thin,pick(5,4,3)),line([higher[1],...few([...hatchGap,[goal,top(goal)]],2)].map(q=>on(...q,.0003)),pick(.0024,.0024,.0032),pick(5,4,3)),
-      line([[cornerGap[0][0],cornerGap[0][1]-.006],...few(cornerGap,3),lower[1]].map(q=>on(...q,.0003)),thin,pick(5,4,3)))),'rubber');
+    const thin=pick(.0018,.0024,.0028), few=(l,n)=>l.filter((p,i)=>i%n===0||i===l.length-1);
+    add('REAR_SEAM',pair(new Shape().add(line(joint,thin,pick(5,4,3)),line([higher[1],...few([...hatchGap,[goal,top(goal)]],2)].map(q=>on(...q,.0007)),pick(.0024,.0024,.0032),pick(5,4,3)),
+      line([[cornerGap[0][0],cornerGap[0][1]-.006],...few(cornerGap,3),lower[1]].map(q=>on(...q,.0007)),thin,pick(5,4,3)))),'rubber');
 
     // Bolts hold the bumper along the cut and on both sides of its corner piece.
     if (far) return;
@@ -352,7 +363,7 @@ module.exports = shape => {
     const inside=range(Math.ceil((s1-s0)/step),i=>s0+(i+.5)*step).flatMap(s=>range(Math.ceil((v1-v0)/step),i=>[s,v0+(i+.5)*step]));
     const fill=(rim,put)=>skin({rim,spots:inside,lift:put,gap:step*.4}).facing([.2,.3,1]);
     const towards=p=>[lampAt(.42,.84)[0]-p[0],up(.84)-p[1],.3];
-    add('TAIL_BEZELS',pair(loft([[-.0002,-.0085],[.0012,-.0030],[.0032,-.0024],[.0052,-.0034],[.0056,-.0080]].map(([o,d])=>lay(S.inset(path,o),d)),{caps:false}).facing([.2,.3,1])),'gasket');
+    add('TAIL_BEZELS',pair(loft([[-.0022,-.0130],[.0012,-.0030],[.0032,-.0024],[.0052,-.0034],[.0056,-.0080]].map(([o,d])=>lay(S.inset(path,o),d)),{caps:false}).facing([.2,.3,1])),'gasket');
     add('TAIL_COVER',pair(fill(S.inset(path,.0044),([s,v])=>on(s,v,-.0044))),'glass');
     const inner=S.inset(path,.0050);
     add('TAIL_PODS',pair(new Shape().add(loft([lay(inner,-.0065),inner.map(q=>within(...q,DEEP))],{caps:false}).facing(towards),fill(inner,([s,v])=>within(s,v,DEEP)))),'smoke');
@@ -399,7 +410,7 @@ module.exports = shape => {
   function brakeLine(pick) {
     const y=up(.984), rows=(half,out)=>range(pick(41,17,7),(i,n)=>{
       const x=lerp(-1,1,i/(n-1)), q=x*.262, drop=.017*smooth(.226,.262,Math.abs(q));
-      return S.ccw(roundRect(half*2,.0034,.0016,2)).map(([a,b])=>onTop(q*(out?1:.985),y-drop+a,b+(out?.0004:.0022)));
+      return S.ccw(roundRect(half*2,.0034,.0016,2)).map(([a,b])=>onTop(q*(out?1:.985),y-drop+a,b+(out?.0010:.0036)));
     });
     add('BRAKE_FRAME',loft(rows(.0072,true)).solid(),'gasket');
     add('BRAKE_STRIP',loft(rows(.0034,false)).solid(),'ledRed',null,{lamp:'brake'});
@@ -417,7 +428,8 @@ module.exports = shape => {
     brakeLine(pick);
     // Black pocket with a level floor behind the painted edge.
     const floor=back-.034, half=finer(pocketAt,pick(.02,.05,.2)), full=S.ccw([...half,...half.slice(1,-1).reverse().map(([x,y])=>[-x,y])]);
-    const mouth=full.map(([x,y])=>onTop(x,y,-.0095)), foot=full.map(([x,y])=>[x*.985,PLATE+(y-PLATE)*.975,floor]);
+    const mouth=S.inset(full,-.0030).map(([x,y])=>onTop(x,y,-.0085)), // it begins outside the painted wall
+       foot=full.map(([x,y])=>[x*.985,PLATE+(y-PLATE)*.975,floor]);
     const cap=new Shape(); for (const [a,b,c] of S.triangles(foot.map(p=>[p[0],p[1]]))) cap.tri(foot[a],foot[b],foot[c]);
     add('PLATE_POCKET',new Shape().add(loft([mouth,foot],{caps:false}).facing(p=>[-p[0],PLATE-p[1],0]),cap.facing([0,0,1])),'black');
     const flat=([x,y,d])=>[x,PLATE-.004+y,floor+d];
@@ -437,14 +449,16 @@ module.exports = shape => {
     // Side markers: thin red blades above the vents.
     const dir=S.unit([1,.40,0]), marker=([u,v,d])=>flankAt(1.862+dir[0]*u-dir[1]*v,.655+dir[1]*u+dir[0]*v,d);
     const thin=(l,h)=>[[-l/2,-h/2,.003],[l/2-.012,-h/2,.003],[l/2,h/2,.003],[-l/2+.012,h/2,.003]];
-    add('MARKER_FRAMES',pair(plate(S.rounded(thin(.128,.023),pick(4,2,1)),.0055,{bevel:.0015,place:([u,v,d])=>marker([u,v,d-.002])}).facing(p=>[1,0,0])),'gasket');
-    add('SIDE_REFLECTORS',pair(plate(S.rounded(thin(.112,.0135),pick(4,2,1)),.0085,{bevel:.003,steps:pick(3,1,1),place:([u,v,d])=>marker([u,v,d-.001])})),'red',null,{lamp:'marker'});
+    // They are flat over a round side, so far away with its few points they stand out a little more.
+    const proud=far?.0095:.0075;
+    add('MARKER_FRAMES',pair(plate(S.rounded(thin(.128,.023),pick(4,2,1)),proud,{bevel:.0015,place:([u,v,d])=>marker([u,v,d-.002])}).solid()),'gasket');
+    add('SIDE_REFLECTORS',pair(plate(S.rounded(thin(.112,.0135),pick(4,2,1)),proud+.003,{bevel:.003,steps:pick(3,1,1),place:([u,v,d])=>marker([u,v,d-.001])}).solid()),'red',null,{lamp:'marker'});
     if (!near) return;
     // Quick pins in the hatch, each with its ring on a short wire.
     const pins=new Shape(), wires=new Shape(), discs=new Shape();
     for (const k of [-1,1]) {
       const x=k*.535, y=up(.957), p=onTop(x,y,0), n=outAt(x,y), at2=d=>p.map((c,i)=>c+n[i]*d), [u,w]=frameOf(n);
-      discs.add(spin(p,n,[[-.002,.019],[.0016,.019],[.0026,.0175],[.0026,.0062]],24));
+      discs.add(spin(p,n,[[-.002,.019],[.0023,.019],[.0033,.0175],[.0033,.0062]],24));
       pins.add(spin(p,n,[[.001,.0055],[.0125,.0055],[.0145,.0040],[.0145,.0001]],14));
       const go=(a,b,d)=>at2(d).map((c,i)=>c+u[i]*a+w[i]*b);
       wires.add(line([go(-.011,0,.0085),go(.011,0,.0085)],.0013,6),S.tube(circle(.0075,14).map(([a,b])=>go(.0185+a,b,.0062+.10*a)),.0011,{seg:5,closed:true}));
@@ -465,9 +479,10 @@ module.exports = shape => {
     const near=detail==='near', far=detail==='far', path=far?S.ccw(S.rounded(VENT,2)):ventPath;
     // Far away the side of the body has few points and may stand out a little more.
     const lay=(o,d)=>S.inset(path,o).map(([z,y])=>flankAt(z,y,d+(far?.005:0)));
-    const frame=[[-.0125,-.004],[-.0120,.0014],[-.0100,.0030],[-.0025,.0034],[-.0002,.0020],[.0006,-.0010],[.0012,-.028]];
+    const frame=[[-.0125,far?-.014:-.004],[-.0120,.0014],[-.0100,.0030],[-.0025,.0034],[-.0002,.0020],[.0006,-.0010],[.0012,-.028]];
     add('VENT_FRAMES',pair(loft((far?frame.filter((_,i)=>i%2===0):frame).map(q=>lay(...q)),{caps:false}).facing([1,0,0])),CARBON);
-    add('VENT_DUCTS',pair(loft([lay(.0008,-.026),lay(.012,-.085)],{caps:[false,true]}).facing([1,0,0])),'dark');
+    // The duct begins outside the frame, its wall does not touch the edge of it.
+    add('VENT_DUCTS',pair(loft([lay(-.0022,-.024),lay(.012,-.085)],{caps:[false,true]}).facing([1,0,0])),'dark');
     // Three blades run in step with the upper edge and lean into the wind.
     const [toe,crest]=VENT, l=Math.hypot(crest[0]-toe[0],crest[1]-toe[1]), u=[(crest[0]-toe[0])/l,(crest[1]-toe[1])/l], w=[u[1],-u[0]], blades=new Shape();
     for (const q of [.044,.084,.124]) {
@@ -525,10 +540,17 @@ module.exports = shape => {
     const deep=range(more+1,i=>zs.length-1+i);
     ramp.add(sheet(deep.map(r=>[point(1,SLOT[0],r,0),point(1,SLOT[0],r,T)]),{out:[1,0,0]}),sheet(deep.map(r=>[point(1,SLOT[1],r,0),point(1,SLOT[1],r,T)]),{out:[-1,0,0]}),
       sheet([SLOT[0],SLOT[1]].map(c=>[point(1,c,zs.length-1,0),point(1,c,zs.length-1,T)]),{out:[0,0,1]}));
+    // The outer ends, the step beside the tyres, and in front the small step up from the flat pan.
+    for (const k of [1,-1]) {
+      const ends=(c,rows)=>sheet(rows.map(r=>[point(k,c,r,0),point(k,c,r,T)]),{out:[k,0,0]}), side=xs.filter(x=>x>=.60), first=xs.filter(x=>x<=.605);
+      ramp.add(ends(1,range(lastRow,r=>r+1)),ends(.60,[0,1]),sheet(side.map(c=>[point(k,c,1,0),point(k,c,1,T)]),{out:[0,0,-1]}),
+        sheet(first.map(x=>[.1272,.1316].map(y=>[k*x,y,RAMP+.0006])),{out:[0,0,1]}));
+    }
     add('DIFFUSER',ramp,CARBON);
-    // Behind the tyre a wall closes the room between the ramp and the body.
-    add('DIFFUSER_FRONT',pair(sheet([.47,.60,.70,bladeX(1.65)-.003].map(x=>[[x,.128,1.6485],[x,.262,1.6485]]),{out:[0,0,-1]})),'dark');
-    const lipLine=list=>line(list.map(([k,c])=>{ const p=point(k,c,lastRow,T); return [p[0],p[1]+.0018,p[2]-.0024]; }),pick(.0024,.0026,.004),pick(6,4,3));
+    // Behind the tyre a wall closes the room between the ramp and the body. A short piece of it runs
+    // forward and closes the open lower corner of the wheel house.
+    add('DIFFUSER_FRONT',pair(new Shape().add(sheet([[.1285,1.580],[rampY(.47,1.6485)+.001,1.6485]].map(([y,z])=>[[.4675,y,z],[.4675,.215,z]]),{out:[1,0,0]}),sheet([.4675,.60,.70,bladeX(1.65)-.003].map(x=>[[x,rampY(Math.min(x,.80),1.6485)+.001,1.6485],[x,.262,1.6485]]),{out:[0,0,-1]}))),'dark');
+    const lipLine=list=>line(list.map(([k,c])=>{ const p=point(k,c,lastRow,T); return [p[0],p[1]+pick(.0018,.0018,.0030),p[2]-.0024]; }),pick(.0024,.0026,.004),pick(6,4,4));
     const wideEdge=xs.filter(x=>x<=.74);
     add('DIFFUSER_LIP',new Shape().add(lipLine([...wideEdge.slice().reverse().map(x=>[-1,x]),[1,SLOT[0]]]),lipLine(wideEdge.filter(x=>x>=SLOT[1]).map(x=>[1,x]))),COPPER);
 
@@ -547,10 +569,11 @@ module.exports = shape => {
       skids.add(line(low.map(([z,y])=>at2([z,y-.0006,0])),.0042,pick(6,4,3)));
       if (!near) continue;
       for (const s of [-1,1]) {
-        const z0=e-.235, z1=e-.115, spot=(a,h,z)=>[at2([z,rampY(x0,z),0])[0]+s*a,rampY(x0,z)-h,z];
-        angles.add(sheet([z0,(z0+z1)/2,z1].map(z=>[spot(.0036,.024,z),spot(.0036,.0024,z),spot(.022,.0024,z)]),{out:[s,-1,0]}));
+        // One leg leans with the fin, the other lies under the ramp.
+        const z0=e-.235, z1=e-.115, spot=(a,h,z)=>{ const y=rampY(x0,z)-h; return [at2([z,y,0])[0]+s*a,y,z]; };
+        angles.add(loft([z0,(z0+z1)/2,z1].map(z=>[[.0022,.024],[.0050,.024],[.0050,.0028],[.022,.0028],[.022,-.0004],[.0022,-.0004]].map(([a,h])=>spot(a,h,z)))));
         const n=S.unit([0,-1,.42]);
-        for (const z of [z0+.022,z1-.022]) { fix.put(spot(.0135,.0024,z),n,.0036); fix.put(spot(.0036,.0145,z),[s,0,0],.0036); }
+        for (const z of [z0+.022,z1-.022]) { fix.put(spot(.0135,.0028,z),n,.0036); fix.put(spot(.0050,.0145,z),[s,0,0],.0036); }
       }
     }
     add('DIFFUSER_FINS',fins,CARBON,null,{crease:30});
@@ -587,12 +610,14 @@ module.exports = shape => {
       const s=lerp(sAt(.240),sAt(.690),i/(n-1)), [x,z]=planAt(s), [ox,oz]=outward(s);
       return S.ccw(roundRect(.030,.058,.007,pick(3,1))).map(([a,b])=>[k*(x-ox*(.092+a)),.372+b,z-oz*(.092+a)]);
     }));
-    add('CRASH_BEAM',[beam(1),beam(-1)],'alu');
-    if (near) {
-      const dark=new Shape();
-      for (const k of [1,-1]) for (const x of [.30,.42,.54,.65]) { const s=sAt(x), [,z]=planAt(s), [ox,oz]=outward(s); dark.add(spin([k*(x-ox*.077),.372,z-oz*.077],[k*ox,0,oz],[[.0002,.0165],[.0006,.0001]],16)); }
-      add('BEAM_HOLES',dark,'dark');
+    // The holes in the beam have a pressed rim that stands out towards the eye.
+    const dark=new Shape(), rims=new Shape();
+    if (near) for (const k of [1,-1]) for (const x of [.30,.42,.54,.65]) {
+      const s=sAt(x), [,z]=planAt(s), [ox,oz]=outward(s), hole=profile=>spin([k*(x-ox*.077),.372,z-oz*.077],[k*ox,0,oz],profile,14);
+      rims.add(hole([[-.0004,.0212],[.0032,.0186],[.0024,.0165]])); dark.add(hole([[.0024,.0165],[.0025,.0001]]));
     }
+    add('CRASH_BEAM',[beam(1),beam(-1),rims],'alu');
+    if (near) add('BEAM_HOLES',dark,'dark');
     // Tow hook on the right: a flat ring on a bar that comes out of the beam.
     const hx=-.374, hz=planZ(.374)+.042, hy=.392;
     const hook=S.rounded([[hz-.150,hy-.013,.002],[hz-.150,hy+.013,.002],[hz-.040,hy+.013,.014],[hz-.012,hy+.034,.016],[hz+.026,hy+.026,.018],[hz+.034,hy-.012,.018],[hz+.006,hy-.034,.018],[hz-.036,hy-.013,.014]],pick(5,2));
@@ -628,7 +653,8 @@ module.exports = shape => {
     // Heat shield round the slot, open below and to the rear.
     const [a,b]=[SLOT[0]+.003,SLOT[1]-.003], mid=(a+b)/2, high=.4495, z1=planZ(.12)-.030, deep=[1.905,SLOT[2],2.03,2.10,2.16,z1];
     const shell=(o,z)=>[[a-o,rampY(a,z)-.001],[a-o,high-.018+o],[a+.018,high+o],[b-.018,high+o],[b+o,high-.018+o],[b+o,rampY(b,z)-.001]].map(([p,q])=>[p,q,z]);
-    add('PIPE_SHIELD',new Shape().add(sheet(deep.map(z=>shell(0,z)),{out:p=>[mid-p[0],.33-p[1],0]}),sheet([shell(0,z1),shell(.0022,z1)],{out:[0,0,1]})),'heatShield',null,{crease:50});
+    add('PIPE_SHIELD',new Shape().add(sheet(deep.map(z=>shell(0,z)),{out:p=>[mid-p[0],.33-p[1],0]}),sheet([shell(0,z1),shell(.0022,z1)],{out:[0,0,1]}),
+      ...[0,5].map(i=>sheet(deep.map(z=>[shell(0,z)[i],shell(.0022,z)[i]]),{out:[0,-1,0]}))),'heatShield',null,{crease:50});
     add('PIPE_SHIELD_BACK',sheet(deep.map(z=>shell(.0022,z)),{out:p=>[p[0]-mid,p[1]-.33,0]}),'black',null,{crease:50});
     // Back wall of the slot, just around the pipes.
     add('PIPE_WALL',sheet([a,b].map(p=>[[p,rampY(p,1.91)+.002,1.910],[p,high,1.910]]),{out:[0,0,1]}),'dark');
@@ -658,8 +684,8 @@ module.exports = shape => {
     const over=(x,z)=>{ const s=section(x), n=(s.length+1)/2; return along(s.slice(0,n).reverse(),z)[1]; };
     const xs=range(pick(33,15,7),(i,n)=>lerp(-SPAN,SPAN,i/(n-1)));
     add('WING_MAIN',loft(xs.map(x=>section(x).map(([z,y])=>[x,y,z]))),CARBON);
-    // Copper strip that stands on the trailing edge.
-    add('WING_GURNEY',loft(xs.map(q=>{ const x=clamp(q,.002-SPAN,SPAN-.002), [z,y]=end(x); return [[-.0034,.0008],[-.0034,.0125],[-.0016,.0135],[.0002,.0125],[.0002,-.0012]].map(([a,b])=>[x,y+b,z+a]); })),COPPER);
+    // Copper strip that stands on the trailing edge. It takes the edge of the wing inside.
+    add('WING_GURNEY',loft(xs.map(q=>{ const x=clamp(q,.002-SPAN,SPAN-.002), [z,y]=end(x); return [[-.0018,-.0042],[-.0018,.0125],[.0002,.0138],[.0023,.0125],[.0023,-.0042]].map(([a,b])=>[x,y+b,z+a]); })),COPPER);
 
     // End plates: thin waves, higher at the back, with a window under the crest.
     const plateLine=S.rounded([[1.944,1.126,.008],[1.956,1.188,.012],[2.216,1.276,.022],[2.284,1.118,.010]],pick(6,3,2)), lean=([z,y,d])=>[SPAN+.0030+d+.17*(y-1.178),y,z];
@@ -673,19 +699,16 @@ module.exports = shape => {
     add('WING_BRACKETS',pair(neck),CARBON,null,{crease:30});
     // Feet on the hatch and shoes on the wing follow the surface below them.
     const shoe=(x0,z0,w,l,surface,t)=>{
-      const p=([a,b],d)=>[x0+a,surface(x0+a,z0+b)+d,z0+b], ring=finer(S.ccw(roundRect(w,l,.008,pick(4,2,1))),pick(.02,.04,.1),true), cap=S.inset(ring,.0012), out=new Shape();
-      out.add(loft([ring.map(q=>p(q,-.0012)),ring.map(q=>p(q,t-.0012)),cap.map(q=>p(q,t))],{caps:false}));
-      for (const q of S.triangles(cap)) out.tri(...q.map(i=>p(cap[i],t)));
-      return out;
+      const p=([a,b],d)=>[x0+a,surface(x0+a,z0+b)+d,z0+b], ring=finer(S.ccw(roundRect(w,l,.008,pick(4,2,1))),pick(.02,.04,.1),true), cap=S.inset(ring,.0012);
+      return loft([ring.map(q=>p(q,-.0012)),ring.map(q=>p(q,t-.0012)),cap.map(q=>p(q,t))],{caps:[false,true]});
     };
-    const roofed=s=>{ const o=new Shape(); for (const t of s.t) { const g=S.cross(S.sub(t[1],t[0]),S.sub(t[2],t[0])); o.t.push(Math.abs(g[1])>.9*S.len(g)&&g[1]<0?[t[0],t[2],t[1]]:t); } return o; };
-    const feet=roofed(shoe(NECK,1.878,.062,.212,(x,z)=>hood(z,x),.0045)), shoes=roofed(shoe(NECK,2.084,.054,.128,over,.0040));
+    const feet=shoe(NECK,1.878,.062,.212,(x,z)=>hood(z,x),.0045), shoes=shoe(NECK,2.084,.054,.128,over,.0040);
     add('WING_SHOES',pair(new Shape().add(feet,shoes)),COPPER);
     if (far) return;
     const both=(p,n,r)=>[1,-1].forEach(k=>fix.put([k*p[0],p[1],p[2]],[k*n[0],n[1],n[2]],r));
     for (const e of [-1,1]) {
-      for (const z of [1.796,1.878,1.960]) both([NECK+e*.021,hood(z,NECK+e*.021)+.0042,z],S.unit([0,1,.03]),.0052);
-      for (const z of [2.036,2.084,2.132]) both([NECK+e*.0175,over(NECK+e*.0175,z)+.0038,z],S.unit([0,1,-.12]),.0040);
+      for (const z of [1.796,1.878,1.960]) both([NECK+e*.021,hood(z,NECK+e*.021)+.0048,z],S.unit([0,1,.03]),.0052);
+      for (const z of [2.036,2.084,2.132]) both([NECK+e*.0175,over(NECK+e*.0175,z)+.0045,z],S.unit([0,1,-.12]),.0040);
     }
     for (const [z,y] of [[2.020,1.170],[2.110,1.182],[2.205,1.203]]) both([lean([z,y,.0025])[0],y,z],S.unit([1,-.17,0]),.0046);
     // The name of the team on a small plate of metal, riveted on the middle of the wing.
@@ -694,7 +717,7 @@ module.exports = shape => {
     add('WING_BOLTS',fix.heads,'steel');
     // The outer rows go down to the wing, so the plate has edges.
     const spread=(i,n)=>i===0?-.004:i===n-1?1.004:(i-1)/(n-3), rim_=(i,n)=>i===0||i===n-1;
-    add('WING_NAME',sheet(range(pick(17,7),(i,n)=>range(6,j=>name(lerp(-half,half,spread(i,n)),zOf(spread(j,6)),rim_(i,n)||rim_(j,6)?-.0004:.0021))),{out:[0,1,0]}),'paint',
+    add('WING_NAME',sheet(range(pick(17,7),(i,n)=>range(6,j=>name(lerp(-half,half,spread(i,n)),zOf(spread(j,6)),rim_(i,n)||rim_(j,6)?-.0004:pick(.0026,.0034)))),{out:[0,1,0]}),'paint',
       p=>decal('wing',clamp(.5-p[0]/(2*half),0,1),clamp((p[2]-zOf(0))/.0285,0,1)),{crease:30});
     // Word on the outside of the end plates, climbing with them.
     const word=k=>sheet([0,1].map(t=>[0,1].map(v=>{ const p=lean([2.108+.106*t-.012*v,1.1275+.022*t+.0335*v,.0047]); return [k*p[0],p[1],p[2]]; })),{out:[k,0,0]});
@@ -703,7 +726,7 @@ module.exports = shape => {
     add('WING_WASHERS',fix.rings,'black');
     // Angles beside the necks tie them to the feet.
     const angles=new Shape();
-    for (const e of [-1,1]) for (const z of [1.837,1.919]) for (const [w,h,x,lift] of [[.0026,.026,.0066,.017],[.014,.0026,.0125,.0058]])
+    for (const e of [-1,1]) for (const z of [1.837,1.919]) for (const [w,h,x,lift] of [[.0026,.026,.0066,.017],[.014,.0036,.0125,.0061]])
       angles.add(S.box(w,h,.026,{bevel:.0006,place:([a,b,c])=>[NECK+e*x+a,hood(z+c,NECK)+lift+b,z+c]}));
     add('WING_ANGLES',pair(angles),'alu');
   }

@@ -253,7 +253,7 @@ function interior() {
       }
     }
     // A rubber strip at the foot of the windscreen closes the slit in front of the pad.
-    const foot0 = [[0, -.678], [.10, -.675], [.20, -.667], [.30, -.654], [.40, -.635], [.50, -.612], [.55, -.598], [.60, -.582], [.665, -.562]], strip = (far ? foot0.filter((_, i) => i % 4 === 0) : foot0).map(([x, z]) => [x, .8735, z + .005]);
+    const foot0 = [[0, -.678], [.10, -.675], [.20, -.667], [.30, -.654], [.40, -.635], [.50, -.612], [.55, -.598], [.60, -.582], [.665, -.562]], strip = (far ? foot0.filter((_, i) => i % 4 === 0) : foot0).map(([x, z]) => [x, .8730, z + .009]);
     out.push(piece('SCREEN_STRIP', tube([...strip.slice(1).reverse().map(mirror), ...strip], .0060, { seg: pick(detail, 8, 5, 4) }), 'rubber', { crease: 60 }));
     // The hard inner side of the hood runs from the lip back to the panel.
     const lip = curve(hoodLip, pick(detail, 4, 2, 1)), brow = lip.map(([x, y, z]) => {
@@ -410,7 +410,7 @@ function interior() {
 
     // ---- the steering column: a cover, two blade-shaped levers and the shaft that runs to the front wheels ----
     const ringOf = (w, h, d, dy, r) => roundRect(w, h, r, near ? 5 : 2).map(([u, v]) => onColumn([u, v + dy, d]));
-    out.push(piece('STEERING_COLUMN', loft([ringOf(.074, .062, -.1060, 0, .026), ringOf(.094, .080, -.1095, -.002, .030), ringOf(.114, .096, -.132, -.008, .030), ringOf(.122, .106, -.180, -.012, .030), ringOf(.122, .106, -.250, -.010, .030)]), VINYL, { crease: 50 }));
+    out.push(piece('STEERING_COLUMN', loft([ringOf(.074, .062, -.1090, 0, .026), ringOf(.094, .080, -.1125, -.002, .030), ringOf(.114, .096, -.132, -.008, .030), ringOf(.122, .106, -.180, -.012, .030), ringOf(.122, .106, -.250, -.010, .030)]), VINYL, { crease: 50 }));
     if (!far) {
       const levers = [], shaft = [onColumn([0, -.030, -.22]), onColumn([0, -.052, -.30]), [.290, .43, -.695]];
       for (const s of [-1, 1]) {
@@ -420,8 +420,8 @@ function interior() {
       }
       out.push(piece('COLUMN_STALKS', levers, 'lead'));
       metal.push(tube(shaft.slice(0, 2), .0095, { seg: near ? 10 : 6 }), tube(shaft.slice(1), .0095, { seg: near ? 10 : 6 }), spin([[-.018, .0150], [.018, .0150]], near ? 10 : 6, facing(shaft[1], sub(shaft[2], shaft[0])), {}));
-      fix.add(chain(by(0, -.0375, -.1090), onColumn), .0028);
-      metal.push(spin([[-.110, .0190], [-.082, .0190], [-.082, 0]], near ? 14 : 8, onColumn)); // the shaft ends inside the hub of the wheel
+      fix.add(chain(by(0, -.0375, -.1120), onColumn), .0028);
+      metal.push(spin([[-.114, .0190], [-.082, .0190], [-.082, 0]], near ? 14 : 8, onColumn)); // the shaft ends inside the hub of the wheel
     }
 
     out.push(piece('DIAL_TUBES', tubes, PLASTIC, { crease: 45 }), piece('DIAL_FACES', faces, 'paint'), piece('COPPER_TRIM', [...copper, ...lips], 'copper', { crease: 45 }));
@@ -846,7 +846,7 @@ function interior() {
       copper.push(plate(range(k * 2, i => { const a = i * Math.PI / k, r = i % 2 ? .0345 : .0368; return [r * Math.cos(a), r * Math.sin(a)]; }), .0150, { bevel: .0016, place: chain(by(0, 0, .0120), cap) })); black.push(box(.0480, .0085, .0090, { bevel: near ? .002 : 0, place: chain(turn('z', 24), by(0, 0, .0310), cap) }));
       for (const [v, end] of [[.026, 0], [-.030, 1]]) {
         const joint = chain(by(-.046, v, .1650), cell); copper.push(spin([[0, .0080], [.0090, .0080], [.0090, .0060], [.0190, .0058], [.0190, 0]], near ? 8 : 6, joint));
-        steel.push(tube(curve([joint([0, 0, .016]), joint([0, .004, .040]), joint([-.020 - .008 * end, .070, .038]), cell([-.074 - .018 * end, .165, .070]), cell([-.084 - .018 * end, .190, .010]), ...dive(.118 - .022 * end)], near ? 5 : 2), .0052, { seg: near ? 7 : 4 }));
+        steel.push(tube(curve([joint([0, 0, .016]), joint([0, .004, .040]), cell([-.062 - .014 * end, .112, .200]), cell([-.070 - .018 * end, .152, .150]), cell([-.074 - .018 * end, .168, .070]), cell([-.084 - .018 * end, .190, .010]), ...dive(.118 - .022 * end)], near ? 5 : 2), .0052, { seg: near ? 7 : 4 }));
       }
       prints.push(sticker('plaque', .150, .035, facing(cell([0, -.1260, .092]), sub(cell([0, -1, 0]), cell([0, 0, 0])))));
     }

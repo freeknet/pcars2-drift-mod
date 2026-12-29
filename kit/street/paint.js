@@ -383,7 +383,8 @@ function texture(supra) {
     const [x,y,w,h]=labels.roof; bars(draw,[x+w*.16,y+h*.12,x+w*.84,y+h*.9],8,11,[x+w*.47,y+h*.61,x+w*.53,y+h*.73]); // free under the antenna
   }
   label('wing',METAL[0],'SEVEN SWINGS',ink,9,{ coat:METAL[1] });
-  own(supra).draw({ fill:draw, text:(...line)=>text(diff,...line) });
+  own(supra).draw({ fill:draw, text:(...line)=>text(diff,...line),
+    coat:(...q)=>{ const [x,y,w,h,c]=Array.isArray(q[0])?[...q[0],q[1]]:q; for(let row=y;row<y+h;row++) shine.d.fill(Buffer.from(c),4*(row*N+x),4*(row*N+x+w)); } });
   return { diff:{w:N,h:N,px:diff.d},spec:{w:N,h:N,px:shine.d} };
 }
 module.exports = { texture, sideUV, hoodUV, decal, inside, woven, heat };
