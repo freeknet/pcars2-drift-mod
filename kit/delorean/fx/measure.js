@@ -29,14 +29,17 @@ function field() { // distance to the nearest point of the car, on a grid
   for (const s of [1, -1]) for (let z = s > 0 ? 0 : N[2] - 1; z >= 0 && z < N[2]; z += s) for (let y = s > 0 ? 0 : N[1] - 1; y >= 0 && y < N[1]; y += s) for (let x = s > 0 ? 0 : N[0] - 1; x >= 0 && x < N[0]; x += s) { let best = f[id(x, y, z)]; for (const [a, b, c, w] of R) { const X = x + a * s, Y = y + b * s, Z = z + c * s; if (X >= 0 && Y >= 0 && Z >= 0 && X < N[0] && Y < N[1] && Z < N[2]) best = Math.min(best, f[id(X, Y, Z)] + w); } f[id(x, y, z)] = best; }
   console.log(`car: ${pts.length} points, road at y ${ground.toFixed(3)}`); return p => { const c = p.map((v, k) => Math.floor((v - LOW[k]) / CELL)); return c.every((v, k) => v >= 0 && v < N[k]) ? f[id(...c)] : 9; };
 }
-// Pose of the camera in one picture for a given lens. p: camera x y z in car axes, yaw, pitch. The far plane is so far away that it hardly counts.
-function points({ w, h, d }) { const px = []; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 60000 && px.length < 1300; i++) { const u = 0.12 + 0.76 * rnd(), v = 0.35 + 0.63 * rnd(), q = d[Math.floor(v * h) * w + Math.floor(u * w)]; if (q < 1 && q > 0) px.push([(u * 2 - 1) * w / h, 1 - 2 * v, q]); } return px; }
-function pose(px, dist, near, tan, start) {
-  const cost = p => { const [X, Y, Z, yaw, pitch] = p; if (Y < 0.4 || Y > 4) return 9; const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch); let sum = 0, n = 0;
-    for (const [a, b, q] of px) { const z = 1 / ((1 - q) / near + q / 5000); if (z > 11) continue; n++; const x = a * tan * z, y0 = b * tan * z, y = y0 * cp - z * sp, f = z * cp + y0 * sp, P = [X + x * cy + f * sy, Y + y, Z + f * cy - x * sy]; sum += Math.min(Math.abs(P[1]), dist(P), 0.25); }
-    return n < px.length * 0.35 ? 9 : sum / n; };
-  let list = []; if (start) list = [{ p: start }]; else { for (const D of [4, 5, 6, 7, 8]) for (let yaw = -0.8; yaw < 0.81; yaw += 0.1) for (const Y of [1.3, 1.7, 2.1]) for (const pitch of [0, 0.06]) { const p = [-Math.sin(yaw) * D, Y, -Math.cos(yaw) * D, yaw, pitch]; list.push({ p, c: cost(p) }); } list = list.sort((a, b) => a.c - b.c).slice(0, 8); }
-  let best = null; for (const s of list) { const r = simplex(cost, s.p, start ? [0.06, 0.05, 0.12, 0.03, 0.01] : [0.25, 0.2, 0.5, 0.1, 0.03], start ? 160 : 260); if (!best || r.c < best.c) best = r; } return best;
+// The road is flat and fills the edges of the picture, so 1 - depth grows evenly from the horizon down: that line gives height and tilt of the camera for
+// any lens. Without it the fit can settle on a car of half the size. Left to find for each picture: camera sideways x, distance z, turn. Far is nearly endless.
+function points({ w, h, d }) { const px = []; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 60000 && px.length < 1600; i++) { const u = 0.22 + 0.56 * rnd(), v = 0.40 + 0.56 * rnd(), q = d[Math.floor(v * h) * w + Math.floor(u * w)]; if (q < 1 && q > 0) px.push([(u * 2 - 1) * w / h, 1 - 2 * v, q]); } return px; }
+function road({ w, h, d }) { let n = 0, sx = 0, sy = 0, xx = 0, xy = 0; for (const u of [0.03, 0.06, 0.94, 0.97]) for (let v = 0.56; v < 0.98; v += 0.01) { const y = Math.floor(v * h), Y = 1 - d[y * w + Math.floor(u * w)], X = 2 * (y + 0.5) / h - 1; n++; sx += X; sy += Y; xx += X * X; xy += X * Y; } const k = (n * xy - sx * sy) / (n * xx - sx * sx); return { k, top: sx / n - sy / n / k }; } // slope, and where the horizon is
+function pose(px, r, dist, tan, Y, start) {
+  const pitch = Math.atan(-r.top * tan), near = r.k * Y / tan / Math.cos(pitch), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cost = p => { const [X, Z, yaw] = p, cy = Math.cos(yaw), sy = Math.sin(yaw); let sum = 0, n = 0;
+    for (const [a, b, q] of px) { const z = near / (1 - q); if (z > 14) continue; const x = a * tan * z, y0 = b * tan * z, y = Y + y0 * cp - z * sp, f = z * cp + y0 * sp; if (y < 0.05) { n++; continue; } n++; sum += Math.min(dist([X + x * cy + f * sy, y, Z + f * cy - x * sy]), 0.3); }
+    return n < 60 ? 9 : sum / n; };
+  let list = []; if (start) list = [start]; else { for (let D = 3.5; D < 8.6; D += 0.5) for (let yaw = -0.6; yaw < 0.61; yaw += 0.1) for (const side of [-0.6, 0, 0.6]) { const p = [-Math.sin(yaw) * D + side * Math.cos(yaw), -Math.cos(yaw) * D - side * Math.sin(yaw), yaw]; list.push([...p, cost(p)]); } list = list.sort((a, b) => a[3] - b[3]).slice(0, 4).map(p => p.slice(0, 3)); }
+  let best = null; for (const s of list) { const r = simplex(cost, s, start ? [0.05, 0.08, 0.02] : [0.2, 0.3, 0.06], start ? 70 : 110); if (!best || r.c < best.c) best = r; } return { ...best, near, pitch };
 }
 function simplex(cost, p, step, turns) {
   const S = [[...p]]; step.forEach((v, i) => { const q = [...p]; q[i] += v; S.push(q); }); const F = S.map(cost);
@@ -44,14 +47,14 @@ function simplex(cost, p, step, turns) {
     if (fa < F[L]) { const b = go(-2), fb = cost(b); [S[H], F[H]] = fb < fa ? [b, fb] : [a, fa]; } else if (fa < F[o.at(-2)]) [S[H], F[H]] = [a, fa]; else { const b = go(0.5), fb = cost(b); if (fb < F[H]) [S[H], F[H]] = [b, fb]; else for (const j of o.slice(1)) { S[j] = S[j].map((v, i) => (v + S[L][i]) / 2); F[j] = cost(S[j]); } } }
   const i = F.indexOf(Math.min(...F)); return { p: S[i], c: F[i] };
 }
-function fits(folder, only) { // one lens for all pictures: a single one from straight behind cannot tell a long lens far away from a short one close by
-  const dist = field(), set = []; for (const f of fs.readdirSync(folder).filter(f => f.endsWith('.png') && (!only || f.includes(only)))) { const img = load(path.join(folder, f)); if (img) { const j = path.join(folder, f.replace(/-\d+\.png$/, '.json')); set.push({ f, px: points(img), s: fs.existsSync(j) ? JSON.parse(fs.readFileSync(j, 'utf8')) : null }); } }
+function fits(folder, only) { // one lens for all pictures
+  const dist = field(), set = []; for (const f of fs.readdirSync(folder).filter(f => f.endsWith('.png') && (!only || f.includes(only)))) { const img = load(path.join(folder, f)); if (img) { const j = path.join(folder, f.replace(/-\d+\.png$/, '.json')); set.push({ f, px: points(img), r: road(img), s: fs.existsSync(j) ? JSON.parse(fs.readFileSync(j, 'utf8')) : null }); } }
   if (!set.length) throw new Error('no depth picture in ' + folder);
-  let best = null; for (const near of [0.05, 0.08, 0.1, 0.13, 0.17, 0.22, 0.3, 0.4]) for (const tan of [0.3, 0.36, 0.42, 0.5]) { const r = set.slice(0, 2).map(x => pose(x.px.slice(0, 400), dist, near, tan)), c = r.reduce((a, x) => a + x.c, 0) / r.length; if (!best || c < best.c) best = { c, near, tan }; }
-  for (const x of set) x.p = pose(x.px, dist, best.near, best.tan).p;
-  const all = ([near, tan]) => near < 0.01 || near > 2 || tan < 0.15 || tan > 1 ? 9 : set.reduce((a, x) => { const r = pose(x.px, dist, near, tan, x.p); if (r.c < (x.c ?? 9)) { x.c = r.c; x.p = r.p; } return a + r.c; }, 0) / set.length;
-  const r = simplex(all, [best.near, best.tan], [best.near * 0.12, 0.03], 45); console.log(`near ${r.p[0].toFixed(4)}, tan ${r.p[1].toFixed(4)}, mean distance ${(r.c * 1000).toFixed(1)} mm`);
-  for (const x of set) { const q = pose(x.px, dist, ...r.p, x.p), [X, Y, Z, yaw, pitch] = q.p; console.log(`${x.f}: camera ${X.toFixed(2)} right, ${Y.toFixed(2)} up, ${(-Z).toFixed(2)} behind, car turned ${(-yaw * DEG).toFixed(1)}° to the right, looks down ${(pitch * DEG).toFixed(2)}°, ${(q.c * 1000).toFixed(1)} mm${x.s ? `, slide angle ${(x.s.slip * DEG).toFixed(1)}°, ${(x.s.speed * 3.6).toFixed(0)} km/h` : ''}`); }
+  let best = null; for (const tan of [0.26, 0.32, 0.38, 0.45, 0.53, 0.62]) for (const Y of [1.1, 1.3, 1.5, 1.7, 1.9, 2.2]) { const r = set.map(x => pose(x.px.slice(0, 350), x.r, dist, tan, Y)), c = r.reduce((a, x) => a + x.c, 0) / r.length; if (!best || c < best.c) best = { c, tan, Y, p: r.map(x => x.p) }; }
+  set.forEach((x, i) => x.p = best.p[i]);
+  const all = ([tan, Y]) => tan < 0.15 || tan > 1.2 || Y < 0.5 || Y > 4 ? 9 : set.reduce((a, x) => { const r = pose(x.px, x.r, dist, tan, Y, x.p); if (r.c < (x.c ?? 9)) { x.c = r.c; x.p = r.p; } return a + r.c; }, 0) / set.length;
+  const r = simplex(all, [best.tan, best.Y], [0.03, 0.08], 45), [tan, Y] = r.p; console.log(`tan ${tan.toFixed(4)}, mean distance ${(r.c * 1000).toFixed(1)} mm`);
+  for (const x of set) { const q = pose(x.px, x.r, dist, tan, Y, x.p), [X, Z, yaw] = q.p; console.log(`${x.f}: near ${q.near.toFixed(4)}, camera ${X.toFixed(2)} right, ${Y.toFixed(2)} up, ${(-Z).toFixed(2)} behind, car turned ${(-yaw * DEG).toFixed(1)}° to the right, looks down ${(q.pitch * DEG).toFixed(2)}°, ${(q.c * 1000).toFixed(1)} mm${x.s ? `, slide angle ${(x.s.slip * DEG).toFixed(1)}°, ${(x.s.speed * 3.6).toFixed(0)} km/h` : ''}`); }
 }
 module.exports = { shot };
 const [what, folder, name] = require.main === module ? process.argv.slice(2) : [];

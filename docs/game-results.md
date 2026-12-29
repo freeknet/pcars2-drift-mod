@@ -36,7 +36,19 @@ Codex's time travel effect and the new lights and cabin parts, driven by a scrip
 
 Not tried: other screen sizes (calculated: too wide on screens that are not 16:9), Alt+Tab during the effect, a pad, reversing lamps.
 
-**Since then** the effect has been made new as a part of the picture ([how it works](../kit/delorean/fx/README.md)), and the tail glow and eleven small flaws of the add-on parts were repaired. That answers every line of the table except the shared memory and the speed display. All of it was checked outside the game only, in a test window with the real ReShade: **not seen in the game yet**.
+**Since then** the effect has been made new as a part of the picture ([how it works](../kit/delorean/fx/README.md)), and the tail glow and eleven small flaws of the add-on parts were repaired. That answers every line of the table except the speed display.
+
+### The new effect in the game, same day
+
+Drift Yard at 16:00 and 22:00, 2560x1440, driven by the test script and filmed from the screen.
+
+- Fires at 88 mph in every run, straight on and in slides to both sides up to 24 degrees. Lightning, flash, shadow, sparks and fire stay on the car, the fire follows the wheel tracks and glows through the tyre smoke. A second jump came 3.5 s after the first. In the pause menu it hides, and goes on afterwards.
+- Chase camera, bonnet, cockpit, wide cockpit and bumper were each driven through a jump. In the bumper camera ReShade has no usable depth, so there the effect takes a flat road 61 cm below the camera.
+- At night flash and fire light up the road and the tail of the car. The red glow sits on the lamps, the blue strips shine.
+- 144 pictures per second before, during and after a jump, the longest gap 7.3 ms. The load of the graphics card goes from 43 to 55 % (RTX 4080, car standing still, two jumps).
+- The desktop icon starts game and effect, the game comes to the front, and the effect program ends with the game. Shared memory is now on in the owner's own settings, and the game delivers data with them.
+
+The effect also draws over the speedometer and the lap display, because ReShade gets the finished picture. Not tried: other screen sizes, Alt+Tab during a jump, a jump driven with the pad, the repaired front parts at full steering lock.
 
 ## Tyre smoke and tyre marks, 28 December 2026
 

@@ -7,22 +7,25 @@
 
 // The camera of the game. Measured with the depth picture, see README.md.
 #ifndef JUMP_NEAR
- #define JUMP_NEAR 0.1
+ #define JUMP_NEAR 0.2
+#endif
+#ifndef JUMP_INSIDE    // the same for the cameras in and on the car
+ #define JUMP_INSIDE 0.1
 #endif
 #ifndef JUMP_FAR
  #define JUMP_FAR 3000.0
 #endif
 #ifndef JUMP_TAN      // tangent of half the vertical opening angle
- #define JUMP_TAN 0.42
+ #define JUMP_TAN 0.4142
 #endif
 #ifndef JUMP_HEIGHT   // chase camera above the road, and how far it looks down
- #define JUMP_HEIGHT 1.55
+ #define JUMP_HEIGHT 1.62
 #endif
 #ifndef JUMP_PITCH
- #define JUMP_PITCH 0.012
+ #define JUMP_PITCH 0.017
 #endif
 #ifndef JUMP_YAW      // share of the slide angle by which the chase camera sees the car turned
- #define JUMP_YAW 1.0
+ #define JUMP_YAW 0.3
 #endif
 
 uniform float Strength < ui_type = "slider"; ui_min = 0.0; ui_max = 2.0; ui_label = "Brightness of the jump"; > = 1.0;
@@ -75,9 +78,19 @@ float3 Rnd3(uint v) { uint a = Mix(v), b = Mix(a), c = Mix(b); return float3(a >
 float Noise(float3 p) { float3 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); float2 uv = i.xy + float2(37.0, 239.0) * i.z + f.xy; float2 n = tex2Dlod(sNoise, float4((uv + 0.5) / 256.0, 0, 0)).xy; return lerp(n.x, n.y, f.z); }
 
 // ---- where things are ----
-float Depth(float2 uv) { return JUMP_NEAR * JUMP_FAR / (JUMP_FAR - tex2Dlod(sDepth, float4(uv, 0, 0)).x * (JUMP_FAR - JUMP_NEAR)); }
 float3 Ray(float2 uv) { return float3((uv.x * 2.0 - 1.0) * JUMP_TAN * BUFFER_ASPECT_RATIO, (1.0 - uv.y * 2.0) * JUMP_TAN, 1.0); }
+float Metres(float2 uv, float near) {
+  float d = tex2Dlod(sDepth, float4(uv, 0, 0)).x; if (asuint(d) - 1u < 0x3F800000u) return near * JUMP_FAR / (JUMP_FAR - d * (JUMP_FAR - near));
+  float y = Ray(uv).y; return y < -0.001 ? min(-0.61 / y, JUMP_FAR) : JUMP_FAR; // In the bumper camera ReShade finds no depth and gives numbers below 0 and no numbers at all, which "d > 0" lets through. Hence the bits: only 0 to 1 counts. That camera is 61 cm above the road and looks straight ahead
+}
+float Depth(float2 uv) { return Metres(uv, tex2Dfetch(sState, int2(2, 0)).w > 0.5 ? JUMP_NEAR : JUMP_INSIDE); }
 float3 View(float2 uv) { return Ray(uv) * Depth(uv); }
+float4 Plane(float3 a, float3 b, float3 c) { float3 n = normalize(cross(b - a, c - a)); n *= sign(n.y); return float4(n, -dot(n, a)); }
+float4 Road(float near) { // the road from two times three places beside and below the car, w is the height of the camera and 0 if neither makes a sensible plane
+  float2 at[6] = { float2(0.5, 0.985), float2(0.14, 0.86), float2(0.86, 0.86), float2(0.04, 0.60), float2(0.96, 0.60), float2(0.04, 0.86) }; float3 q[6]; for (int i = 0; i < 6; i++) q[i] = Ray(at[i]) * Metres(at[i], near);
+  float3 usual = float3(0, cos(JUMP_PITCH), -sin(JUMP_PITCH)); float4 a = Plane(q[0], q[1], q[2]), b = Plane(q[3], q[4], q[5]);
+  return dot(a.xyz, usual) > 0.985 && a.w > 0.12 && a.w < 3.2 ? a : dot(b.xyz, usual) > 0.985 && b.w > 0.12 && b.w < 3.2 ? b : 0.0;
+}
 float2 Pixel(float3 p) { return (float2(p.x / (JUMP_TAN * BUFFER_ASPECT_RATIO), -p.y / JUMP_TAN) / p.z * 0.5 + 0.5) * BUFFER_SCREEN_SIZE; }
 struct Pose { float3 at, right, up, fwd, go, side; float t, charge, speed, dist, clock, chase, height; };
 float4 Cell(int i) { return tex2Dfetch(sState, int2(i, 0)); }
@@ -94,7 +107,7 @@ float3 ToCar(Pose o, float3 p) { p -= o.at; return float3(dot(p, o.right), dot(p
 // ---- how strong, over time ----
 float Flash(Pose o) { // one flash, a weaker second one, then a glow that dies away. Never more, because of people who react to flicker
   if (o.t < 0.0) return pow(o.charge, 3.0) * 0.030 * (0.75 + 0.5 * Noise(float3(o.clock * 14.0, 3.5, 0.5)));
-  float t = o.t; return smoothstep(0.0, 0.035, t) * exp(-max(t - 0.035, 0.0) / 0.10) + 0.16 * smoothstep(0.20, 0.23, t) * exp(-max(t - 0.23, 0.0) / 0.11) + 0.012 * exp(-t / 0.4);
+  float t = o.t; return (o.chase > 0.5 ? 1.0 : 0.6) * (smoothstep(0.0, 0.035, t) * exp(-max(t - 0.035, 0.0) / 0.10) + 0.16 * smoothstep(0.20, 0.23, t) * exp(-max(t - 0.23, 0.0) / 0.11) + 0.012 * exp(-t / 0.4)); // from inside the car it fills the whole screen
 }
 float Sparking(Pose o) { return o.t < 0.0 ? o.charge * o.charge * 0.55 : lerp(1.0, 0.30, smoothstep(0.12, 0.7, o.t)) * (1.0 - smoothstep(0.8, 1.7, o.t)); }
 float Burning(Pose o) { return o.t < 0.0 ? 0.0 : smoothstep(0.02, 0.16, o.t) * (1.0 - smoothstep(2.1, LASTS - 0.1, o.t)); }
@@ -118,17 +131,19 @@ float4 PS_State(float4 p : SV_Position, float2 uv : TEXCOORD) : SV_Target {
     return float4(a.x > 0.0 || b.y > 0.03 ? (o.x > 0.0 ? lerp(o.x, g, 1.0 - exp(-dt * 2.0)) : g) : 0.0, 0, 0, 0);
   }
   if (!kAlive || (a.x <= 0.0 && b.y < 0.01)) return o;
-  // The road: three places beside and below the car. If they make no sensible plane, the usual one of the chase camera counts.
-  float3 A = View(float2(0.5, 0.985)), B = View(float2(0.14, 0.86)), C = View(float2(0.86, 0.86)), n = normalize(cross(B - A, C - A)); n *= sign(n.y); float h = -dot(n, A); float3 usual = float3(0, cos(JUMP_PITCH), -sin(JUMP_PITCH));
-  float close = 0.0; for (int k = 0; k < 24; k++) close += Depth(float2(0.2 + 0.6 * ((k % 8) + 0.5) / 8.0, 0.66 + 0.1 * (k / 8))) < 1.15 ? 1.0 : 0.0; bool seat = close > 7.0; // the dashboard is that near, a road never
-  bool good = !seat && dot(n, usual) > 0.985 && h > 0.12 && h < 3.2; float4 road = good ? float4(n, h) : seat ? float4(0, 1, 0, 1.06) : o.w > 0.1 && i == 3 ? o : float4(usual, JUMP_HEIGHT);
-  if (i == 3) { road = lerp(o, road, o.w > 0.1 && abs(o.w - road.w) < 0.4 ? 1.0 - exp(-dt * 12.0) : 1.0); return float4(normalize(road.xyz), road.w); }
-  if (i == 2) { // the car: everything that stands higher than the road a few metres ahead. Nothing there means a camera on or in the car
-    float4 r = tex2Dfetch(sBefore, int2(3, 0)); if (r.w < 0.1) r = road; float4 sum = 0.0; float near = 99.0;
-    for (int y = 0; y < 14; y++) for (int x = 0; x < 28; x++) { float3 q = View(float2(0.22 + 0.56 * (x + 0.5) / 28.0, 0.42 + 0.5 * (y + 0.5) / 14.0)); float up = dot(q, r.xyz) + r.w; if (up > 0.35 && up < 1.75 && q.z > 1.8 && q.z < 9.0 && abs(q.x) < 3.2) sum += float4(q, 1.0); }
-    float seen = seat || r.w < 0.9 ? 0.0 : sum.w / 392.0; float3 ahead = normalize(float3(0, 0, 1) - r.xyz * r.z);
-    float3 where = seen > 0.10 ? sum.xyz / max(sum.w, 1.0) + ahead * 1.75 : ahead * -0.2; where -= r.xyz * (dot(where, r.xyz) + r.w);
-    float chase = seen > 0.10 ? 1.0 : 0.0; return float4(lerp(o.xyz, where, abs(chase - o.w) < 0.5 && a.w > 0.5 ? 1.0 - exp(-dt * 30.0) : 1.0), chase);
+  float4 mine = tex2Dfetch(sBefore, int2(2, 0));
+  if (i == 3) { // the road. On a crest the one from before still counts, and on a dashboard the usual one
+    float4 road = Road(mine.w > 0.5 ? JUMP_NEAR : JUMP_INSIDE); if (road.w == 0.0) road = mine.w > 0.5 ? (o.w > 0.1 ? o : float4(0, cos(JUMP_PITCH), -sin(JUMP_PITCH), JUMP_HEIGHT)) : float4(0, 1, 0, 1.0);
+    road = lerp(o, road, o.w > 0.1 && abs(o.w - road.w) < 0.4 ? 1.0 - exp(-dt * 12.0) : 1.0); return float4(normalize(road.xyz), road.w);
+  }
+  if (i == 2) { // Which camera, and where is the car? Behind the car if something stands on the road a few metres ahead, with nothing nearer than that, and the camera as high as the game puts it there
+    float4 r = Road(JUMP_NEAR); if (r.w == 0.0) r = mine.w > 0.5 ? tex2Dfetch(sBefore, int2(3, 0)) : float4(0, cos(JUMP_PITCH), -sin(JUMP_PITCH), JUMP_HEIGHT);
+    float close = 0.0; for (int k = 0; k < 24; k++) close += Metres(float2(0.2 + 0.6 * ((k % 8) + 0.5) / 8.0, 0.66 + 0.1 * (k / 8)), JUMP_NEAR) < 2.8 ? 1.0 : 0.0;
+    float4 sum = 0.0; for (int y = 0; y < 14; y++) for (int x = 0; x < 28; x++) { float2 at = float2(0.22 + 0.56 * (x + 0.5) / 28.0, 0.42 + 0.5 * (y + 0.5) / 14.0); float3 q = Ray(at) * Metres(at, JUMP_NEAR); float up = dot(q, r.xyz) + r.w; if (up > 0.35 && up < 1.75 && q.z > 2.4 && q.z < 9.0 && abs(q.x) < 3.2) sum += float4(q, 1.0); }
+    float chase = close < 6.0 && r.w > 1.0 && r.w < 2.25 && sum.w > 39.0 ? 1.0 : 0.0; float3 ahead = normalize(float3(0, 0, 1) - r.xyz * r.z);
+    if (chase < 0.5) { r = tex2Dfetch(sBefore, int2(3, 0)); if (r.w < 0.1) r = float4(0, 1, 0, 1.0); ahead = normalize(float3(0, 0, 1) - r.xyz * r.z); }
+    float3 where = chase > 0.5 ? sum.xyz / max(sum.w, 1.0) + ahead * 1.75 : ahead * -0.2; where -= r.xyz * (dot(where, r.xyz) + r.w);
+    return float4(lerp(o.xyz, where, chase == o.w && a.w > 0.5 ? 1.0 - exp(-dt * 30.0) : 1.0), chase);
   }
   return o;
 }
@@ -271,6 +286,8 @@ float4 PS_Final(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target {
   uv += bend; float3 base = Open(tex2Dlod(ReShade::BackBuffer, float4(uv, 0, 0)).rgb), p = View(uv), add = 0.0;
   if (p.z < 160.0) { float3 n = Facing(uv, p), eye = -normalize(p), c = ToCar(o, p); float around = 0.0, all = Cell(4).x + 0.003; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) around += dot(tex2Dlod(sScene, float4(uv + float2(x, y) * BUFFER_PIXEL_SIZE * 34.0, 0, 3.5)).rgb, 0.333) * (2 - abs(x)) * (2 - abs(y)) / 16.0;
     float level = clamp(around, 0.35 * all, 2.2 * all); float3 paint = clamp(base / level, 0.0, 2.4) * 0.17; // the colour of the surface: brighter or darker than its surroundings
+    // Beside the headlights a night road is black in the picture, and black stays black in any light. There we take the usual grey of tarmac, with a grain that rushes by. Not by day (the whole picture is 0.02 bright at night and 0.28 by day): there black is only the shadow under the car.
+    float dark = (1.0 - smoothstep(0.0015, 0.02, dot(base, 0.333))) * (1.0 - smoothstep(0.05, 0.16, all)), road = (1.0 - smoothstep(0.06, 0.22, abs(c.y))) * saturate(dot(n, o.up) * 5.0 - 4.0); float3 on = p - o.at; float x = dot(on, o.side) * 38.0, s = dot(on, o.go) + o.dist, grain = 0.55 + 0.6 * Noise(float3(x, s * 2.2, 1.5)) + 0.3 * Noise(float3(x * 2.7, s * 5.0, 7.5)); paint = max(paint, dark * lerp(0.020, 0.095 * grain, road));
     float graze = pow(1.0 - saturate(dot(n, eye)), 4.0);
     if (flash > 0.0004) { float3 l = ToView(o, SOURCE) - p; float r2 = dot(l, l); l /= sqrt(r2); float open = o.chase > 0.5 ? Shadow(c + float3(dot(n, o.right), dot(n, o.up), dot(n, o.fwd)) * 0.05, SOURCE, 16) : 1.0; float face = saturate(dot(n, l)), shine = pow(saturate(dot(n, normalize(l + eye))), 50.0) * (0.25 + 2.5 * graze); add += lerp(BLUE, ICE, saturate(flash * 1.5)) * flash * open * 300.0 / (r2 + 1.5) * (paint * face + shine * 0.10); }
     [loop] for (int i = 0; i < 5; i++) { float4 arc = tex2Dfetch(sShine, int2(i, 0)); float power = arc.w; float3 l = arc.xyz - p; if (power <= 0.0) continue; float r2 = dot(l, l); l /= sqrt(r2); add += BLUE * power * 1.7 / (r2 + 0.04) * (paint * saturate(dot(n, l) * 0.8 + 0.2) + pow(saturate(dot(n, normalize(l + eye))), 60.0) * 0.12); }
