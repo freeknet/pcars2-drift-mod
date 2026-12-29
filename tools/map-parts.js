@@ -35,7 +35,7 @@ class Shapes {
   add(kind, positions, normals, uv, indices, grey, alpha) {
     if (!this.kinds[kind]) throw new Error('no material called ' + kind);
     let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; for (let i = 0; i < positions.length; i += 3) for (const k of [0, 1]) { const v = positions[i + 2 * k]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; }
-    const [a, b] = [0, 1].map(k => Math.floor((lo[k] + hi[k]) / 2 / this.square)); let n = 0, key;
+    const [a, b] = [0, 1].map(k => Math.floor((lo[k] + hi[k]) / 2 / (this.kinds[kind].square || this.square))); let n = 0, key;
     do key = `${kind} ${a} ${b} ${n++}`; while (this.parts.get(key)?.positions.length / 3 + positions.length / 3 > 60000);
     if (!this.parts.has(key)) this.parts.set(key, { kind, positions: [], normals: [], uv: {}, grey: [], alpha: [], indices: [] });
     const p = this.parts.get(key), first = p.positions.length / 3; const into = (to, from) => { for (const v of from) to.push(v); };
@@ -75,8 +75,8 @@ class Shapes {
 
   // A painted line `width` metres wide along [x, z] points. The picture is a whole line with frayed edges, so the strip is
   // wider than the paint. dash: [painted, gap] in metres.
-  line(kind, points, width, { y, dash, closed, grey, alpha, from = 0, long } = {}) { // grey: one brightness. alpha: one number for each point. from, long: where in the picture it begins, metres for each picture
-    const k = this.kinds[kind], [u0, u1, seen] = k.strip, metres = long || k.strip[3]; y = y ?? k.above;
+  line(kind, points, width, { y, dash, closed, grey, alpha, from = points[0][0] * 0.37 + points[0][1] * 0.61, long, half: part } = {}) { // grey: one brightness. alpha: one number for each point. from, long: where in the picture it begins (somewhere else for each line, or all dashes would be worn in the same places), metres for each picture. half: other left and right end of the picture
+    from -= Math.floor(from); const k = this.kinds[kind], [u0, u1, seen] = [...part || k.strip.slice(0, 2), k.strip[2]], metres = long || k.strip[3]; y = y ?? k.above;
     if (closed && (points[0][0] !== points.at(-1)[0] || points[0][1] !== points.at(-1)[1])) points = [...points, points[0]];
     if (dash) { for (const run of dashes(points, ...dash)) this.line(kind, run, width, { y }); return; }
     const half = width / seen / 2, n = points.length, dir = i => { const [a, b] = [points[i], points[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
@@ -91,9 +91,18 @@ class Shapes {
   }
   // A painted area with straight edges: corners clockwise, no dents. Uses the solid middle of the line picture.
   area(kind, points, { y } = {}) {
-    const k = this.kinds[kind], [a, b] = k.solid, xs = points.map(p => p[0]), lo = Math.min(...xs), wide = Math.max(...xs) - lo || 1, height = y ?? k.above, uv = points.flatMap(([x, z]) => [a + (b - a) * (x - lo) / wide, z / k.strip[3]]), faces = [];
+    const k = this.kinds[kind], [a, b] = k.solid, xs = points.map(p => p[0]), lo = Math.min(...xs), most = Math.max(...xs) - lo || 1, wide = k.field || most;
+    if (k.field && most > wide * 1.001) { // that part of the picture is only so many metres wide, so a broad area is cut into strips
+      for (let x = lo; x < lo + most - 1e-3; x += wide) { let P = points; for (const [side, at] of [[1, x], [-1, x + wide]]) P = P.flatMap((p, i) => { const q = P[(i + 1) % P.length], d = side * (p[0] - at), e = side * (q[0] - at), cut = [at, p[1] + (q[1] - p[1]) * d / (d - e)]; return d >= 0 ? e >= 0 ? [p] : [p, cut] : e > 0 ? [cut] : []; }); P = P.filter((p, i) => Math.hypot(p[0] - P[(i + 1) % P.length][0], p[1] - P[(i + 1) % P.length][1]) > 1e-3); if (P.length > 2) this.area(kind, P, { y }); } return;
+    }
+    const height = y ?? k.above, uv = points.flatMap(([x, z]) => [a + (b - a) * (x - lo) / wide, z / k.strip[3]]), faces = [];
     for (let i = 2; i < points.length; i++) faces.push(0, i - 1, i);
     this.add(kind, points.flatMap(([x, z]) => [x, height, z]), points.flatMap(() => [0, 1, 0]), { uv0: uv, uv1: uv }, faces);
+  }
+  // One picture lying on the ground, [width, length] in metres. cell: which field of a picture with k.cells by k.cells fields.
+  decal(kind, at, turn, [w, l], cell, { y, grey, alpha } = {}) {
+    const k = this.kinds[kind], put = place(at, turn), n = k.cells, a = (cell % n + 0.004) / n, b = (Math.floor(cell / n) + 0.004) / n, s = 0.992 / n, C = [[-1, -1], [-1, 1], [1, 1], [1, -1]], P = C.map(([x, z]) => put([x * w / 2, z * l / 2])), uv = C.flatMap(([x, z]) => [a + s * (x + 1) / 2, b + s * (z + 1) / 2]);
+    this.add(kind, P.flatMap(([x, z]) => [x, y ?? k.above, z]), C.flatMap(() => [0, 1, 0]), { uv0: uv, uv1: uv }, [0, 1, 2, 0, 2, 3], grey && C.map(() => grey), alpha && C.map(() => alpha));
   }
   // Text `size` metres high, centred on `at`, to be read when looking along `turn`. stretch: times longer, so that a driver can read it.
   text(kind, words, at, turn, size, width = size / 9, stretch = 1) {
@@ -134,6 +143,11 @@ class Shapes {
     const side = (p, q, r) => this.quad(kind, [P(p[0], 0, p[1]), P(p[0], h, p[1]), P(q[0], h, q[1]), P(q[0], 0, q[1])], uv(r), surface);
     side([w, -d], [w, d], f.side); side([-w, d], [-w, -d], f.side); side([w, d], [-w, d], f.end); side([-w, -d], [w, -d], f.back || f.end);
     this.quad(kind, [P(-w, h, -d), P(-w, h, d), P(w, h, d), P(w, h, -d)], uv(f.top), surface);
+  }
+  // Wheel standing upright, its axle across `turn`. face, tread: places in the picture [left, top, right, bottom].
+  wheel(kind, at, turn, [x, y, z], radius, wide, face, tread) {
+    const put = place(at, turn), n = 16, P = (s, a, r = radius) => { const [u, v] = put([x + s * wide / 2, z + r * Math.sin(a)]); return [u, y + r * Math.cos(a), v]; }, F = (a, r) => [(face[0] + face[2]) / 2 + (face[2] - face[0]) / 2 * r * Math.sin(a), (face[1] + face[3]) / 2 - (face[3] - face[1]) / 2 * r * Math.cos(a)];
+    for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n, b = 2 * Math.PI * (i + 1) / n, [u0, v0, u1, v1] = tread; this.quad(kind, [P(-1, a), P(-1, b), P(1, b), P(1, a)], [[u0, v0], [u0, v1], [u1, v1], [u1, v0]]); for (const s of [-1, 1]) this.quad(kind, s > 0 ? [P(1, a), P(1, b), P(1, b, 0.01), P(1, a, 0.01)] : [P(-1, b), P(-1, a), P(-1, a, 0.01), P(-1, b, 0.01)], s > 0 ? [F(a, 1), F(b, 1), F(b, 0.02), F(a, 0.02)] : [F(b, 1), F(a, 1), F(a, 0.02), F(b, 0.02)]); }
   }
   post(at, radius, height, surface = SURFACE.CEMENTWALLS) { // touch only, the lamp itself is a stock model
     const n = 8, ring = Array.from({ length: n }, (_, i) => heading(360 * i / n)), P = (i, y) => [at[0] + radius * ring[i % n][0], y, at[1] + radius * ring[i % n][1]];

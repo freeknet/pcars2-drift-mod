@@ -8,6 +8,7 @@ A part module `kit/f40/parts/<name>.js` exports `build({ stance, detail })` and 
 - detail: 'near' or 'far'. One material per part. At most 65535 vertices per part. Split vertices at hard edges so normals are right.
 - `stance` is kit/f40/stance.json: { front:{centreX,y,z,width,radius,rimRadius}, rear:{...}, maxSteerDeg, bump, droop }.
 The RX-7 (`kit/rx7`) uses the same format. Its parts may also carry `slot` (which stock mesh they replace) and `lamp` (which light of the car lights them), see docs/own-body.md.
+**Vertex colour (`streams.colour`, r g b a) is baked sky shade, in grey.** Stock cars have it: about 240 on a roof, 110 to 150 on a door, 20 to 50 below, 15 to 70 in the cabin. Parts do not bring it along. The builder calls `shade()` from [shade.js](shade.js) once on all parts of a detail level, just before the meshes are written; the RX-7 and the F40 kit do that. Without it a mesh is white and looks like one flat, bright sheet beside a stock car. Clear glass, lit lamps (`lamp`, `glow`) and everything on a wheel stay as they are: wheels make their own shade, because they turn.
 `tools/render.js` draws contract parts to PNG: render(parts, { eye, target, width, height, fov, file, colours, wireHull }).
 
 # Lead's notes for assembly (added 18:58, read before final styling)

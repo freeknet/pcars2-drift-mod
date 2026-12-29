@@ -37,12 +37,12 @@ clip(13, 0, 4, 'f40-day-exit', { speed: 0.6, zoom: [1, 1.04] });
 layer(8, 0, 4, 'title', { text: 'DRIFT', sub: 'PROJECT CARS 2' }, { glow: 0.3 });
 layer(9, 0, 12, 'carcard', { name: 'F40', sub: 'Ferrari F40 Widebody', hp: 695, kg: 1160, facts: ['Our own wide body', 'Engine in the middle'], accent: RED, side: 'left' }, { glow: 0.12 });
 
-// 14-16  Six liveries, one slide: on every beat another car, and each goes on where the one before it was
-[['32', 'Drift Red'], ['73', 'Drift White'], ['06', 'Drift Black'], ['48', 'Drift Classic'], ['9', 'Drift Violet'], ['15', 'Drift Retro']].forEach(([n, sub], i) => {
-  clip(14 + (i >> 2), i % 4, i === 5 ? 3 : 1, `f40-livery-${i + 1}`, { zoom: i === 5 ? [1.1, 1.16] : [1 + i * 0.02, 1.02 + i * 0.02] });
-  layer(14 + (i >> 2), i % 4, 1, 'tag', { name: `#${n}`, sub, n: i + 1, of: 6, accent: n === '32' ? RED : LIME });
+// 14-16  Seven liveries, one slide: on every beat another car, and each goes on where the one before it was
+[['32', 'Drift Red'], ['73', 'Drift White'], ['06', 'Drift Black'], ['48', 'Drift Classic'], ['9', 'Drift Violet'], ['15', 'Drift Retro'], ['27', 'Drift Metallic']].forEach(([n, sub], i) => {
+  clip(14 + (i >> 2), i % 4, i === 6 ? 2 : 1, `f40-livery-${i + 1}`, { zoom: i === 6 ? [1.12, 1.17] : [1 + i * 0.02, 1.02 + i * 0.02] });
+  layer(14 + (i >> 2), i % 4, 1, 'tag', { name: `#${n}`, sub, n: i + 1, of: 7, accent: n === '32' ? RED : LIME });
 });
-layer(15, 2, 2, 'words', { stay: true, lines: ['SIX LIVERIES'], place: 'low', size: 'm', accent: WHITE });
+layer(15, 2, 2, 'words', { stay: true, lines: ['SEVEN LIVERIES'], place: 'low', size: 'm', accent: WHITE });
 
 // 16-22  RX-7, dry and in the rain
 clip(16, 0, 4, 'rx7-drop', { grade: ['day', { exposure: 0.98, halo: 0.14, bloom: 0.06 }], move: [[0, 0], [-0.12, 0]], enter: 'zoom', speed: [0.4, 1], zoom: [1.1, 1.02], ease: 'out', shake: 0.3 });
@@ -55,15 +55,17 @@ clip(21, 0, 4, 'rx7-day-exit', { shake: 0.2, hear: 0.9 });
 layer(16, 0, 8, 'carcard', { name: 'RX-7', sub: 'Mazda RX-7 FD3S', hp: 450, kg: 1180, facts: ['Our own body', 'Pop-up lights, always up'], accent: LIME, side: 'left' }, { glow: 0.12 });
 layer(20, 0, 5, 'words', { lines: ['EVERY', 'PANEL IS', 'OUR OWN'], place: 'left', size: 'm', accent: LIME }, { glow: 0.12 });
 
-// 22-28  DeLorean: low sun, then dusk
-clip(22, 0, 4, 'delorean-front', { move: [[0, 0], [-0.12, 0]], grade: DUSK, enter: 'flash', flash: 0.6, zoom: [1.08, 1], ease: 'out', hear: 0.7 });
-clip(23, 0, 4, 'delorean-sun', { move: ASIDE, grade: DUSK, enter: 'whip', dir: 1, hear: 0.8 });
-clip(24, 0, 2, 'delorean-wheel', { move: ASIDE, grade: DUSK });
-clip(24, 2, 2, 'delorean-top', { move: ASIDE, grade: DUSK, zoom: [1.08, 1] });
-clip(25, 0, 4, 'delorean-late', { grade: DUSK, zoom: [1, 1.05] });
-clip(26, 0, 4, 'delorean-late-cones', { grade: DUSK, enter: 'whip', dir: -1, shake: 0.2, hear: 0.8 });
-clip(27, 0, 4, 'delorean-exit', { grade: DUSK, speed: 0.5, zoom: [1, 1.04], leave: 'dip' });
-layer(22, 1, 11, 'carcard', { name: 'DMC-12', sub: 'DeLorean Time Machine', hp: 'about 570', kg: 1290, facts: ['The 1955 drive-in car', 'Our own body and cockpit'], accent: WHITE, side: 'left' }, { glow: 0.12 });
+// 22-28  The two street cars of our own: Tidebreaker by day, Static at dusk and at night
+const COPPER = '#C9713A', MINT = '#7AE8BA';
+clip(22, 0, 4, 'tide-front', { move: [[0, 0], [-0.12, 0]], enter: 'flash', flash: 0.6, zoom: [1.08, 1], ease: 'out', hear: 0.8 });
+clip(23, 0, 4, 'tide-rear', { move: ASIDE, enter: 'whip', dir: 1, shake: 0.2, hear: 1 });
+clip(24, 0, 2, 'tide-wheel', { move: ASIDE, shake: 0.2 });
+clip(24, 2, 2, 'tide-top', { move: ASIDE, zoom: [1.08, 1] });
+clip(25, 0, 4, 'static-side', { move: ASIDE, grade: 'dusk', enter: 'whip', dir: -1, hear: 1 });
+clip(26, 0, 4, 'static-late', { move: ASIDE, grade: 'night', zoom: [1, 1.05], hear: 0.8 });
+clip(27, 0, 4, 'static-exit', { grade: 'dusk', speed: 0.5, zoom: [1, 1.04], leave: 'dip' });
+layer(22, 1, 11, 'carcard', { name: 'TIDE', sub: 'Tidebreaker, on a Toyota Supra', hp: 540, kg: 1510, facts: ['Our own body kit and paint', 'Our own engine sound'], accent: COPPER, side: 'left' }, { glow: 0.12 });
+layer(25, 0, 8, 'carcard', { name: 'STATIC', sub: 'Static, on a Mitsubishi Eclipse', hp: 342, kg: 1290, facts: ['Our own body kit and paint', 'Our own engine sound'], accent: MINT, side: 'left' }, { glow: 0.12 });
 
 // 28-32  Breakdown: the map draws itself, then the crane camera comes out from under it
 clip(30, 0, 8, 'map-crane', { speed: 0.74, zoom: [1.06, 1] });
@@ -77,15 +79,15 @@ layer(32, 0, 16, 'telemetry', { ...LAP, accent: RED }, { glow: 0.2 });
 layer(32, 0, 16, 'course', { mode: 'mini', ...LAP, accent: RED, joined: true });
 layer(32, 1, 12, 'words', { lines: ['A SCRIPT DRIVES THIS LAP', '44.36 S. NO CONE TOUCHED.'], place: 'top', size: 's', shade: 0.6 });
 
-// 36-42  Everything: nine cars, then the four tracks, each with a real slide. Two cuts in each bar
+// 36-42  Everything: ten cars, the four of our own a little faster, then the four tracks, each with a real slide. Two cuts in each bar
 const YARD = 'Drift Yard';
-[['bmw-a', 'BMW 1M', '644 hp', 'flash'], ['gt86-a', 'GT-86', '714 hp', 'whip', 'dusk'], ['r34-a', 'Skyline R34', '703 hp', 'cut', ['dusk', { exposure: 2.0, fill: 0.8, sat: 0.75 }]], ['escort-a', 'Escort Mk1', '283 hp', 'whip'], ['mustang-a', 'Mustang 1966', '459 hp', 'cut'], ['mx5-a', 'MX-5', '380 hp', 'zoom'], ['f40-b', 'F40', '695 hp', 'cut'], ['rx7-b', 'RX-7', '450 hp', 'whip', 'clean'], ['delorean-b', 'DMC-12', 'about 570 hp', 'cut', DUSK]].forEach(([src, name, sub, enter, grade = 'day'], i) => {
-  clip(36 + (i >> 1), i % 2 * 2, 2, src, { enter, grade, dir: i % 4 === 1 ? 1 : -1, zoom: [1, 1.03], shake: 0.25 }); layer(36 + (i >> 1), i % 2 * 2, 2, 'tag', { name, sub, n: i + 1, of: 9, accent: name === 'F40' ? RED : LIME }); });
+[['bmw-a', 'BMW 1M', '644 hp', 'flash'], ['gt86-a', 'GT-86', '714 hp', 'whip', 'dusk'], ['r34-a', 'Skyline R34', '703 hp', 'cut', ['dusk', { exposure: 2.0, fill: 0.8, sat: 0.75 }]], ['escort-a', 'Escort Mk1', '283 hp', 'whip'], ['mustang-a', 'Mustang 1966', '459 hp', 'cut'], ['mx5-a', 'MX-5', '380 hp', 'zoom'], ['f40-b', 'F40', '695 hp', 'cut'], ['rx7-b', 'RX-7', '450 hp', 'whip', 'clean'], ['tide-b', 'Tidebreaker', '540 hp', 'cut'], ['static-b', 'Static', '342 hp', 'whip', 'dusk']].forEach(([src, name, sub, enter, grade = 'day'], i) => {
+  const beat = i < 6 ? i * 2 : 12 + (i - 6) * 1.5, long = i < 6 ? 2 : 1.5; clip(36, beat, long, src, { enter, grade, dir: i % 4 === 1 ? 1 : -1, zoom: [1, 1.03], shake: 0.25 }); layer(36, beat, long, 'tag', { name, sub, n: i + 1, of: 10, accent: name === 'F40' ? RED : LIME }); });
 [['yard-b', 'Drift Yard', 'whip', 2, 1], ['lot-a', 'Drift Lot', 'cut', 3, 1], ['silver-a', 'Drift Silverstone', 'whip', 4, 2, [1.8, 1.9]], ['beach-a', 'Drift Long Beach', 'zoom', 6, 2]].forEach(([src, name, enter, beat, long, zoom = [1, 1.04]], i) => { clip(40, beat, long, src, { enter, zoom, dir: -1, shake: 0.3 }); layer(40, beat, long, 'tag', { name, sub: '', n: i + 1, of: 4, accent: LIME }); });
 
 // 42-46  Finale: three long slides, no words
 clip(42, 0, 8, 'finale-f40', { hear: 0, grade: 'dusk', enter: 'flash', speed: [0.4, 1], zoom: [1.1, 1], ease: 'out', shake: 0.25 });
-clip(44, 0, 4, 'finale-delorean', { enter: 'whip', dir: 1, grade: DUSK, zoom: [1, 1.04], hear: 0.7 });
+clip(44, 0, 4, 'finale-tide', { enter: 'whip', dir: 1, grade: 'dusk', zoom: [1, 1.04], hear: 0.7 });
 clip(45, 0, 4, 'finale-rx7', { grade: 'dusk', enter: 'whip', dir: -1, speed: [1, 0.4], zoom: [1, 1.06] });
 
 // 46-48  End card. The hit is on its first picture

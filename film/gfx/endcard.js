@@ -3,7 +3,7 @@
 Film.gfx('endcard', {
   load: () => Film.kit || (window.Film.kitLoads ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/film/gfx/kit.js'; s.onload = ok; s.onerror = no; document.head.append(s); })),
   draw(ctx, t, dur, data, W, H) {
-    const K = Film.kit, { C, E, span, lerp } = K, { accent = C.lime, title = 'DRIFT', sub = 'for Project CARS 2', facts = ['NINE CARS', 'FOUR TRACKS', 'ONE MAP FROM NOTHING'], notes = ['All driving filmed in the game', 'Private tech demo'], stay = false } = data;
+    const K = Film.kit, { C, E, span, lerp } = K, { accent = C.lime, title = 'DRIFT', sub = 'for Project CARS 2', facts = ['ELEVEN CARS', 'FOUR TRACKS', 'ONE MAP FROM NOTHING'], notes = ['All driving filmed in the game', 'Private tech demo'], stay = false } = data;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const st = K.fit(title, { size: 460 }, 1080), cap = st.size * K.CAP, w = K.layout(title, st).ink, x0 = (W - w) / 2, y = 560, tilt = Math.tan(K.rad(-5)), set = { from: 900, angle: 36, hold: 12, enter: 0.6, creep: 26, stay: true, gripAt: 0.85 }, o = stay ? 0 : span(t, dur - 0.25, dur - 0.02);
     const at = s => { const m = K.slide(s, dur, { ...set, stay: false, exit: 0.001 }), hit = 1 - E.outX(span(s, 0, 0.55)); return { ...m, shift: -(200 * hit + 22) * (1 - m.grip), gap: (5 + 20 * hit) * (1 - m.grip) }; }, now = at(t), b4 = at(Math.max(0, t - 1 / 60)), way = Math.abs(now.x - b4.x) + Math.abs(now.shift - b4.shift), cutY = y - cap * 0.4;

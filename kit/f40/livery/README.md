@@ -1,12 +1,13 @@
 # Drift liveries for the F40
 
-Six liveries, all shapes, words and numbers our own, drawn by code:
+Seven liveries, all shapes, words and numbers our own, drawn by code:
 
 | Number | Name in the menu | Look |
 |---|---|---|
 | 1 | Drift Red #32 | red front, black rear. A white-red-white line starts behind the front wheel, runs over sill and door and up the rear fender to the black roof. White bars over the front fenders, black spear on the bonnet, red wing fins. "SIDEWAYS" |
 | 2 | Drift White #73 | white front, red rear. Steep gold and red bars across door and sill and over the front fenders, red blades on the bonnet and over the pillars. "FULL LOCK" |
 | 3 | Drift Black #06 | matt black, shiny roof. Lime splinters on front, sill and rear, lime tail. "NO GRIP" |
+| 4 | Drift Metallic #27 | a trial: blue paint with metal in it, over black sills, one gold line. "WIDE OPEN" |
 | 51 | Drift Classic #48 | red over navy, split by one ribbon with a white edge that goes over the bonnet, down the front fender, along the sill and round the tail. "TAIL OUT", "ALL ANGLE" |
 | 52 | Drift Retro #15 | dark green, a pack of cream and orange stripes, numbers on round cream plates. "SLOW HANDS" |
 | 53 | Drift Violet #9 | one deep violet, a single fine silver line on each side. "LOW KEY" |
@@ -15,10 +16,10 @@ Six liveries, all shapes, words and numbers our own, drawn by code:
 
 **The stock liveries are not in this car's menu.** They are drawn for the stock body, and the kit's fenders, sills and canards cut through their numbers and words. That cannot be fixed from our side. The stock F40 LM keeps them. The game saves the number of the chosen livery, so three of ours use the stock numbers 51 to 53: whoever had the stock red 51 gets our classic red one. Numbers 54 to 57 keep a hidden entry that shows the same one. 99, the player's own livery, is unchanged.
 
-Seen in the game on the evening of 27 December 2026, all six, from the left, the front and behind: the numbers on door and bonnet are whole, the door scoop is plain. The last faults were gone in the night after that: the blue line down the front edge of the red door of #48 ([how](#the-front-edge-of-the-door)) and the red walls of the nose vent in the black spear of #32 ([how](#find-a-place-on-the-sheet-with-test-sheets)). The right side is on none of the photos.
+Seen in the game on the evening of 27 December 2026, the six without #27, from the left, the front and behind: the numbers on door and bonnet are whole, the door scoop is plain. The last faults were gone in the night after that: the blue line down the front edge of the red door of #48 ([how](#the-front-edge-of-the-door)) and the red walls of the nose vent in the black spear of #32 ([how](#find-a-place-on-the-sheet-with-test-sheets)). The right side is on none of the photos. **Not seen in the game yet:** everything from the round after that, on 28 December: the large pictures at 4096, the gloss sheets on all liveries, the calmer white and cream, and #27.
 
 ```
-node --no-warnings --experimental-ffi tools/livery.js                 build, check, redraw the pictures (1 to 2 minutes)
+node --no-warnings --experimental-ffi tools/livery.js                 build, check, redraw the pictures (4 minutes)
 node --no-warnings --experimental-ffi tools/livery.js --no-pictures   textures, lists and checks only
 node --no-warnings --experimental-ffi tools/livery.js check           test what is in build/livery
 ```
@@ -33,8 +34,8 @@ node --no-warnings --experimental-ffi tools/livery.js check           test what 
 
 `tools/build-cars.js` takes the liveries in by itself, through `forCar(id)` in `tools/livery.js`. It gives nothing for every car but `Drift_F40`.
 
-- `own.list` takes the donor's `.rcf` and returns it with our six in place of the stock seven. It stops with an error if the file looks different than expected.
-- `own.files` are 25 new files: 19 textures and six menu pictures. They stay loose files, also with `--packed`.
+- `own.list` takes the donor's `.rcf` and returns it with our seven in place of the stock ones. It stops with an error if the file looks different than expected.
+- `own.files` are 38 new files: 28 textures, three paint materials for #27 and seven menu pictures. They stay loose files, also with `--packed`.
 - The two `.rcf` files in `build/livery/files/` are the finished result, for comparison. They **replace** the plain copies in `build/cars`; everything else is new. Do not point the installer at `build/livery` as well, because it refuses two build files with the same path.
 
 The menu pictures need a copy by hand. `tools/menu-assets.js` reads the numbers from the built `.rcf`, and its pictures win over the ones in `build/cars`. Without a PNG it shows a picture of the stock car. So after a change of a livery:
@@ -81,6 +82,9 @@ Fenders and body meet within 1.3 cm on the sheet. That is the most a stripe can 
 
 ## Rules for every design
 
+- **Draw in sheet pixels of 2048.** The large picture is the same drawing done again with twice the pixels (`draw(livery, 2)`), so a design never has to know the size.
+- **No white or cream above 215.** Ours had 238 and burned out in full sun. `check` tests it.
+- **Numbers, words and plates are foil:** gloss 205 on shiny paint (`STICKER`), a little duller than the clear coat round them.
 - **Numbers and words** go where there is room: door, rear flank, bonnet, tail bar, windscreen strip. Not the wing flap. Then let the check decide.
 - **On the door** the room is small: between the kit's front fender and the tip of the scoop, 0.27 m long. That is a two-digit number 0.15 m high.
 - **On the bonnet** the room is the front panel: 0.16 m high between the opening and the nose vent, more beside the vent. Not on the lid behind it: the windscreen covers its end, and the rest is too short and too flat to read.
@@ -145,18 +149,35 @@ The place was read from photos of old and new sheets: a white bar on #32, a lime
 | File | Size | Format |
 |---|---|---|
 | paint | 1024 x 1024 | DXT1, 11 mip levels |
-| paint `_hr`, named by `_hr.rcf` | 2048 x 2048 | DXT1, 12 mip levels |
-| gloss `_spec`, only for the matt livery | 1024 x 1024 | DXT5, 11 mip levels. RGB is the strength of reflections, alpha how sharp they are |
+| paint `_hr`, named by `_hr.rcf` | 4096 x 4096 | DXT1, 13 mip levels. The F40's own are 2048. Two stock liveries of the game have 4096 (Porsche 919), and so has our RX-7 |
+| the same two for #27 | 1024 and 4096 | DXT5: alpha says where the metal is, see below |
+| gloss `_spec`, both lists use the same | 2048 x 2048 | DXT5, 12 mip levels. RGB is the strength of reflections, alpha how sharp they are |
 | windscreen strip seen from inside | 1024 x 128 | DXT5, no mip levels. Mirrored and dimmed. The two grey patches at the lower left belong to other parts and stay |
 | menu picture | 1024 x 320 | DXT5, 11 mip levels, transparent background, number without a leading zero |
 
+- **How sharp that is on the car:** 0.9 mm per pixel across the car and 1.5 mm along it. Before it was 1.9 and 3 mm. In video memory the 4096 picture takes 11 MB, that of #27 21 MB, and a gloss sheet 5 MB. Only the livery in use is loaded.
+- **The gloss is never one single number.** In `shine()` in `tools/livery.js` the sharpness wanders by a tenth, in soft patches from half a metre down to a hand wide. Shiny paint lies between about 228 and 255, the matt black between 9 and 19.
 - There is no normal map for the paint. Matt is 15 in alpha and 208 in RGB, the values of the stock `common_paint_matte_spec.dds`.
-- **A gloss sheet alone is not enough.** The F40's paint material has the setting `SPECULAR_CONSTANT` with the value 1, 1, 1, 1: a fixed full shine, by its name in place of the sheet. So the black livery also swaps the three paint materials (outside, moving parts, cockpit view) for `vehicles/_generic_materials/livery_generic_effects*`, which reads the sheet and is otherwise set the same. Stock matt liveries do exactly this, for example BMW 1M 55 and Audi A1 55. Of the 230 stock liveries that change the gloss sheet, 220 end up on a material without `SPECULAR_CONSTANT`.
+- **A gloss sheet alone is not enough.** The F40's paint material has the setting `SPECULAR_CONSTANT` with the value 1, 1, 1, 1: a fixed full shine, by its name in place of the sheet. So every livery also swaps the three paint materials (outside, moving parts, cockpit view) for `vehicles/_generic_materials/livery_generic_effects*`, which reads the sheet and is otherwise set the same. At first only the black one did, and there it works in the game: matt body, shiny roof. Stock matt liveries do exactly this, for example BMW 1M 55 and Audi A1 55. Of the 230 stock liveries that change the gloss sheet, 220 end up on a material without `SPECULAR_CONSTANT`.
 - We do not ship that material. 58 stock livery archives of cars without a DLC number hold the same file, and the game opens those at the start (`docs/loader-notes.md`). The kit's painted parts name the same F40 material as the body, so they are swapped too.
-- An `.rcf` holds the names (`<NAMES INPUT ="LIVERY">`), a count without number 99 (`OPTIONS`, now 6 instead of 7), and one `<CONDITION LIVERY="n">` block per livery that swaps textures (and materials, written without an ending): paint, strip, and on some stock liveries tyres and wheels. Ours leave tyres and wheels alone, so the tyre is the plain one.
+- An `.rcf` holds the names (`<NAMES INPUT ="LIVERY">`), a count without number 99 (`OPTIONS`), and one `<CONDITION LIVERY="n">` block per livery that swaps textures (and materials, written without an ending): paint, strip, and on some stock liveries tyres and wheels. Ours leave tyres and wheels alone, so the tyre is the plain one.
 - Drivers are not in the `.rcf`. They are in the `.crd`.
 
+## Paint with metal in it
+
+An entry in `LIVERIES` with `metal: { colour, power }` gets a paint material of its own. `tools/livery.js` copies `livery_r18_2016_grey_metallic` and its two brothers for moving parts and cockpit from a stock livery archive, and changes the name, `metallicColour` and `metallicPower`. Nothing of it is in the repo. The rest is read from stock files, not seen in the game:
+
+- **Alpha of the colour picture is the switch.** 0 is open metallic paint, 255 is a sticker without metal. All 13 stock liveries we compared have it so, for example BMW 1M SW 59 with 91 % at 0. With a DXT1 picture, which has no alpha, the whole car would be a sticker and nothing would glitter. `draw.js` keeps the layer `sticker` for this: everything that is not the base colour counts as sticker.
+- The material asks for its picture by the name `common_paint_alpha.dds`, so the list swaps that name as well.
+- `common_paint_fresnel.dds` is white all over: paint. Black there would be bare metal. We leave it alone.
+- **The colour of the flakes** is brighter than the paint: 1.3 to 2.2 times in stock (paint 0, 16, 96 has flakes 0, 48, 217). Power is 10 to 16.
+- `raceCarPaint` is off in it. The weather file lets such paint mirror the world stronger than race paint, so #27 may look more like a road car also for that reason.
+
+If #27 is white, invisible or without texture in the game, the loose material was not found. Nobody has tried a loose `.bmt` before. The other six do not use it. The way out is to pack the three files into the car's livery archive.
+
 ## What only the game can settle
+
+0. The round of 28 December: sharper numbers close up, calm white in full sun on #73, soft patches in the reflections that do not look like dirt, and #27, which must change from dark to bright blue with the angle while its numbers do not.
 
 Settled: our numbers show up and load as loose files. To look at with this version:
 
@@ -164,9 +185,9 @@ Settled: our numbers show up and load as loose files. To look at with this versi
 2. The right side: numbers clear of scoop and gaps, front edge of the door as on the left? It has never been photographed with one of our liveries.
 3. The stripes meet at door and front fender, door and sill, door and rear fender, and rear fender and tail. The stand-in body can be a few centimetres off, so a small step is possible. The tables at the top of `place.js` move the kit's side of each seam.
 4. The word on the tail bar and the wing fins: right way round, sharp enough, not stretched.
-5. A game that still has the stock livery 51 saved shows "Drift Classic #48". The menu shows our six and "Custom Livery", each with its own picture.
+5. A game that still has the stock livery 51 saved shows "Drift Classic #48". The menu shows our seven and "Custom Livery", each with its own picture.
 6. The black car has a matt body with a shiny roof and shiny lime. If only the black car is white, invisible or has no texture, the shared material was not found: take the three `REPLACE MATERIAL` lines out of `Drift_F40.rcf` and `Drift_F40_hr.rcf` in the game folder. It is then shiny, but complete.
 7. The inner side of the stock wing posts: black, or still in the body colour?
 8. The strip across the windscreen reads correctly from outside and is mirrored from the driver's seat.
 9. The same with normal and with high texture detail.
-10. The bonnet opening from the front in all six: rib and end walls in the colour of the bonnet beside them? The mirrors in one colour, also from behind? No wedge of the strip's colour on the pillars, and on #32 no red in the upper corners of the windscreen?
+10. The bonnet opening from the front in all of them: rib and end walls in the colour of the bonnet beside them? The mirrors in one colour, also from behind? No wedge of the strip's colour on the pillars, and on #32 no red in the upper corners of the windscreen?

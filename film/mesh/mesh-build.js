@@ -1,24 +1,27 @@
 // Our own car bodies as thin lines that fly together, snap into place and turn into a lit car. Layer name: mesh-build.
-//   data: { part: 'f40' | 'rx7' | 'delorean' | 'all', text: true, samples: 28 }        needs build/film/mesh/ from film/mesh/export.js
+//   data: { part: 'f40' | 'rx7' | 'supra' | 'eclipse' | 'delorean' | 'all', text: true, samples: 28 }        needs build/film/mesh/ from film/mesh/export.js
 // Each picture is the sum of 16 to `samples` pictures at slightly other moments, lens places and pixel places: that gives motion blur, depth of field and smooth edges in one go.
 (() => {
   const W = 1920, H = 1080, BEAT = 60 / 144, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, mix = (a, b, k) => a + (b - a) * k, span = (t, a, b) => clamp((t - a) / (b - a)), soft = x => x * x * (3 - 2 * x), out3 = x => 1 - (1 - x) ** 3, out5 = x => 1 - (1 - x) ** 5, io = x => x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2;
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 
-  // ---- the three cars. cam: [angle round the car, height, distance, picture angle across, looked-at point], at the start and at the end. 0 degrees is straight in front, 90 is its left side
+  // ---- the cars. 'all' shows FIRST one after the other and then fast cuts of all of them. cam: [angle round the car, height, distance, picture angle across, looked-at point], at the start and at the end. 0 degrees is straight in front, 90 is its left side
   const CARS = {
     f40: { n: '01', name: 'F40 WIDE BODY KIT', sub: 'ONLY THE PARTS WE MADE', beside: 1.42, accent: '#E5262B', glow: [1, 0.13, 0.03], from: [30, 1.55, 13.5, 27, [0.1, 0.72, 0.1]], to: [47, 0.86, 12.5, 23, [0, 0.62, -0.02]] },
     rx7: { n: '02', name: 'MAZDA RX-7 FD3S', sub: 'EVERY PANEL IS OUR OWN', beside: 1.22, accent: '#C6FF1A', glow: [0.55, 1, 0.02], from: [60, 0.95, 13.5, 27, [0, 0.75, 0]], to: [41, 0.72, 12.5, 21.5, [0, 0.52, -0.02]] },
-    delorean: { n: '03', name: 'DELOREAN DMC-12 TIME MACHINE', sub: 'BODY, COCKPIT AND TIME MACHINE ARE OUR OWN', beside: 1.25, accent: '#F4F1EA', glow: [1, 0.80, 0.52], from: [28, 1.35, 13.5, 28, [0, 0.8, 0]], to: [46, 1.0, 12.5, 22.5, [0, 0.66, 0.02]] },
+    supra: { n: '02', name: 'TIDEBREAKER', sub: 'OUR OWN BODY KIT, WHEELS AND CABIN', beside: 1.25, accent: '#C9713A', glow: [1, 0.40, 0.10], from: [32, 1.45, 13.5, 28, [0, 0.8, 0]], to: [46, 0.92, 12.5, 23.5, [0, 0.62, -0.02]] },
+    eclipse: { n: '03', name: 'STATIC', sub: 'OUR OWN BODY KIT, WHEELS AND CABIN', beside: 1.25, accent: '#7AE8BA', glow: [0.25, 1, 0.62], from: [58, 1.0, 13.5, 28, [0, 0.8, 0]], to: [40, 0.80, 12.5, 23, [0, 0.58, -0.02]] },
+    delorean: { n: '04', name: 'DELOREAN DMC-12 TIME MACHINE', sub: 'BODY, COCKPIT AND TIME MACHINE ARE OUR OWN', beside: 1.25, accent: '#F4F1EA', glow: [1, 0.80, 0.52], from: [28, 1.35, 13.5, 28, [0, 0.8, 0]], to: [46, 1.0, 12.5, 22.5, [0, 0.66, 0.02]] },
   };
   // Fast cuts at the end, in beats after beat 12: [start, car, camera from, camera to]. Each one closer than the one before
+  const FIRST = ['f40', 'supra', 'eclipse'], ALL = [...FIRST, 'rx7'];
   const CUTS = [
-    [0, 'f40', [118, 0.95, 11, 10.5, [0.2, 1.2, 1.7]], [128, 0.85, 10.4, 9.3, [0.2, 1.23, 1.75]]],
-    [1, 'rx7', [24, 0.62, 10.5, 12.5, [0.3, 0.5, -1.45]], [17, 0.55, 9.6, 11.5, [0.28, 0.5, -1.5]]],
-    [2, 'delorean', [36, 1.55, 9, 9.5, [0, 0.98, -1.2]], [41, 1.45, 8.7, 9, [0, 0.98, -1.2]]],
+    [0, 'rx7', [24, 0.62, 10.5, 12.5, [0.3, 0.5, -1.45]], [17, 0.55, 9.6, 11.5, [0.28, 0.5, -1.5]]],
+    [1, 'supra', [146, 1.35, 10.5, 12, [0.1, 0.92, 1.8]], [156, 1.25, 9.8, 11, [0.1, 0.92, 1.85]]],
+    [2, 'eclipse', [196, 0.95, 10, 9.5, [-0.2, 0.62, 2.1]], [203, 0.9, 9.6, 8.8, [-0.2, 0.62, 2.1]]],
     [2.5, 'f40', [68, 0.42, 9, 6.6, [0.95, 0.38, -1.2]], [74, 0.40, 8.8, 6.2, [0.95, 0.38, -1.2]]],
-    [3, 'rx7', [40, 0.75, 8, 4.4, [0.6, 0.64, -1.78]], [43, 0.74, 7.9, 4.2, [0.6, 0.64, -1.78]]],
-    [3.25, 'delorean', [80, 0.45, 8, 4.6, [0.9, 0.32, -1.2]], [82, 0.45, 7.9, 4.3, [0.9, 0.32, -1.2]]],
+    [3, 'supra', [28, 0.80, 8, 5.2, [0.5, 0.52, -2.0]], [32, 0.78, 7.9, 4.9, [0.5, 0.52, -2.0]]],
+    [3.25, 'eclipse', [24, 0.75, 8, 4.8, [0.5, 0.56, -2.05]], [27, 0.74, 7.9, 4.5, [0.5, 0.56, -2.05]]],
     [3.5, 'f40', [58, 0.40, 8, 2.9, [0.98, 0.36, -1.24]], [60, 0.40, 7.9, 2.7, [0.98, 0.36, -1.24]]],
   ];
   const BLACK = 6.55 / BEAT; // beat of the last cut to black: the drop needs a moment of nothing before it
@@ -148,7 +151,7 @@ void main(){ vec2 q = vU - .5; float v = 1. - dot(q, q) * .95; vec3 c = texture(
   function plan(t, dur, part) {
     if (part !== 'all') return { part, t0: 0, len: dur, at: q => build(cars[part], q, dur / 4) };
     const b = dur / 16, beat = t / b + 0.012; if (beat >= BLACK) return null; const n = Math.floor(beat / 4); // the small extra: a cut must not come one picture late because a length was rounded
-    if (n < 3) { const name = ['f40', 'rx7', 'delorean'][n]; return { part: name, t0: n * 4 * b, len: 4 * b, at: q => build(cars[name], q, b) }; }
+    if (n < 3) { const name = FIRST[n]; return { part: name, t0: n * 4 * b, len: 4 * b, at: q => build(cars[name], q, b) }; }
     const i = CUTS.findLastIndex(c => beat - 12 >= c[0]), [s, name, from, to] = CUTS[i], len = ((CUTS[i + 1]?.[0] ?? BLACK - 12) - s) * b; return { part: name, t0: (12 + s) * b, len, cut: true, at: q => detail(cars[name], from, to, q, len) };
   }
 
@@ -199,7 +202,7 @@ void main(){ vec2 q = vU - .5; float v = 1. - dot(q, q) * .95; vec3 c = texture(
       const w = car.wheelbase / 2, k = out5(span(q, 1.0 * b, 1.9 * b)), a = 0.5 * k, eye = camera(s.cam), at = z => project(eye, [car.beside, 0, z * w]), tick = (z, h) => { const u = at(z), v = project(eye, [car.beside - h, 0, z * w]), n = project(eye, [car.beside + h * 0.6, 0, z * w]); line(ctx, n[0], n[1], v[0], v[1], a, WHITE, 1.25); };
       if (k > 0) { const l = at(-k), r = at(k), m = at(0); line(ctx, l[0], l[1], r[0], r[1], a * 0.8, WHITE, 1.25); tick(-k, 0.13); tick(k, 0.13); ctx.save(); ctx.translate(m[0], m[1]); ctx.rotate(Math.atan2(r[1] - l[1], r[0] - l[0])); type(ctx, number(car.wheelbase * 1000 * k) + ' mm', 0, 25, 17, { weight: 500, alpha: 0.8 * k, track: 0.08, align: 'center' }); ctx.restore(); }
     }
-    if (p.cut) { const all = Object.values(cars).reduce((a, c) => ({ parts: a.parts + c.count.parts, triangles: a.triangles + c.count.triangles, corners: a.corners + c.count.corners }), { parts: 0, triangles: 0, corners: 0 }); counts(all, 1); type(ctx, 'THREE CARS', X, Y, 24, { weight: 600, track: 0.06 }); }
+    if (p.cut) { const all = Object.values(cars).reduce((a, c) => ({ parts: a.parts + c.count.parts, triangles: a.triangles + c.count.triangles, corners: a.corners + c.count.corners }), { parts: 0, triangles: 0, corners: 0 }); counts(all, 1); type(ctx, 'FOUR CARS', X, Y, 24, { weight: 600, track: 0.06 }); }
     else {
       const T = car.pieces.map(g => ({ g, at: snapAt(g, b) })).sort((a, c) => a.at - c.at || a.g.id - c.g.id), sum = { parts: 0, triangles: 0, corners: 0 }; for (const { g, at } of T) { const k = out3(span(q, at, at + 0.10)); for (const n in sum) sum[n] += g[n] * k; } counts(sum, soft(span(q, 0.02, 0.14)));
       const log = T.filter(e => e.at <= q); let y = Y, i = 0; for (const e of log.reverse().slice(0, 5)) { const age = q - e.at, fresh = Math.exp(-age / 0.10); type(ctx, e.g.label, X + 26, y, i ? 17 : 24, { weight: i ? 400 : 600, alpha: i ? 0.62 - 0.12 * i : 1, track: 0.05 }); y -= i ? 25 : 34; i++; }
@@ -210,7 +213,7 @@ void main(){ vec2 q = vU - .5; float v = 1. - dot(q, q) * .95; vec3 c = texture(
   }
 
   Film.gfx('mesh-build', {
-    async load(data = {}) { start(); const part = data.part || 'all'; for (const c of part === 'all' ? Object.keys(CARS) : [part]) await fetchCar(c); try { await document.fonts.load(`600 24px Bahnschrift`); } catch {} },
+    async load(data = {}) { start(); const part = data.part || 'all'; for (const c of part === 'all' ? ALL : [part]) await fetchCar(c); try { await document.fonts.load(`600 24px Bahnschrift`); } catch {} },
     draw(ctx, t, dur, data = {}) {
       const p = plan(clamp(t, 0, dur - 1e-6), dur, data.part || 'all'); ctx.save(); ctx.globalAlpha = 1; if (!p) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
       const s = picture(p, t, data.samples || 28); ctx.drawImage(cv, 0, 0, W, H); ctx.restore(); if (data.text !== false) words(ctx, p, t, s);

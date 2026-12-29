@@ -1,4 +1,4 @@
-// The six liveries. Sizes are metres on the car, places come from sheet.js. All words, numbers and shapes are our own.
+// The seven liveries. Sizes are metres on the car, places come from sheet.js. All words, numbers and shapes are our own.
 //
 // The idea of the set: the graphics belong to the whole car, not to the panels. The kit's painted parts take their paint from the same place of
 // the sheet as the body beside them (place.js), so a stripe that starts on the door runs on across sill and fender, round the tail.
@@ -10,7 +10,7 @@
 // - No words on the wing flap: the main blade hides the lower part of them from the driving camera.
 // - A stripe or field crosses from panel to panel, or ends in a point of its own. It never stops at a kit edge.
 // - The middle of the engine cover (KIT_SQUARE) stays one plain colour. The stock trim and the stock wing posts are black.
-// - The inside of the door scoop (SCOOP_IN) has the livery's base colour, which is the colour of the door in all six. draw() sees to it.
+// - The inside of the door scoop (SCOOP_IN) has the livery's base colour, which is the colour of the door in all of them. draw() sees to it.
 // - The rolled-in front edge of the door (ROLL) goes on with the paint of the door behind it. draw() copies it, a design need not care.
 // - The mirrors (MIRROR) have the plain base colour. draw() sees to it.
 // - The rib and the end walls of the bonnet opening (RIB, WALL) have the paint of the bonnet beside them, and the two pieces of our front fender that made room
@@ -18,7 +18,9 @@
 // - The deep edge behind the rear side window (RECESS) has the paint of the pillar beside it. draw() copies it.
 'use strict';
 const S = require('./sheet.js'), D = require('./draw.js'), { ROOM } = require('./hidden.js');
-const WHITE = [238, 238, 236], BLACK = [15, 15, 17];
+// White and cream stay at 215 or below. Stock white is about 192, and ours burned out in full sun at 238 (visuals/materials.md).
+const WHITE = [212, 212, 210], BLACK = [15, 15, 17];
+const STICKER = 205; // gloss of numbers, words and plates on shiny paint: foil is a little duller than the clear coat round it
 
 // Paints a panel in metres. Panels: top [x across, z back] (bonnet, roof, pillars), side [z, y] with side k (door, sill, both fenders and the
 // frame of the tail in one), bumper [way round the nose, y] with side k, fin [z, y] (outside of a wing fin), bar [x, y] (rear face of the
@@ -26,11 +28,12 @@ const WHITE = [238, 238, 236], BLACK = [15, 15, 17];
 // Every graphic is also noted in im.marks, for the check. o.name names it. Text is kind 'word', everything else 'field'.
 function painter(im) {
   im.marks = []; const right = r => r.map(([x, y]) => [S.SIZE - x, y]), flip = ([a, b, c, d], k) => k < 0 ? [S.SIZE - c, b, S.SIZE - a, d] : [a, b, c, d];
+  const f = im.k; // pixels of this picture for one of the sheet. Only the code that goes over single pixels needs it
   const maps = { top: ([x, z]) => S.maps.bonnet(x, z), fin: ([z, y], k) => S.fin(k, z, y), bar: ([x, y]) => S.tailBar(x, y), flap: ([x, t]) => S.flap(x, t), bumper: ([s, y], k) => S.maps.bumper(k * s, y), strip: ([x, t]) => S.maps.banner(x, t) };
   const areas = { fin: S.FIN, bar: S.TAIL_BAR, flap: S.FLAP, bumper: S.BUMPER_AREA, strip: S.BANNER_AREA }, all = [0, 0, S.SIZE, S.SIZE];
   const paint = (rings, colour, clip, { name, kind = 'field', on, ...o }) => { const beside = kind === 'word' && !on && mixed(rings); D.fill(im, rings, colour, { clip, ...o }); if (name) im.marks.push({ name, kind, beside, rings: rings.map(r => cut(r, clip)).filter(r => r.length > 2) }); };
   // Is there more than one colour within ROOM of these rings? Asked before a word is painted, so that its own colour does not count. 1 m is 530 pixels across and 335 along.
-  const at = (x, y) => { const i = 3 * (Math.max(0, Math.min(im.h - 1, Math.round(y))) * im.w + Math.max(0, Math.min(im.w - 1, Math.round(x)))); return [im.rgb[i], im.rgb[i + 1], im.rgb[i + 2]]; };
+  const at = (x, y) => { const i = 3 * (Math.max(0, Math.min(im.h - 1, Math.round(y * f))) * im.w + Math.max(0, Math.min(im.w - 1, Math.round(x * f)))); return [im.rgb[i], im.rgb[i + 1], im.rgb[i + 2]]; };
   const mixed = rings => { const c = at(...rings[0][0]); return rings.flat().some(([x, y]) => [0, .4, .7, 1].some(r => Array.from({ length: 16 }, (_, i) => i / 8 * Math.PI).some(a => at(x + Math.cos(a) * r * ROOM * 530, y + Math.sin(a) * r * ROOM * 335).reduce((s, v, k) => s + Math.abs(v - c[k]), 0) > 60))); };
   function shape(panel, rings, colour, { k = 1, ...o } = {}) {
     const fine = rings.map(r => D.split(r, .03));
@@ -44,9 +47,10 @@ function painter(im) {
   const mapOf = { roof: maps.top, door: ([z, y], k) => S.maps.door(k, z, y), flank: ([z, y], k) => S.maps.flank(k, z, y), ...maps };
   function text(panel, s, at, size, colour, { k = 1, turn = 0, font, name = `"${s}" on the ${panel}`, ...o } = {}) { // must lie inside one map, so it does not go through 'side'
     const rings = D.place(D.word(s, font), [0, 0], size, turn).map(r => D.split(r, .02).map(([a, b]) => { const p = reader[panel](a, b, k); return mapOf[panel]([at[0] + p[0], at[1] + p[1]], k); }));
-    paint(rings, colour, all, { kind: 'word', name, ...o });
+    paint(rings, colour, all, { kind: 'word', name, gloss: foil(), ...o });
   }
-  const badge = (panel, ring, colour, { k = 1, ...o }) => paint([D.split(ring, .02).map(p => mapOf[panel](p, k))], colour, all, { kind: 'word', ...o }); // a plate behind a number
+  const foil = () => im.base.gloss > STICKER ? STICKER : null; // on matt paint a design gives the gloss itself
+  const badge = (panel, ring, colour, { k = 1, ...o }) => paint([D.split(ring, .02).map(p => mapOf[panel](p, k))], colour, all, { kind: 'word', gloss: foil(), ...o }); // a plate behind a number
   const sheet = (ring, colour, o = {}) => { for (const r of [ring, right(ring)]) D.fill(im, [r], colour, o); }; // sheet pixels, both sides
   const box = ([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]], both = f => [1, -1].forEach(f);
   // The stock tail panel behind the lights shows inside the kit's frame, so it takes the frame's colour.
@@ -58,17 +62,19 @@ function painter(im) {
   const scoop = (c, gloss) => sheet(S.SCOOP_IN, c, { gloss }); // the inside of the door scoop
   // The rolled-in front edge of the door has a strip of its own on the sheet, in the middle of what the designs paint as fender. Without this it shows a
   // piece of whatever stripe runs there: a thin blue line down the red door, seen in the game.
-  const roll = () => { const [x0, y0, x1, y1] = S.ROLL; for (let x = x0; x < x1; x++) { const [u, v] = S.besideRoll(x); for (const [a, b] of [[x, u], [S.SIZE - 1 - x, S.SIZE - 1 - u]]) for (let y = y0; y < y1; y++) { const to = y * im.w + a, from = v * im.w + b; im.gloss[to] = im.gloss[from]; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = im.rgb[3 * from + k]; } } };
+  const big = box => box.map(v => v * f), right1 = x => im.w - 1 - x; // a box or place of the sheet in pixels of this picture, and the same column on the other half
+  const copy = (to, from) => { im.gloss[to] = im.gloss[from]; if (im.sticker) im.sticker[to] = im.sticker[from]; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = im.rgb[3 * from + k]; };
+  const roll = () => { const [x0, y0, x1, y1] = big(S.ROLL); for (let x = x0; x < x1; x++) { const [u, v] = big(S.besideRoll(x / f)); for (const [a, b] of [[x, u], [right1(x), right1(u)]]) for (let y = y0; y < y1; y++) copy(y * im.w + a, v * im.w + b); } };
   // The walls of the nose vent take the paint of the bonnet beside it, row by row.
-  const vent = () => { const [x0, y0, x1, y1] = S.VENT; for (const left of [true, false]) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const to = y * im.w + (left ? x : S.SIZE - 1 - x), from = y * im.w + (left ? S.MID - S.BESIDE_VENT : S.MID - 1 + S.BESIDE_VENT); im.gloss[to] = im.gloss[from]; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = im.rgb[3 * from + k]; } };
+  const vent = () => { const [x0, y0, x1, y1] = big(S.VENT), u = (S.MID - S.BESIDE_VENT) * f; for (const h of [x => x, right1]) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) copy(y * im.w + h(x), y * im.w + h(u)); };
   // The bonnet opening. First the paint of our two fender pieces goes to their new place, then the rib and the end walls take one plain colour from the bonnet beside them,
   // and the edge behind the rear side window one from the pillar.
   const mirrors = (c, gloss) => { const [x0, y0, x1, y1] = S.MIRROR; sheet([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c, { gloss }); };
   const opening = () => {
-    const halves = [x => x, x => S.SIZE - 1 - x], put = (to, gloss, c) => { im.gloss[to] = gloss; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = c[k]; };
-    for (const m of S.MOVED) { const [x0, y0, x1, y1] = m.box, n = Math.max(1, Math.ceil(1 / m.squeeze)); // rows that are pressed together are averaged
-      for (const h of halves) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const sum = [0, 0, 0, 0]; for (let q = 0; q < n; q++) { const [u, v] = S.unmoved(m, [x, y + (q + .5) / n]), i = Math.floor(v) * im.w + h(u); for (let k = 0; k < 3; k++) sum[k] += im.rgb[3 * i + k] / n; sum[3] += im.gloss[i] / n; } put(y * im.w + h(x), Math.round(sum[3]), sum.map(Math.round)); } }
-    for (const { box: [x0, y0, x1, y1], like } of [S.RIB, S.WALL, S.RECESS]) for (const h of halves) { const i = like[1] * im.w + h(like[0]), c = [...im.rgb.slice(3 * i, 3 * i + 3)], g = im.gloss[i]; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) put(y * im.w + h(x), g, c); }
+    const halves = [x => x, right1], put = (to, gloss, c, sticker) => { im.gloss[to] = gloss; if (im.sticker) im.sticker[to] = sticker; for (let k = 0; k < 3; k++) im.rgb[3 * to + k] = c[k]; };
+    for (const m of S.MOVED) { const [x0, y0, x1, y1] = big(m.box), n = Math.max(1, Math.ceil(1 / m.squeeze)); // rows that are pressed together are averaged
+      for (const h of halves) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const sum = [0, 0, 0, 0, 0]; for (let q = 0; q < n; q++) { const [u, v] = big(S.unmoved(m, [x / f, (y + (q + .5) / n) / f])), i = Math.floor(v) * im.w + h(Math.round(u)); for (let k = 0; k < 3; k++) sum[k] += im.rgb[3 * i + k] / n; sum[3] += im.gloss[i] / n; if (im.sticker) sum[4] += im.sticker[i] / n; } put(y * im.w + h(x), Math.round(sum[3]), sum.map(Math.round), sum[4]); } }
+    for (const part of [S.RIB, S.WALL, S.RECESS]) for (const h of halves) { const [x0, y0, x1, y1] = big(part.box), [u, v] = big(part.like), i = v * im.w + h(u), c = [...im.rgb.slice(3 * i, 3 * i + 3)], g = im.gloss[i], s = im.sticker?.[i]; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) put(y * im.w + h(x), g, c, s); }
   };
   return { shape, text, badge, sheet, both, tail, fins, straps, bar, flap, trim, strip, scoop, roll, vent, opening, mirrors };
 }
@@ -90,7 +96,7 @@ const bend = (pts, n = 8) => [...pts.slice(1).flatMap((c, i) => { const b = pts[
 const TOP = 1.05, LOW = .04, END = 2.2; // past the edges of the car: a field that reaches them covers the panel to its end
 
 const RED = [172, 4, 8], RACE = [184, 6, 12], GOLD = [198, 142, 36], LIME = [178, 230, 0];
-const ENDURO = [190, 10, 14], NAVY = [20, 44, 122], GREEN = [12, 58, 42], CREAM = [234, 222, 190], ORANGE = [214, 92, 24], VIOLET = [50, 18, 84], SILVER = [196, 198, 206];
+const ENDURO = [190, 10, 14], NAVY = [20, 44, 122], GREEN = [12, 58, 42], CREAM = [214, 203, 174], ORANGE = [214, 92, 24], VIOLET = [50, 18, 84], SILVER = [196, 198, 206], BLUE = [12, 46, 110];
 // In the order of the menu. `id` is the number in the livery list. The game saves the number of the chosen livery, and a number that is not in the list
 // becomes the last entry, the plain custom livery. So the classic red one has 51, the number of the stock "Team France #40". See README.md.
 const LIVERIES = [
@@ -168,6 +174,26 @@ const LIVERIES = [
     },
   },
   {
+    // Metallic blue over a black sill, parted by one gold line, to go with the gold wheels. Most of the car is open paint, because this livery is there for the
+    // paint: it changes with the angle. `metal` gives it a material of its own (tools/livery.js). colour is what the metal flakes throw back, 0 to 255, about
+    // twice as bright as the paint, as in the stock pearl blue. power: how tight that glow is, stock 10 to 16.
+    id: 4, name: 'Drift Metallic #27', file: 'drift_f40_livery07', base: BLUE, metal: { colour: [30, 98, 214], power: 12 }, strip: { text: 'WIDE OPEN', ground: BLACK, ink: GOLD },
+    paint(p) {
+      p.fins(BLUE, BLACK); p.straps(GOLD); p.bar(BLUE); p.flap(BLACK);
+      p.text('top', '27', [0, -1.842], .16, WHITE);
+      both('top', lane([[.95, .76], ...bend([[.86, .76], [.74, .79], [.67, .90], [.63, 1.10], [.61, 1.5], [.61, 2.3]])], -.009, .009), GOLD, p, { name: 'gold line on the deck' });
+      p.tail(BLUE); // after the line, which would end on the tail
+      p.both(k => {
+        const edge = [...bend([[-.50, .16], [0, .205], [.32, .285], [.54, .40], [.68, .55], [.75, .70], [.76, .80]])];
+        p.shape('side', [[[-1.02, LOW], [-.93, .115], ...bend([[-.80, .125], [-.50, .135], [0, .165], [.34, .215]]), [.62, LOW]]], BLACK, { k, name: 'black sill' });
+        p.shape('side', [lane([...edge, [.76, TOP]], -.009, .009, .3)], GOLD, { k, name: 'gold line' });
+        p.text('door', '27', [-.5765, .572], .15, WHITE, { k }); p.text('flank', '27', [1.825, .655], .12, WHITE, { k });
+      });
+      p.text('bar', 'WIDE OPEN', [0, .806], .046, GOLD);
+      p.sheet(S.HEADLIGHT, BLACK);
+    },
+  },
+  {
     // Classic endurance red. One blue ribbon with white edges is tied round the car: it crosses the bonnet with the big word on it, comes down
     // over the front fenders, runs back along the sills, climbs the rear fenders and covers the whole tail. One more white line goes ahead of it.
     id: 51, name: 'Drift Classic #48', file: 'drift_f40_livery04', base: ENDURO, strip: { text: 'ALL ANGLE', ground: WHITE, ink: NAVY },
@@ -220,9 +246,11 @@ const LIVERIES = [
     },
   },
 ];
-// Draws one livery on a sheet: { w, h, rgb, gloss, marks }. The door scoop, the bonnet opening, the front edge of the door, the black trim and the windscreen strip go on last.
-function draw(livery) {
-  const im = D.canvas(S.SIZE, S.SIZE, livery.base, livery.gloss ?? 255), p = painter(im); im.base = { colour: livery.base, gloss: livery.gloss ?? 255 };
+// Draws one livery on a sheet: { w, h, k, rgb, gloss, marks }, and sticker for a paint with metal in it. k = 2 draws everything anew with twice the pixels each way.
+// The door scoop, the bonnet opening, the front edge of the door, the black trim and the windscreen strip go on last.
+function draw(livery, k = 1) {
+  const im = D.canvas(S.SIZE, S.SIZE, livery.base, livery.gloss ?? 255, k), p = painter(im); im.base = { colour: livery.base, gloss: livery.gloss ?? 255 };
+  if (livery.metal) { im.metal = livery.metal; im.sticker = new Float32Array(im.w * im.h); }
   livery.paint(p); p.scoop(livery.base, im.base.gloss); p.opening(); p.mirrors(livery.base, im.base.gloss); p.roll(); p.vent(); p.trim(); p.strip(livery.strip); return im;
 }
 module.exports = { LIVERIES, draw, WHITE, BLACK };

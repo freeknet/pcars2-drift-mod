@@ -39,7 +39,7 @@
       "SteerLockSetting": 0,
       "SteerLockAtMaxSpeed": -1.2,
       "SpeedSensitiveSteeringStartSpeed": 5.5,
-      "SteerRatioRange": [6, 0.5, 16],
+      "SteerRatioRange": [3, 0.5, 16],
       "SteerRatioSetting": 4,
       "HandbrakePressRange": [1.3158, 0.0438599, 6],
       "HandbrakePressSetting": 2,
@@ -95,11 +95,39 @@
       "bevel": [13, 17]
     }
   },
-  "notes": "The orange Supra with the silver gladiator, green flames and a double rear wing. 3-litre turbo six from the BMW 1M. Both use the Ferrari 288 GTO chassis, steering position and gearbox. The Eclipse is rear drive for drifting. Build the bodies with kit/street/build.js before building the cars.",
+  "notes": "Tidebreaker: petrol blue with copper and bone waves, our own design and body kit. 3-litre turbo six from the BMW 1M. Both use the Ferrari 288 GTO chassis, steering position and gearbox. The Eclipse is rear drive for drifting. Build the bodies with kit/street/build.js before building the cars.",
   "physicsFrom": {
     "engine": "BMW_1M_SW",
     "turbo": "BMW_1M_SW"
   },
-  "soundFrom": "Nissan_Skyline_R34_SMSR",
+  "soundFrom": "Mitsubishi_Lancer_Evo_IX_FQ360",
+  "sound": {
+    "samples": "kit/sound/supra.json",
+    "bank": "Drift_Supra",
+    "donorBank": "Mitsubishi_Evo_IX",
+    "eventNames": "BMW_M3_GT",
+    "turbo": "Turbo10",
+    "backfire": "Loud_Generic",
+    "splutter": "GT",
+    "shiftPop": true,
+    "loudness": {
+      "turbo": 1,
+      "splutter": 1.2,
+      "backfire": 1.25,
+      "exhaustOnStab": 0.5
+    },
+    "bangs": {
+      "threshold": 0.012,
+      "downshiftFactor": 0.9,
+      "liftSpeed": 2,
+      "wait": [0.05, 0.16],
+      "downshift": 0.8,
+      "fullThrottle": 0.6,
+      "lift": 0.9,
+      "turboDump": 0.35,
+      "loudDownshift": 0.8,
+      "loudLift": 0.6
+    }
+  },
   "menuPower": 540
 }

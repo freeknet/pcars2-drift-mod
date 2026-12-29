@@ -75,6 +75,32 @@ After these runs the Supra got 540 instead of 455 hp and both cars got shorter g
 
 Not judged yet: how the borrowed engine sounds and the new limiter sound. A script cannot hear.
 
+
+## Own engine sounds and the graphics tests, night of 28 December 2026
+
+**Sound.** Both banks of our own play in the game: idle, pull, gear changes, the banging limiter, pops on lift. Recorded with `film/sound.ps1` while `test-driver.js` drove a launch and a held slide, then lined up with the recorded revs. Levels only while the car was on the limiter:
+
+| Car | Loudness of the slide | Between bang and gap | 3 to 8 kHz in the gaps |
+|---|---|---|---|
+| Eclipse | -12.0 LUFS | 14.8 dB | -38.5 dB |
+| Supra, sound file of the Skyline R34 | -18.0 LUFS | 9.0 dB | -30.4 dB, a steady hiss |
+| Supra, sound file of the Evo IX, turbo at 1 | -13.0 LUFS | 14.7 dB | -37.8 dB |
+
+How that came about: [sound.md](sound.md). With their last power and gears the Supra held the slide for 6.6 s in all three runs and the Eclipse for 5.4 s. The Supra spun at the end of two of its three runs.
+
+**Graphics**, RTX 4080 at 2560 x 1440, 144 pictures per second in every row:
+
+| Tried | Load of the card | Seen |
+|---|---|---|
+| `Drift-Drive.ini`, before | about 55 % | |
+| Supersampling 1 in the game's settings, effects 3 | 61 to 63 % | A little calmer edges. Stays on |
+| `Drift-Max.ini`, bounce light | not measured | No difference to be found in the pictures |
+| The same, three to five times as strong, with ambient shade | 79 to 81 % | Still none on Drift Yard: there is nothing near the car that could throw light back |
+| The same with mirrored ground | 78 % | None on dry ground |
+| Archives `look` and `tarmac` | as before | Sky a little bluer, road a little greyer |
+| Archive `wet`, F40 in the rain, on and off | as before | Puddles are brighter and mirror the sky clearly. Stays on |
+| F40 with baked shade and liveries drawn at 4096 pixels | 144 pictures per second | #27, #73, #32 and #06 load. #27 is the first livery with its own loose material files: real metallic paint |
+
 ## Tyre smoke and tyre marks, 28 December 2026
 
 F40 on Drift Yard at 16:00, a donut and a held slide, driven by `tools/test-driver.js`. How it is made: [visuals/fx](../visuals/fx/README.md).
@@ -134,6 +160,8 @@ Not looked at: the inner lip of the front fender, which had the paint of the win
 | MX-5, easy | 44.5 s | 0 | 46 % |
 | Escort, R34 | 45.0 and 44.8 s | 0 | |
 | GT86, two laps | 43.2 and 44.4 s | 0 and **12**, in the last two bends | 65 % in the first |
+
+**Night to 29 December**, for the new film, one sliding lap each, no cone touched in any of them: RX-7 with its sharper paint and new cabin 44.28, 45.59 and 44.10 s, R34 44.65 s, Escort 45.48 s, Mustang 47.00 s, F40 in the green #15 44.98 s.
 
 So the driver is good, not perfect: the GT86 lost the line once and drove the same lap at the same hour without a cone twenty minutes later.
 

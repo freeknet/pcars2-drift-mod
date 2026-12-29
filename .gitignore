@@ -32,3 +32,9 @@ node_modules/
 # Working previews; only the finished set is kept
 /kit/f40/preview/*
 !/kit/f40/preview/final-*.png
+
+# Sound: banks and samples come out of the builder, recordings are downloaded
+*.bank
+*.csdbin
+*.wav
+*.mp3

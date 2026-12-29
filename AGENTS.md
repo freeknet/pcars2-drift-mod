@@ -67,9 +67,10 @@ There is no test runner. Each test is a script, prints what failed and ends with
 | the F40 liveries | `N tools/livery.js check` | 1 min |
 | the RX-7 body | `node --no-warnings kit/rx7/shape/check.js` | 1 min |
 | a course in `tracks/` | `N tools/test-track.js` | 15 s |
+| `fsb.js`, `kit/sound/` | `node tools/test-fsb.js`, `node kit/sound/check.js` | 1 min |
 | the map | `N tools/map-check.js Drift_Yard` | 2 s |
 | the map's path, `lap.js`, `map-car.js` | `N tools/lap.js --sim 5 --car F40` | 1 to 2 min |
-| `install.js` | `N tools/test-install.js <scratch folder> [pattern]` | 6 to 9 min, about 3 in three parts |
+| `install.js` | `N tools/test-install.js <scratch folder> [pattern]`, game closed | 6 to 9 min, about 3 in three parts |
 | `session.js`, or the number of cars or tracks | `N tools/test-session.js <scratch folder> [group] [pattern]`, groups `paths kills1 kills2 kills3 window trouble strange real` | 4 min |
 | `telemetry.js` | `N tools/test-telemetry.js`, alone, because it measures time | 1 min |
 | any page | `node tools/check-links.js` | 1 s |

@@ -9,7 +9,7 @@
 // module and material. `lamp` (head, side, fog, tail, brake, reverse, middle, none) says which lamp of the car lights it: materials.json.
 'use strict';
 const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', '..'), M = require('../../tools/mesh.js'), { dds } = require('../../tools/livery.js'), TABLE = require('./materials.json'), stance = require('./stance.json');
+const ROOT = path.join(__dirname, '..', '..'), M = require('../../tools/mesh.js'), { dds } = require('../../tools/livery.js'), TABLE = require('./materials.json'), stance = require('./stance.json'), { shade } = require('../shade.js');
 const PREFIX = 'DRIFT_RX7_', FOLDER = TABLE.folder, CORNERS = ['LF', 'RF', 'LR', 'RR'], WHEELS = /^(WHEEL|TIRE|DISC|CALIPER)_(LF|RF|LR|RR)(_BLUR)?$/;
 const fail = m => { throw new Error(m); };
 
@@ -75,6 +75,11 @@ function pieces(list, detail) { // everything the car shows at one detail level
   const out = list.flatMap(m => [m.build({ stance, detail }), ...['buildBlur', 'buildBrakes'].map(f => m[f] ? m[f]({ stance, detail }) : [])].flat().filter(p => p.indices.length).map(p => ready(p, m.name)));
   cache.set(key, wheelApart(out)); return cache.get(key);
 }
+// Sky shade for every level, as stock cars have it in their vertex colour (kit/shade.js). It goes into the pieces themselves, before they are
+// shared out: so the mesh near by, the one far away, the cockpit view and the whole car of level D all show the same shade. Takes 40 s.
+function shaded(list) {
+  for (const detail of ['near', 'mid', 'far']) { const all = pieces(list, detail); shade(all, { centre, hung: HUNG, note: s => console.log(`  ${detail}: ${s}`) }).forEach((p, i) => { all[i] = p; }); }
+}
 
 // ---- nodes -------------------------------------------------------------------------------------------------------------------
 // Detail of the levels A to D. The game shows the body up to 7, 30 and 61 m, wheels to 7, 12.5 and 63 m (vehicles\cars.lod). From 60 m
@@ -92,7 +97,7 @@ function whole(list) { // the car from far away: the far version of everything o
     const corner = (p.node.match(WHEELS) || [])[2], q = corner ? moved(p, centre(corner)) : p, plain = TABLE.farSpots[p.colour];
     if (!plain) { out.push(p.material === 'glass' ? black(q) : q); continue; } // there is no cabin behind the far windows, so they are dark
     const at = spot(plain), uvs = []; for (let i = 0; i < p.positions.length; i += 3) uvs.push(...at(p.positions.slice(i, i + 3)));
-    out.push({ ...q, material: 'sheet', uvs, streams: { uv4: lightOf({ ...q, material: 'metal', lamp: 'none' }) } });
+    out.push({ ...q, material: 'sheet', uvs, streams: { uv4: lightOf({ ...q, material: 'metal', lamp: 'none' }), ...(p.streams.colour ? { colour: p.streams.colour } : {}) } }); // with the wheels' own shade
   }
   return out;
 }
@@ -148,7 +153,8 @@ function lining(near) {
   return o.indices.length ? [{ ...o, streams: { uv4: lightOf({ ...o, material: 'interior', lamp: 'none' }) } }] : [];
 }
 function cockpit(list) {
-  const near = pieces(list, 'near').filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node)), split = M.split([...near.filter(p => !/^glass/.test(p.material)).map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p), ...lining(near)]);
+  const all = pieces(list, 'near'), near = all.filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node)), inner = shade(lining(near), { blockers: all, centre, hung: HUNG }); // the lining is new here, so it gets its shade here
+  const split = M.split([...near.filter(p => !/^glass/.test(p.material)).map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p), ...inner]);
   return split.map((parts, i) => ({ name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts }));
 }
 RECIPES.materials.paint_inside = { ...TABLE.materials.paint, file: 'MAZ_MX5_RADBUL_PAINT_CPIT.mtx' };
@@ -187,6 +193,7 @@ function write(out, { placeholder = false } = {}) {
     const f = { file: name + '.meb', vertices: m.vertexCount, triangles: m.materials.reduce((n, t) => n + t.indices.length / 3, 0), box: round(m.box), materials: m.materials.map(t => t.path.split('\\').pop()) };
     console.log(f.file.padEnd(34), String(f.vertices).padStart(6), 'vertices', String(f.triangles).padStart(6), 'triangles ', f.materials.map(t => t.replace(/^MAZ_MX5_RADBUL_|^GENERIC_|\.mtx$/g, '')).join(' ')); return f;
   };
+  shaded(list);
   for (const n of nodes(list)) made.push({ part: PREFIX + n.name, slot: n.slot, corner: n.corner, offset: n.corner ? centre(n.corner) : [0, 0, 0], files: n.levels.map((parts, i) => ({ lod: 'LOD' + 'ABCD'[i], ...mesh(`${PREFIX}${n.name}_LOD${'ABCD'[i]}`, parts, n.name.startsWith('TIRE')) })) });
   const inside = cockpit(list).map(n => ({ part: PREFIX + n.name, slot: n.slot, ...mesh(PREFIX + n.name, n.parts) }));
   const textures = pictures(placeholder).map(({ data, ...t }) => { if (data) files.set(t.file, data); return t; }), slots = new Set(made.map(n => n.slot));
@@ -258,7 +265,7 @@ function boxWheels(detail, blur) {
 }
 const BOX = { name: 'box', build: boxCar, buildBlur: ({ detail }) => boxWheels(detail, '_BLUR'), tyreSkin: (...a) => require('../f40/parts/wheels.js').tyreSkin(...a), EXHAUSTS: [[-0.45, 0.24, 2.16]] };
 
-module.exports = { HUNG, modules, lining, pieces, nodes, cockpit, whole, write, stance, centre, moved, RECIPES };
+module.exports = { HUNG, modules, lining, pieces, shaded, nodes, cockpit, whole, write, stance, centre, moved, RECIPES };
 if (require.main === module) {
   const argv = process.argv.slice(2), folder = n => { const i = argv.indexOf(n); return i < 0 ? null : path.resolve(argv[i + 1]); }, out = folder('--out') || path.join(ROOT, 'build', 'kit', 'rx7'); if (folder('--pictures')) PLACES.unshift(folder('--pictures'));
   try {

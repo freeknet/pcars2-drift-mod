@@ -1,5 +1,6 @@
 // Our own car bodies for the film: reads the part modules in kit/, never a file of the game, and writes build/film/mesh/<car>.bin and <car>.json.
-//   node --no-warnings film/mesh/export.js [f40 rx7 delorean]        about a minute for each car, most of it is soft shade (--rough: quick and blotchy)
+//   node --no-warnings film/mesh/export.js [f40 rx7 supra eclipse delorean]        about a minute for each car, most of it is soft shade (--rough: quick and blotchy)
+//   supra and eclipse are the two street cars, Tidebreaker and Static
 // Of the F40 there are only our own parts: wide body, wing and wheels. The car in between belongs to the game and is not drawn.
 // The .bin, little endian, places in the .json: vertices of 20 bytes [x y z int16 | piece, kind uint8 | normal as octahedron 2 x int16 | r g b shade uint8 | metal, gloss uint8 | 2 empty],
 //   triangles uint32 (first what can be seen of the whole car, then what is hidden inside, then clear glass), fine lines uint32 pairs, strong edges (seen ones first) of 16 bytes [a xyz, b xyz int16 | piece, strength uint8 | 2 empty], soft shade on the floor uint8.
@@ -34,19 +35,28 @@ const PIECES = {
     [/^(TAIL|BAND_REAR|SLOT_TUB|MARKER_REAR|PLATE|REAR_NAME)/, 'TAIL', 4, [0, 0.12, 1.5], [16, 0, 0]], [/^(GAPS|FIREWALL|GLASS_SILL|CABIN_WALL|STRIP|SILL_)/, 'FRAME', 3, [0, 0.9, 0], [0, 0, 0]], [/./, 'DASHBOARD', 2, [0, 0.95, -0.95], [-18, 0, 0]]],
 };
 const PLACE = { LF: 'FRONT LEFT', RF: 'FRONT RIGHT', LR: 'REAR LEFT', RR: 'REAR RIGHT' };
+// The two street cars share one list. What no name tells is sorted by its place on the car (streetParts gives it the name FRONT_, REAR_ or IN_ in front).
+PIECES.supra = PIECES.eclipse = [...WHEEL,
+  [/^IN_.*(CAGE|TUBE|HOOP)/, 'ROLL CAGE', 2, [0, 1.5, 0.5], [0, 28, 0]], [/^IN_.*(SEAT|BUCKET|BELT|HARNESS|BUCKLE|CUSHION|BOLSTER)/, 'SEATS', 2, [0, 1.0, 0.1], [0, -20, 0]], [/^IN_REAR_/, 'BOOT', 2, [0, 1.2, 1.1], [18, 0, 0]], [/^IN_/, 'DASHBOARD', 2, [0, 0.95, -1.0], [-18, 0, 0]],
+  [/UNDERPAN|TRAY|FLOOR|SILENCER|ARCH_HOUSE/, 'FLOOR', 1, [0, -0.04, 0.8], [0, 0, 0]], [/WING(?!DOW)/, 'REAR WING', 7, [0, 1.3, 1.0], [24, 0, 0]], [/MIRROR/, 'MIRROR', 6, [1.1, 0.5, -0.6], [0, 60, 30], 'side'],
+  [/SPLITTER|CANARD|FIN_FRONT|STRUT_FRONT/, 'FRONT SPLITTER', 6, [0, -0.03, -1.75], [-7, 0, 0]], [/DIFFUSER|STRAKE/, 'DIFFUSER', 6, [0, -0.02, 1.7], [9, 0, 0]], [/EXHAUST|TIP_/, 'EXHAUST', 6, [0, 0.1, 1.9], [0, 0, 160]],
+  [/HEADLAMP|PROJECTOR|REFLECTOR_\d|MAIN_BEAM|BEAM_|LENS/, 'HEADLAMP', 6, [0.55, 0.55, -1.4], [-40, 20, 0], 'side'], [/TAIL_(?!$)|BRAKE_/, 'TAIL LAMPS', 5, [0, 0.4, 1.3], [-20, 0, 0]], [/BONNET|HOOD|BADGE/, 'BONNET', 7, [0, 1.15, -0.85], [-34, 0, 0]],
+  [/WINDSCREEN|WIPER|COWL/, 'WINDSCREEN', 5, [0, 1.0, -0.75], [-22, 0, 0]], [/HATCH|ANTENNA|AERIAL/, 'HATCH', 5, [0, 1.2, 0.35], [26, 0, 0]], [/ROOF|SCOOP/, 'ROOF', 6, [0, 1.3, 0], [0, 0, 0]], [/SKIRT|SILL/, 'SIDE SKIRT', 5, [1.4, 0, 0.2], [0, 12, -10], 'side'],
+  [/GLASS|WINDOW|HANDLE|LOCK/, 'DOOR', 4, [1.45, 0.12, 0.15], [0, -32, 0], 'side'], [/^FRONT_|NOSE/, 'FRONT BUMPER', 6, [0, 0.12, -1.7], [-16, 0, 0]], [/^REAR_|^TAIL$/, 'REAR BUMPER', 6, [0, 0.1, 1.6], [16, 0, 0]], [/./, 'BODY SIDE', 3, [1.2, 0.5, 0], [0, 0, -14], 'side']];
 function pieceOf(car, part) { // left and right, or the four corners, fly on their own
   const [, label, step, from, turn, split] = PIECES[car].find(r => r[0].test(part.name)), name = part.name, corner = split === 'wheel' && /_(LF|RF|LR|RR)(_|$)/.exec(name)[1], left = corner ? corner[0] === 'L' : /^(LEFT|PORT)_|_L(_|$)|_L[FR](_|$)/.test(name), s = split && !left ? -1 : 1;
   return { key: label + (corner || (split ? (left ? 'L' : 'R') : '')), label: label + (corner ? ', ' + PLACE[corner] : split ? (left ? ', LEFT' : ', RIGHT') : ''), step, from: [from[0] * s, from[1], from[2]], turn: [turn[0], turn[1] * s, turn[2] * s], ...(corner ? { wheel: corner } : {}) };
 }
 
 // ---- the parts with their colours: { colour(i) gives r g b, metal, gloss of a corner }
-const GREY = v => [v, v, v];
+const GREY = v => [v, v, v], STREET = ['supra', 'eclipse'];
 function partsOf(car) {
   if (car === 'f40') {
     const kit = require('../../kit/f40/build-kit.js'), FIN = { gold: [[196, 146, 44], 1, 0.70], polish: [[214, 216, 220], 1, 0.92], barrel: [GREY(118), 1, 0.55], steel: [GREY(150), 1, 0.62], nut: [[168, 30, 26], 0.4, 0.7], dark: [GREY(20), 0, 0.35], weight: [GREY(120), 1, 0.4], paint: [[200, 16, 20], 0, 0.9] };
     const MAT = { paint: ['paint', [205, 12, 18], 0, 1], carbon: ['carbon', [26, 27, 30], 0.35, 0.86], plastic: ['plain', GREY(13), 0, 0.42], metal: ['plain', GREY(140), 1, 0.6], glow: ['lamp', [255, 40, 22], 0, 0.7], tyre: ['tyre', GREY(17), 0, 0.3], tread: ['tyre', GREY(14), 0, 0.15] };
     return [...kit.body('near'), ...kit.rolling('near').map(p => ({ ...p, offset: kit.centre(p.parent.slice(6)) }))].map(p => { const f = p.finish || p.look, m = MAT[p.material], c = f && FIN[f] ? ['plain', ...FIN[f]] : m; if (!c) throw new Error(`${p.name}: no colour for ${p.material}`); return { ...p, kind: c[0], colour: () => c.slice(1) }; });
   }
+  if (STREET.includes(car)) return streetParts(car);
   const dir = path.join(MOD, 'kit', car), studio = require(path.join(dir, 'studio.js')), tex = studio.sheets(dir), seen = new Set(), D = [], S = [];
   const lift = car === 'delorean' ? (s => Math.max(s.front.radius - s.front.y, s.rear.radius - s.rear.y))(require(path.join(dir, 'stance.json'))) : 0; // stands on the floor like in its studio
   const pick = (im, u, v, o) => { const x = Math.min(im.w - 1, Math.max(0, u * im.w | 0)), y = Math.min(im.h - 1, Math.max(0, v * im.h | 0)), i = (y * im.w + x) * im.n; for (let k = 0; k < 4; k++) o[k] = im.d[i + k]; return o; };
@@ -58,6 +68,24 @@ function partsOf(car) {
     return { ...p, offset, kind: lamp ? 'lamp' : p.material === 'tyre' ? 'tyre' : 'plain', colour: i => { // from our own drawn pictures: a colour and a mirror colour. The stronger one says what the thing is made of
       const u = p.uvs[2 * i], v = p.uvs[2 * i + 1]; pick(sheet.diff, u, v, D); pick(sheet.spec, u, v, S);
       const d = D[0] + D[1] + D[2], s = S[0] + S[1] + S[2], metal = p.material === 'tyre' ? 0 : Math.max(0, Math.min(1, (s - d * 0.8) / 200)); return [[0, 1, 2].map(k => D[k] + (S[k] - D[k]) * metal), metal, S[3] / 255]; } };
+  });
+}
+
+// Tidebreaker and Static: everything their builder makes for the near view, with the colours of our own pictures
+function streetParts(name) {
+  const { car } = require('../../kit/street/build.js'), { texture } = require('../../kit/street/paint.js'), { textures } = require('../../kit/street/wheels.js'), { MAKE } = require('../../kit/delorean/textures/make-textures.js'), { HUNG } = require('../../kit/delorean/build-body.js'), { turn, add } = require('../../kit/delorean/textures/shapes.js');
+  const c = car(name), b = c.builder, tex = { paint: texture(c.supra), parts: MAKE.parts(), ...textures(c.supra) }, lean = turn('x', HUNG.tilt), D = [], S = [], each = (a, f) => { const o = []; for (let i = 0; i < a.length; i += 3) o.push(...f([a[i], a[i + 1], a[i + 2]])); return o; };
+  const pick = (im, u, v, o) => { const x = Math.min(im.w - 1, Math.max(0, u * im.w | 0)), y = Math.min(im.h - 1, Math.max(0, v * im.h | 0)), i = (y * im.w + x) * 4; for (let k = 0; k < 4; k++) o[k] = im.px[i + k]; return o; };
+  const out = b.pieces(b.modules(false), 'near').filter(p => !p.blur && p.material !== 'wheel_alpha').map(p => { const corner = /^wheel_(..)/.exec(p.parent), hung = p.node === 'STEERINGWHEEL'; let min = Infinity, max = -Infinity; for (let i = 2; i < p.positions.length; i += 3) { min = Math.min(min, p.positions[i]); max = Math.max(max, p.positions[i]); }
+    const mid = (min + max) / 2, zone = corner ? '' : p.module === 'interior' ? 'IN_' + (mid > 0.75 ? 'REAR_' : '') : max - min > 2 ? '' : mid < -1.45 ? 'FRONT_' : mid > 1.45 ? 'REAR_' : '';
+    return { ...p, name: zone + (corner ? p.name : p.name.replace(/^WHEEL_/, 'ARCH_')), positions: hung ? each(p.positions, q => add(lean(q), HUNG.at)) : p.positions, normals: hung ? each(p.normals, lean) : p.normals, offset: corner ? b.centre(corner[1]) : [0, 0, 0] }; });
+  // A piece that flies in from both sides is cut in two between the triangles
+  const cut = p => { const rule = PIECES[name].find(r => r[0].test(p.name)); if (rule[5] !== 'side') return [p]; return [['_L', 1], ['_R', -1]].map(([end, s]) => { const I = [], map = new Map(), pos = [], nor = [], uvs = []; for (let t = 0; t < p.indices.length; t += 3) { const q = [0, 1, 2].map(k => p.indices[t + k]), x = q.reduce((a, i) => a + p.positions[3 * i], 0); if ((x >= 0 ? 1 : -1) !== s) continue;
+    for (const i of q) { let j = map.get(i); if (j === undefined) { map.set(i, j = map.size); for (let k = 0; k < 3; k++) { pos.push(p.positions[3 * i + k]); nor.push(p.normals[3 * i + k]); } uvs.push(p.uvs[2 * i], p.uvs[2 * i + 1]); } I.push(j); } } return { ...p, name: p.name.replace(/_[LR]$/, '') + end, indices: I, positions: pos, normals: nor, uvs }; }).filter(q => q.indices.length); };
+  return out.flatMap(cut).map(p => {
+    if (p.material === 'glass') return { ...p, kind: 'glass', colour: () => [[16, 20, 21], 0, 1] }; if (p.material === 'tread') return { ...p, kind: 'tyre', colour: () => [GREY(14), 0, 0.15] }; if (p.lamp === 'head') return { ...p, kind: 'beam', colour: () => [[255, 238, 212], 0, 1] };
+    const sheet = { paint: tex.paint, wheel: tex.wheel, tyre: tex.tyre }[p.material] || tex.parts, at = p.material === 'paint', kind = at ? 'paint' : p.material === 'tyre' ? 'tyre' : ['side', 'tail', 'brake', 'glow'].includes(p.lamp) ? 'lamp' : 'plain';
+    return { ...p, kind, colour: i => { const u = p.uvs[2 * i], v = p.uvs[2 * i + 1]; pick(sheet.diff, u, v, D); if (at) return [D.slice(0, 3), 0, 1]; pick(sheet.spec, u, v, S); const d = D[0] + D[1] + D[2], s = S[0] + S[1] + S[2], metal = p.material === 'tyre' ? 0 : Math.max(0, Math.min(1, (s - d * 0.8) / 200)); return [[0, 1, 2].map(k => D[k] + (S[k] - D[k]) * metal), metal, S[3] / 255]; } };
   });
 }
 
@@ -110,7 +138,7 @@ function write(car, rough) {
       const [c, metal, gloss] = p.colour(i); for (let k = 0; k < 3; k++) V[o + 12 + k] = u8(c[k]); V[o + 15] = u8(p.ao[i] * 255); V[o + 16] = u8(metal * 255); V[o + 17] = u8(gloss * 255); }
     const seen = i => p.ao[i] > 0.02; for (let t = 0; t < p.indices.length; t += 3) { const q = p.indices.slice(t, t + 3); (p.kind === 'glass' ? clear : q.some(seen) ? tris : inside).push(...Array.from(q, i => base + i)); } const l = linesOf(p); for (const i of l.fine) fine.push(base + i);
     for (let i = 0; i < l.strong.length; i += 4) { const b = Buffer.alloc(16); for (let k = 0; k < 3; k++) { b.writeInt16LE(q16(p.P[3 * l.strong[i] + k] * STEP), 2 * k); b.writeInt16LE(q16(p.P[3 * l.strong[i + 1] + k] * STEP), 6 + 2 * k); } b[12] = p.piece.id; b[13] = l.strong[i + 2] * l.thin * Math.min(1, 0.35 + l.strong[i + 3] / 0.02); (seen(l.strong[i]) || seen(l.strong[i + 1]) ? strong : strongIn).push(b); } base += n; }
-  const files = [V, Buffer.from(Uint32Array.from(tris.concat(inside, clear)).buffer), Buffer.from(Uint32Array.from(fine).buffer), Buffer.concat([...strong, ...strongIn]), floor], at = files.reduce((a, b) => [...a, a.at(-1) + b.length], [0]), stance = require(`../../kit/${car}/stance.json`);
+  const files = [V, Buffer.from(Uint32Array.from(tris.concat(inside, clear)).buffer), Buffer.from(Uint32Array.from(fine).buffer), Buffer.concat([...strong, ...strongIn]), floor], at = files.reduce((a, b) => [...a, a.at(-1) + b.length], [0]), stance = STREET.includes(car) ? require('../../kit/street/build.js').car(car).builder.stance : require(`../../kit/${car}/stance.json`);
   fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, car + '.bin'), Buffer.concat(files));
   const r = v => +v.toFixed(4), info = { note: 'Written by film/mesh/export.js. count: everything in the near version of our own body, without anything twice. Badges are counted, not drawn.', car, count, drawn, step: STEP, wheelbase: r(stance.rear.z - stance.front.z), vertices: { at: at[0], count: nv }, triangles: { at: at[1], seen: tris.length, solid: tris.length + inside.length, clear: clear.length }, fine: { at: at[2], count: fine.length }, strong: { at: at[3], seen: strong.length, count: strong.length + strongIn.length }, floor: { at: at[4], ...FLOOR },
     pieces: [...pieces.values()].map(({ key, id, min, max, ...g }) => ({ ...g, centre: min.map((v, k) => r((v + max[k]) / 2)), size: min.map((v, k) => r(max[k] - v)) })) };
@@ -118,4 +146,4 @@ function write(car, rough) {
   console.log(car, JSON.stringify(count), 'drawn', drawn, 'triangles,', inside.length / 3, 'of them never seen,', strong.length + strongIn.length, 'strong and', fine.length / 2, 'fine lines,', pieces.size, 'pieces,', (at.at(-1) / 1e6).toFixed(1), 'MB,', ((Date.now() - t0) / 1000).toFixed(1), 's');
 }
 module.exports = { partsOf, pieceOf, PIECES };
-if (require.main === module) { try { os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {} const names = process.argv.slice(2).filter(a => !a.startsWith('--')); for (const car of names.length ? names : ['f40', 'rx7', 'delorean']) write(car, process.argv.includes('--rough')); }
+if (require.main === module) { try { os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {} const names = process.argv.slice(2).filter(a => !a.startsWith('--')); for (const car of names.length ? names : ['f40', 'rx7', 'supra', 'eclipse']) write(car, process.argv.includes('--rough')); }

@@ -4,7 +4,7 @@
 //     props       [{ what, at: [x, y, z], turn, size }], stock objects to put up; cones the same with `model`
 // Stage A: ground only. B: everything in "scene". C: "course" as well. What the items mean: docs/own-map.md
 'use strict';
-const { Shapes, SURFACE, random, noise, heading, place, arc } = require('./map-parts.js'), Way = require('./map-line.js');
+const { Shapes, SURFACE, random, noise, heading, place, arc } = require('./map-parts.js'), Way = require('./map-line.js'), ART = require('./map-art.js');
 
 // One maker for each kind of item. m = { near, far, props, cones, map, donor, high }, i = the item.
 const MAKERS = {
@@ -23,6 +23,7 @@ const MAKERS = {
     for (let k = 0; k <= n; k++) m.near.line(paint, [put([k * w, 0]), put([k * w, deep])], width);
     if (double || number === undefined) m.near.line(paint, [put([0, l]), put([n * w, l])], width);
     if (number !== undefined) for (let k = 0; k < n; k++) m.near.text(paint, String(number + k), put([(k + 0.5) * w, 0.9]), turn, 0.8, 0.09);
+    if (m.art) { const r = random(Math.round(bays[0] * 31 + bays[1] * 7)); for (let row = 0; row < (double ? 2 : 1); row++) for (let k = 0; k < n; k++) if (r() < 0.45) { const s = 0.7 + 1.1 * r(); m.near.decal('spots', put([(k + 0.35 + 0.3 * r()) * w, l * (row + 0.25 + 0.5 * r())]), 360 * r(), [s, s], Math.floor(4 * r()), { alpha: 110 + 130 * r() }); } } // parked cars drip
   },
   island: (m, i) => {
     m.near.island('concrete', 'grass', i.island, i.turn || 0, i.size);
@@ -35,7 +36,18 @@ const MAKERS = {
     if (i.fence) { const [mx, mz] = [0, 1].map(k => i.wall.reduce((s, p) => s + p[k], 0) / i.wall.length), out = i.wall.map(([x, z]) => [x + Math.sign(x - mx) * i.fence, z + Math.sign(z - mz) * i.fence]);
       for (const side of [[[0, 0], [0, 1.9]], [[0, 1.9], [0, 0]]]) m.near.along('fence', out, side, { closed }); m.near.barrier(out, 0.1, 1.9, { closed, surface: SURFACE.GUARDRAILS }); }
   },
-  container: (m, i) => m.near.box('metal', i.container, i.turn || 0, i.size || [2.44, 2.59, 6.06], { base: i.base || 0, faces: m.donor.containerFaces, surface: SURFACE.CEMENTWALLS }),
+  // Shipping container. "colour": red, blue or green with our own pictures, the stock one has only one look. A short one shows half of the side picture.
+  container: (m, i) => { const size = i.size || [2.44, 2.59, 6.06], part = ([a, b, c, d]) => size[2] < 8 ? [(a + c) / 2, b, c, d] : [a, b, c, d]; m.near.box(!m.art || !i.colour || i.colour === 'red' ? 'metal' : 'metal' + i.colour, i.container, i.turn || 0, size, { base: i.base || 0, faces: m.art ? { ...ART.BOX, side: part(ART.BOX.side), top: part(ART.BOX.top) } : m.donor.containerFaces, surface: SURFACE.CEMENTWALLS }); },
+  // Lorry trailer without its lorry, 13.6 m, standing on its legs. Looks along turn, the doors are behind.
+  trailer: (m, { trailer: at, turn = 0 }) => {
+    if (!m.art) return; const put = place(at, turn), { side, end, black, tyre } = ART.TRAILER, dark = { side: black, end: black, top: black }, part = ([x, z], size, base, faces = dark) => m.near.box('trailer', put([x, z]), turn, size, { base, faces });
+    part([0, 0], [2.55, 2.75, 13.6], 1.15, { side, end: [0.02, 0.05, 0.1, 0.45], back: end, top: [0.05, 0.1, 0.95, 0.4] }); part([0, 0], [1, 0.3, 12.6], 0.86); part([0, -6.6], [2.3, 0.14, 0.1], 0.5); for (const x of [-1, 1]) { part([0.75 * x, 4.3], [0.16, 0.9, 0.16], 0); part([0.75 * x, 4.3], [0.34, 0.05, 0.34], 0); part([1.2 * x, 1.1], [0.04, 0.4, 5.2], 0.5); for (const z of [-2.7, -4, -5.3]) m.near.wheel('trailer', at, turn, [1.04 * x, 0.5, z], 0.5, 0.36, tyre, black); }
+    m.near.box(null, at, turn, [2.55, 3.9, 13.6], { surface: SURFACE.CEMENTWALLS });
+  },
+  // Cars left in some of the bays: `park` = corner of the bays, as in "bays". share = how many bays are taken, from = names of props.
+  park: (m, { park, n, turn = 0, size: [w, l] = [2.5, 5], double, share = 0.1, from, seed = 1 }) => {
+    const r = random(seed * 1000 + Math.round(park[0] + 7 * park[1])), put = place(park, turn); for (let row = 0; row < (double ? 2 : 1); row++) for (let k = 0; k < n; k++) { if (r() > share) continue; const what = from[Math.floor(r() * from.length)], at = put([(k + 0.5) * w + 0.24 * (r() - 0.5), (row + 0.5) * l + 0.5 * (r() - 0.5)]), way = turn + (r() < 0.5 ? 180 : 0) + 3 * (r() - 0.5); if (!m.props.some(p => Math.hypot(p.at[0] - at[0], p.at[2] - at[1]) < 2.4)) prop(m, what, at, way, 0); }
+  },
   prop: (m, i) => prop(m, i.prop, i.at, i.turn || 0, i.base || 0),
   cones: (m, i) => {
     const P = i.cones ? i.cones : i.row ? Array.from({ length: i.n }, (_, k) => [0, 1].map(c => i.row[0][c] + (i.row[1][c] - i.row[0][c]) * k / (i.n - 1))) : Array.from({ length: i.n }, (_, k) => { const full = i.from === undefined, [x, z] = heading(full ? 360 * k / i.n : i.from + (i.to - i.from) * k / (i.n - 1)); return [i.ring[0] + i.r * x, i.ring[1] + i.r * z]; });
@@ -70,10 +82,16 @@ const MAKERS = {
   },
 
   // Old tarmac: long joints between the paving strips, random cracks and tar patches, and faint tyre marks.
-  worn: (m, { worn: { cracks = 0, patches = 0, joints, seed = 1 } }) => {
+  // With our own pictures also newer asphalt where the old was cut out, oil and sand. Each lies there once, so that nothing repeats.
+  worn: (m, { worn: { cracks = 0, patches = 0, joints, spots = 0, sealed = 0, seed = 1 } }) => {
     const r = random(seed), [w, l] = m.map.size, at = () => [(r() - 0.5) * (w - 20), (r() - 0.5) * (l - 20)];
-    if (joints) for (let z = -l / 2 + joints; z < l / 2 - 2; z += joints) m.near.line('crack', Array.from({ length: Math.ceil(w / 40) + 1 }, (_, k) => [-w / 2 + Math.min(w, 40 * k), z]), 0.12);
-    for (let k = 0; k < cracks; k++) { let [x, z] = at(), a = r() * 360; const P = [[x, z]], n = 4 + Math.floor(r() * 14); for (let s = 0; s < n; s++) { a += (r() - 0.5) * 70; const [dx, dz] = heading(a), d = 0.8 + 1.6 * r(); x += dx * d; z += dz * d; if (Math.abs(x) > w / 2 - 2 || Math.abs(z) > l / 2 - 2) break; P.push([x, z]); } if (P.length > 2) m.near.line('crack', P, 0.06 + 0.08 * r()); }
+    if (joints) for (let z = -l / 2 + joints; z < l / 2 - 2; z += joints) m.near.line(m.art ? 'tar' : 'crack', Array.from({ length: Math.ceil(w / 40) + 1 }, (_, k) => [-w / 2 + Math.min(w, 40 * k), z]), m.art ? 0.09 : 0.12);
+    for (let k = 0; k < cracks; k++) { let [x, z] = at(), a = r() * 360; const P = [[x, z]], n = 4 + Math.floor(r() * 14); for (let s = 0; s < n; s++) { a += (r() - 0.5) * 70; const [dx, dz] = heading(a), d = 0.8 + 1.6 * r(); x += dx * d; z += dz * d; if (Math.abs(x) > w / 2 - 2 || Math.abs(z) > l / 2 - 2) break; P.push([x, z]); } if (P.length > 2) m.near.line('crack', P, (0.06 + 0.08 * r()) * (m.art ? 3.2 : 1)); } // our picture has the side cracks beside the crack
+    if (m.art) {
+      for (let k = 0; k < patches; k++) { const s = 2.6 + 3.4 * r(), cell = [0, 1, 1, 2, 3][Math.floor(5 * r())]; m.near.decal('repair', at(), 90 * Math.floor(4 * r()) + (cell > 1 ? 40 * r() : 0), [s, s * (cell === 1 ? 1.7 : 1)], cell, { alpha: 130 + 60 * r(), y: 0.0068 + 0.001 * k / patches }); }
+      for (let k = 0; k < sealed; k++) { let [x, z] = at(), a = r() * 360; const P = [[x, z]], n = 3 + Math.floor(r() * 9); for (let s = 0; s < n; s++) { a += (r() - 0.5) * 50; const [dx, dz] = heading(a), d = 1 + 1.8 * r(); x += dx * d; z += dz * d; if (Math.abs(x) > w / 2 - 2 || Math.abs(z) > l / 2 - 2) break; P.push([x, z]); } if (P.length > 2) m.near.line('tar', P, 0.05 + 0.06 * r()); }
+      for (let k = 0; k < spots; k++) { const cell = Math.floor(16 * r()), s = (cell < 8 ? 0.7 : 1.4) + (cell > 11 ? 3.6 : 1.3) * r(); m.near.decal('spots', at(), 360 * r(), [s, s], cell, { alpha: 120 + 120 * r(), y: 0.0084 + 0.0006 * k / spots }); } return;
+    }
     for (let k = 0; k < patches; k++) { const [x, z] = at(), [dx, dz] = heading(r() < 0.7 ? 90 * Math.round(r()) : r() * 180), d = 1 + 5 * r(); m.near.line('patch', [[x - dx * d, z - dz * d], [x + dx * d, z + dz * d]], 0.5 + 1.1 * r()); }
   },
   // Donuts round a place: n turns of the car, the middle of each up to `loose` metres away, radius from r[0] to r[1], `by` degrees long.
@@ -107,8 +125,8 @@ const band = (m, a, b, off, paint, width, dash, y) => { const n = Math.max(1, Ma
 // the third is ragged (the picture of the joints, only its middle half is seen). Each lies a hair higher than the one before, so that they do not flicker
 // where they cross, but all of them lie under the paint, which starts at 12 mm.
 function tyre(m, P, r) {
-  const n = m.tyres = (m.tyres || 0) + 1, ragged = n % 3 === 0, width = P.reduce((s, p) => s + p[3], 0) / P.length, alpha = P.map(p => 255 * Way.clamp(p[2] * (ragged ? 1.15 : 1), 0, 0.85)); alpha[0] = alpha[P.length - 1] = 0;
-  m.near.line(ragged ? 'crack' : 'patch', P.map(([x, z]) => [x, z]), ragged ? 2 * width : width, { y: 0.0102 + 0.0016 * (n % 500) / 500, grey: 110, alpha, from: r(), long: ragged ? 24 : 11 });
+  const n = m.tyres = (m.tyres || 0) + 1, own = m.art && m.near.kinds.rubber, ragged = n % 3 === 0, width = P.reduce((s, p) => s + p[3], 0) / P.length, alpha = P.map(p => 255 * Way.clamp(p[2] * (own ? 1.25 : ragged ? 1.15 : 1), 0, own ? 0.95 : 0.85)); alpha[0] = alpha[P.length - 1] = 0; // our picture has gaps, so it may cover more
+  m.near.line(own ? 'rubber' : ragged ? 'crack' : 'patch', P.map(([x, z]) => [x, z]), ragged && !own ? 2 * width : width, { y: 0.0102 + 0.0016 * (n % 500) / 500, grey: 110, alpha, from: r(), long: ragged && !own ? 24 : 11, half: own && ragged ? own.worn : undefined });
   for (let i = 1; i < P.length; i++) m.rubber.add(P[i][0], P[i][1], P[i][2] * P[i][3] * Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
 }
 // Rubber dust: where many marks lie the tarmac between them is darker too. add(x, z, square metres), at(x, z) = share of the ground that is covered.
@@ -131,11 +149,11 @@ function prop(m, what, at, turn, base, size = 1) {
 }
 
 function lay(map, donor, stage = 'C') {
-  const tar = donor.materials.tarmac, tile = map.ground.tile, kinds = tile ? { ...donor.materials, tarmac: { ...tar, planar: { ...tar.planar, uv0: { scale: [tile, tile] } } } } : donor.materials; // tile: pictures per metre, more = finer stones
+  const art = !!ART.own(map), tar = donor.materials.tarmac, tile = !art && map.ground.tile, kinds = tile ? { ...donor.materials, tarmac: { ...tar, planar: { ...tar.planar, uv0: { scale: [tile, tile] } } } } : donor.materials; // tile: pictures per metre, more = finer stones
   const [w, l] = map.size.map(v => v / 2), near = new Shapes(kinds, 120), far = new Shapes(donor.materials, 1500), wide = noise(map.seed || 1);
   // Flat near the lot, then low hills, so that nobody sees where the world ends.
   const land = map.land, high = (x, z) => { const d = Math.hypot(Math.max(0, Math.abs(x) - w), Math.max(0, Math.abs(z) - l)), t = Math.min(1, Math.max(0, (d - land.flat) / (land.size - land.flat) * 1.6)); return t * t * (3 - 2 * t) * (land.hills + 0.5 * land.hills * wide(x, z, 500)); };
-  const line = Way.courseLine(map), begin = start(map, line), fine = 2.5, rubber = dust(w, l, fine), m = { near, far, props: [], cones: [], map, donor, high, line, places: begin.places, rubber };
+  const line = Way.courseLine(map), begin = start(map, line), fine = 2.5, rubber = dust(w, l, fine), m = { near, far, props: [], cones: [], map, donor, high, line, places: begin.places, rubber, art };
   const dark = map.ground.brightness, spread = map.ground.spread, grey = (x, z) => (dark + spread * (0.6 * wide(x, z, 70) + 0.4 * wide(x + 900, z, 17))) * (1 - 0.42 * (1 - Math.exp(-2.5 * rubber.at(x, z))));
   near.floor(SURFACE[map.ground.surface], [-w, -l, w, l], 0, 20);
   // Fine squares close to the lot, coarse ones further out.
@@ -168,7 +186,7 @@ function films({ map, line }) {
 }
 
 // "repeat": { "n": 9, "step": [54, 0] } puts the item up n times, each one step further.
-const SPOTS = new Set(['at', 'bays', 'island', 'container', 'arrow', 'arc', 'ring', 'donuts', 'burnouts']), PATHS = new Set(['line', 'wall', 'cones', 'row']);
+const SPOTS = new Set(['at', 'bays', 'island', 'container', 'arrow', 'arc', 'ring', 'donuts', 'burnouts', 'trailer', 'park']), PATHS = new Set(['line', 'wall', 'cones', 'row']);
 function copies(i) {
   if (!i.repeat) return [i]; const { n, step } = i.repeat, go = (p, k) => [p[0] + step[0] * k, p[1] + step[1] * k];
   return Array.from({ length: n }, (_, k) => Object.fromEntries(Object.entries(i).map(([key, v]) => [key, key === 'number' ? v + k * i.n : key === 'hatch' ? [...go(v, k), ...go(v.slice(2), k)] : SPOTS.has(key) && !Array.isArray(v[0]) ? go(v, k) : PATHS.has(key) || SPOTS.has(key) ? v.map(p => go(p, k)) : v])));

@@ -8,7 +8,8 @@
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), { execFileSync } = require('node:child_process');
 const MOD = path.join(__dirname, '..'), GAME = path.join(MOD, '..'), FROM = path.join(MOD, 'build', 'reshade'), PRESETS = path.join(MOD, 'visuals', 'reshade'), LIST = path.join(MOD, 'backup', 'reshade-files.json');
 const EFFECTS = ['kit/delorean/fx/TimeJump.fx']; // our own, beside the downloaded ones
-const DLL = 'dxgi.dll', OWN = ['ReShade.ini', 'Drift-Drive.ini', 'Drift-Photo.ini', 'ReShadePreset.ini']; // ReShade writes into these by itself, so their content may differ
+const LOOKS = ['Drift-Drive.ini', 'Drift-Photo.ini', 'Drift-Max.ini'];
+const DLL = 'dxgi.dll', OWN = ['ReShade.ini', ...LOOKS, 'ReShadePreset.ini']; // ReShade writes into these by itself, so their content may differ
 const WRITES = ['ReShade.log', 'ReShade.log1', 'ReShade.log2', 'ReShade.log3', 'ReShade.log4'];
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'), at = r => path.join(GAME, r);
 const walk = (dir, rel = '') => fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(dir, path.join(rel, e.name)) : [path.join(rel, e.name)]);
@@ -26,7 +27,7 @@ function settings() {
 function install() {
   if (!fs.existsSync(path.join(FROM, 'ReShade64.dll'))) throw new Error('build/reshade is empty, see docs/visuals.md');
   const old = load(); if (old) remove(true); // never two versions on top of each other
-  const plan = [[DLL, path.join(FROM, 'ReShade64.dll')], ...['Shaders', 'Textures'].flatMap(k => walk(path.join(FROM, k)).map(f => [path.join('reshade-shaders', k, f), path.join(FROM, k, f)])), ...EFFECTS.map(f => [path.join('reshade-shaders', 'Shaders', path.basename(f)), path.join(MOD, f)]), ...['Drift-Drive.ini', 'Drift-Photo.ini'].map(f => [f, path.join(PRESETS, f)])];
+  const plan = [[DLL, path.join(FROM, 'ReShade64.dll')], ...['Shaders', 'Textures'].flatMap(k => walk(path.join(FROM, k)).map(f => [path.join('reshade-shaders', k, f), path.join(FROM, k, f)])), ...EFFECTS.map(f => [path.join('reshade-shaders', 'Shaders', path.basename(f)), path.join(MOD, f)]), ...LOOKS.map(f => [f, path.join(PRESETS, f)])];
   const taken = [...plan.map(p => p[0]), 'ReShade.ini'].filter(r => fs.existsSync(at(r))); if (taken.length) throw new Error('these files are in the game folder already and are not ours: ' + taken.slice(0, 5).join(', '));
   const text = settings(); fs.mkdirSync(path.dirname(LIST), { recursive: true });
   fs.writeFileSync(LIST, JSON.stringify({ installed: new Date().toISOString(), files: Object.fromEntries([...plan.map(([r, f]) => [r, sha(f)]), ['ReShade.ini', crypto.createHash('sha256').update(text).digest('hex')]]) }, null, 1)); // the list first: a broken copy can still be taken out

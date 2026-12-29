@@ -1,8 +1,8 @@
 // Name and numbers of a hero car, in the outer third of the picture, so that the car stays free.
 //   { name: 'F40', sub: 'FERRARI F40 WIDEBODY', hp: 695, kg: 1160 or 'about 570', facts: ['…'], accent, side: 'left' | 'right', stay }
-// The small scales under the numbers are true: one tick for each of the nine cars, the long one is this car.
+// The small scales under the numbers are true: one tick for each of the eleven cars, the long one is this car.
 (() => {
-  const HP = [380, 450, 695, 570, 644, 714, 703, 283, 459], KG = [1310, 1180, 1160, 1290, 1555, 1373, 1455, 850, 1397]; // tables in README.md
+  const HP = [380, 450, 695, 570, 540, 342, 644, 714, 703, 283, 459], KG = [1310, 1180, 1160, 1290, 1510, 1290, 1555, 1373, 1455, 850, 1397]; // tables in README.md
   Film.gfx('carcard', {
     load: () => Film.kit || (window.Film.kitLoads ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/film/gfx/kit.js'; s.onload = ok; s.onerror = no; document.head.append(s); })),
     draw(ctx, t, dur, data, W, H) {

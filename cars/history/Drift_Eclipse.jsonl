@@ -1,0 +1,4 @@
+{"time":"2026-12-29T02:12:52.676Z","what":"set lock: from 44 to 50 degrees at the front wheels","set":[[["chassis","[CONTROLS]","SteerLockRange"],[44,0,0],[50,0,0]]]}
+{"time":"2026-12-29T02:13:54.558Z","what":"set gearing: from 173 to 135 km/h in third","set":[[["gearbox","[FINAL_DRIVE]","bevel"],[10,11],[17,24]]]}
+{"time":"2026-12-29T02:28:17.143Z","what":"set gearing: from 135 to 125 km/h in third","set":[[["gearbox","[FINAL_DRIVE]","bevel"],[17,24],[31,47]]]}
+{"time":"2026-12-29T10:00:29.309Z","what":"set ratio: from 11.5 to 8.5 : 1","set":[[["chassis","[CONTROLS]","SteerRatioRange"],[6,0.5,16],[3,0.5,16]]]}

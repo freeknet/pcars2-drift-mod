@@ -4,8 +4,8 @@
 // How (docs/game-hook.md): the game still holds its makers' own test start. "-runTest=0" makes it run one small script when the main menu
 // opens. We build our own version of that script (it picks car and track by name and starts the session) and lay it over the
 // original with a patch archive in a folder of its own, Pakfiles/0009. No stock file is changed, no key is sent.
-//   --weather clear           lightcloud cloud heavycloud overcast lightrain rain storm thunderstorm fog heavyfog haze snow heavysnow blizzard
-//   --time 16                 whole hours only, the game ignores minutes. The clock stands still
+//   --weather lightcloud      clear cloud heavycloud overcast lightrain rain storm thunderstorm fog heavyfog haze snow heavysnow blizzard
+//   --time 18                 whole hours only, the game ignores minutes. The clock stands still. 18 in summer: low, warm sun. Older test pictures are from 16, clear
 //   --date 2017-08-15         or --season spring|summer|autumn|winter
 //   --livery 2                number or part of the name in the car's livery list
 //   --rules keep              leaves damage and penalties as saved. Without it: no damage, no failures, no penalties
@@ -141,6 +141,7 @@ function makeScript(donor, list, o) { // list = [{ car, track, livery }]
     if (livery !== undefined) { wait(0.5); set(PICK + 'LiveryIndex', livery); }
     for (const [k, v] of sessionFields(o)) set('|Race|' + k, v);
     wait(1); call('track', 3, [obj('track'), text(track)]); call('track', 5, [obj('track')], TMP); set(PICK + 'CurrentTrackIndex', TMP); wait(1); // once more: a change of car puts another track in (seen in 3 of 3 starts with a new car)
+    if (livery !== undefined) { set(PICK + 'LiveryIndex', livery); wait(0.5); } // once more as well: 1 of 7 starts kept the paint of the start before
     run('|Race|Start'); note('go: session asked for'); goTo(next); here(no);
   };
   const leave = next => { const no = label(); page('|Pit'); unless(no); can(LEAVE); unless(no); run(LEAVE); note('go: out of the garage'); goTo(next); here(no); };
@@ -219,7 +220,7 @@ function keepSave(dir = saveDir(), keep = 8) {
 const controls = dir => { try { return fs.statSync(path.join(dir, 'default.controllersettings.v1.03.sav')).size; } catch { return 0; } }; // this file changes its size when the game starts afresh
 function checkSave(kept) {
   if (!kept || controls(kept.dir) === kept.size) return;
-  console.log(`!! The game may have started with an empty player profile (its controls file was ${kept.size} bytes, now ${controls(kept.dir)}).\n   The save from before the start is in ${kept.to}. Close the game and copy it back to ${kept.dir}`);
+  console.log(`!! The game may have started with an empty player profile (its controls file was ${kept.size} bytes, now ${controls(kept.dir)}).\n   The save from before the start is in ${kept.to}. Close the game and copy it back to ${kept.dir}\n   During a test with tools/profile.js: close the game, then "node tools/profile.js again"`);
 }
 
 // ---------- what the game says ----------
@@ -309,7 +310,7 @@ async function menuWay(car, track, o, watch, hands, log = console.log) {
 
 // ---------- command ----------
 function readArgs(argv) {
-  const o = { session: 'race', laps: 50, minutes: 60, settle: 3, weather: 'clear', time: 16, season: 'summer', stay: 45 }, words = [], flags = { 'dry-run': 'dry', 'build-only': 'buildOnly', 'short-intro': 'shortIntro', close: 'close', clean: 'clean', keys: 'keys', 'send-input': 'keys', group: 'group', probe: 'probe', front: 'front' };
+  const o = { session: 'race', laps: 50, minutes: 60, settle: 3, weather: 'lightcloud', time: 18, season: 'summer', stay: 45 }, words = [], flags = { 'dry-run': 'dry', 'build-only': 'buildOnly', 'short-intro': 'shortIntro', close: 'close', clean: 'clean', keys: 'keys', 'send-input': 'keys', group: 'group', probe: 'probe', front: 'front' };
   for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (!a.startsWith('--')) { words.push(a); continue; } const k = a.slice(2); if (flags[k]) { o[flags[k]] = true; continue; } if (!['session', 'laps', 'minutes', 'settle', 'weather', 'time', 'date', 'season', 'livery', 'rules', 'list', 'stay', 'from', 'limit', 'runs', 'speed', 'side'].includes(k) || argv[i + 1] === undefined) throw new Error('unknown or empty option ' + a); const v = argv[++i]; o[k] = ['session', 'from', 'side', 'weather', 'date', 'season', 'livery', 'rules', 'list', 'time'].includes(k) ? v : +v; if (Number.isNaN(o[k])) throw new Error(a + ' needs a number'); }
   if (!['race', 'practice'].includes(o.session)) throw new Error('--session is race or practice'); const num = low(String(o.weather)).replace(/[^a-z0-9]/g, ''); o.weather = WEATHER[num] ?? (/^\d+$/.test(num) && Object.values(WEATHER).includes(+num) ? +num : NaN); if (Number.isNaN(o.weather)) throw new Error('--weather is one of ' + Object.keys(WEATHER).join(', '));
   if (!/^\d{1,2}(:00)?$/.test(o.time) || parseInt(o.time, 10) > 23) throw new Error('--time is a whole hour from 0 to 23. The game ignores minutes here'); o.time = parseInt(o.time, 10);

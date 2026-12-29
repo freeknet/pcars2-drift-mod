@@ -1,7 +1,8 @@
 // Reader and writer for compiled materials (.bmt). The game's own shaders are not touched, only their settings.
 //   parse(buf) / build(m)        exact file structure
 //   view(m)                      { name, shader, textures, params, flags } for reading
-//   edit(buf, { strings, params }) strings: { old: new }, params: { name: number }. Returns a new Buffer
+//   edit(buf, { strings, params }) strings: { old: new }, params: { name: value }. Returns a new Buffer. The value has the kind the setting has:
+//                                a number, a list of numbers (metallicColour has four), or true and false for a switch (raceCarPaint)
 //   node bmt.js <file.bmt> ...   prints a summary
 // Layout, little-endian: "BLMY", 7, file size, 0; seven 16-byte entries (tag, size, offset, 0); then the seven sections.
 //   HEAD  counts: elements, attributes, lookups, numbers, strings, booleans, links
@@ -56,7 +57,15 @@ function view(m) {
 function edit(buf, { strings = {}, params = {} }) {
   const m = parse(buf), all = settings(m);
   for (const [from, to] of Object.entries(strings)) { const i = m.strings.findIndex(s => s.toLowerCase() === from.toLowerCase()); if (i < 0) throw new Error('no text ' + from); m.strings[i] = to; }
-  for (const [name, v] of Object.entries(params)) { const s = all.find(s => s.name === name && s.kind === 'EPT_F32'); if (!s || s.value.type !== 0) throw new Error('no number called ' + name); m.numbers.push(v); s.value.place = m.numbers.length - 1; } // a new number, because settings share equal ones
+  for (const [name, v] of Object.entries(params)) {
+    const a = all.find(s => s.name === name && s.kind !== 'EPT_TEXTURE')?.value, list = Array.isArray(v) ? v : [v]; if (!a) throw new Error('no setting called ' + name);
+    if (a.type === 1) { // in place: in none of 3,357 stock materials do two settings share a switch
+      if (typeof v !== 'boolean') throw new Error(name + ' is a switch, it takes true or false');
+      m.booleans = Buffer.from(m.booleans); const at = a.place >> 3, bit = 1 << (a.place & 7); m.booleans[at] = v ? m.booleans[at] | bit : m.booleans[at] & ~bit; continue;
+    }
+    if (a.type !== 0 || list.length !== a.count || !list.every(Number.isFinite)) throw new Error(`${name} takes ${a.count === 1 ? 'a number' : a.count + ' numbers'}`);
+    a.place = m.numbers.length; m.numbers.push(...list); // new numbers, because settings share equal ones
+  }
   return build(m);
 }
 

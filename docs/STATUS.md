@@ -1,4 +1,4 @@
-# Status, 28 December 2026
+# Status, 29 December 2026
 
 **The mod is installed.** Eleven cars and four tracks are in the build. All eleven cars and all four tracks have been driven in the game, the Supra and Eclipse since 28 December. [Game results](game-results.md)
 
@@ -6,20 +6,24 @@
 
 | Part | Who | Since |
 |---|---|---|
-| **Supra and Eclipse**: `kit/street/`, `cars/Drift_Supra*`, `cars/Drift_Eclipse*`, their files in `build/` | Claude, taken over from Codex | 28 December, 17:30 |
+| **Supra and Eclipse**: `kit/street/`, `cars/Drift_Supra*`, `cars/Drift_Eclipse*`, their files in `build/` | Claude | 28 December, 17:30 |
 | Everything else | free | |
 
 Took something over, or finished? Change this table in the same commit.
 
-## New this evening
+## New since the evening of 28 December
 
 | What | Now |
 |---|---|
+| **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
+| **Engine sounds of our own** ([sound.md](sound.md)) | Tidebreaker and Static, with a hard, banging rev limiter. Recorded and measured in the game, not judged by a person yet |
+| **RX-7** | Paint at double sharpness, new leather, cloth and carbon in the cabin. Seen in the game, 144 pictures per second |
+| **Steering wheel** | Supra, Eclipse and DeLorean had a steering ratio of 11.5, so full lock took about 1,150 degrees of wheel. Now 850 to 885. A pad does not notice it. Not driven with a wheel yet |
 | **DeLorean** | The Part III drive-in car with its own cabin, built by Codex. Seen in the game by day and in the dark, outside and inside, and driven for a lap |
 | **Cone course "Seven Swings"** on Drift Yard | 937 m, seven linked bends, about 48 s |
 | **A script drives the lap** (`tools/lap.js`) | New driver: all nine cars, about 45 s, sideways for about half of the lap, nearly always without touching a cone. The replay films it with the map's own cameras. Results per car: [game-results.md](game-results.md#laps-on-seven-swings) |
 | **The promo film** ([film/](../film/README.md)) | 80 seconds from real replays, with our own graphics, music and the engine sound of the game. Made by scripts, so it can be made again. The film itself is not in git. Nobody has listened to it yet, the sound was only measured |
-| **F40 liveries** | Six new ones for the wide body. Numbers and words are whole on doors and bonnet, stripes run on over the kit. All six seen in the game |
+| **F40 liveries** | Seven for the wide body, drawn at 4096 pixels, #27 in real metallic paint. Numbers and words are whole on doors and bonnet, stripes run on over the kit. All seven seen in the game |
 | **RX-7 and F40** | More detail, and the faults from an independent check repaired: headlights, fangs and exhaust of the F40, rear end, lamps and tyre sizes of the RX-7. Seen in the game by day and in the dark. On 28 December also the nose of the F40 (red rib, black corner, mirrors, screws and strakes, red window edge of #32) and the windscreen and front arches of the RX-7 |
 | **Tyre smoke and tyre marks** ([visuals/fx](../visuals/fx/README.md)) | Our own pictures and numbers. Every drift smokes now, a clean lap does not. Old rubber lies on the course of Drift Yard. Seen in the game by day and in the dark |
 | **Better picture** | ReShade with a look for driving and one for photos. 144 frames per second with and without the driving look |
@@ -40,11 +44,11 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 | Part | Seen |
 |---|---|
-| Cars | All nine are in the class Drift with name, picture and livery, and drive |
+| Cars | All eleven are in the class Drift with name, picture and livery, and drive |
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |
-| F40 | Wide body, our own liveries, our own gold wheels with twelve arms. All six liveries were seen in the game |
+| F40 | Wide body, our own liveries, our own gold wheels with twelve arms. All seven liveries were seen in the game |
 | Handbrake | Locks the rear wheels in 0.2 to 0.4 seconds in all eight cars |
 | Traction control | Off by default, also with the game's aid on High |
 | Drift Yard | Our own map. Loads in under 30 seconds the first time, then in about 7. About 140 frames per second, solid outer wall, tyre smoke |
@@ -69,7 +73,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
 - **88 mph effect** [game] Made new on 28 December and driven in the game by day, at night, in slides and from five cameras, at a steady 144 pictures per second. It starts with the desktop icon, and shared memory is on. Open: other screen sizes, and a look at the repaired front parts at full steering lock. [How it works](../kit/delorean/fx/README.md), [what the game showed](game-results.md#the-new-effect-in-the-game-same-day)
 - Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way.
-- F40: the black covers behind the rear wheel of the white car were not looked at in the game yet.
 - RX-7: a hard bump at full lock. By calculation the front tyre is free up to 42 mm above its drawn place, and touches the fender by up to 4 mm at 50 mm. The wheel probably never gets there.
 - Tyre smoke: rain, a full grid, and stock cars in fast bends. The new slip limits count for every car.
 - F40: whoever had chosen the stock red "Team France #40" should get "Drift Classic #48". Read from the files, not tried.
@@ -79,6 +82,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Tests that pass today
 
-Tuning 9,015 checks. Installer 26. Liveries 568. Menu pictures 147. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
+Tuning 9,015 checks. Installer 27. Liveries 857. Menu pictures 152. Sound banks: all. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

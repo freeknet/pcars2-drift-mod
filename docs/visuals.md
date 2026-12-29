@@ -56,15 +56,15 @@ All names and ranges in our presets were compared with the source of each effect
 
 ## What the game hides
 
-A loose copy of a stock file is ignored while an archive holds the same path ([engine notes](engine.md#how-our-files-get-into-the-game)). So most of these need a patch archive. `visuals/build.js` makes two.
+A loose copy of a stock file is ignored while an archive holds the same path ([engine notes](engine.md#how-our-files-get-into-the-game)). So most of these need a patch archive. `visuals/build.js` makes [one for each change](../visuals/README.md#the-archives).
 
 | File | In | Holds | Change prepared |
 |---|---|---|---|
 | `render\viewsettings.xml` | `IGPHASEACTIVATE.bff` | What is drawn for reflections. Paint of your car: only 100 m far, coarse models. Wet ground: 400 m | 400 m, finer models |
 | `cameras\cameraconfig.xml` | `IGPHASEACTIVATE.bff` | Each of 48 cameras renews 3 or 4 of 6 sides of the reflection per frame. Also field of view | 6 of 6 |
 | `tracks\_data\tracks.cul` | `IGPHASEACTIVATE.bff`, `BOOTPERSISTENT.bff` | How small a thing may be before it is left out, also in reflections and shadows | 6 becomes 2 for reflections |
-| `tracks\_data\weather\*.wtc` | `WEATHERDATA.bff` | Sun, sky, fog, exposure, tone curve, glare, all by height of the sun | glare 60 % on clear days |
-| Colour tables `*_colcube.dds` | `WEATHERTEXTURES.bff` | Last step of the picture. A clear day uses "contrast 20, colour minus 9" | milder stock table by name |
+| `tracks\_data\weather\*.wtc` | `WEATHERDATA.bff` | Sun, sky, fog, exposure, tone curve, glare, all by height of the sun | race paint mirrors more, smaller sun rings, glare 60 %, more haze at low sun, wet ground mirrors more |
+| Colour tables `*_colcube.dds` | `WEATHERTEXTURES.bff` | Last step of the picture. A clear day uses "contrast 20, colour minus 9" | a table of our own |
 | `tracks\_data\tracks.lod` | `BOOTPERSISTENT.bff` | Distance of the model steps: 100, 750, 1000 m | none, "track detail" is already highest |
 | `cameras\speeddepthoffield.xml` | `IGPHASEACTIVATE.bff` | Blur near the camera at speed | none |
 | `Render/postprocessingfilters.xml` | loose in the game folder | Filters of the photo mode, with grain 0.15 | none, ReShade does it better |

@@ -15,6 +15,9 @@ function main(argv) {
   if (!fs.existsSync(done)) fail(`There is no ${done} yet. Do a full build first: tools/build-cars.js`);
   const mine = id => f => f.toLowerCase().split(/[\\/]/).some(p => p.startsWith(id.toLowerCase())), old = filesOf(done);
   const clear = () => fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  // The builder only sees the cars it is given, so two cars with one set of event names would slip through here.
+  const sounds = all.map(id => ({ id, own: JSON.parse(fs.readFileSync(path.join(MOD, 'cars', id + '.json'), 'utf8')).sound })).filter(c => c.own?.samples), twin = (a, b) => a.id !== b.id && a.own.eventNames.toLowerCase() === b.own.eventNames.toLowerCase();
+  for (const a of sounds) { const b = sounds.find(c => twin(a, c)); if (b && [a.id, b.id].some(id => ids.includes(id))) fail(`${a.id} and ${b.id} both use the "eventNames" ${a.own.eventNames}. FMOD would play only one of them`); }
   clear(); fs.mkdirSync(path.join(work, 'specs'), { recursive: true });
   try {
     for (const id of ids) {
@@ -24,7 +27,7 @@ function main(argv) {
       fs.writeFileSync(path.join(work, 'specs', id + '.json'), JSON.stringify(spec));
       if (fs.existsSync(path.join(MOD, 'cars', id))) fs.cpSync(path.join(MOD, 'cars', id), path.join(work, 'specs', id), { recursive: true });
     }
-    const r = spawnSync(process.execPath, ['--no-warnings', '--experimental-ffi', path.join(__dirname, 'build-cars.js'), '--specs', path.join(work, 'specs'), '--out', work], { encoding: 'utf8', maxBuffer: 2 ** 26 });
+    const r = spawnSync(process.execPath, ['--no-warnings', '--experimental-ffi', path.join(__dirname, 'build-cars.js'), '--specs', path.join(work, 'specs'), '--out', work, '--sounds', path.join(out, 'sound', 'cache')], { encoding: 'utf8', maxBuffer: 2 ** 26 });
     if (r.status !== 0) fail('The build failed, build/cars is unchanged.\n' + (r.stderr || r.error || r.stdout));
     const notes = r.stdout.split('\n').filter(l => /NOTE/.test(l)); if (notes.length) fail('build/cars is unchanged. The builder says:\n' + notes.join('\n'));
     const fresh = filesOf(path.join(work, 'cars')), stray = fresh.filter(f => !ids.some(id => mine(id)(f))); if (stray.length) fail(`build/cars is unchanged: ${stray[0]} does not carry the name of its car`);

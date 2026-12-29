@@ -1,6 +1,6 @@
 # Rules for materials
 
-For whoever makes the F40, the RX-7, the DeLorean and Drift Yard. The numbers were measured on 235 stock cars with 4,399 materials. They describe real car surfaces: paint, steel, glass, rubber. Nothing here has been compared in the game yet.
+For whoever makes the F40, the RX-7, the DeLorean and Drift Yard. The numbers were measured on 235 stock cars with 4,399 materials. They describe real car surfaces: paint, steel, glass, rubber. Nothing here has been compared in the game yet. Two archives change how these values look on the screen: `tone` and `paint` in [README.md](README.md#the-archives).
 
 ## How the game reads a surface
 
@@ -64,7 +64,7 @@ The road car's body is brushed stainless steel without paint. In the game that i
 
 ## Drift Yard: tarmac, marks, light
 
-- The tarmac is one even brown-grey in the pictures. **Make it more neutral**, red at most 4 above blue.
+- The tarmac is one even brown-grey in the pictures. **Make it more neutral**, red at most 4 above blue. The colour table of the archive `tone` takes about half of the brown away by itself, so judge the ground with that archive in, or it turns out too blue.
 - Give it a story in patches of 5 to 30 m: repaired squares, darker lanes, oil spots, pale edges. Brightness between 44 and 110 as in stock; we stay near 74 today.
 - Lay tyre marks where people really drift: at the turning points, in pairs, dark in the middle and fading out. Use the game's road decal layer a few millimetres above the ground.
 - Joints, drains, a few stones and leaves at the edge. The first 15 m round the car decide a photo.

@@ -267,6 +267,12 @@ function prepare(ctx, old) {
     const missing = NEEDS[ext.toLowerCase()](name).filter(p => !files.has(p.toLowerCase()) && !fs.existsSync(ctx.at(p)));
     if (missing.length) bare.push(`${name} (${missing.map(p => path.basename(p)).join(', ')})`);
   }
+  // The sound file of a car names its sound banks, which lie loose under Audio/Cars. One of ours from the last build does not count: it is taken away now.
+  const silent = [], going = new Set(Object.keys(old ? old.files : {}).map(p => p.toLowerCase()).filter(k => !files.has(k)));
+  for (const [key, f] of files) if (/\.csdbin$/.test(key) && f.src) {
+    const missing = [...new Set(fs.readFileSync(f.src, 'latin1').match(/Audio\/Cars\/[\w/-]+/g))].map(p => p + '.bank').filter(p => !files.has(p.toLowerCase()) && (going.has(p.toLowerCase()) || !fs.existsSync(ctx.at(p))));
+    if (missing.length) silent.push(`${path.basename(f.path)} (${missing.join(', ')})`);
+  }
 
   // Compare with what is on disk now.
   const left = readLeftovers(ctx);
@@ -294,7 +300,7 @@ function prepare(ctx, old) {
   const saves = old ? null : findSaves(ctx);
   const need = [...files.values()].reduce((n, f) => n + (f.write ? f.size : 0), 0) + fs.statSync(ctx.at(SPLASH)).size
     + (old ? 0 : archives[BOOT].size + archives[PHYS].size) + (saves ? saves.size : 0);
-  return { archives, files, kept, edited, obsolete, dirs: [...dirs.values()], replacedStock, lists, bare, unlisted, saves, need, left };
+  return { archives, files, kept, edited, obsolete, dirs: [...dirs.values()], replacedStock, lists, bare, silent, unlisted, saves, need, left };
 }
 
 function report(ctx, job, old) {
@@ -308,6 +314,7 @@ function report(ctx, job, old) {
   if (job.lists.length) ctx.log(`Merged lists: ${job.lists.join(', ')}`);
   if (job.replacedStock.length) ctx.log(`NOTE: the build changes stock data in ${job.replacedStock.length} file(s): ${job.replacedStock.slice(0, 10).join(', ')}`);
   if (job.bare.length) ctx.log(`NOTE: archives are missing for ${job.bare.join(', ')}. By docs/loader-notes.md such a car or track never finishes loading.`);
+  if (job.silent.length) ctx.log(`NOTE: sound banks are missing for ${job.silent.join(', ')}. That part of the car would be silent.`);
   if (job.unlisted.length) ctx.log(`NOTE: in the build but in no list, so the game will not show it: ${job.unlisted.join(', ')}. Is that build unfinished?`);
   if (ctx.stage === 'all' && !fs.existsSync(path.join(ctx.build, 'tracks'))) ctx.log('NOTE: build/tracks does not exist, so no tracks are included.');
   if (!old) ctx.log(job.saves ? `Saved games:  ${job.saves.dir} (${mb(job.saves.size)})` : `NOTE: no saved-game folder "${SAVES}" was found in Documents, so there is nothing to back up there.`);

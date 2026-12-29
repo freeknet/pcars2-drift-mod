@@ -4,6 +4,7 @@
 //   node tools/vdfm.js --test <folder>      rebuild every .vdfm below a folder and compare the bytes
 //   node tools/vdfm.js --test-vhf           the same for every .vhf in the car archives, plus the rules of checkVhf
 //                                           (needs node --no-warnings --experimental-ffi)
+//   node tools/vdfm.js --test-csdbin        the same for the sound file (.csdbin) of every car, same flags
 //
 // Container: 51 02 01, section count, header padding, 2 version bytes, log2 of the alignment (4 = 16 bytes),
 //   u64 hash of the file's own path, then per section { u32 size, u8 type, u8 padding, u16 0 }, then the sections.
@@ -105,6 +106,28 @@ function build(doc) {
   return buildHrdf({ ...doc, sections: [{ type: 1, data }, { type: 0x30, data: Buffer.concat(texts) }, { type: 0x31, data: from64(used) }, { type: 0x50, data: doc.tail }] });
 }
 
+// How often a car pops and bangs, floats in the data section. Read from the game's code and from the 249 stock files, docs/sound.md.
+const BANGS = { threshold: 0x16C, downshiftFactor: 0x170, liftSpeed: 0x174, shortestWait: 0x17C, longestWait: 0x180, downshift: 0x184, fullThrottle: 0x188, lift: 0x18C, turboDump: 0x190, loudDownshift: 0x194, loudLift: 0x198 };
+
+// ---- .csdbin: which sounds a car uses, and how loud ----
+// The data section: numbers, then the lists of numbers that fields 0x88 (gears) and 0x98 point to, then the texts in the order of
+// their fields. Equal texts are stored once. The texts are made again from `texts` { field offset: text }, so they may have any length.
+const SOUND_LISTS = [0x88, 0x98];
+const SOUNDS = { engineBank: 0xA8, engine: 0xB0, engineInside: 0xB8, exhaust: 0xC0, exhaustInside: 0xC8, engineBank2: 0xD8, engine2: 0xE0, engineInside2: 0xE8, othersBank: 0x100, others: 0x108,
+  turboBank: 0x110, turbo: 0x118, turboDump: 0x120, transmissionBank: 0x128, transmission: 0x130, gearBank: 0x148, gearUp: 0x150, gearDown: 0x158, splutterOthers: 0x168, splutter: 0x170, splutterInside: 0x178, backfireOthers: 0x180, backfire: 0x188, backfireInside: 0x190, shiftPop: 0x1D8 };
+const LOUDNESS = { turbo: 0x0C, gearChange: 0x34, splutter: 0x38, backfire: 0x40, exhaustOnStab: 0x2B4 };
+function parseSounds(buf) {
+  const h = parseHrdf(buf), types = h.sections.map(s => s.type).join(), all = h.sections[0].data;
+  if (types !== '1,16,50,51,80') throw new Error('not a .csdbin (sections ' + types + ')');
+  const fields = list64(h.sections[1].data).filter(o => !SOUND_LISTS.includes(o)), at = o => Number(all.readBigUInt64LE(o)), texts = Object.fromEntries(fields.map(o => [o, textAt(all, at(o))]));
+  return { ...h, data: Buffer.from(all.subarray(0, Math.min(...fields.map(at)))), lists: list64(h.sections[1].data).filter(o => SOUND_LISTS.includes(o)), texts };
+}
+function buildSounds(doc) {
+  const data = Buffer.from(doc.data), seen = new Map(), out = [], fields = Object.keys(doc.texts).map(Number).sort((a, b) => a - b); let size = data.length;
+  for (const o of fields) { const t = doc.texts[o]; if (!seen.has(t)) { seen.set(t, size); out.push(Buffer.from(t + '\0', 'latin1')); size += t.length + 1; } data.writeBigUInt64LE(BigInt(seen.get(t)), o); }
+  return buildHrdf({ ...doc, sections: [{ type: 1, data: Buffer.concat([data, ...out]) }, { type: 0x10, data: from64([...doc.lists, ...fields].sort((a, b) => a - b)) }, ...doc.sections.slice(2)] });
+}
+
 // ---- .vhf: readable XML in one fixed style (four spaces per level, CRLF). Elements are { tag, at: attributes, kids }. ----
 function parseVhf(buf) {
   const text = buf.toString('latin1'), root = { tag: '', at: {}, kids: [] }, open = [root], re = /<(\/?)([?\w]+)((?:\s+\w+="[^"]*")*)\s*([/?]?)>/g;
@@ -177,7 +200,7 @@ function checkVhf(root) {
   return bad;
 }
 
-module.exports = { PARTS, pathHash, isHrdf, parseHrdf, buildHrdf, restamp, parse, build, CORNERS, parseVhf, buildVhf, checkVhf, sceneOf, nodesOf };
+module.exports = { PARTS, BANGS, SOUNDS, LOUDNESS, parseSounds, buildSounds, pathHash, isHrdf, parseHrdf, buildHrdf, restamp, parse, build, CORNERS, parseVhf, buildVhf, checkVhf, sceneOf, nodesOf };
 
 if (require.main === module) {
   const [a, b] = process.argv.slice(2);
@@ -201,8 +224,17 @@ if (require.main === module) {
     }
     console.log(`${files} .vhf files rebuilt, ${outside} of them exteriors checked against the rules, ${bad.length} problems`); bad.slice(0, 40).forEach(x => console.log('  ' + x));
     process.exitCode = bad.length || !files ? 1 : 0;
+  } else if (a === '--test-csdbin') { // only the first archive of each car holds one
+    const bff = require('./bff.js'), dir = path.join(bff.GAME, 'Pakfiles', 'Vehicles'), bad = []; let files = 0;
+    for (const f of fs.readdirSync(dir).filter(f => /\.bff$/i.test(f) && !/_(livery|cockpit)\./i.test(f))) {
+      const pak = bff.open(path.join(dir, f));
+      for (const e of pak.entries.filter(e => /\.csdbin$/i.test(e.name))) { const d = pak.read(e); files++; if (!buildSounds(parseSounds(d)).equals(d)) bad.push(e.name + ': bytes differ'); }
+      pak.close();
+    }
+    console.log(`${files - bad.length} of ${files} .csdbin files rebuild byte-identical`); bad.slice(0, 40).forEach(x => console.log('  ' + x));
+    process.exitCode = bad.length || !files ? 1 : 0;
   } else if (a) {
     const d = parse(fs.readFileSync(a)); console.log('path hash ' + d.id.toString(16).padStart(16, '0'));
     for (const k in PARTS) console.log(k.padEnd(11) + (d.parts[k] ?? '(not used)'));
-  } else console.log('usage: vdfm.js <file.vdfm> | --test <folder> | --test-vhf');
+  } else console.log('usage: vdfm.js <file.vdfm> | --test <folder> | --test-vhf | --test-csdbin');
 }

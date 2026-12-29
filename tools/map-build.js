@@ -1,20 +1,22 @@
 // Makes a whole track of our own from maps/<Name>.json: ground, paint, walls, props, cones, collision, lap, start places,
 // lights, cameras and menu pictures. Method, file formats and in-game tests: docs/own-map.md
-//   node --no-warnings --experimental-ffi tools/map-build.js <Name> [--stage 0|A|B|C] [--keep <words>] [--out <dir>] [--list]
+//   node --no-warnings --experimental-ffi tools/map-build.js <Name> [--stage 0|A|B|C] [--keep <words>] [--out <dir>] [--list] [--stock-pictures]
 // Writes only <dir>/<Name> (default build/maps/<Name>), laid out like build/tracks. With --list it also writes
 // build/lists/tracklist.<Name>.add.txt, which puts the map into the game's track list at the next install. Delete that file to take it out.
 //   0  only the collision is ours: the donor's track as it is, with our floor 100 m above it
 //   A  our own ground to see and to drive on, nothing else    B  walls, bays, props and lights    C  the drift course as well (default)
 // --keep LiveTrack,Cameras leaves the donor's own file in place of ours wherever the path holds one of the words. For finding out which
-//   file the game does not like. Words that make sense: LiveTrack, Cameras, Audio, _lights, triggers
+//   file the game does not like. --stock-pictures builds the ground with the donor's pictures, for the case that the game does not show ours.
+//   Words that make sense: LiveTrack, Cameras, Audio, _lights, triggers
 'use strict';
 const fs = require('fs'), path = require('path');
 const { GAME } = require('./bff.js'), T = require('./track-lib.js'), P = require('./map-physx.js'), S = require('./map-scene.js'), M = require('./mesh.js'), B = require('./track-build.js');
-const { readArchive } = require('./track-course.js'), { restamp, parseHrdf, buildHrdf } = require('./vdfm.js'), { lay } = require('./map-layout.js'), { pictures, photo } = require('./map-view.js');
+const { readArchive } = require('./track-course.js'), { restamp, parseHrdf, buildHrdf } = require('./vdfm.js'), { lay } = require('./map-layout.js'), { pictures, photo } = require('./map-view.js'), ART = require('./map-art.js');
 
 const MOD = path.resolve(__dirname, '..'), PAK = 'Pakfiles/TRACKS/', SEASONS = ['SPR', 'SUM', 'AUT', 'WIN', 'SNO'], CAMERAS = 'Pakfiles/HRDFPERSISTENT.bff';
 const json = f => JSON.parse(fs.readFileSync(path.join(MOD, f), 'utf8')), latin = s => Buffer.from(s, 'latin1');
-const readMap = name => { const map = json(`maps/${name}.json`); return { map, donor: json(`maps/donors/${map.donor}.json`) }; };
+// A map may add props of its own and use our own pictures ("art" under "ground", tools/map-art.js) in place of the donor's. stock: without them.
+const readMap = (name, stock) => { const map = json(`maps/${name}.json`), donor = json(`maps/donors/${map.donor}.json`); if (stock) delete map.ground.art; Object.assign(donor.props, map.props); Object.assign(donor.materials, ART.kinds(map, donor)); return { map, donor }; };
 
 // The stock materials of a kind: [{ season name or null, file, flags }]. Kinds that differ by season become one object for each,
 // and every object is hidden in the seasons that are not its own. That is how the stock scenes do it.
@@ -97,8 +99,8 @@ function trd(map, donor, plan, own) {
   return latin(B.limitsOff(t));
 }
 
-function build(name, stage, keep = []) {
-  const { map, donor } = readMap(name), stock = map.donor, l = stock.toLowerCase(), own = stage !== '0', out = new Map(), lift = own ? 0 : 100;
+function build(name, stage, keep = [], plain = false) {
+  const { map, donor } = readMap(name, plain), stock = map.donor, l = stock.toLowerCase(), own = stage !== '0', out = new Map(), lift = own ? 0 : 100;
   const plan = lay(map, donor, own ? stage : 'A'), group = T.parseGroups(fs.readFileSync(path.join(GAME, PAK, 'TRACKSHAREGROUP.GRP')));
   if ([...B.stockTrds().keys()].some(f => f.split('/')[1] === name.toLowerCase())) throw new Error(`${name} is the name of a stock track`);
   // 1. The donor's own small files under the new name, as a start.
@@ -128,6 +130,8 @@ function build(name, stage, keep = []) {
   // 4. The donor's archives under the new name: they hold every stock material, picture and prop we use.
   if (group.names.some(n => [name, stock].some(x => n.toLowerCase() === x.toLowerCase() + '.bff'))) throw new Error('the donor shares archives with other tracks, or the name is taken');
   for (const [a, b] of [['', ''], ...SEASONS.map(s => [s + '_', '']), ['', '_Physics']]) { const from = `${PAK}${a}${stock}${b}.bff`; if (!fs.existsSync(path.join(GAME, from))) throw new Error('no ' + from); out.set(`${PAK}${a}${name}${b}.bff`, { copy: from }); }
+  // 5. Our own pictures and materials.
+  if (own && ART.own(map)) { const art = ART.pack(map, console.log); out.set(art.file, art.data); }
   return { map, donor, plan, out };
 }
 
@@ -147,10 +151,10 @@ function writeAll(root, plan) {
 }
 
 function main() {
-  const args = process.argv.slice(2), i = args.indexOf('--list'), listed = i >= 0 && !!args.splice(i, 1), take = (f, other) => { const i = args.indexOf(f); return i < 0 ? other : args.splice(i, 2)[1]; }, stage = String(take('--stage', 'C')).toUpperCase(), keep = take('--keep', '').split(',').filter(Boolean), base = path.resolve(take('--out', path.join(MOD, 'build/maps'))), [name] = args;
-  if (!name || args.length > 1 || !'0ABC'.includes(stage) || stage.length !== 1) throw new Error('usage: map-build.js <Name> [--stage 0|A|B|C] [--keep <words>] [--out <dir>] [--list]');
+  const args = process.argv.slice(2), has = f => { const i = args.indexOf(f); return i >= 0 && !!args.splice(i, 1); }, listed = has('--list'), plain = has('--stock-pictures'), take = (f, other) => { const i = args.indexOf(f); return i < 0 ? other : args.splice(i, 2)[1]; }, stage = String(take('--stage', 'C')).toUpperCase(), keep = take('--keep', '').split(',').filter(Boolean), base = path.resolve(take('--out', path.join(MOD, 'build/maps'))), [name] = args;
+  if (!name || args.length > 1 || !'0ABC'.includes(stage) || stage.length !== 1) throw new Error('usage: map-build.js <Name> [--stage 0|A|B|C] [--keep <words>] [--out <dir>] [--list] [--stock-pictures]');
   const inside = (a, b) => (path.resolve(a) + path.sep).toLowerCase().startsWith((path.resolve(b) + path.sep).toLowerCase()); if (inside(base, GAME) && !inside(base, path.join(MOD, 'build/maps'))) throw new Error('--out must be build/maps or outside the game folder');
-  const { map, plan, out } = build(name, stage, keep); for (const [f, data] of pictures(map, plan)) out.set(f, data);
+  const { map, plan, out } = build(name, stage, keep, plain); for (const [f, data] of pictures(map, plan)) out.set(f, data);
   if (stage >= 'B' && map.ownGroup) out.set(`GUI/TrackPhotos/${map.ownGroup}.dds`, photo(name, f => out.get(f), map));
   const bytes = writeAll(path.join(base, name), out);
   const lists = inside(base, path.join(MOD, 'build/maps')) ? path.join(MOD, 'build/lists') : path.join(base, 'lists'), list = path.join(lists, `tracklist.${name}.add.txt`); if (listed) { fs.mkdirSync(path.dirname(list), { recursive: true }); fs.writeFileSync(list, `Tracks\\${name}\\@${name}.trd\r\n`); }

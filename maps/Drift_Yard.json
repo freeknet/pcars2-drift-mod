@@ -7,7 +7,7 @@
   "ownGroup": "Drift_Yard",
   "photo": { "eye": [262, 26, -128], "at": [120, 0, 20], "fov": 58 },
   "size": [640, 420],
-  "ground": { "surface": "ROADS", "brightness": 74, "spread": 26, "tile": 0.6, "tint": [0.9, 1, 1.14] },
+  "ground": { "surface": "ROADS", "brightness": 74, "spread": 34, "tile": 0.6, "tint": [0.93, 1, 1.07], "art": { "tile": 6.4, "broad": 72 } },
   "land": { "grass": 60, "flat": 160, "size": 2400, "hills": 26 },
   "start": { "at": [0, -100], "turn": 90, "gap": 11, "apart": 0, "line": 8 },
   "drift": {
@@ -42,10 +42,15 @@
     {"name":"donuts","at":[-215,-128],"up":2.2,"fov":0.45,"boxes":[[-215,-100,70,34]]},
     {"name":"skid pad","at":[-200,45],"up":6,"fov":0.42,"boxes":[[-200,45,85,78]]}
   ],
+  "props": {
+    "lamp": { "name": "GEN_LAMP_STREET_HSPA1_VL_LOD0", "about": "street lamp, 9 m, its arm reaches against its turn", "post": [0.12, 4], "lights": [{ "like": [-70.594, 17.275, -29.039], "at": [-0.02, 8.42, -1.76] }] },
+    "van white": { "vhf": "gen_fordtransw_loda.vhf", "box": [2.0, 2.1, 5.0] }, "van silver": { "vhf": "gen_fordtranss_loda.vhf", "box": [2.0, 2.1, 5.0] }, "van yellow": { "vhf": "gen_fordtransy_loda.vhf", "box": [2.0, 2.1, 5.0] }, "van dark": { "vhf": "gen_fordtransb_loda.vhf", "box": [2.0, 2.1, 5.0] },
+    "car a": { "vhf": "gen_e_bmw1mg_loda.vhf", "box": [1.8, 1.4, 4.3] }, "car b": { "vhf": "gen_e_bmw1ml_loda.vhf", "box": [1.8, 1.4, 4.3] }, "car c": { "vhf": "gen_e_mercedes_a45b_loda.vhf", "box": [1.8, 1.4, 4.3] }, "car d": { "vhf": "gen_e_mercedes_a45w_loda.vhf", "box": [1.8, 1.4, 4.3] }, "car e": { "vhf": "gen_e_renaultmrs_bl_loda.vhf", "box": [1.8, 1.4, 4.3] }
+  },
   "coneMass": 10,
   "seed": 7,
   "scene": [
-    { "worn": { "cracks": 190, "patches": 34, "joints": 35, "seed": 11 } },
+    { "worn": { "cracks": 190, "patches": 34, "joints": 35, "sealed": 70, "spots": 280, "seed": 11 } },
     { "wall": [[-317, -207], [-317, 207], [317, 207], [317, -207]], "fence": 0.8 },
 
     { "bays": [-290, 142], "n": 20, "double": true, "number": 1, "repeat": { "n": 9, "step": [54, 0] } },
@@ -74,13 +79,29 @@
     { "prop": "van red", "at": [102.75, 149.4], "turn": 180 },
 
     { "container": [296, -196], "turn": 90, "size": [2.44, 2.59, 12.19] },
-    { "container": [296, -192.6], "turn": 90, "size": [2.44, 2.59, 12.19] },
-    { "container": [296.4, -194.4], "turn": 90, "size": [2.44, 2.59, 12.19], "base": 2.59 },
+    { "container": [296, -192.6], "turn": 90, "size": [2.44, 2.59, 12.19], "colour": "blue" },
+    { "container": [296.4, -194.4], "turn": 90, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "green" },
     { "container": [282, -195], "turn": 0 },
-    { "container": [307, -178], "turn": 8 },
+    { "container": [307, -178], "turn": 8, "colour": "green" },
     { "container": [303.4, -177.2], "turn": 4 },
-    { "container": [300, -165], "turn": 80 },
+    { "container": [300, -165], "turn": 80, "colour": "blue" },
     { "prop": "barrier", "at": [285, -184], "turn": 90, "repeat": { "n": 4, "step": [4, 0] } },
+
+    { "prop": "lamp", "at": [48, -120], "turn": 180 }, { "prop": "lamp", "at": [128, -120], "turn": 180 }, { "prop": "lamp", "at": [205, -114], "turn": 156 }, { "prop": "lamp", "at": [237, -88], "turn": 123 },
+    { "prop": "lamp", "at": [248, -48], "turn": 90 }, { "prop": "lamp", "at": [235, -9], "turn": 53 }, { "prop": "lamp", "at": [198, 85], "turn": 87 }, { "prop": "lamp", "at": [180, 117], "turn": 37 },
+    { "prop": "lamp", "at": [144, 124], "turn": -14 }, { "prop": "lamp", "at": [35, 121], "turn": -6 }, { "prop": "lamp", "at": [1, 105], "turn": -45 }, { "prop": "lamp", "at": [-16, 70], "turn": -84 },
+
+    { "container": [253, -88], "turn": 3, "size": [2.44, 2.59, 12.19] }, { "container": [253.04, -87.95], "turn": 3.2, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "blue" },
+    { "container": [258, -23], "turn": -4, "size": [2.44, 2.59, 12.19], "colour": "green" }, { "container": [257.97, -23.05], "turn": -4.2, "size": [2.44, 2.59, 12.19], "base": 2.59 },
+    { "container": [212, 86], "turn": -8, "size": [2.44, 2.59, 12.19], "colour": "blue" }, { "container": [212.03, 86.05], "turn": -7.8, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "green" },
+    { "container": [122, 129], "turn": 90, "size": [2.44, 2.59, 12.19] }, { "container": [122.06, 129.03], "turn": 90.2, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "blue" },
+    { "container": [6, 126], "turn": 86, "size": [2.44, 2.59, 12.19], "colour": "green" }, { "container": [5.95, 126.03], "turn": 86.2, "size": [2.44, 2.59, 12.19], "base": 2.59, "colour": "red" },
+    { "container": [-30, 72], "turn": 6, "size": [2.44, 2.59, 12.19], "colour": "blue" }, { "container": [-30.03, 71.95], "turn": 5.8, "size": [2.44, 2.59, 12.19], "base": 2.59 },
+
+    { "trailer": [206, 190], "turn": 180 }, { "trailer": [210.4, 190.4], "turn": 180 }, { "trailer": [219.2, 189.8], "turn": 181 }, { "trailer": [304, -140], "turn": 180 }, { "trailer": [299.4, -139.2], "turn": 178 },
+    { "park": [-290, 162], "n": 20, "double": true, "share": 0.04, "from": ["car a", "car b", "car c", "car d", "car e", "van white", "van silver"], "seed": 3, "repeat": { "n": 9, "step": [54, 0] } },
+    { "park": [-290, 182], "n": 20, "double": true, "share": 0.05, "from": ["car a", "car c", "car d", "car e", "van white", "van yellow", "van dark"], "seed": 4, "repeat": { "n": 9, "step": [54, 0] } },
+    { "park": [-290, -205.5], "n": 20, "share": 0.05, "from": ["car b", "car c", "car d", "van silver", "van dark"], "seed": 5, "repeat": { "n": 9, "step": [54, 0] } },
 
     { "line": [[8, -109], [8, -91]], "width": 0.5 },
     { "line": [[27, -100], [113, -100]], "width": 0.12, "dash": [3, 6] },
@@ -88,7 +109,7 @@
     { "line": [[108, -104], [108, -96]], "width": 0.2 },
     { "text": "50", "at": [58, -115], "turn": 90, "size": 4, "stretch": 2.2 },
     { "text": "100", "at": [108, -117], "turn": 90, "size": 4, "stretch": 2.2 },
-    { "trees": [8, 190], "n": 420, "kinds": { "elm": 4, "chestnut": 2, "chestnut small": 2, "spruce a": 2, "spruce b": 2, "spruce c": 1, "spruce d": 1, "bush a": 1, "bush b": 1 }, "seed": 5 }
+    { "trees": [8, 190], "n": 700, "kinds": { "elm": 4, "chestnut": 2, "chestnut small": 2, "spruce a": 2, "spruce b": 2, "spruce c": 1, "spruce d": 1, "bush a": 1, "bush b": 1 }, "seed": 5 }
   ],
   "course": [
     { "drifts": 26, "seed": 21 },

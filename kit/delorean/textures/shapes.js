@@ -45,7 +45,7 @@ function inset(o, d) {
 // Rounds the corners of a polygon given as [x, y, radius].
 function rounded(pts, n = 4) {
   return pts.flatMap(([x, y, r], i) => {
-    const N = pts.length, a = pts[(i + N - 1) % N], b = pts[(i + 1) % N], d = q => { const v = [q[0] - x, q[1] - y], l = Math.hypot(...v); return [v[0] / l, v[1] / l, l]; }; if (!r) return [[x, y]];
+    const N = pts.length, a = pts[(i + N - 1) % N], b = pts[(i + 1) % N], d = q => { const v = [q[0] - x, q[1] - y], l = Math.hypot(...v); return [v[0] / l, v[1] / l, l]; }; if (!r || !n) return [[x, y]];
     const A = d(a), B = d(b), ra = Math.min(r, A[2] * 0.49), rb = Math.min(r, B[2] * 0.49), P = [x + A[0] * ra, y + A[1] * ra], Q = [x + B[0] * rb, y + B[1] * rb];
     return range(n + 1, k => { const t = k / n; return [0, 1].map(c => (1 - t) ** 2 * P[c] + 2 * t * (1 - t) * [x, y][c] + t * t * Q[c]); });
   });

@@ -18,7 +18,7 @@ Wild on purpose, but still an F40: the wedge, the light covers, the four round t
 
 ## Build
 ```
-node kit/f40/build-kit.js              checks, meshes, parts.json and pictures (about 30 s)
+node kit/f40/build-kit.js              checks, meshes, parts.json and pictures (about 2 min, most of it sky shade)
 node kit/f40/build-kit.js --no-render  checks, meshes and parts.json
 node kit/f40/build-kit.js --render     pictures only
 node kit/f40/build-kit.js --menu       cars/Drift_F40/menu.png, the plain red car for the menu
@@ -37,13 +37,15 @@ It stops with an error if a part is malformed, a wheel touches where it may not,
 | `parts.json` | written by the build: one entry per node to add |
 | `standin.js` | the stand-in body for pictures |
 | `notes/` | `leak.js` looks for holes: faces that a camera sees from behind, which the game leaves out (about 3 min for each version). `pic.js` draws a picture without such faces. Both use `ras.js` and `car.js` beside them |
-| `livery/` | our six liveries, the kit's places on the sheet and the test for cut off graphics, with their own README |
+| `livery/` | our seven liveries, the kit's places on the sheet and the test for cut off graphics, with their own README |
 | `preview/final-*.png` | current pictures: `front34`, `rear34`, `side`, `front`, `top`, `low`, `behind`. In `rear34` and `behind` the car is turned round so that the light falls on its tail. All others show single parts while they were made: `v2-` is the second version, the rest the first |
 | `../../build/kit/f40/*.meb` | 30 meshes: 15 nodes, near (`LODA`) and far (`LODB`) |
 
 Overall size with the kit: 2.28 m wide, 4.87 m long, 1.52 m high. Lowest points: diffuser fins 56 mm, splitter 64 mm off the ground.
 
 After a change to the kit, also run `tools/livery.js`, copy its menu pictures (`menu_*.png`), then `build-kit.js --menu`, `tools/build-cars.js` (it stops if the meshes and `parts.json` do not match) and `tools/menu-assets.js cars`. The exact order is in `docs/README.md`, "Build everything".
+
+**Sky shade.** The builder bakes it into the vertex colour of the whole kit with [kit/shade.js](../shade.js), near and far version. The body there is the stand-in, and only its outer side blocks light, because our edges reach under the skin. Checked against the stock F40 LM, by the direction a face looks: the stand-in without the kit gets nearly the same values as the real car (sides 142 against 108 to 128, upper faces 204 against 184 to 207). Where kit paint lies on the skin it was about 107 of 255 too bright, now it is about 15 darker. The older fine shade from `bake()` in `rear.js`, `flares.js` and `wing.js` is replaced in the meshes. The pictures in `preview/` do not show vertex colour.
 
 ## Adding it to the car
 `tools/build-cars.js` does all of this, see `docs/car-cloning.md`. Each entry in `parts.json` is one `LOD` node in `ferrari_f40_lm.vhf`.

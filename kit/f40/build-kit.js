@@ -7,7 +7,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), { Worker, isMainThread, workerData } = require('worker_threads');
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(ROOT, 'build', 'kit', 'f40'), PREVIEW = path.join(__dirname, 'preview');
-const stance = require('./stance.json'), wheels = require('./parts/wheels.js'), M = require('../../tools/mesh.js'), { render } = require('../../tools/render.js');
+const stance = require('./stance.json'), wheels = require('./parts/wheels.js'), M = require('../../tools/mesh.js'), { render } = require('../../tools/render.js'), { shade } = require('../shade.js');
 const BODY = ['front', 'skirts', 'flares', 'rear', 'roof', 'wing'], CORNERS = ['LF', 'RF', 'LR', 'RR'];
 
 const centre = id => { const w = id[1] === 'F' ? stance.front : stance.rear; return [id[0] === 'L' ? w.centreX : -w.centreX, w.y, w.z]; };
@@ -72,16 +72,21 @@ if (!isMainThread && workerData && workerData.kitRender) {
 // The game finds wheel meshes by the pieces _WHEEL_LF_LOD, _TIRE_LF and _WHEEL_LF_BLUR in their names, so those stay.
 const LODS = [['near', 'LODA'], ['far', 'LODB']], round = a => Array.from(a, v => +v.toFixed(6));
 const STOCK = { WHEEL_LF: 4, TIRE_LF: 5, TIRE_LR: 6, WHEEL_LR: 11, WHEEL_LF_BLUR: 14, WHEEL_LR_BLUR: 15, TIRE_RF: 17, TIRE_RR: 18, WHEEL_RF_BLUR: 19, WHEEL_RF: 20, WHEEL_RR_BLUR: 21, WHEEL_RR: 22 }; // matrix ids in ferrari_f40_lm.vhf
+// Sky shade in the vertex colour (kit/shade.js). The game's F40 has it, so white kit parts looked brighter than the body they sit on. The stand-in
+// is the body here: only its outer side blocks, because our edges reach under the skin. 241 is what the stock F40 LM has on its open roof.
+// This replaces the finer shade that some parts bring along (bake() in rear.js): that one knew only the kit itself and left open sides at 255.
+const FULL = 241, shaded = detail => shade(body(detail), { skin: require('./standin.js').build(), blockers: rolling(detail), centre, full: FULL, note: s => console.log(`${detail}: ${s}`) });
 function meshes(detail) { // [{ part, parent, slot, parts, skin }]
-  const all = body(detail), wheel = rolling(detail), spun = blur(detail), group = p => /^REAR/.test(p.name) ? 'KIT_REAR' : /^FLARE/.test(p.name) ? 'KIT_FLARES' : 'KIT_FRONT', out = []; // front, sills and roof in one mesh, tail and wing in one, the four fenders in one: each stays below 57,000 vertices
+  const all = shaded(detail), wheel = rolling(detail), spun = blur(detail), group = p => /^REAR/.test(p.name) ? 'KIT_REAR' : /^FLARE/.test(p.name) ? 'KIT_FLARES' : 'KIT_FRONT', out = []; // front, sills and roof in one mesh, tail and wing in one, the four fenders in one: each stays below 57,000 vertices
   for (const name of ['KIT_FRONT', 'KIT_REAR', 'KIT_FLARES']) M.split(all.filter(p => group(p) === name)).forEach((parts, i) => out.push({ part: name + (i ? '_' + (i + 1) : ''), parent: 'body', parts }));
   for (const c of CORNERS) for (const slot of ['WHEEL_' + c, 'TIRE_' + c, `WHEEL_${c}_BLUR`]) out.push({ part: slot, parent: 'wheel_' + c, slot, parts: (slot.endsWith('BLUR') ? spun : wheel).filter(p => p.slot === slot), skin: slot.startsWith('TIRE') ? p => wheels.tyreSkin(p, stance, 'rigid') : null });
   return out;
 }
 function write() {
+  const levels = LODS.map(([detail, lod]) => [lod, meshes(detail)]); // first the slow part: the last good build stays until this one is ready
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
   const nodes = new Map(); let next = 30; // stock ids run from 0 to 29
-  for (const [detail, lod] of LODS) for (const m of meshes(detail)) {
+  for (const [lod, list] of levels) for (const m of list) {
     const name = `DRIFT_F40_${m.part}_${lod}`, file = name + '.meb', data = M.write(m.parts, { name, skin: m.skin }); fs.writeFileSync(path.join(OUT, file), data);
     const back = M.parse(fs.readFileSync(path.join(OUT, file))), offset = m.slot ? centre(m.slot.split('_')[1]) : [0, 0, 0]; if (back.name !== name) throw new Error(`${file} does not read back`);
     if (!nodes.has(m.part)) nodes.set(m.part, { part: 'DRIFT_F40_' + m.part, parent: m.parent, replaces: m.slot ? `FERRARI_F40LM_${m.slot}_LOD0` : null, matrix: { id: m.slot ? STOCK[m.slot] : next++, offset, orientation: [0, 0, 0, 1], scale: 1, parent: 0 }, files: [] });
@@ -104,7 +109,7 @@ function fit() {
   if (bad) throw new Error(`${bad} parts do not fit`);
 }
 
-module.exports = { ROOT, OUT, stance, body, rolling, blur, centre, scene, draw, meshes, write, fit, VIEWS, COLOURS };
+module.exports = { ROOT, OUT, stance, body, shaded, rolling, blur, centre, scene, draw, meshes, write, fit, VIEWS, COLOURS };
 if (isMainThread && require.main === module) (async () => {
   const has = a => process.argv.includes(a);
   if (has('--menu')) { // same camera as the game's menu pictures, opened up so that our wing has free space round it; no floor, no shadow

@@ -1,9 +1,10 @@
 // Drawing for the livery sheets: smooth polygons, thick lines and our own block letters. Everything ends up as polygons.
 'use strict';
 
-// A picture with float RGB (0..255) and a gloss value (0..255), both the size of the sheet.
-function canvas(w, h, colour, gloss = 255) {
-  const im = { w, h, rgb: new Float32Array(w * h * 3), gloss: new Float32Array(w * h).fill(gloss) };
+// A picture with float RGB (0..255) and a gloss value (0..255), both the size of the sheet. With k = 2 it has twice as many pixels each way, and the same
+// shapes are drawn anew on it: places are always given in pixels of the plain sheet, so no design has to know how large the picture is.
+function canvas(w, h, colour, gloss = 255, k = 1) {
+  w *= k; h *= k; const im = { w, h, k, rgb: new Float32Array(w * h * 3), gloss: new Float32Array(w * h).fill(gloss) };
   for (let i = 0; i < w * h; i++) im.rgb.set(colour, i * 3);
   return im;
 }
@@ -32,13 +33,17 @@ function cover(w, h, rings) {
   }
   return { x0, y0, w: cw, h: y1 - y0, a };
 }
-// Paints rings of sheet pixels. colour or gloss may be null to leave that layer alone. clip = [x0, y0, x1, y1].
+// Paints rings of sheet pixels. colour or gloss may be null to leave that layer alone. clip = [x0, y0, x1, y1], in sheet pixels too.
+// A livery with metal in its paint has a third layer, im.sticker: 0 where the base colour lies open, 1 where something else is painted over it.
 function fill(im, rings, colour, { gloss = null, alpha = 1, clip = [0, 0, im.w, im.h] } = {}) {
+  if (im.k > 1) { rings = rings.map(r => r.map(p => p.map(v => v * im.k))); clip = clip.map(v => v * im.k); }
+  const over = colour && im.sticker && (colour.every((v, k) => v === im.base.colour[k]) ? 0 : 1);
   const c = cover(im.w, im.h, rings);
   for (let y = Math.max(0, Math.ceil(clip[1]) - c.y0); y < Math.min(c.h, Math.floor(clip[3]) - c.y0); y++) for (let x = Math.max(0, Math.ceil(clip[0]) - c.x0); x < Math.min(c.w, Math.floor(clip[2]) - c.x0); x++) {
     const a = Math.min(1, c.a[y * c.w + x]) * alpha; if (a <= 0) continue; const i = (c.y0 + y) * im.w + c.x0 + x;
     if (colour) for (let k = 0; k < 3; k++) im.rgb[3 * i + k] += (colour[k] - im.rgb[3 * i + k]) * a;
     if (gloss !== null) im.gloss[i] += (gloss - im.gloss[i]) * a;
+    if (colour && im.sticker) im.sticker[i] += (over - im.sticker[i]) * a;
   }
 }
 

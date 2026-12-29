@@ -19,9 +19,10 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 |---|---|
 | [car-cloning.md](car-cloning.md) | How a new car is made from one of the game's cars |
 | [own-body.md](own-body.md) | A car with a complete body of our own: the RX-7, and the DeLorean made the same way ([its parts](../kit/delorean/PARTS.md)) |
-| [Supra and Eclipse](../kit/street/README.md) | The two film cars, their bodies, cabins, paint and drift setups |
+| [Supra and Eclipse](../kit/street/README.md) | Tidebreaker and Static, two street cars of our own: their bodies, cabins, paint and drift setups |
 | [handling.md](handling.md) | Why the cars drive as they do: power, handbrake, traction control, steering |
 | [f40-handling.md](f40-handling.md) | The same for the F40 |
+| [sound.md](sound.md) | A car with its own engine sound, limiter and bangs: the Supra and the Eclipse |
 | [F40 body kit](../kit/f40/README.md) | Wide body, wheels, room around the tyres |
 | [Kit rules](../kit/CONTRACT.md) | The format of our body parts |
 
@@ -47,6 +48,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 | [visuals.md](visuals.md) | How good the picture can get: ReShade, NVIDIA, hidden settings. Steps in [visuals/README.md](../visuals/README.md) |
 | [game-hook.md](game-hook.md) | Starting a chosen car and track with one command |
 | [engine.md](engine.md) | Boot files, file formats, shared memory |
+| [export-glb.md](export-glb.md) | One of our cars as a GLB file for Blender or Unreal |
 | [port.md](port.md) | Which game or engine a bigger version of the mod could move to |
 | [loader-notes.md](loader-notes.md) | Where the game looks for its files |
 | [archive-writer.md](archive-writer.md) | The archive format and our packer |

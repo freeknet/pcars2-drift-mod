@@ -1,0 +1,11 @@
+{"time":"2026-12-29T02:10:47.811Z","what":"set lock: from 44 to 53 degrees at the front wheels","set":[[["chassis","[CONTROLS]","SteerLockRange"],[44,0,0],[53,0,0]]]}
+{"time":"2026-12-29T02:12:50.509Z","what":"set lock: from 53 to 52 degrees at the front wheels","set":[[["chassis","[CONTROLS]","SteerLockRange"],[53,0,0],[52,0,0]]]}
+{"time":"2026-12-29T02:12:50.864Z","what":"set handbrake: from 337 to 250 % of what locks coasting wheels","set":[[["chassis","[CONTROLS]","HandbrakePressRange"],[1.5,0.05,6],[1.11163,0.0370542,6]]]}
+{"time":"2026-12-29T02:12:51.308Z","what":"set gearing: from 117 to 145 km/h in third","set":[[["gearbox","[FINAL_DRIVE]","bevel"],[10,11],[9,8]]]}
+{"time":"2026-12-29T02:12:51.710Z","what":"set inertia: from 2190 to 1950 kg m2 (yaw)","set":[[["chassis","[GENERAL]","inertia"],[1700,2190,420],[1700,1950,420]]]}
+{"time":"2026-12-29T02:12:52.330Z","what":"set rear-weight: from 49 to 50 % of the car","set":[[["chassis","[GENERAL]","CGRearRange"],[0.49,0.005,0],[0.5,0.005,0]]]}
+{"time":"2026-12-29T02:13:54.348Z","what":"set gearing: from 203 to 145 km/h in third","set":[[["gearbox","[FINAL_DRIVE]","bevel"],[9,8],[12,15]]]}
+{"time":"2026-12-29T02:28:16.799Z","what":"set power: from 455 to 540 hp","set":[[["torqueScale"],0.99,1.175]]}
+{"time":"2026-12-29T02:28:17.006Z","what":"set gearing: from 145 to 138 km/h in third","set":[[["gearbox","[FINAL_DRIVE]","bevel"],[12,15],[13,17]]]}
+{"time":"2026-12-29T02:31:49.431Z","what":"set handbrake: from 245 to 290 % of what locks coasting wheels","set":[[["chassis","[CONTROLS]","HandbrakePressRange"],[1.11163,0.0370542,6],[1.3158,0.0438599,6]]]}
+{"time":"2026-12-29T10:00:29.169Z","what":"set ratio: from 11.5 to 8.5 : 1","set":[[["chassis","[CONTROLS]","SteerRatioRange"],[6,0.5,16],[3,0.5,16]]]}
