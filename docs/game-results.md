@@ -98,6 +98,8 @@ How that came about: [sound.md](sound.md). With their last power and gears the S
 | The same, three to five times as strong, with ambient shade | 79 to 81 % | Still none on Drift Yard: there is nothing near the car that could throw light back |
 | The same with mirrored ground | 78 % | None on dry ground |
 | Archives `look` and `tarmac` | as before | Sky a little bluer, road a little greyer |
+| Archive `wet`, F40 in the rain, on and off | as before | Puddles are brighter and mirror the sky clearly. Stays on |
+| F40 with baked shade and liveries drawn at 4096 pixels | 144 pictures per second | #27, #73, #32 and #06 load. #27 is the first livery with its own loose material files: real metallic paint |
 
 ## Tyre smoke and tyre marks, 28 December 2026
 

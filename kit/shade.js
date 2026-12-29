@@ -125,7 +125,7 @@ function shade(parts, { blockers = [], skin = [], full = 250, ground = 0.2, room
     o[0] = x + a * START; o[1] = y + b * START; o[2] = z + c * START;
     const share = (fanned, k, bright) => { let all = 0, open = 0; for (const d of fanned) { const n = k++, w = a * d[0] + b * d[1] + c * d[2]; if (w <= 0) continue; all += w; rays++; if (!blocked(o, d, n)) open += bright ? w * bright(d) : w; } return all ? open / all : 0; };
     const sky = (1 + b) / 2 * share(UP, 0), back = b < 0.95 && o[1] > 0 ? ground * (1 - b) / 2 * share(DOWN, UP.length, d => light(o[0] - d[0] * o[1] / d[1], o[2] - d[2] * o[1] / d[1])) : 0, most = (1 + b) / 2 + ground * (1 - b) / 2;
-    seen = (sky + back) / most; return sky + back + room * (1 - seen);
+    seen = most > 0 ? (sky + back) / most : 0; /* a face straight down over black ground gets no light from outside */ return sky + back + room * (1 - seen);
   };
   const middle = f => { // the light in the middle of a face, asked only once
     if (f.value >= 0) return f.value; const q = f.at.map(i => spots[i]), m = k => (q[0][k] + q[1][k] + q[2][k]) / 3, a = m('a'), b = m('b'), c = m('c'), l = Math.hypot(a, b, c) || 1; return f.value = lit(m('x'), m('y'), m('z'), a / l, b / l, c / l);

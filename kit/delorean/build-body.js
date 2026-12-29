@@ -9,12 +9,12 @@
 // material. `lamp` (head, side, tail, brake, reverse, none ...) says which lamp of the car lights it: materials.json. The donor has no CALIPER node.
 'use strict';
 const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', '..'), M = require('../../tools/mesh.js'), { dds } = require('../../tools/livery.js');
+const ROOT = path.join(__dirname, '..', '..'), M = require('../../tools/mesh.js'), { dds } = require('../../tools/livery.js'), { shade } = require('../shade.js');
 const CORNERS = ['LF', 'RF', 'LR', 'RR'], WHEELS = /^(WHEEL|TIRE|DISC)_(LF|RF|LR|RR)(_BLUR)?$/, SKIN = /^(steel|paint)$/;
 const fail = m => { throw new Error(m); };
 
 // Each body on this donor needs its own cache, wheel positions and texture names.
-function createBuilder({ prefix: PREFIX, table: TABLE, stance, source, picturesDir }) {
+function createBuilder({ prefix: PREFIX, table: TABLE, stance, source, picturesDir, sky = false }) { // sky: bake the shade of kit/shade.js into the meshes
 const FOLDER = TABLE.folder;
 // ---- the materials for tools/mesh.js: names that say "as" share one material, because a mesh must not list a material twice ----
 const RECIPES = { folder: FOLDER, materials: { sheet: TABLE.sheet } };
@@ -89,6 +89,11 @@ const kindOf = slot => slot.endsWith('_BLUR') ? 'BLUR' : slot.replace(/_(LF|RF|L
 const centre = id => { const w = id[1] === 'F' ? stance.front : stance.rear; return [id[0] === 'L' ? w.centreX : -w.centreX, w.y, w.z]; };
 const moved = (p, by) => ({ ...p, parent: 'body', positions: p.positions.map((v, i) => v + by[i % 3]) });
 
+// Sky shade for every level, as stock cars have it in their vertex colour, before the pieces are shared out.
+function shaded(list) {
+  if (sky) for (const detail of ['near', 'mid', 'far']) { const all = pieces(list, detail); shade(all, { centre, hung: HUNG, note: s => console.log(`  ${detail}: ${s}`) }).forEach((p, i) => { all[i] = p; }); }
+}
+
 function whole(list) { // the car from far away: the far version of everything outside in one mesh, wheels in plain colours of the parts sheet
   const { spot } = require('./textures/sheet.js'), out = [];
   for (const p of pieces(list, 'far')) {
@@ -96,7 +101,7 @@ function whole(list) { // the car from far away: the far version of everything o
     const corner = (p.node.match(WHEELS) || [])[2], q = corner ? moved(p, centre(corner)) : p, plain = TABLE.farSpots[p.colour];
     if (!plain) { out.push(p.material === 'glass' ? black(q) : q); continue; } // there is no cabin behind the far windows, so they are dark
     const at = spot(plain), uvs = []; for (let i = 0; i < p.positions.length; i += 3) uvs.push(...at(p.positions.slice(i, i + 3)));
-    out.push({ ...q, material: 'sheet', uvs, streams: { uv4: lightOf({ ...q, material: 'metal', lamp: 'none' }) } });
+    out.push({ ...q, material: 'sheet', uvs, streams: { uv4: lightOf({ ...q, material: 'metal', lamp: 'none' }), ...(p.streams.colour ? { colour: p.streams.colour } : {}) } });
   }
   return out;
 }
@@ -158,7 +163,7 @@ function cockpit(list) {
   const exterior = near.filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node));
   const panels = exterior.filter(p => !/^glass/.test(p.material))
     .map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p);
-  const inside = M.split([...panels, ...lining(exterior)]).map((parts, i) => ({
+  const lined = lining(exterior), inside = M.split([...panels, ...(sky ? shade(lined, { blockers: near, centre, hung: HUNG }) : lined)]).map((parts, i) => ({
     name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts: parts.map(indoors)
   }));
   const room = near.filter(p => p.node === 'INTERIOR');
@@ -212,6 +217,7 @@ function pictures(placeholder) { // [{ stock, ours, file or data }]
 // ---- writing -----------------------------------------------------------------------------------------------------------------
 function write(out, { placeholder = false } = {}) {
   const list = modules(placeholder), skin = list.find(m => m.tyreSkin)?.tyreSkin || fail('no module exports tyreSkin'), made = [], round = a => Array.from(a, v => +v.toFixed(6));
+  shaded(list);
   const files = new Map(); // written at the very end, so a build that fails leaves the last good one alone
   const mesh = (name, parts, tyre) => {
     const data = M.write(parts, { name, table: RECIPES, skin: tyre ? p => skin(p, stance, 'rigid') : null }), m = M.parse(data); files.set(name + '.meb', data);

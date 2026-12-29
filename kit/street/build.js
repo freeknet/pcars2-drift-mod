@@ -52,7 +52,7 @@ function car(name) {
   for(const [key,value] of Object.entries(table.textures)) table.textures[key]=value.replace('drift_delorean_',prefix);
   const stance = Object.fromEntries(Object.entries(spec.wheels).map(([end,w])=>[end,{...w,rimRadius:supra?.241:.229}]));
   const source=[{name:'body',...body(supra)},{name:'interior',...require(`./${name}/interior`)(supra)},{name:'wheels',...wheels(supra)}];
-  const builder = createBuilder({prefix:prefix.toUpperCase(),table,stance,source,picturesDir});
+  const builder = createBuilder({prefix:prefix.toUpperCase(),table,stance,source,picturesDir,sky:true});
   return {supra,id,folder,prefix,picturesDir,builder,spec};
 }
 

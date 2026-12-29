@@ -1,17 +1,19 @@
-# The Supra and Eclipse
+# Tidebreaker and Static
 
-These two cars have their own bodies, glass, lamps, wheels, interiors and paint. They follow Brian's orange Supra and lime green Eclipse in the first *Fast and Furious* film. The artwork is drawn with shapes in `paint.js`. The small lettering, details of the equipment and scale of the graphics are estimates from the photographs.
+Two street cars with bodies, glass, lamps, wheels, cabins and paint of our own. The base shapes are a mid-nineties Toyota Supra and a Mitsubishi Eclipse. Everything bolted, printed or painted on them is our own design.
 
-## Photo references
+| | Tidebreaker (Supra) | Static (Eclipse) |
+|---|---|---|
+| Character | Sharp and technical, a time-attack car | Round body with hard electronic details |
+| Colours | Petrol blue, copper, bone white, abyss blue | Dark plum, mint, pale pink |
+| Shape that comes back everywhere | A slanted blade that climbs slowly and falls steeply, like a breaking wave | Short horizontal bars in rows, like an equalizer |
+| Other materials | Carbon, copper-coloured metal, black | Graphite, satin black, mint light |
 
-- **Supra.** The side view shows the silver gladiator, green flames, small sponsor lettering and five broad spokes. The front view shows the four vents in the hood. The rear view shows two groups of four lamps, the black end plates and the twin blades of the wing. [Barrett-Jackson gallery](https://barrettjacksoncdn.azureedge.net/staging/Content/Pages/InventoryDetails/247854.html) [Petersen stunt car](https://petersen.org/pages/petersen-vehicle/toyota-supra-the-fast-the-furious-2001)
-- **Supra cabin.** Blue racing seats, extra gauges, a screen on the passenger side and the polished bottles behind the seats. [Toyota interview with Craig Lieberman](https://pressroom.toyota.com/podcast/37-fast-famous-cinemas-most-recognizable-supra/)
-- **Eclipse.** The thin lamps, high wing, side graphics, roof scoop, seven spokes and dark hood follow the auction photographs. The rear view shows the red strip and the two round lights in the number plate recess. [Front and cabin](https://paultan.org/2022/01/14/1996-mitsubishi-eclipse-from-2001s-the-fast-and-the-furious-is-going-up-for-auction-rm522k-estimated/) [Rear angle](https://paultan.org/2022/01/14/1996-mitsubishi-eclipse-from-2001s-the-fast-and-the-furious-is-going-up-for-auction-rm522k-estimated/1996-mitsubishi-eclipse-the-fast-and-the-furious-mecum-auctions-4/)
-- **Eclipse cabin.** The green cage, blue bottles and floor follow the cars shown in the film. The light strips under the sills come on with the headlights. [Museum car](https://www.starcarstn.com/cars/mitsubishi-eclipse/)
+Rules for new parts: work from this table, not from photos of other people's cars. No names or logos of real companies. Words that may stand on the cars: TIDEBREAKER, TIDE, EBB TIDE, STATIC, SIGNAL, DRIFT YARD, SEVEN SWINGS.
 
 ## Drift setup
 
-Both use the Ferrari 288 GTO chassis, collision hull, steering position and five-speed gearbox. The bodies have their own wheels and axle positions. Both are rear drive with a locked rear axle. The Eclipse uses a rear-drive setup for drifting. Its engine comes from the Lancer Evo IX. The Supra uses the turbo six from the BMW 1M. The sounds come from cars with the right kind of engine: the Eclipse has those of the Evo IX, the Supra those of the Skyline R34, also a Japanese straight six with two turbos. The gauges are fixed props. The game turns the steering wheel. No opening parts or damage model.
+Both use the Ferrari 288 GTO chassis, collision hull, steering position and five-speed gearbox. The bodies have their own wheels and axle positions. Both are rear drive with a locked rear axle. The Eclipse uses a rear-drive setup for drifting. Its engine comes from the Lancer Evo IX. The Supra uses the turbo six from the BMW 1M. The engine sounds are our own, see [sound.md](../../docs/sound.md). The gauges are fixed props. The game turns the steering wheel. No opening parts or damage model.
 
 | Car | Wheelbase | Rims | Mass | Power | Steering lock | Push in second and third |
 |---|---:|---:|---:|---:|---:|---:|
@@ -30,9 +32,10 @@ The two specs are in `cars/`. The wheel centres and tyre sizes come straight fro
 | `shell.js`, `cabin.js` | Side panels, arches, skirts, bonnet. Roof, glass, mirrors |
 | `supra/`, `eclipse/` | What each car has for itself: `front.js`, `rear.js` with the wing, `interior.js`, and `decals.js` for the small prints in the cabin |
 | `wheels.js` | Rims, discs and rubber |
-| `paint.js`, `gladiator.js` | The paint sheet with all lettering |
+| `designs.js` | The side artwork of both cars, in metres on the car, and their colours |
+| `paint.js` | The paint sheet: artwork, letters, plates, how matt or shiny each part is |
 
-The [DeLorean builder](../delorean/build-body.js) writes the three levels, the distant car and the separate cockpit for each model.
+The [DeLorean builder](../delorean/build-body.js) writes the three levels, the distant car and the separate cockpit for each model. For these two cars it also bakes the shade of the sky into the meshes ([shade.js](../shade.js)), which takes about 45 seconds per car.
 
 ```
 node --no-warnings --experimental-ffi kit/street/build.js
@@ -43,9 +46,3 @@ node --no-warnings --experimental-ffi tools/menu-assets.js check
 ```
 
 Use `--mesh-only` to reuse the pictures, or give `supra` or `eclipse` to build one. For studio pictures use `--view front,rear,side,nose,deck,cabin,wheel`. The pictures go to `build/street/supra` and `build/street/eclipse`. Use `--quick` for a fast check and `--detail mid` or `--detail far` to look at the other levels. The builder leaves out a car until its kit exists.
-
-`compare.js` puts a studio picture next to the photo of the film car. For the side view it also draws the outlines of the photo over ours, scaled by the wheel hubs. The photos are not in git: save them in `build/street/ref/supra` and `build/street/ref/eclipse`, with the names from the table in `compare.js`.
-
-```
-node --no-warnings kit/street/compare.js supra side,face,back --quick
-```
