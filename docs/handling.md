@@ -177,6 +177,7 @@ The specs scale the torque table in the engine file. The menu shows another numb
 | Part | How it is worked out | What was wrong before |
 |---|---|---|
 | Boost | 1 + (pressure ratio - 1) x 100,000 x `BoostTorque` | Always taken at full boost. The five pressure columns of `RPMBoost` belong to 0, 25, 50, 75 and 100 percent of the boost setting (`WastegatePercentage`), and the first garage setup of 21 stock cars uses less than 100 |
+| Rev limiter | `RevLimitRange` is the speed, `RevLimitLogic` the width of the bounce in rpm | 50 in nearly all stock cars, 250 in the Lotus 49. [Measured in the game](game-results.md#supra-and-eclipse-first-runs-28-december-2026) |
 | Intake | 1 - (flow / 35.5) squared. Flow = litres x rpm / (number of intakes x diameter in mm squared), from `EngineSize` and the `Restrictor...` values | Left out. It costs almost nothing on road cars, and about a third of the power on the most restricted race cars |
 
 Checked against the menu figures of the 210 stock cars without an electric motor (`tools/test-tune.js` repeats this):

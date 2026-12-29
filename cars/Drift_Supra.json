@@ -25,8 +25,8 @@
   "chassis": {
     "[GENERAL]": {
       "Mass": 1510,
-      "inertia": [1700, 2190, 420],
-      "CGRearRange": [0.49, 0.005, 0],
+      "inertia": [1700, 1950, 420],
+      "CGRearRange": [0.5, 0.005, 0],
       "CGRearSetting": 0,
       "YawDampening": 0.03,
       "Undertray00": [0.74, 0, -1.275],
@@ -35,13 +35,13 @@
       "Undertray03": [-0.74, 0, 1.275]
     },
     "[CONTROLS]": {
-      "SteerLockRange": [44, 0, 0],
+      "SteerLockRange": [52, 0, 0],
       "SteerLockSetting": 0,
       "SteerLockAtMaxSpeed": -1.2,
       "SpeedSensitiveSteeringStartSpeed": 5.5,
       "SteerRatioRange": [6, 0.5, 16],
       "SteerRatioSetting": 4,
-      "HandbrakePressRange": [1.5, 0.05, 6],
+      "HandbrakePressRange": [1.3158, 0.0438599, 6],
       "HandbrakePressSetting": 2,
       "TCstandard": 0,
       "SCstandard": 0,
@@ -65,7 +65,7 @@
       "BrakeTorque": 4200
     }
   },
-  "torqueScale": 0.99,
+  "torqueScale": 1.175,
   "wheels": {
     "front": {
       "centreX": 0.768,
@@ -87,24 +87,19 @@
     "optional": true,
     "bonnetCamera": [0, 1.03, -0.85]
   },
+  "engine": {
+    "RevLimitLogic": 250
+  },
   "gearbox": {
     "[FINAL_DRIVE]": {
-      "bevel": [10, 11]
-    },
-    "[GEAR_RATIOS]": {
-      "Ratio": [
-        [13, 48],
-        [11, 35],
-        [27, 62],
-        [11, 18],
-        [74, 95]
-      ]
+      "bevel": [13, 17]
     }
   },
-  "notes": "The orange Supra with the silver gladiator, green flames and a double rear wing. 3-litre turbo six from the BMW 1M. Both use the Ferrari 288 GTO chassis, steering position, sound and gearbox. The Eclipse is rear drive for drifting. Build the bodies with kit/street/build.js before building the cars.",
+  "notes": "The orange Supra with the silver gladiator, green flames and a double rear wing. 3-litre turbo six from the BMW 1M. Both use the Ferrari 288 GTO chassis, steering position and gearbox. The Eclipse is rear drive for drifting. Build the bodies with kit/street/build.js before building the cars.",
   "physicsFrom": {
     "engine": "BMW_1M_SW",
     "turbo": "BMW_1M_SW"
   },
-  "menuPower": 455
+  "soundFrom": "Nissan_Skyline_R34_SMSR",
+  "menuPower": 540
 }

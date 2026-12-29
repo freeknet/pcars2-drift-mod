@@ -35,7 +35,7 @@
       "Undertray03": [-0.74, 0, 1.255]
     },
     "[CONTROLS]": {
-      "SteerLockRange": [44, 0, 0],
+      "SteerLockRange": [50, 0, 0],
       "SteerLockSetting": 0,
       "SteerLockAtMaxSpeed": -1.2,
       "SpeedSensitiveSteeringStartSpeed": 5.5,
@@ -87,24 +87,19 @@
     "optional": true,
     "bonnetCamera": [0, 1.03, -0.85]
   },
+  "engine": {
+    "RevLimitLogic": 250
+  },
   "gearbox": {
     "[FINAL_DRIVE]": {
-      "bevel": [10, 11]
-    },
-    "[GEAR_RATIOS]": {
-      "Ratio": [
-        [13, 48],
-        [11, 35],
-        [27, 62],
-        [11, 18],
-        [74, 95]
-      ]
+      "bevel": [31, 47]
     }
   },
-  "notes": "The green Eclipse with blue tears, a carbon-look bonnet, a roof scoop and a tall rear wing. 2-litre turbo four from the Lancer Evo IX. Both use the Ferrari 288 GTO chassis, steering position, sound and gearbox. The Eclipse is rear drive for drifting. Build the bodies with kit/street/build.js before building the cars.",
+  "notes": "The green Eclipse with blue tears, a carbon-look bonnet, a roof scoop and a tall rear wing. 2-litre turbo four from the Lancer Evo IX. Both use the Ferrari 288 GTO chassis, steering position and gearbox. The Eclipse is rear drive for drifting. Build the bodies with kit/street/build.js before building the cars.",
   "physicsFrom": {
     "engine": "Mitsubishi_Lancer_Evo_IX_FQ360",
     "turbo": "Mitsubishi_Lancer_Evo_IX_FQ360"
   },
+  "soundFrom": "Mitsubishi_Lancer_Evo_IX_FQ360",
   "menuPower": 342
 }

@@ -394,7 +394,7 @@ function bodyExhausts(body, crd) { // the donor's pipes may point anywhere, so t
 
 // ---- one car ----
 const REQUIRED = ['id', 'vehicleName', 'shortName', 'model', 'donor', 'vehicleClass', 'vehicleGroup', 'driveline'];
-const KEYS = new Set([...REQUIRED, ...EDITABLE, 'manufacturer', 'tyre', 'physicsFrom', 'torqueScale', 'menuPower', 'menuTopSpeed', 'menuSixty', 'wheels', 'ownModel', 'kit', 'liveries', 'crd', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
+const KEYS = new Set([...REQUIRED, ...EDITABLE, 'manufacturer', 'tyre', 'physicsFrom', 'soundFrom', 'torqueScale', 'menuPower', 'menuTopSpeed', 'menuSixty', 'wheels', 'ownModel', 'kit', 'liveries', 'crd', 'xlastId', 'menu', 'notes']); // "menu" is for tools/menu-assets.js
 
 function checkSpec(s, file) {
   if (!isObject(s)) fail('the spec must be one JSON object');
@@ -418,6 +418,7 @@ function checkSpec(s, file) {
     if (s.kit.leaveOut !== undefined && !Array.isArray(s.kit.leaveOut)) fail('kit: "leaveOut" must be a list of node names');
     if (s.kit.gold !== undefined && ![1, 2].includes(s.kit.gold)) fail('kit: "gold" must be 1 or 2, the way to make it');
   }
+  if (s.soundFrom !== undefined && !listed.has(lc(s.soundFrom))) fail(`"soundFrom": "${s.soundFrom}" is not in the stock vehicle list`);
   if (s.torqueScale !== undefined && !(s.torqueScale > 0 && s.torqueScale <= 10)) fail('"torqueScale" must be above 0 and at most 10');
   if (s.menuPower !== undefined && !(s.menuPower > 0 && s.menuPower <= 3000)) fail('"menuPower" is horsepower: above 0 and at most 3000');
   if (s.menuTopSpeed !== undefined && !(s.menuTopSpeed > 0 && s.menuTopSpeed <= 400)) fail('"menuTopSpeed" is mph: above 0 and at most 400');
@@ -572,7 +573,14 @@ function prepare(s, xlastId, packed) {
   });
   const own = s.liveries === false ? null : require('./livery.js').forCar(id); // our own liveries, null for every car but Drift_F40
   const liveries = hr => b => { if (body) return bodyLiveries(body, b); if (own) b = own.list(b, hr); return gold ? gold.list(b) : b; };
-  for (const x of ['.csdbin', '.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, x.endsWith('.rcf') ? liveries(x === '_hr.rcf') : undefined);
+  if (s.soundFrom) { // this file names the sound banks of a car, and those are always on disk
+    const other = carInfo(s.soundFrom), from = `${other.dir}${lc(other.name)}.csdbin`;
+    if (!stock.has(from)) addArchive(`Pakfiles/Vehicles/${other.name}.bff`);
+    const bank = (read(from).toString('latin1').match(/Audio\/Cars\/engine\/[\w-]+/) || fail(`soundFrom: no engine sound in ${from}`))[0];
+    if (!fs.existsSync(path.join(bff.GAME, bank + '.bank'))) fail(`soundFrom: ${bank}.bank is missing in the game folder`);
+    put(from, `${dir}${id}.csdbin`); log('sound', N, lc(other.name));
+  } else putIf(`${dir}${N}.csdbin`, `${dir}${id}.csdbin`);
+  for (const x of ['.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, liveries(x === '_hr.rcf'));
   if (own) for (const [p, data] of own.files) add(p, data);
   for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`);
   // Without a .bml, because the game reads that first and would ignore parts added to the .vhf.

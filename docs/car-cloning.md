@@ -24,6 +24,7 @@ node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out
 | `manufacturer` | Optional name from the stock manufacturers. The car and menu picture use it for a body of our own |
 | `driveline` | `contents` = a group some stock car uses, plus `dl:` numbers |
 | `physicsFrom` | `{ "gearbox": "<car>" }`: take that part from another listed car. Parts: chassis, engine, gearbox, suspension, turbo, hybrid, tyre |
+| `soundFrom` | A stock car whose sounds this car gets: engine, exhaust, turbo, gears, starter. Without it: the donor's. Each car has one small file (`.csdbin`) with the names of its sound banks, and the banks lie open in `Audio/Cars`. Useful with `physicsFrom.engine` |
 | `chassis`, `engine`, `gearbox`, `suspension`, `turbo` | Section, then parameter, then value, named as `tools/shcb.js` prints them without the outer brackets. Two examples: `suspension`, `[BAR]#5` and `[BAR]#10` are the tie rods; `chassis`, `[CONTROLS]`, `UpshiftAlgorithm` is the shift point of the automatic gearbox |
 | `torqueScale` | Multiplies full-throttle torque (last column, where positive) and `TorqueAverage`. Engine braking stays |
 | `menuPower` | Horsepower shown in the menu, for a car whose torque curve changed shape. Without it: the donor's figure times `torqueScale` |

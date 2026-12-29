@@ -50,6 +50,31 @@ Drift Yard at 16:00 and 22:00, 2560x1440, driven by the test script and filmed f
 
 The effect also draws over the speedometer and the lap display, because ReShade gets the finished picture. Not tried: other screen sizes, Alt+Tab during a jump, a jump driven with the pad, the repaired front parts at full steering lock.
 
+## Supra and Eclipse, first runs, 28 December 2026
+
+Drift Yard, by day, driven by the test scripts with the driving keys. Both cars load, start, drive and look whole from the chase, bonnet and cockpit cameras. Gauges, wipers, mirrors and the driver's hands sit right. Each drove a clean lap of the 937 m course from a standing start without touching a cone: Eclipse 56.6 s, Supra 56.2 s.
+
+The Eclipse held a slide for 9.0 s with its first setup. **The Supra spun after 0.6 s.** Two causes: only 44 degrees of steering lock (the cars that hold have 48 to 65) and a handbrake that threw it round too hard. First and second gear were also nearly the same length in both cars.
+
+| Car | Setup | Handbrake to 30° / 60° | Full throttle to 15° / 45° | Slide held |
+|---|---|---|---|---|
+| Supra | first | 0.72 / 1.00 s | 0.76 / 1.49 s | 0.6 s, then a spin (two runs) |
+| Supra | lock 52, weaker handbrake, less yaw inertia, gears of the 288 GTO | 0.67 / 0.94 s | 0.67 / 1.65 s | 3.8 s (two runs). The hard entry swings to 100°, the car catches itself, then a steady 24° up to 80 km/h |
+| Eclipse | first | 0.76 / 1.06 s | 1.03 / 1.70 s | 9.0 s |
+| Eclipse | lock 50, gears of the 288 GTO | 0.76 / 1.05 s | 0.97 / 1.78 s | 5.0 s, broken by a gear change |
+
+After these runs the Supra got 540 instead of 455 hp and both cars got shorter gears, because their push in second and third was below that of the other drift cars. **Not driven yet with those last values.**
+
+**The rev limiter.** `RevLimitLogic` in the engine file is the width of the bounce in rpm [game]. Measured in a slide in second gear:
+
+| Value | Revs swing over | |
+|---|---|---|
+| 50 (nearly all stock cars) | about 50 rpm | flat drone |
+| 90 | about 80 rpm | |
+| 250 (stock Lotus 49, now Supra and Eclipse) | about 240 rpm, 12 times a second | hard bounce |
+
+Not judged yet: how the borrowed engine sounds and the new limiter sound. A script cannot hear.
+
 ## Tyre smoke and tyre marks, 28 December 2026
 
 F40 on Drift Yard at 16:00, a donut and a held slide, driven by `tools/test-driver.js`. How it is made: [visuals/fx](../visuals/fx/README.md).

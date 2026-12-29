@@ -1,12 +1,12 @@
 # Status, 28 December 2026
 
-**The mod is installed.** Eleven cars and four tracks are in the build. Nine cars and all four tracks have been driven in the game. The Supra and Eclipse are ready for their first runs. [Game results](game-results.md)
+**The mod is installed.** Eleven cars and four tracks are in the build. All eleven cars and all four tracks have been driven in the game, the Supra and Eclipse since 28 December. [Game results](game-results.md)
 
 ## Who works on what right now
 
 | Part | Who | Since |
 |---|---|---|
-| **DeLorean**: `kit/delorean/`, `cars/Drift_DeLorean.json`, its files in `build/` | Codex | 28 December, 12:00 |
+| **Supra and Eclipse**: `kit/street/`, `cars/Drift_Supra*`, `cars/Drift_Eclipse*`, their files in `build/` | Claude, taken over from Codex | 28 December, 17:30 |
 | Everything else | free | |
 
 Took something over, or finished? Change this table in the same commit.
@@ -65,9 +65,8 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Still open
 
-- **Supra and Eclipse** [tested] The installer checked both cars. All 113 meshes read back correctly. Check both in the game from outside and from the driver's seat, at full lock and with the lights on. [Models and drift setups](../kit/street/README.md)
+- **Supra and Eclipse** [game] Both load, drift and drive clean laps, [numbers](game-results.md#supra-and-eclipse-first-runs-28-december-2026). New bodies, cabins, wheels and paint are being made. Open: those in the game, full lock, lights at night, the borrowed engine sounds, and the last change of power and gears. [Models and drift setups](../kit/street/README.md)
 - **How the cars feel to a person** on a gamepad or a wheel. All slides so far were driven with the keyboard, most of them by a script.
-- **DeLorean** [tested] The new light strips and cockpit wiring are installed. The 88 mph effect was checked with simulated speed readings and the studio preview. The live crossing and chase camera alignment still need a run in the game. [Time travel effect](../kit/delorean/PARTS.md#time-travel-at-88-mph)
 - **88 mph effect** [game] Made new on 28 December and driven in the game by day, at night, in slides and from five cameras, at a steady 144 pictures per second. It starts with the desktop icon, and shared memory is on. Open: other screen sizes, and a look at the repaired front parts at full steering lock. [How it works](../kit/delorean/fx/README.md), [what the game showed](game-results.md#the-new-effect-in-the-game-same-day)
 - Escort, R34 and Mustang: the front wheels at full lock above 65 km/h. All three were steered fully at 130 to 150 km/h without a jolt, but at that speed the game does not turn the wheels all the way.
 - F40: the black covers behind the rear wheel of the white car were not looked at in the game yet.
