@@ -290,11 +290,11 @@ module.exports = shape => {
 
     // ---- upper skin, from the step to the lamps ---------------------------------------------------------------
     // From far away the edges are not rounded.
-    const grooves=level<2?GROOVES.map(p=>along(groovePath(p,pick(4,2,1)),step*.5,true)):[], upper=skinOf(level>1?()=>0:upperDepth(whole(plateLine),grooves)), jaw=skinOf(level>1?proud:jawDepth(whole(mouth),slots)), sA=topLine.at(-1), seamRun=seam.filter(p=>p[0]>archZ(.6431)+.004&&p[0]<TIP-1e-4).filter((p,i)=>i%pick(1,2,4)===0);
+    const grooves=level<2?GROOVES.map(p=>along(groovePath(p,pick(7,2,1)),step*.5,true)):[], upper=skinOf(level>1?()=>0:upperDepth(whole(plateLine),grooves)), jaw=skinOf(level>1?proud:jawDepth(whole(mouth),slots)), sA=topLine.at(-1), seamRun=seam.filter(p=>p[0]>archZ(.6431)+.004&&p[0]<TIP-1e-4).filter((p,i)=>i%pick(1,2,4)===0);
     const lampEdge=[...across(sTip,0,pick(44,20,9)),0].map(s=>[s,edgeY(s)]);
     const net=pick([.055,.046],[.085,.065],[.15,.10]), rows={ step:pick([.0007,.0018,.004],[.004],[]), plate:pick([.0008,.0022,.005],[.0015,.005],[]), jaw:pick([.0012,.0025,.0033,.0050,.0085],[.0025,.0085],[.012]), hem:pick([.0007,.0018,.004,.016],[.004],[]), mouth:pick([.0009,.0026,.006],[.002,.006],[]) };
     const upperRim=[...topLine,...arch(sA[1],.6431+.013,rows.step),...seamRun.map(([z,v])=>[sOfZ(z),v]),[sTip,.703],[sTip,.742],...lampEdge,...middle(edgeY(0),.754,step,[],rows.plate),...plateLine.slice().reverse(),...middle(.606,topLine[0][1],step,rows.plate,rows.step)];
-    const high=panel({rim:upperRim,net,step,lift:upper.lit,edges:[{line:topLine,rows:rows.step},{line:plateLine,rows:rows.plate},{line:lampEdge,rows:pick([.008],[],[])},...grooves.map(line=>({line,closed:true,rows:pick([.0014,.0036,.0095],[.0014,.0060],[])}))]}).facing(back);
+    const high=panel({rim:upperRim,net,step,lift:upper.lit,edges:[{line:topLine,rows:rows.step},{line:plateLine,rows:rows.plate},{line:lampEdge,rows:pick([.008],[],[])},...grooves.map(line=>({line,closed:true,rows:pick([.0008,.0016,.0036,.0090],[.0014,.0060],[])}))]}).facing(back);
     const tuck=grid(lampEdge.map(([s,v])=>[upper.at([s,v]),out(s,v+.002,-.012)].map(p=>[...p,...upper.normal([s,v-.002]),s,v])),back);
     // ---- jaw of the bumper, under the step --------------------------------------------------------------------------
     const jawRim=[...hem,...arch(.158,jawLine.at(-1)[1],rows.hem.slice(0,3),rows.jaw),...jawLine.slice().reverse(),...middle(jawLine[0][1],.496,step,rows.jaw,rows.mouth),...mouth.slice().reverse(),...middle(.390,.374,step,rows.mouth,rows.hem.slice(0,3))];

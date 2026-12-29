@@ -795,9 +795,11 @@ module.exports = shape => {
     const edgeLine=S.ccw(curve(lampEdge,pick(3,2,1),true)), centre=[.56,.553];
     const ringAt=(o,d)=>S.inset(edgeLine,o).map(([x,y])=>spot(x,y,d));
     // Dark gap and rubber round the glass. At the inner tip it goes on to just behind the cut in the nose. Below the glass it
-    // goes straight down to 1 mm under the skin, so it runs out by itself where the skin meets the lamp.
+    // goes straight down to 1 mm under the skin, so it runs out by itself where the skin meets the lamp. From far away the
+    // skin is coarse and lies lower than the true surface, so the rubber has to go deeper.
+    const deep=pick(.0010,.0010,.0080);
     const reachOut=S.inset(edgeLine,-.0017).map((q,i)=>{ const p=edgeLine[i];
-      return p[1]<.53&&p[0]>.306&&p[0]<.436 ? S.add(shelfAt(p[0],lampZ(...p)),[0,-.0010,0]) : p[0]<(p[1]<.53 ? .306 : cornerX) ? S.add(noseAt(...q),[0,0,.0008]) : null; });
+      return p[1]<.53&&p[0]>.306&&p[0]<.436 ? S.add(shelfAt(p[0],lampZ(...p)),[0,-deep,0]) : p[0]<(p[1]<.53 ? .306 : cornerX) ? S.add(noseAt(...q),[0,p[1]<.514?.0010-deep:0,.0008]) : null; });
     const from=reachOut.findIndex((p,i)=>p&&!reachOut.at(i-1)), n=edgeLine.length;
     const tipRun=range(n,i=>(from+i)%n).filter(i=>reachOut[i]);
     add('LAMP_COLLAR',pair(sheet(tipRun.map(i=>[reachOut[i],spot(...edgeLine[i],.0008)]),{out:[-1,.3,-1]})),'gasket');

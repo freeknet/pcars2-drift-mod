@@ -587,9 +587,12 @@ module.exports = shape => {
     // Copper strip along the front edge, where the plate would touch the road first.
     add('SPLITTER_EDGE',sheet(all.map(a=>{ const r=reachAt(Math.abs(a)); return [[-.0004,TOP-.0026],[.0012,TOP-.0030],[.0012,low+.0028],[-.0004,low+.0024]].map(([d,y])=>on(a,r+d,y)); }),{out:[0,0,-1]}),'copper');
     // The floor behind it closes the bumper from below.
-    const flat=[...all.map(a=>on(a,-.050,low+.0006)),[.845,low+.0006,-1.676],[.42,low+.0006,-1.655],[-.42,low+.0006,-1.655],[-.845,low+.0006,-1.676]], floor=new Shape();
+    const flat=[...all.map(a=>on(a,-.050,low+.0006)),[.866,low+.0006,-1.677],[.42,low+.0006,-1.655],[-.42,low+.0006,-1.655],[-.866,low+.0006,-1.677]], floor=new Shape();
     for (const [a,b,c] of S.triangles(flat.map(p=>[p[0],p[2]]))) floor.tri(flat[a],flat[b],flat[c]);
-    add('FRONT_TRAY',floor.facing([0,-1,0]),'dark');
+    // A small wall at its rear corner fills the space between the wheel house and the leg of the arch.
+    const corner=[[.780,low+.0006],[.866,low+.0006],[.870,.188],[.857,.194],[.857,.250],[.780,.250]], wall=new Shape();
+    for (const t of S.triangles(corner)) wall.tri(...t.map(i=>[...corner[i],-1.677]));
+    add('FRONT_TRAY',[floor.facing([0,-1,0]),...pair(wall.facing([0,0,1]))],'dark');
 
     // End fences: a wave that climbs along the side and breaks ahead of the wheel.
     const from=.845, to=1.150, crestOf=t=>.004+.088*lerp(smooth(0,1,t/.80)*.55+.45*t/.80,1,smooth(.78,.80,t))*(1-.62*smooth(.82,1,t));
@@ -681,7 +684,7 @@ module.exports = shape => {
     add('HEADLAMP_HOUSING',pair(house),'black');
 
     // Two projector modules one above the other, like steps under the sloping cover. All outlines lean like the blades.
-    const steps=[[.470,.6150,-1.991,.168],[.513,.6605,-1.893,.146]], h=.043, yaw=16*S.RAD;
+    const steps=[[.470,.6150,-1.991,.168],[.524,.6570,-1.899,.146]], h=.043, yaw=16*S.RAD;
     const slanted=(a,b,r,u0=0)=>S.rounded([[u0-a/2+.35*b/2,-b/2,r],[u0+a/2+.35*b/2,-b/2,r],[u0+a/2-.35*b/2,b/2,r],[u0-a/2-.35*b/2,b/2,r]],pick(3,2,1));
     const cases=[], bowls=[], trims=[], glasses=[], ribs=[], stays=[];
     for (const [x,y,z,w] of steps) { // the upper one is shorter, because the cover narrows to the top

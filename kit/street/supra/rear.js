@@ -8,11 +8,19 @@
 const S = require('../../delorean/textures/shapes');
 const { Shape, curve, range, sheet, mix, lerp, smooth, clamp, loft, plate, roundRect, circle } = S;
 const { place: spotOn } = require('../../delorean/textures/sheet');
-const { sideUV, decal, heat } = require('../paint');
+const { sideUV, decal, heat, woven } = require('../paint');
 const { skin, pierce, shaded, mirrored, artwork, away, finer } = require('./front');
+const { greenhouse } = require('../cabin');
 
 // Lacquered carbon with a visible weave, see woven() in paint.js.
 const CARBON = 'carbon', COPPER = 'copper', BONE = 'cream';
+
+// The same weave turned by 45 degrees: the piece takes its picture as if it lay turned.
+const turnedWeave = piece => {
+  const out=new Shape(), like=woven(piece.map(S.turn('y',45)),true);
+  out.t=piece.t.map((t,i)=>[...t.slice(0,3),...like.t[i].slice(3)]);
+  return out;
+};
 
 // Looks up a list of rows by its first number.
 const along = (rows, u) => {
@@ -101,12 +109,16 @@ module.exports = shape => {
   const sEnd = plan.at(-1)[0], planAt = s => along(plan,s).slice(1);
   const sAt = x => { const i=clamp(plan.findIndex(p=>p[1]>=x),1,plan.length-1), a=plan[i-1], b=plan[i]; return lerp(a[0],b[0],clamp((x-a[1])/(b[1]-a[1]),0,1)); };
   // The edge of the body: over the hatch from the middle to the shoulder, down to the side.
-  const edge = measured([...range(150,i=>{ const x=at(tail)[4]*i/150; return [x,hood(tail,x),tail]; }),...curve(shoulder(tail).slice().reverse(),20)]);
+  const outline = z => [...range(150,i=>{ const x=at(z)[4]*i/150; return [x,hood(z,x),z]; }),...curve(shoulder(z).slice().reverse(),20)];
+  const edge = measured(outline(tail));
   const edgeEnd = edge.at(-1)[0], sBow = sAt(across(.56));
-  const edgeAt = s => {
+  const edgeAt = (s, rows=edge) => {
     const u=Math.max(0,s-sBow), room=sEnd-sBow, start=.96*sBow;
-    return along(edge,Math.min(s,sBow)*.96+.96*u-(start+.96*room-edgeEnd)*(u/room)**2).slice(1);
+    return along(rows,Math.min(s,sBow)*.96+.96*u-(start+.96*room-edgeEnd)*(u/room)**2).slice(1);
   };
+  // The same places a little further forward on the body, and the height of the boot skin itself.
+  const FORE = tail-.0125, before = outline(FORE).map((p,i)=>[edge[i][0],...p]), G = greenhouse(shape);
+  const lid = (z,x) => { const l=tail-G.z1, w=G.boot(0,1)[0]; let s=(z-G.z1)/l, t=Math.abs(x)/w, p; for (let i=0;i<8;i++) { p=G.boot(s,t); s+=(z-p[2])/l; t*=x?Math.abs(x)/p[0]:1; } return p[1]; };
   // Side view of the middle: face of the bumper, its flat top, step at the hatch, lip.
   const side = measured(curve([[0,.52],[.0002,belt],[.0012,.60],[.0030,.64],[.0056,.68],[.0095,.710],[.0175,.732],[.034,.751],[.062,.765],[.087,.776],[.101,.788],[.106,.805],
     [.112,.842],[.128,.905],[.158,.982],[.176,1.010],[.205,1.027],[.240,1.036],[back-tail,1.04]].map(([d,y])=>[back-d,up(y)]),24).slice(24));
@@ -240,6 +252,7 @@ module.exports = shape => {
     tailSkin(detail,pick,span_,fix);
     lamps(detail,pick);
     plateAndMarks(detail,pick,fix);
+    spray(pick);
     vents(detail,pick,fix);
     diffuser(detail,pick,fix);
     exhaust(detail,pick,fix);
@@ -293,13 +306,19 @@ module.exports = shape => {
     cut.add(dressed(cutEdge.rows),dressed(plateEdge.rows),...[lampEdge,...gills].map(e=>dressed(e.rows,true)));
     // A channel with the same light runs on under the body and hides the joint. It lies deep enough not
     // to flicker, and its front side rises again, so no look through the joint gets past it.
-    const channel=[[0,0],[.0015,pick(.0028,.0032,.0045)],[.0100,pick(.0028,.0032,.0045)],[.0125,.0009]];
-    const strip=points=>{
-      const rows=points.map(q=>{ const p=lit(q), n=p.slice(3), t=S.unit([-n[2]*-n[0],-n[2]*-n[1],n[2]*n[2]-1]); return channel.map(([l,d])=>[...[0,1,2].map(k=>p[k]+t[k]*l-n[k]*d),...n]); });
-      for (let i=1;i<rows.length;i++) for (let k=1;k<channel.length;k++) cut.add(new Shape().quad(rows[i-1][k-1],rows[i][k-1],rows[i][k],rows[i-1][k]).facing(rows[i][0].slice(3)));
+    const channel=[[0,0],[.0015,pick(.0028,.0032,.0045)],[.0100,pick(.0028,.0032,.0045)],[.0125,pick(.0009,.0012,.0030)]];
+    const strip=(points,ahead)=>{
+      const list=points.map(q=>lit(q)), rows=list.map((p,i)=>{ // t runs forward on the body, n looks out of it
+        const a=list[Math.max(0,i-1)], b=list[Math.min(list.length-1,i+1)], t=S.unit(S.sub(ahead(points[i],p),p)), m=S.unit(S.cross(t,S.sub(b,a))), n=S.dot(m,p.slice(3))<0?S.mul(m,-1):m;
+        return { p:channel.map(([l,d])=>[...[0,1,2].map(k=>p[k]+t[k]*l-n[k]*d),...p.slice(3)]), n, t };
+      });
+      for (let i=1;i<rows.length;i++) for (let k=1;k<channel.length;k++) {
+        const [a,b]=[rows[i-1],rows[i]], [dl,dd]=[0,1].map(j=>channel[k][j]-channel[k-1][j]);
+        cut.add(new Shape().quad(a.p[k-1],b.p[k-1],b.p[k],a.p[k]).facing(S.add(S.mul(b.n,dl),S.mul(b.t,dd))));
+      }
     };
-    strip([[sEnd,low0],...wall,[sEnd,top(sEnd)]]);
-    strip([...cols,sEnd].map(s=>[s,top(s)]));
+    strip([[sEnd,low0],...wall,[sEnd,top(sEnd)]],(q,p)=>[flank(FORE,p[1]),p[1],FORE]);
+    strip([...cols,sEnd].map(s=>[s,top(s)]),([s])=>edgeAt(s,before));
     add('TAIL',new Shape(),'paint',null,shaded(new Shape().add(cut,mirrored(cut)),artwork(artEnd)));
 
     // A copper bead sits in the cut edge.
@@ -389,19 +408,24 @@ module.exports = shape => {
       add('BRAKE_WAVE_'+i,pair(solid(heartOf(x),DEEP,-.0190,n,.0045)),'red',null,{lamp:'brake'});
     }
     add('LAMP_FEET',pair(feet),'glossBlack');
-    add('REVERSE_BLADE',pair(solid([[.196,.7985,.004],[.196,.825,.006],[.243,.876,.006],[.2475,.850,.006],[.2335,.7985,.004]],DEEP,-.0150,n)),'lens',null,{lamp:'reverse'});
-    add('TURN_BLADE',pair(solid([[.598,.7985,.004],[.578,.8840,.006],[.606,.8785,.008],[.643,.856,.012],[.646,.818,.012],[.632,.7985,.006]],DEEP,-.0150,n)),'amber',p=>spotOn('turnLens',clamp((Math.abs(p[0])-lampAt(.570,0)[0])/.09,.03,.97),clamp((lampAt(0,.892)[1]-p[1])/.10,.03,.97)),{lamp:'none'});
+    const clear=[[.196,.7985,.004],[.196,.825,.006],[.243,.876,.006],[.2475,.850,.006],[.2335,.7985,.004]], amber=[[.598,.7985,.004],[.578,.8840,.006],[.606,.8785,.008],[.643,.856,.012],[.646,.818,.012],[.632,.7985,.006]];
+    add('REVERSE_BLADE',pair(solid(clear,DEEP,-.0150,n)),'lens',null,{lamp:'reverse'});
+    add('TURN_BLADE',pair(solid(amber,DEEP,-.0150,n)),'amber',p=>spotOn('turnLens',clamp((Math.abs(p[0])-lampAt(.570,0)[0])/.09,.03,.97),clamp((lampAt(0,.892)[1]-p[1])/.10,.03,.97)),{lamp:'none'});
     if (far) return;
-    // Ribs on the floor of the housing, a bright line over each wave and the screws that hold the unit.
-    const ribs=new Shape();
-    for (const y of near?[.806,.8195,.833,.8465,.860,.8735]:[.82,.855]) {
-      const xs=range(pick(25,11,2),(i,m)=>lerp(.253,.570,i/(m-1))).map(x=>seen(...lampAt(x,y))).filter(q=>away(q,path)<-.008);
-      ribs.add(sheet(xs.map(([s,v])=>[[-.0022,0],[0,.0035],[.0022,0]].map(([o,h])=>within(s,v+o,DEEP+h))),{out:[.2,.2,1]}));
+    // Fine ribs run in step with the climbing side of each wave and fill the floor between two waves.
+    const ribs=new Shape(), climb=S.unit([.090,.091,0]), full_=[...[.250,.364,.478].flatMap(x=>[wave(x),heartOf(x)]),clear,amber].map(p=>S.ccw(p.map(q=>q.slice(0,2))));
+    for (const x of [.250,.364,.478,.592]) for (let q=.0115;q<.115;q+=pick(.0066,.0132)) {
+      const p=(t,o=0)=>[x-.002-q+climb[0]*t-climb[1]*o,.7975+climb[1]*t+climb[0]*o];
+      const free=range(140,i=>i*.001).filter(t=>full_.every(f=>away(p(t),f)>.0032)&&away(seen(...lampAt(...p(t))),path)<-.0075);
+      if (free.length<9) continue;
+      ribs.add(sheet(range(Math.max(2,Math.round(free.length/pick(16,50))+1),(i,m)=>[[.0010,0],[0,.0026],[-.0010,0]].map(([o,h])=>within(...seen(...lampAt(...p(lerp(free[0],free.at(-1),i/(m-1)),o))),DEEP+h))),{out:[.2,.2,1]}));
     }
-    add('LAMP_RIBS',pair(ribs),'glossBlack');
+    add('LAMP_RIBS',pair(ribs),'lead');
+    // The screws that hold the unit, a bright line over each wave and a bright rim round the amber lamp.
     if (near) {
       const crests=[.250,.364,.478].map(x=>line([[x+.004,.8075],[x+.030,.8360],[x+.056,.8635],[x+.0785,.8885]].map(([a,b])=>within(...seen(...lampAt(a,b)),-.0145)),.0013,5));
-      add('LAMP_LINES',pair(new Shape().add(crests)),COPPER);
+      const round=S.rounded(S.inset(S.ccw(amber.map(p=>lampAt(p[0],p[1]))),-.0030).map(p=>[...p,.008]),4), rim=finer(round,.02,true).map(q=>within(...seen(...q),-.0162));
+      add('LAMP_LINES',pair(new Shape().add(crests,S.tube(rim,.0014,{seg:5,closed:true}))),COPPER);
       const screws=[[.2215,.806],[.572,.8060]].map(([x,y])=>{ const [s,v]=seen(...lampAt(x,y)); return spin(within(s,v,DEEP),normal(s,middle),[[0,.0062],[.0040,.0062],[.0046,.0050],[.0020,.0044],[.0020,.0001]],14); });
       add('TAIL_SCREWS',pair(new Shape().add(screws)),'steel');
     }
@@ -428,7 +452,7 @@ module.exports = shape => {
     brakeLine(pick);
     // Black pocket with a level floor behind the painted edge.
     const floor=back-.034, half=finer(pocketAt,pick(.02,.05,.2)), full=S.ccw([...half,...half.slice(1,-1).reverse().map(([x,y])=>[-x,y])]);
-    const mouth=S.inset(full,-.0030).map(([x,y])=>onTop(x,y,-.0085)), // it begins outside the painted wall
+    const mouth=S.inset(full,-.0038).map(([x,y])=>onTop(x,y,-.0085)), // it begins outside the painted wall
        foot=full.map(([x,y])=>[x*.985,PLATE+(y-PLATE)*.975,floor]);
     const cap=new Shape(); for (const [a,b,c] of S.triangles(foot.map(p=>[p[0],p[1]]))) cap.tri(foot[a],foot[b],foot[c]);
     add('PLATE_POCKET',new Shape().add(loft([mouth,foot],{caps:false}).facing(p=>[-p[0],PLATE-p[1],0]),cap.facing([0,0,1])),'black');
@@ -465,6 +489,39 @@ module.exports = shape => {
       wires.add(line(curve([[.026,0,.0045],[.034,-.012,.0035],[.030,-.026,.0032],[.016,-.030,.0032]],4).map(q=>go(...q)),.0009,5));
     }
     add('HATCH_DISCS',discs,COPPER); add('HATCH_PINS',pins,'steel'); add('HATCH_WIRES',wires,'steel');
+  }
+
+  // Spray: thin splinters come off the rear pillars, fly to the middle and get fewer and smaller on the
+  // way. They go on from the artwork of the sides. Cut film on the skin, it takes its light from there.
+  function spray(pick) {
+    const FREE=1.984, films=range(3,()=>new Shape()), tones=[.28,.48,.68].map(t=>decal('emblem',.5,t)); // bone, copper, foam: inside the three crests
+    const flat=([x,z],d)=>{ // on the boot skin, in x and z
+      const h=.004, y=lid(z,x), n=S.unit([-(lid(z,x+h)-lid(z,x-h))/(2*h),1,-(lid(z+h,x)-lid(z-h,x))/(2*h)]);
+      return [x+n[0]*d,y+n[1]*d,z+n[2]*d,...n];
+    };
+    const steep_=([x,y],d)=>[...onTop(x,y,d),...outAt(x,y)]; // on the hatch below it, in x and y
+    // Feet of the wing, pins, brake line and emblem stay free.
+    const onBoot=([x,z])=>x>.05&&x<.60-.30*Math.max(0,z-1.86)&&z>1.70&&z<FREE-.012&&(Math.abs(x-.335)>.043||z<1.758||z>2);
+    const lampRim=S.ccw(lampPath), onHatch=([x,y])=>x>.07&&x<.60&&y<hood(tail,x)-.012&&away(seen(x,y),lampRim)>.014&&Math.hypot(x-.535,y-up(.957))>.055&&(x>.285||Math.abs(y-up(.978))>.022);
+    const lift=pick(.0024,.0032,.0050), placed=[], put=(place,at_,u,v,size,tone)=>{
+      const p=([a,b])=>[at_[0]+size*(u[0]*a+v[0]*b),at_[1]+size*(u[1]*a+v[1]*b)], ends=[[0,0],[2.3,.62],[.62,-.30]], middle=ends.map((e,i)=>mix(e,ends[(i+1)%3],.5));
+      const ok=place===flat?onBoot:onHatch, heart=p([1,.12]), room=1.55*size; if (![...ends,...middle].every(e=>ok(p(e)))||placed.some(q=>q[0]===place&&Math.hypot(q[1]-heart[0],q[2]-heart[1])<room+q[3])) return;
+      placed.push([place,...heart,room]);
+      const P=ends.map(e=>place(p(e),lift)), M=middle.map(e=>place(p(e),lift)), up_=P[0].slice(3);
+      for (const t of pick(1,1,0)?[[P[0],M[0],M[2]],[M[0],P[1],M[1]],[M[2],M[1],P[2]],[M[0],M[1],M[2]]]:[P]) films[tone].add(new Shape().tri(...t).facing(up_));
+    };
+    // The same row of throws on every build. What would touch a part or another splinter is left out.
+    let seed=11; const roll=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
+    for (let i=0;i<90;i++) {
+      const f=roll()**1.7, z=lerp(1.71,1.965,roll()), size=lerp(.036,.011,f**.7)*lerp(.6,1.2,roll()), a=lerp(.35,.75,roll());
+      put(flat,[lerp(.64,.06,f),z],[-Math.cos(a),Math.sin(a)],[Math.sin(a),Math.cos(a)],size,i%3);
+    }
+    for (let i=0;i<40;i++) {
+      const f=roll()**1.7, y=lerp(.915,1.018,roll()), size=lerp(.026,.009,f**.7)*lerp(.6,1.2,roll()), a=lerp(.35,.75,roll());
+      put(steep_,[lerp(.60,.10,f),up(y)],[-Math.cos(a),-Math.sin(a)],[-Math.sin(a),Math.cos(a)],size,i%3);
+    }
+    const [print]=films.reduce((done,s,k)=>[shaded(new Shape().add(s,mirrored(s)),three=>three.map(()=>tones[k]),...done)],[]);
+    add('HATCH_SPRAY',new Shape(),'paint',null,print);
   }
 
   // ---- vents behind the rear wheels ---------------------------------------------------------------------------
@@ -682,8 +739,19 @@ module.exports = shape => {
       return [...ts.slice().reverse().map(t=>p(t,1)),...ts.slice(1).map(t=>p(t,-1))];
     };
     const over=(x,z)=>{ const s=section(x), n=(s.length+1)/2; return along(s.slice(0,n).reverse(),z)[1]; };
+    const below=(x,z)=>{ const s=section(x); return along(s.slice((s.length-1)/2),z)[1]; };
     const xs=range(pick(33,15,7),(i,n)=>lerp(-SPAN,SPAN,i/(n-1)));
-    add('WING_MAIN',loft(xs.map(x=>section(x).map(([z,y])=>[x,y,z]))),CARBON);
+    if (far) add('WING_MAIN',loft(xs.map(x=>section(x).map(([z,y])=>[x,y,z]))),CARBON);
+    else {
+      // The wing is laid up in three parts. Outside the necks the weave is turned, and two slanted
+      // lines, bone and copper, mark the joint. They lie in the skin of the wing, not on it.
+      const SEAM=.462, lines=[0,.006,.0115,.0145].map(d=>SEAM+d), slant=x=>.36*smooth(.34,SEAM,Math.abs(x))*smooth(SEAM+.15,lines[3],Math.abs(x))*Math.sign(x);
+      const row=x=>section(x).map(([z],j)=>{ const u=x+slant(x)*(z-2.11), [a,b]=section(u)[j]; return [u,b,a]; });
+      const span=(a,b,n)=>range(n+1,i=>row(lerp(a,b,i/n))), both=(a,b,n,cap)=>[1,-1].map(k=>loft(span(k*a,k*b,n),{caps:[false,cap]}));
+      add('WING_MAIN',[loft(span(-SEAM,SEAM,pick(20,10)),{caps:[false,false]}),...both(lines[1],lines[2],1,false)],CARBON);
+      add('WING_TIPS',turnedWeave(new Shape().add(both(lines[3],SPAN,pick(7,4),true))),'paint');
+      add('WING_LINES',both(SEAM,lines[1],1,false),BONE); add('WING_THREADS',both(lines[2],lines[3],1,false),COPPER);
+    }
     // Copper strip that stands on the trailing edge. It takes the edge of the wing inside.
     add('WING_GURNEY',loft(xs.map(q=>{ const x=clamp(q,.002-SPAN,SPAN-.002), [z,y]=end(x); return [[-.0018,-.0042],[-.0018,.0125],[.0002,.0138],[.0023,.0125],[.0023,-.0042]].map(([a,b])=>[x,y+b,z+a]); })),COPPER);
 
@@ -692,8 +760,8 @@ module.exports = shape => {
     const windows=far?[]:[S.rounded([[2.138,1.2330,.004],[2.208,1.2565,.006],[2.224,1.2295,.004]],pick(4,2,1))];
     add('WING_ENDS',pair(cutPlate(plateLine,windows,.005,{step:pick(.012,.03,.2),place:lean})),COPPER,null,{crease:30});
     // Swan necks with two slanted windows each.
-    const y0=hood(1.86,NECK), pad=over(NECK,2.08);
-    const necks=S.rounded([[1.788,y0+.004,.003],[1.812,y0+.128,.03],[1.862,1.236,.030],[1.922,1.270,.028],[2.058,1.262,.030],[2.142,over(NECK,2.142)+.022,.010],[2.142,over(NECK,2.142)+.004,.002],[2.082,pad+.004,0],[2.026,over(NECK,2.026)+.004,.004],[2.004,1.2235,.016],[1.956,1.2225,.020],[1.921,1.165,.026],[1.932,y0+.085,.03],[1.968,hood(1.968,NECK)+.004,.003]],pick(6,3,1));
+    const y0=lid(1.86,NECK), pad=over(NECK,2.08);
+    const necks=S.rounded([[1.788,y0+.004,.003],[1.812,y0+.128,.03],[1.862,1.236,.030],[1.922,1.270,.028],[2.058,1.262,.030],[2.142,over(NECK,2.142)+.022,.010],[2.142,over(NECK,2.142)+.004,.002],[2.082,pad+.004,0],[2.026,over(NECK,2.026)+.004,.004],[2.004,1.2235,.016],[1.956,1.2225,.020],[1.921,1.165,.026],[1.932,y0+.085,.03],[1.968,lid(1.968,NECK)+.004,.003]],pick(6,3,1));
     const holes=far?[]:[[[1.816,y0+.026,.006],[1.836,y0+.112,.010],[1.905,y0+.134,.010],[1.914,y0+.080,.012],[1.934,y0+.026,.006]],[[1.8475,y0+.146,.008],[1.8755,1.212,.012],[1.918,1.236,.012],[1.9095,y0+.166,.010]]].map(w=>S.rounded(w,pick(4,2)));
     const neck=cutPlate(necks,holes,.0095,{bevel:.0014,step:pick(.009,.016,.2),place:([z,y,d])=>[NECK+d,y,z]});
     add('WING_BRACKETS',pair(neck),CARBON,null,{crease:30});
@@ -702,12 +770,12 @@ module.exports = shape => {
       const p=([a,b],d)=>[x0+a,surface(x0+a,z0+b)+d,z0+b], ring=finer(S.ccw(roundRect(w,l,.008,pick(4,2,1))),pick(.02,.04,.1),true), cap=S.inset(ring,.0012);
       return loft([ring.map(q=>p(q,-.0012)),ring.map(q=>p(q,t-.0012)),cap.map(q=>p(q,t))],{caps:[false,true]});
     };
-    const feet=shoe(NECK,1.878,.062,.212,(x,z)=>hood(z,x),.0045), shoes=shoe(NECK,2.084,.054,.128,over,.0040);
+    const feet=shoe(NECK,1.878,.062,.212,(x,z)=>lid(z,x),.0045), shoes=shoe(NECK,2.084,.054,.128,over,.0040);
     add('WING_SHOES',pair(new Shape().add(feet,shoes)),COPPER);
     if (far) return;
     const both=(p,n,r)=>[1,-1].forEach(k=>fix.put([k*p[0],p[1],p[2]],[k*n[0],n[1],n[2]],r));
     for (const e of [-1,1]) {
-      for (const z of [1.796,1.878,1.960]) both([NECK+e*.021,hood(z,NECK+e*.021)+.0048,z],S.unit([0,1,.03]),.0052);
+      for (const z of [1.796,1.878,1.960]) both([NECK+e*.021,lid(z,NECK+e*.021)+.0048,z],S.unit([0,1,.03]),.0052);
       for (const z of [2.036,2.084,2.132]) both([NECK+e*.0175,over(NECK+e*.0175,z)+.0045,z],S.unit([0,1,-.12]),.0040);
     }
     for (const [z,y] of [[2.020,1.170],[2.110,1.182],[2.205,1.203]]) both([lean([z,y,.0025])[0],y,z],S.unit([1,-.17,0]),.0046);
@@ -719,6 +787,10 @@ module.exports = shape => {
     const spread=(i,n)=>i===0?-.004:i===n-1?1.004:(i-1)/(n-3), rim_=(i,n)=>i===0||i===n-1;
     add('WING_NAME',sheet(range(pick(17,7),(i,n)=>range(6,j=>name(lerp(-half,half,spread(i,n)),zOf(spread(j,6)),rim_(i,n)||rim_(j,6)?-.0004:pick(.0026,.0034)))),{out:[0,1,0]}),'paint',
       p=>decal('wing',clamp(.5-p[0]/(2*half),0,1),clamp((p[2]-zOf(0))/.0285,0,1)),{crease:30});
+    // Large word below the wing, for the eye that comes from behind.
+    const wide=.40, deep=wide/3.1, zUnder=2.052, lean_=z=>.30*(zUnder+deep/2-z);
+    add('WING_WORD',sheet(range(pick(17,9),(i,n)=>range(pick(7,5),(j,m)=>{ const z=zUnder+deep*j/(m-1), x=lerp(-wide/2,wide/2,i/(n-1))+lean_(z); return [x,below(x,z)-pick(.0024,.0032),z]; })),{out:[0,-1,0]}),'paint',
+      p=>decal('apr',.5-(p[0]-lean_(p[2]))/wide,1-(p[2]-zUnder)/deep));
     // Word on the outside of the end plates, climbing with them.
     const word=k=>sheet([0,1].map(t=>[0,1].map(v=>{ const p=lean([2.108+.106*t-.012*v,1.1275+.022*t+.0335*v,.0047]); return [k*p[0],p[1],p[2]]; })),{out:[k,0,0]});
     add('WING_MARK',[1,-1].map(word),'paint',p=>{ const v=(p[1]-1.1275-.2075*(p[2]-2.108))/(.0335+.2075*.012), t=(p[2]-2.108+.012*v)/.106; return decal('apr',lerp(.10,.90,p[0]>0?t:1-t),1-v); });
@@ -727,7 +799,7 @@ module.exports = shape => {
     // Angles beside the necks tie them to the feet.
     const angles=new Shape();
     for (const e of [-1,1]) for (const z of [1.837,1.919]) for (const [w,h,x,lift] of [[.0026,.026,.0066,.017],[.014,.0036,.0125,.0061]])
-      angles.add(S.box(w,h,.026,{bevel:.0006,place:([a,b,c])=>[NECK+e*x+a,hood(z+c,NECK)+lift+b,z+c]}));
+      angles.add(S.box(w,h,.026,{bevel:.0006,place:([a,b,c])=>[NECK+e*x+a,lid(z+c,NECK)+lift+b,z+c]}));
     add('WING_ANGLES',pair(angles),'alu');
   }
 
