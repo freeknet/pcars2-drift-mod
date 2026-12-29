@@ -4,7 +4,7 @@
 'use strict';
 const S = require('../delorean/textures/shapes');
 const { Shape, curve, range, sheet, move, chain, turn, mix, lerp, clamp, smooth, loft, plate, box, roundRect, add: plus, sub, mul, dot, cross, unit } = S;
-const { sideUV, decal } = require('./paint');
+const { sideUV, decal, inside, liner } = require('./paint');
 
 // Looks up a list of [place, value]. Between two rows it is a straight line, outside it keeps the last value.
 const follow = rows => z => {
@@ -262,7 +262,7 @@ module.exports = plain => {
     const sunk = (q, t, d) => plus(top(q,t),mul(topNormal(q,Math.abs(t)).map((v,i) => i ? v : v*Math.sign(t || 1)),-d));
     // ---- windscreen and rear window
     for (const [name,a,b] of [['WINDSCREEN',q0,header],['HATCH',hatch,q1]]) {
-      const rowsOf = range(many(23,13,7),(i,n) => range(many(25,15,9),(j,m) => sunk(lerp(a,b,i/(n-1)),2*j/(m-1)-1,.008)));
+      const fine = name === 'WINDSCREEN' || !supra, rowsOf = range(many(fine ? 23 : 19,13,7),(i,n) => range(many(fine ? 25 : 19,15,9),(j,m) => sunk(lerp(a,b,i/(n-1)),2*j/(m-1)-1,.008)));
       add(name,sheet(rowsOf,{out:[0,1,0]}),'glass');
       // Half of the edge: up the side, round the corner, to the middle of the car.
       const half = [], put = (q,t) => half.push({p:top(q,t),n:topNormal(q,t)});
@@ -281,6 +281,10 @@ module.exports = plain => {
       add(name+'_SEAL',pair(trim(half,[[-.004,-.002],[-.0025,.0016],[.004,.002],[.009,-.001]],heart)),'gasket');
       const onGlass = (p,h) => sunk(p[2],clamp(p[0]/top(p[2],1)[0],0,1),-h);
       add(name+'_BAND',pair(trim(half,far ? [[.0085,-.0030],[wide,-.0034]] : [[.0085,-.0030],[wide*.55,-.0032],[wide,-.0034]],heart,false,onGlass)),'glossBlack');
+      if (!front && !far) { // the back of the band, as the mirror and the driver see it, with a wall down to the glass
+        const few = near ? half : half.filter((_,i) => i%2 === 0 || i === half.length-1);
+        add('HATCH_BAND_INNER',pair(new Shape().add([trim(few,[[0,-.0125],[wide,-.0125]],heart,false,onGlass).flip(),trim(few,[[wide,-.0125],[wide-.0006,-.0034]],heart,false,onGlass).facing(p => sub(heart(p),p))])),'lead',null,{ slot:'INTERIOR' });
+      }
     }
     if (!supra) {
       // The word STATIC right under the roof, on a dark strip across the glass.
@@ -294,6 +298,7 @@ module.exports = plain => {
     const pane = (z,t,d) => { const a = low(z), v = lerp(a,1,t); return plus(side(z,v),mul(sideNormal(z,v),-d)); };
     const spread = (a,b,n) => range(n,(i,N) => { const s = i/(N-1); return lerp(a,b,s*s*(3-2*s)); }); // closer rows at both ends
     const windowSheet = (a,b,d,n) => sheet(spread(a,b,n).map(z => range(many(9,6,4),(j,m) => pane(z,j/(m-1),d))),{out:[1,.35,0]});
+    const cloth = supra ? liner.plain : inside(false,'heather',.5,.5); // the plain colour of the cloth inside
     const e = 1e-4, middle = (post[0][0]+post[1][0])/2;
     add('DOOR_GLASS',pair(windowSheet(from+e,middle,.007,many(27,14,8))),'glass');
     add('QUARTER_GLASS',pair(windowSheet(middle,to-e,.007,many(25,13,8))),'glass');
@@ -315,6 +320,22 @@ module.exports = plain => {
       windowSheet(to-.036,to-e,.0034,6))),'glossBlack');
     const strip = (z1At,z2At,d,n = 9) => sheet(range(n,(j,m) => { const t = j/(m-1); return range(3,k => { const z = lerp(z1At(t),z2At(t),k/2); return pane(z,t,d); }); }),{out:[1,.35,0]});
     add('B_POST',pair(strip(t => postZ(0,t),t => postZ(1,t),.0024)),'glossBlack');
+    // The inner side. The seat looks at the back of band and post, and a sheet has none: so both have a second skin behind the
+    // glass and a narrow wall down to the outer one. The skin of the post is cloth with a sewn line.
+    const innerWall = (l, d0, d1, s) => trim(l,[[s,-d1],[s-.0006,-d0]],heart).facing(p => sub(heart(p),p));
+    if (!far) {
+      const zi = spread(from+e,to-e,many(34,22,0)), beside = (p, z, share) => supra || z < .56 ? p : { ...p, room:Math.min(p.room,share*Math.hypot(...sub(side(z,1),side(z,0)))) }, k_ = z => smooth(.6,1.16,z); // on Static they stay clear of the ring round the small window
+      const up = zi.map(z => beside(at2(z,1),z,.45*lerp(.16,.38,k_(z)))), down = zi.map(z => beside(at2(z,low(z)),z,.55*lerp(.13,.2,k_(z)))), wd = supra ? .02 : .014;
+      add('WINDOW_BAND_INNER',pair(new Shape().add([trim(up,[[-.012,-.0105],[w,-.0105]],heart).flip(),innerWall(up,.0036,.0105,w),trim(down,[[-.010,-.0105],[wd,-.0105]],heart).flip(),innerWall(down,.0036,.0105,wd),
+        windowSheet(to-.036,to-e,.0105,4).flip()])),'lead',null,{ slot:'INTERIOR' });
+    }
+    const postSkin = strip(t => postZ(0,t)-.003,t => postZ(1,t)+.003,.0165,many(9,5,3)).flip(), postSide = (k, s) => { const zAt = t => postZ(k,t)+s*.003; return sheet(range(many(9,5,3),(j,m) => { const t = j/(m-1); return [pane(zAt(t),t,.0024),pane(zAt(t),t,.0165)]; }),{ out:[0,0,s] }); };
+    add('B_POST_INNER',pair(new Shape().add([postSkin,postSide(0,-1),postSide(1,1)])),'paint',() => cloth,{ slot:'INTERIOR' });
+    if (near) { // thread down the middle, in two rows on Static
+      const seam = [], mid_ = t => (postZ(0,t)+postZ(1,t))/2, P = (t, side_, h) => { const z = mid_(t)+side_, p = pane(z,t,.0165), n = pane(z,t,.0265); return plus(p,mul(unit(sub(n,p)),h)); };
+      for (const c of supra ? [0] : [-.006,.006]) for (let i = 0; i < 26; i++) { const a = .05+i*.0352, b = a+.0215, A = P(a,c,.0010), B = P(b,c,.0010); for (const k of [-.0009,.0009]) seam.push(new Shape().quad(P(a,c+k,-.0002),P(b,c+k,-.0002),B,A).facing(sub(P(a,c+k*3,.003),P(a,c,0)))); }
+      add('B_POST_THREAD',pair(new Shape().add(seam)),supra ? 'copper' : 'paint',supra ? null : () => MINT,{ slot:'INTERIOR' });
+    }
     if (!supra) {
       // Black corner panel that carries the mirror, and the dark frame round the small rear window.
       const sail = sheet(spread(from+e,-.5,8).map(z => range(6,(j,m) => pane(z,j/(m-1),.0028))),{out:[1,.35,0]});
@@ -325,6 +346,12 @@ module.exports = plain => {
       const reach = (z,t) => z < a || z > b ? .45 : inner(z,t), across5 = (z,from_,to_) => range(5,k => pane(z,lerp(from_,to_,k/4),.003)); // five points across, so the frame follows the curved glass
       frame.push(sheet(zz.map(z => across5(z,0,reach(z,0))),{out:[1,.35,0]}),sheet(zz.map(z => across5(z,reach(z,1),1)),{out:[1,.35,0]}));
       add('QUARTER_FRAME',pair(new Shape().add(frame)),'glossBlack');
+      if (!far) { // its inner side, with a wall round the small window
+        const zf = [...spread(postZ(1,.5),to-e,many(18,12,0)),a-.003,a-.003+e,b+.003-e,b+.003].sort((p,q) => p-q), row = (z, u, v) => range(4,k => pane(z,lerp(u,v,k/3),.0140)), tall = z => Math.hypot(...sub(pane(z,1,0),pane(z,0,0))), back = (z,t) => inner(clamp(z,a,b),t)+(t ? .0045 : -.0045)/tall(z), // 4.5 mm outside the ring
+          most = (z,t) => z < a-.0029 || z > b+.0029 ? .45 : back(z,t), zw = spread(a-.0029,b+.0029,many(12,8,0));
+        const edgeWall = (t, y) => sheet(zw.map(z => [pane(z,inner(clamp(z,a,b),t),.0054),pane(z,back(z,t),.0140)]),{ out:[0,y,0] }), endWall = (z, s) => sheet([[z+s*.0029,.0054],[z,.0140]].map(([w_,d]) => range(4,k => pane(w_,lerp(back(z,0),back(z,1),k/3),d))),{ out:[0,0,s] });
+        add('QUARTER_FRAME_INNER',pair(new Shape().add([sheet(zf.map(z => row(z,0,most(z,0))),{ out:[1,.35,0] }).flip(),sheet(zf.map(z => row(z,most(z,1),1)),{ out:[1,.35,0] }).flip(),edgeWall(0,1),edgeWall(1,-1),endWall(a-.0029,1),endWall(b+.0029,-1)])),'paint',() => cloth,{ slot:'INTERIOR' });
+      }
       const lineOf = [...spread(a+.001,b-.001,many(20,10,7)).map(z => pane(z,inner(z,0),.002)),...spread(a+.001,b-.001,many(20,10,7)).reverse().map(z => pane(z,inner(z,1),.002))];
       add('QUARTER_BORDER',pair(ring(lineOf,.0016)),'iron');
     }
@@ -334,9 +361,9 @@ module.exports = plain => {
 
   // The body skin has no inside, so a dark cloth hangs two centimetres under roof and pillars.
   function lining(detail) {
-    const near = detail === 'near', n = near ? 26 : detail === 'far' ? 9 : 14, d = .02;
-    const out = [], down = p => [p[0]*-.6,-1,0];
-    const roof = range(n,(i,N) => { const q = lerp(header-.012,hatch+.012,i/(N-1)); return range(9,(j,m) => plus(top(q,j/(m-1)*.985),[0,-d,0])); });
+    const near = detail === 'near', n = near ? 18 : detail === 'far' ? 9 : 14, d = .02;
+    const out = [], down = p => [p[0]*-.6,-1,0], dark = [];
+    const roof = range(n,(i,N) => { const q = lerp(header-.012,hatch+.012,i/(N-1)); return range(near ? 7 : 9,(j,m) => plus(top(q,j/(m-1)*.985),[0,-d,0])); });
     out.push(sheet(roof,{out:down}));
     const post = range(n*2,(i,N) => { const z = lerp(z0+.01,z1,i/(N-1)); return range(5,(j,m) => { const v = lerp(z > to ? .1 : .97,2.12,j/(m-1)); return plus(v <= 2 ? side(z,v) : top(G.qAt(z),1-(v-2)*.4),[-d,-d*.6,0]); }); });
     out.push(sheet(post,{out:p => [-1,-.5,0]}));
@@ -345,15 +372,17 @@ module.exports = plain => {
     const ends = [[0,.812],[.12,.822],[.20,.826],[.30,.832],[.40,.837],[.50,.836],[.56,.818],[.60,.812],[.80,.790]];
     const low = x => { if (!supra) return .5; const i = Math.max(1,ends.findIndex(e => e[0] >= x)), [a,b] = ends[i-1], [c,d_] = ends[i]; return lerp(b,d_,Math.min(1,(x-a)/(c-a))); };
     const wall = (foot, s = 1) => sheet(range(supra ? 24 : near ? 12 : 6,(i,N) => { const t = i/(N-1), a = top(q0,t); return [[s*a[0]*1.02,a[1]-.007,a[2]+.012],[s*a[0]*1.02,foot(a[0]*1.02),a[2]+.012]]; }),{out:[0,0,1]});
-    if (!supra) out.push(wall(low));
     // Between skin and lining the pillars and the roof edge show their thickness: a dark wall, and a rubber lip on its edge.
-    const some = near ? 46 : detail === 'far' ? 12 : 22, rim = [range(some,(i,N) => { const z = lerp(from+.02,to-.012,i/(N-1)); return [plus(side(z,1),mul(sideNormal(z,1),-.008)),plus(side(z,.97),[-d,-d*.6,0])]; })];
+    const some = near ? 34 : detail === 'far' ? 12 : 22, rim = [range(some,(i,N) => { const z = lerp(from+.02,to-.012,i/(N-1)); return [plus(side(z,1),mul(sideNormal(z,1),-.008)),plus(side(z,.97),[-d,-d*.6,0])]; })];
     for (const [q,s] of [[header,-1],[hatch,1]]) rim.push(range(near ? 18 : 6,(i,N) => { const t = i/(N-1)*.94; return [plus(top(q+s*.002,t),mul(topNormal(q,t),-.008)),plus(top(q+s*.012,t*.985),[0,-d,0])]; }));
     out.push(...rim.map((r,i) => sheet(r,{ out:i ? [0,0,i === 1 ? -1 : 1] : [0,-1,0] })));
-    const cloth = [].concat(pair(new Shape().add(out)));
-    if (supra) cloth.push(wall(low),wall(() => .77,-1));
-    add('LINING',cloth,'cloth');
-    if (detail !== 'far') add('LINING_LIPS',pair(new Shape().add(rim.map(r => S.tube(r.map(a => a[1]),.0048,{ seg:near ? 5 : 3 })))),'rubber');
+    // The cloth of the roof is light enough to read in the low light of the cabin. Tidebreaker's has printed seams, Static's own cloth hangs below it.
+    const [roofSheet,...others] = out, plain_ = supra ? liner.plain : inside(false,'heather',.5,.5), room = { slot:'INTERIOR' };
+    dark.push(...(supra ? [wall(low),wall(() => .77,-1)] : pair(wall(low))));
+    add('LINING_ROOF',pair(roofSheet),'paint',supra ? p => liner.at(Math.abs(p[0]),p[2]) : () => plain_,room);
+    add('LINING',pair(new Shape().add(others)),'paint',() => plain_,room);
+    add('LINING_WALL',new Shape().add(dark),'cloth');
+    if (detail !== 'far') add('LINING_LIPS',pair(new Shape().add(rim.map(r => S.tube(r.map(a => a[1]),.0048,{ seg:near ? 5 : 3 })))),'rubber',null,room);
   }
 
   // A place on glass or roof in row q, t across from -1 to 1, h over the skin.
@@ -365,7 +394,87 @@ module.exports = plain => {
     glassLines(detail);
     supra ? bladeMirror(detail) : roundMirror(detail);
     roofParts(detail);
+    if (!supra) { rearBlind(detail); roofExtras(detail); sailBars(detail); }
     handles(detail);
+  }
+
+  // Static: a blind of level slats over the rear window. Every row has its own length, like the bars of the grille.
+  // From behind one looks along the slats into the car. They stand on two rails, on rubber feet.
+  function rearBlind(detail) {
+    const near = detail === 'near', far = detail === 'far', X = .225, slats = [], rails = [], feet = [], caps = [], heads = [];
+    const tOf = (q, x) => { let t = x/rowsHalf(q); for (let i = 0; i < 5; i++) t *= x ? x/top(q,t)[0] : 1; return t; }, rowsHalf = q => top(q,1)[0];
+    const P = (q, x, h) => on(q,tOf(q,x),h);
+    const rows = [[.845,.300],[.950,.395],[1.055,.335],[1.160,.430],[1.265,.365],[1.370,.405],[1.475,.310]], LONG = .074;
+    // u: way back along the slat, w: height over its lower side
+    const slat = (q, x, u, w) => { const p = P(q,x,.0118); return [p[0],p[1]-.05*u+w,p[2]+u]; };
+    const section = far ? [[0,0],[0,.0034],[LONG,.0034],[LONG,-.0060]] : [[0,.0006],[.0006,0],[LONG-.0036,0],[LONG-.0030,-.0062],[LONG-.0006,-.0062],[LONG,-.0056],[LONG,.0022],[LONG-.0010,.0034],[.0012,.0034],[0,.0026]];
+    for (const [q,W] of rows) {
+      const n = near ? 16 : far ? 4 : 8, xs = range(n+1,i => lerp(-W,W,i/n));
+      slats.push(loft(xs.map(x => section.map(([u,w]) => slat(q,x,u,w)))));
+      // the outer end of every row is a short bar in the colour of the pulse
+      for (const s of [-1,1]) { const a = W-.058, b = W-.004, m = near ? 4 : 2; if (!far) caps.push(loft(range(m,i => lerp(a,b,i/(m-1))).map(x => [[LONG-.0010,-.0050],[LONG+.0016,-.0046],[LONG+.0026,-.0036],[LONG+.0026,-.0006],[LONG+.0016,.0004],[LONG-.0010,.0004]].map(([u,w]) => slat(q,s*x,u,w))))); }
+    }
+    const q0_ = .722, q1_ = 1.592;
+    for (const s of [-1,1]) {
+      const qs = range(near ? 26 : far ? 5 : 12,(i,n) => lerp(q0_,q1_,i/(n-1)));
+      rails.push(loft(qs.map(q => [[-.0045,.0036],[.0045,.0036],[.0045,.0105],[.0034,.0118],[-.0034,.0118],[-.0045,.0105]].map(([a,h]) => P(q,s*X+a,far && h > .01 ? .0088 : h)))));
+      if (far) continue;
+      // a small web under every slat at the rail
+      for (const [q] of rows) rails.push(S.plate([[0,-.002],[LONG-.004,.0004],[LONG-.004,-.0075],[.034,-.0060]],.0044,{ place:([u,w,d]) => slat(q,s*X-.0022+d,u,w) }));
+      for (const [q,long] of [[q0_-.004,.040],[1.105,.030],[q1_,.036]]) {
+        const o = P(q,s*X,0), N = upTop(q,tOf(q,s*X)), T = unit(sub(P(q+.01,s*X,0),P(q-.01,s*X,0))), f = S.frame(o,T,cross(N,T),N);
+        feet.push(S.plate(S.roundRect(long,.026,.008,near ? 5 : 2),.0056,{ bevel:.0012, steps:near ? 2 : 1, place:([u,v,d]) => f([u,v,d-.0014]) }));
+        if (near && q < 1 || near && q > 1.5) for (const e of [-1,1]) { const b = bolt(plus(o,plus(mul(cross(N,T),e*.0085),mul(N,.0054))),N,.0022,false); heads.push(b.head,b.washer); }
+      }
+    }
+    add('BLIND_SLATS',new Shape().add(slats),'lead',null,{ crease:32 });
+    add('BLIND_RAILS',new Shape().add(rails),'black',null,{ crease:32 });
+    if (far) return;
+    add('BLIND_CAPS',new Shape().add(caps),'paint',() => MINT,{ crease:40 });
+    add('BLIND_FEET',new Shape().add(feet),'rubber');
+    if (heads.length) add('BLIND_BOLTS',new Shape().add(heads),'alu');
+  }
+
+  // Static: rubber strips in the seams of the roof, and a low scoop that brings air to the driver.
+  function roofExtras(detail) {
+    const near = detail === 'near', far = detail === 'far', many = (a,b,c) => near ? a : far ? c : b;
+    // The strip lies 3 cm inside the edge of the roof. Its ends are flat and round off into the paint.
+    const qa = header+.035, qb = .600, inner = (q, d) => 1-(.030+d)/top(q,1)[0];
+    const qs = range(many(34,16,7),(i,n) => lerp(qa,qb,i/(n-1))), fade = q => smooth(qa,qa+.03,q)*smooth(qb,qb-.03,q);
+    add('ROOF_STRIPS',pair(loft(qs.map(q => [[-.0052,-.0010],[-.0046,.0010],[-.0026,.0022],[.0026,.0022],[.0046,.0010],[.0052,-.0010]].filter((_,i) => !far || i%2 === 0 || i === 5).map(([d,h]) => on(q,inner(q,d),h > 0 ? h*lerp(.78,1,fade(q))*(far ? 2.6 : 1) : h)))),),'gasket',null,{ crease:46 });
+    if (far) return;
+    // The scoop: q runs back from its mouth, x across. Height falls to the rear, the sides lean in.
+    const Q0 = -.150, Q1 = .085, W = .112, H = .030, high = k => H*Math.sqrt(Math.max(0,1-k**1.7)), wide = k => W-.030*k*k;
+    const pt = (q, x, h) => on(q,x/top(q,x/.52)[0]*(x/.52 || 1),h), P = (k, s, h) => { const q = lerp(Q0,Q1,k), x = s, t = x/.52; return on(q,t*(x ? x/top(q,t)[0] : 1),h); };
+    const arch = (k, o, n) => { // one section from the left foot over the top to the right foot, o: moved inwards
+      const w = wide(k)-o, h = Math.max(.0030,high(k)-o), r = Math.min(.019,(h-.0022)*.95), foot = o ? [[-w,-.0010],[-w,.0022]] : [[-w-.0150,-.0012],[-w-.0146,.0014],[-w-.0138,.0021],[-w-.0012,.0022],[-w,.0030]];
+      const pts = [...foot,...range(n,i => { const a = Math.PI*(1-i/(n-1)/2); return [-w+.005*h/H+r+r*Math.cos(a),h-r+r*Math.sin(a)]; })];
+      return [...pts,...pts.map(([x,y]) => [-x,y]).reverse()]; };
+    const ks = range(many(12,6),(i,n) => (i/(n-1))**.8*.985), bend = many(7,4);
+    const hull = ks.map(k => arch(k,0,bend).map(([x,h]) => P(k,x,h)));
+    // The upper edge of the mouth reaches further forward than its feet.
+    const ahead = h => -.045*smooth(.004,H,h);
+    const skin_ = hull.map((r,i) => { const f = clamp(1-ks[i]/.18,0,1); return f ? arch(ks[i],0,bend).map(([x,h]) => P(ks[i]+ahead(h)*f,x,h)) : r; });
+    add('ROOF_SCOOP',new Shape().add([loft(skin_,{ closed:false }).facing([0,1,0]),loft([[.0040,.0042],[.0020,.0012],[0,0]].map(([o,d]) => arch(0,o,bend).slice(o ? 0 : 3,o ? undefined : -3).map(([x,h]) => P(ahead(h)-d*.4,x,h))),{ closed:false }).facing([0,.2,-1])]),'carbon',null,{ crease:44 });
+    const tunnel = [0,.30].map(k => arch(0,.0040,bend).map(([x,h]) => P(ahead(h)*(k ? 0 : 1)+k,x*(k ? .955 : 1),Math.max(.0008,h*(1-k*.45)))));
+    add('ROOF_SCOOP_DARK',new Shape().add([loft(tunnel,{ closed:false }).facing([0,-1,0]),sheet([.0006,.030].map(h => [-W,W].map(x => P(.30,x*.80,h*.80))),{ out:[0,0,-1] }),sheet([[0,-.0005],[.003,.0022],[.15,.0022],[.30,.0022]].map(([k,h]) => range(many(9,5),(i,N) => P(k,W*lerp(-1,1,i/(N-1))*lerp(.978,.945,k/.3),h))),{ out:[0,1,0] })]),'dark');
+    // Two broken rows of bars stand in the mouth.
+    const bar = (a, b, h) => loft([a,b].map(x => [[.02,-.0026],[.02,.0026],[.10,.0018],[.10,-.0018]].map(([k,v]) => P(k,x,h+v))));
+    add('ROOF_SCOOP_BARS',new Shape().add([[-.092,-.030],[-.022,.048],[.056,.072]].map(([a,b]) => bar(a,b,.0175)).concat([[-.066,.010],[.018,.090]].map(([a,b]) => bar(a,b,.0085)))),'lead',null,{ crease:30 });
+    add('ROOF_SCOOP_PEAKS',new Shape().add([bar(.080,.094,.0175),bar(-.094,-.074,.0085)]),'paint',() => MINT,{ crease:30 });
+    if (!near) return;
+    const heads = [];
+    for (const [k,s] of [[.10,1],[.42,1],[.74,1],[.10,-1],[.42,-1],[.74,-1]]) { const x = s*(wide(k)+.0082), p = P(k,x,.0030), N = unit(sub(P(k,x,.02),P(k,x,0))); const b = bolt(p,N,.0026,near); heads.push(b.head,b.washer); }
+    add('ROOF_SCOOP_BOLTS',new Shape().add(heads),'alu');
+  }
+
+  // Static: the black panel in front of the side window carries three pressed bars, the last one in mint.
+  function sailBars(detail) {
+    if (detail === 'far') return;
+    const near = detail === 'near', pane = (z, y, h) => { let a = 0, b = 1; for (let i = 0; i < 20; i++) { const m = (a+b)/2; if (side(z,m)[1] < y) a = m; else b = m; } return plus(side(z,a),mul(sideNormal(z,a),h)); };
+    const bar = (z0_, z1_, y) => { const o = S.ccw(S.roundRect(z1_-z0_,.0066,.0030,near ? 4 : 2).map(([u,v]) => [(z0_+z1_)/2+u,y+v])); return loft([[.0002,-.0034],[0,-.0008],[-.0009,.0002]].map(([d,h]) => S.inset(o,-d).map(([z,y_]) => pane(z,y_,h)))); };
+    add('SAIL_BARS',pair(new Shape().add([bar(-.566,-.518,.9035),bar(-.550,-.518,.9165)])),'lead',null,{ crease:36 });
+    add('SAIL_PEAK',pair(bar(-.5315,-.516,.9285)),'paint',() => MINT,{ crease:36 });
   }
 
   // Both wipers rest on the glass and point to the right side of the car. Each has a cap, an arm with a joint and a blade on two yokes.
@@ -395,12 +504,12 @@ module.exports = plain => {
   // Tinted upper edge with dots that grow smaller, and the heater lines in the rear window. All lie inside the glass.
   function glassLines(detail) {
     const near = detail === 'near', far = detail === 'far', sunk = (q,t,d) => on(q,t,-d);
-    if (supra) add('SCREEN_TINT',sheet(range(near ? 5 : 3,(i,n) => range(near ? 25 : far ? 7 : 13,(j,m) => sunk(lerp(header-.004,header-.082,i/(n-1)),.955*(2*j/(m-1)-1),.0036))),{ out:[0,1,0] }),'glossBlack');
+    if (supra) add('SCREEN_TINT',sheet(range(near ? 5 : 3,(i,n) => range(near ? 25 : far ? 7 : 13,(j,m) => sunk(lerp(header-.0136,header-.082,i/(n-1)),.955*(2*j/(m-1)-1),.0036))),{ out:[0,1,0] }),'glossBlack');
     if (near) {
       const dots = new Shape(), edge = supra ? header-.082 : header-.156;
       for (let row = 0; row < 3; row++) for (let i = -44; i <= 44; i++) {
-        const t = (i+(row%2)*.5)/47, q = edge-.0048-.0066*row, r = [.0024,.0018,.0012][row], c = sunk(q,t,.0036), N = upTop(q,t), U = unit(sub(sunk(q,t+.01,.0036),c)), V = cross(N,U), p = S.circle(r,6).map(([a,b]) => plus(c,plus(mul(U,a),mul(V,b))));
-        for (let k = 1; k < 5; k++) dots.tri(p[0],p[k],p[k+1]);
+        const t = (i+(row%2)*.5)/47, q = edge-.0048-.0066*row, r = [.0024,.0018,.0012][row], c = sunk(q,t,.0036), N = upTop(q,t), U = unit(sub(sunk(q,t+.01,.0036),c)), V = cross(N,U), m = row < 2 ? 6 : 4, p = S.circle(r,m).map(([a,b]) => plus(c,plus(mul(U,a),mul(V,b))));
+        for (let k = 1; k < m-1; k++) dots.tri(p[0],p[k],p[k+1]);
       }
       add('SCREEN_DOTS',dots.facing([0,1,0]),'glossBlack');
     }
@@ -442,13 +551,33 @@ module.exports = plain => {
     const ledge = (v, up) => sheet([row(v),row(v,.955)],{ out:[0,up,0] }); // closes a half towards the line of light
     const hi = .0045, lo = -.0015;
     add('MIRRORS',pair(new Shape().add(dome(hi,B),ledge(hi,-1))),'paint');
-    add('MIRROR_SHELLS',pair(new Shape().add(dome(lo,-B),ledge(lo,1))),'lead');
-    add('MIRROR_SIGNALS',pair(sheet([row(lo-.0004,.965),row(hi+.0004,.965)],{ out:away })),'ledAmber',null,{ lamp:'side' });
+    add('MIRROR_SHELLS',pair(new Shape().add(dome(lo,-B),ledge(lo,1))),far ? 'lead' : 'carbon');
+    const patch = (v0, v1, a, b, k, out = 6) => sheet([v0,v1].map(v => range(out,(j,N) => at(v,Math.PI*lerp(a,b,j/(N-1)),k))),{ out:away });
+    if (far) add('MIRROR_SIGNALS',pair(sheet([row(lo-.0004,.965),row(hi+.0004,.965)],{ out:away })),'ledAmber',null,{ lamp:'side' });
+    else { // the line of light is broken: long in the middle, short towards the ends, on a black ground
+      add('MIRROR_GROUND',pair(sheet([row(lo-.0004,.965),row(hi+.0004,.965)],{ out:away })),'gasket');
+      const cells = [[.030,.075],[.095,.215],[.240,.300],[.325,.625],[.650,.705],[.730,.850],[.875,.910]];
+      add('MIRROR_SIGNALS',pair(new Shape().add(cells.map(([a,b]) => patch(lo+.0007,hi-.0007,a,b,near ? .990 : 1,near ? 7 : 5)))),'ledAmber',null,{ lamp:'side' });
+    }
+    if (near) {
+      // Two raised bars on the lower half, each with a mint piece at its outer end, bent like the shell.
+      const rib = (v, a, b) => { const T = range(9,j => Math.PI*lerp(a,b,j/8)), h = [[-.0021,.990],[-.0019,1.019],[-.0011,1.030],[.0011,1.030],[.0019,1.019],[.0021,.990]]; return loft(T.map(t => h.map(([d,k]) => at(v+d,t,k)))); };
+      add('MIRROR_RIBS',pair(new Shape().add([rib(-.0130,.30,.74),rib(-.0205,.38,.74)])),'lead',null,{ crease:34 });
+      add('MIRROR_PEAKS',pair(new Shape().add([rib(-.0130,.20,.27),rib(-.0205,.30,.35)])),'paint',() => MINT,{ crease:34 });
+    }
     const ringAt = (k, d) => S.circle(1,n*2).map(([u,v]) => { const x = cx+A*k*u; return [x,cy+B*k*v,lean(x)+d]; });
-    add('MIRROR_RIM',pair(loft([ringAt(1.0,-.006),ringAt(1.018,-.002),ringAt(1.012,.0030),ringAt(.965,.0036),ringAt(.94,.0010),ringAt(.94,-.004)],{ caps:false }).facing([0,0,1])),'black');
+    add('MIRROR_RIM',pair(loft([ringAt(.985,-.0066),ringAt(1.032,-.0054),ringAt(1.036,-.0016),ringAt(1.024,.0030),ringAt(.965,.0036),ringAt(.94,.0010),ringAt(.94,-.004)],{ caps:false }).facing([0,0,1])),'black');
     add('MIRROR_GLASS',pair(loft([ringAt(.945,-.006),ringAt(.945,-.0012)],{ caps:[false,true] })),'mirrorGlass');
-    const root = side(-.60,.36), N = sideNormal(-.60,.36);
-    add('MIRROR_BASES',pair(new Shape().add([S.tube(curve([plus(root,mul(N,-.004)),plus(root,[.022,.004,.010]),[.852,.902,-.540],[.872,.910,-.535]],near ? 6 : far ? 1 : 3),t => .0105-.002*t+.008*(1-t)**5,{ seg:near ? 12 : far ? 5 : 7, up:[0,1,0], flat:[1.35,.75] }),
+    // A thin ring of metal shines between rubber and glass.
+    if (!far) add('MIRROR_RINGS',pair(loft([ringAt(.9395,.0004),ringAt(.9380,.0026),ringAt(.927,.0033),ringAt(.906,.0026),ringAt(.901,-.0014)],{ caps:false }).facing([0,0,1])),'alu',null,{ crease:50 });
+    const root = side(-.60,.36), N = sideNormal(-.60,.36), arm = [plus(root,mul(N,-.004)),plus(root,[.022,.004,.010]),[.852,.902,-.540],[.872,.910,-.535]];
+    if (near) { // a clamp on the arm, two bolts in its foot and the cable of the lamp under it
+      const p = k => mix(arm[1],arm[2],k), look = { seg:14, up:[0,1,0], flat:[1.35,.75] };
+      const heads = [-.021,.021].map(u => bolt(plus(plus(root,mul(N,.0044)),[0,0,u]),N,.0030,near));
+      add('MIRROR_CLAMPS',pair(new Shape().add([S.tube([p(.36),p(.38),p(.54),p(.56)],t => t < .1 || t > .9 ? .0112 : .0126,look),...heads.map(b => b.head),...heads.map(b => b.washer)])),'alu',null,{ crease:36 });
+      add('MIRROR_CABLES',pair(S.tube(curve([plus(root,plus(mul(N,.003),[.004,-.010,.012])),plus(p(.10),[0,-.0135,.004]),plus(p(.45),[0,-.0128,.002]),plus(p(.80),[0,-.0135,0]),plus(p(1),[.004,-.006,0])],5),.0019,{ seg:6 })),'cable');
+    }
+    add('MIRROR_BASES',pair(new Shape().add([S.tube(curve(arm,near ? 6 : far ? 1 : 3),t => .0105-.002*t+.008*(1-t)**5,{ seg:near ? 12 : far ? 5 : 7, up:[0,1,0], flat:[1.35,.75] }),
       S.plate(S.roundRect(.058,.030,.010,near ? 5 : 2),.0060,{ bevel:.0016, steps:near ? 2 : 1, place:S.frame(plus(root,mul(N,-.0016)),[0,0,-1],cross(N,[0,0,-1]),N) })])),'black',null,{ crease:40 });
   }
 

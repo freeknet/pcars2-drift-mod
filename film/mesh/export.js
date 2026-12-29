@@ -7,12 +7,12 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), MOD = path.join(__dirname, '..', '..'), OUT = path.join(MOD, 'build', 'film', 'mesh');
 const STEP = 10000; // positions in tenths of a millimetre: fits 3.27 m each way
-const KIND = { plain: 0, paint: 1, steel: 2, carbon: 3, glass: 4, lamp: 5, tyre: 6, beam: 7 };
+const KIND = { plain: 0, paint: 1, steel: 2, carbon: 3, glass: 4, lamp: 5, tyre: 6, beam: 7, skin: 8 }; // skin: paint that takes its colour from our whole painted picture. One colour for each corner would smear the stripes
 // Badges of car makers are part of the bodies, and so they count, but the film does not draw them.
 const NO_LOGO = /^SHIELD_|^BANNER|^BADGE$|^REAR_NAME$|^HEADREST_BADGES$/;
 
 // ---- pieces: which parts fly together, what the film calls them, at which of seven moments they snap in, where from (metres; x is for the left side, y up, nose at -z), turn in degrees
-const WHEEL = [[/^TIRE_/, 'TYRE', 1, [0.75, 0.05, 0], [0, 0, 0], 'wheel'], [/^(DISC|CALIPER)_/, 'BRAKE', 1, [0.35, 0, 0], [0, 0, 0], 'wheel'], [/^WHEEL_/, 'WHEEL', 2, [1.75, 0.12, 0], [0, 0, 0], 'wheel']];
+const WHEEL = [[/^TIRE_/, 'TYRE', 1, [0.75, 0.05, 0], [0, 0, 0], 'wheel'], [/^(DISC|CALIPER)_[LR][FR](_|$)/, 'BRAKE', 1, [0.35, 0, 0], [0, 0, 0], 'wheel'], [/^WHEEL_/, 'WHEEL', 2, [1.75, 0.12, 0], [0, 0, 0], 'wheel']];
 const PIECES = {
   f40: [...WHEEL,
     [/^(SILL|SKIRT)/, 'SILL', 3, [1.5, -0.02, 0.35], [0, 14, -10], 'side'], [/^FLARE_[LR]F(_PLASTIC|_METAL|_RUBBER)?$/, 'FRONT FENDER', 4, [1.35, 0.75, -0.7], [16, 24, -16], 'side'], [/^FLARE_[LR]F/, 'FRONT ARCH', 3, [0.9, 0.2, -0.25], [0, 18, 0], 'side'],
@@ -84,8 +84,8 @@ function streetParts(name) {
     for (const i of q) { let j = map.get(i); if (j === undefined) { map.set(i, j = map.size); for (let k = 0; k < 3; k++) { pos.push(p.positions[3 * i + k]); nor.push(p.normals[3 * i + k]); } uvs.push(p.uvs[2 * i], p.uvs[2 * i + 1]); } I.push(j); } } return { ...p, name: p.name.replace(/_[LR]$/, '') + end, indices: I, positions: pos, normals: nor, uvs }; }).filter(q => q.indices.length); };
   return out.flatMap(cut).map(p => {
     if (p.material === 'glass') return { ...p, kind: 'glass', colour: () => [[16, 20, 21], 0, 1] }; if (p.material === 'tread') return { ...p, kind: 'tyre', colour: () => [GREY(14), 0, 0.15] }; if (p.lamp === 'head') return { ...p, kind: 'beam', colour: () => [[255, 238, 212], 0, 1] };
-    const sheet = { paint: tex.paint, wheel: tex.wheel, tyre: tex.tyre }[p.material] || tex.parts, at = p.material === 'paint', kind = at ? 'paint' : p.material === 'tyre' ? 'tyre' : ['side', 'tail', 'brake', 'glow'].includes(p.lamp) ? 'lamp' : 'plain';
-    return { ...p, kind, colour: i => { const u = p.uvs[2 * i], v = p.uvs[2 * i + 1]; pick(sheet.diff, u, v, D); if (at) return [D.slice(0, 3), 0, 1]; pick(sheet.spec, u, v, S); const d = D[0] + D[1] + D[2], s = S[0] + S[1] + S[2], metal = p.material === 'tyre' ? 0 : Math.max(0, Math.min(1, (s - d * 0.8) / 200)); return [[0, 1, 2].map(k => D[k] + (S[k] - D[k]) * metal), metal, S[3] / 255]; } };
+    const sheet = { paint: tex.paint, wheel: tex.wheel, tyre: tex.tyre }[p.material] || tex.parts, at = p.material === 'paint', kind = at ? 'skin' : p.material === 'tyre' ? 'tyre' : ['side', 'tail', 'brake', 'glow'].includes(p.lamp) ? 'lamp' : 'plain';
+    return { ...p, kind, ...(at ? { skin: sheet.diff } : {}), colour: i => { const u = p.uvs[2 * i], v = p.uvs[2 * i + 1]; pick(sheet.diff, u, v, D); if (at) return [D.slice(0, 3), 0, 1]; pick(sheet.spec, u, v, S); const d = D[0] + D[1] + D[2], s = S[0] + S[1] + S[2], metal = p.material === 'tyre' ? 0 : Math.max(0, Math.min(1, (s - d * 0.8) / 200)); return [[0, 1, 2].map(k => D[k] + (S[k] - D[k]) * metal), metal, S[3] / 255]; } };
   });
 }
 
@@ -135,12 +135,12 @@ function write(car, rough) {
   for (const p of list) { const n = p.P.length / 3;
     for (let i = 0; i < n; i++) { const o = (base + i) * 20; for (let k = 0; k < 3; k++) V.writeInt16LE(q16(p.P[3 * i + k] * STEP), o + 2 * k); V[o + 6] = p.piece.id; V[o + 7] = KIND[p.kind];
       let [x, y, z] = [p.N[3 * i], p.N[3 * i + 1], p.N[3 * i + 2]]; const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; x /= s; y /= s; z /= s; if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)]; V.writeInt16LE(q16(x * 32767), o + 8); V.writeInt16LE(q16(y * 32767), o + 10);
-      const [c, metal, gloss] = p.colour(i); for (let k = 0; k < 3; k++) V[o + 12 + k] = u8(c[k]); V[o + 15] = u8(p.ao[i] * 255); V[o + 16] = u8(metal * 255); V[o + 17] = u8(gloss * 255); }
+      const [c, metal, gloss] = p.colour(i); for (let k = 0; k < 3; k++) V[o + 12 + k] = u8(c[k]); V[o + 15] = u8(p.ao[i] * 255); V[o + 16] = u8(metal * 255); V[o + 17] = u8(gloss * 255); if (p.skin) { V.writeUInt16LE(Math.max(0, Math.min(65535, Math.round(p.uvs[2 * i] * 65535))), o + 16); V.writeUInt16LE(Math.max(0, Math.min(65535, Math.round(p.uvs[2 * i + 1] * 65535))), o + 18); } }
     const seen = i => p.ao[i] > 0.02; for (let t = 0; t < p.indices.length; t += 3) { const q = p.indices.slice(t, t + 3); (p.kind === 'glass' ? clear : q.some(seen) ? tris : inside).push(...Array.from(q, i => base + i)); } const l = linesOf(p); for (const i of l.fine) fine.push(base + i);
     for (let i = 0; i < l.strong.length; i += 4) { const b = Buffer.alloc(16); for (let k = 0; k < 3; k++) { b.writeInt16LE(q16(p.P[3 * l.strong[i] + k] * STEP), 2 * k); b.writeInt16LE(q16(p.P[3 * l.strong[i + 1] + k] * STEP), 6 + 2 * k); } b[12] = p.piece.id; b[13] = l.strong[i + 2] * l.thin * Math.min(1, 0.35 + l.strong[i + 3] / 0.02); (seen(l.strong[i]) || seen(l.strong[i + 1]) ? strong : strongIn).push(b); } base += n; }
   const files = [V, Buffer.from(Uint32Array.from(tris.concat(inside, clear)).buffer), Buffer.from(Uint32Array.from(fine).buffer), Buffer.concat([...strong, ...strongIn]), floor], at = files.reduce((a, b) => [...a, a.at(-1) + b.length], [0]), stance = STREET.includes(car) ? require('../../kit/street/build.js').car(car).builder.stance : require(`../../kit/${car}/stance.json`);
-  fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, car + '.bin'), Buffer.concat(files));
-  const r = v => +v.toFixed(4), info = { note: 'Written by film/mesh/export.js. count: everything in the near version of our own body, without anything twice. Badges are counted, not drawn.', car, count, drawn, step: STEP, wheelbase: r(stance.rear.z - stance.front.z), vertices: { at: at[0], count: nv }, triangles: { at: at[1], seen: tris.length, solid: tris.length + inside.length, clear: clear.length }, fine: { at: at[2], count: fine.length }, strong: { at: at[3], seen: strong.length, count: strong.length + strongIn.length }, floor: { at: at[4], ...FLOOR },
+  const skin = (list.find(p => p.skin) || {}).skin; fs.mkdirSync(OUT, { recursive: true }); if (skin) fs.writeFileSync(path.join(OUT, car + '.skin'), skin.px); fs.writeFileSync(path.join(OUT, car + '.bin'), Buffer.concat(files));
+  const r = v => +v.toFixed(4), info = { note: 'Written by film/mesh/export.js. count: everything in the near version of our own body, without anything twice. Badges are counted, not drawn.', car, count, drawn, step: STEP, wheelbase: r(stance.rear.z - stance.front.z), vertices: { at: at[0], count: nv }, triangles: { at: at[1], seen: tris.length, solid: tris.length + inside.length, clear: clear.length }, fine: { at: at[2], count: fine.length }, strong: { at: at[3], seen: strong.length, count: strong.length + strongIn.length }, floor: { at: at[4], ...FLOOR }, ...(skin ? { skin: { w: skin.w, h: skin.h } } : {}),
     pieces: [...pieces.values()].map(({ key, id, min, max, ...g }) => ({ ...g, centre: min.map((v, k) => r((v + max[k]) / 2)), size: min.map((v, k) => r(max[k] - v)) })) };
   fs.writeFileSync(path.join(OUT, car + '.json'), JSON.stringify(info, null, 1).replace(/\[\s+(-?[\d.]+,?\s+)+\]/g, s => s.replace(/\s+/g, ' ')) + '\n');
   console.log(car, JSON.stringify(count), 'drawn', drawn, 'triangles,', inside.length / 3, 'of them never seen,', strong.length + strongIn.length, 'strong and', fine.length / 2, 'fine lines,', pieces.size, 'pieces,', (at.at(-1) / 1e6).toFixed(1), 'MB,', ((Date.now() - t0) / 1000).toFixed(1), 's');

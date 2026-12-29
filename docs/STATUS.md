@@ -16,6 +16,7 @@ Took something over, or finished? Change this table in the same commit.
 | What | Now |
 |---|---|
 | **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
+| **Detail round for Tidebreaker and Static** | More real parts outside and in the cabin, about 660,000 and 635,000 triangles close up. An independent check found 28 faults, nearly all are repaired. Left: a strip 0.8 mm too close on Static's arches, uneven rubber under Static's headlamp, a half hidden name on the cooler, thin open edges on some window bands. Seen in the game by day, at night and from the cockpit, 144 pictures per second |
 | **Engine sounds of our own** ([sound.md](sound.md)) | Tidebreaker and Static, with a hard, banging rev limiter. Recorded and measured in the game, not judged by a person yet |
 | **RX-7** | Paint at double sharpness, new leather, cloth and carbon in the cabin. Seen in the game, 144 pictures per second |
 | **Steering wheel** | Supra, Eclipse and DeLorean had a steering ratio of 11.5, so full lock took about 1,150 degrees of wheel. Now 850 to 885. A pad does not notice it. Not driven with a wheel yet |

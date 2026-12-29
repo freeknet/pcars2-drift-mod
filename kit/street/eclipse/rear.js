@@ -6,12 +6,13 @@
 'use strict';
 const S = require('../../delorean/textures/shapes');
 const { Shape, curve, range, sheet, mix, lerp, smooth, clamp, loft, plate } = S;
-const { sideUV, decal } = require('../paint');
+const { sideUV, decal, inside:cellOf } = require('../paint');
 const { fuller, greenhouse } = require('../cabin');
-const { skin, pierce, shaded, read, fair, inside, away, soft } = require('./front');
+const { skin, pierce, shaded, read, fair, inside, away, soft, onto, stay, strap } = require('./front');
 
 const GRAPHITE='lead';
 const mint=()=>sideUV([1,.54,-.75]); // the pulse line of the side artwork is plain mint here, so the accents have the same lacquer
+const pink=p=>cellOf(false,'pink',.5+p[0]*.2,.5+p[1]*.2); // the fabric of the straps
 
 // ---- lines and openings in the flat -------------------------------------------------------------------
 const across=(a,b,n)=>range(n,i=>lerp(a,b,i/n));
@@ -370,8 +371,8 @@ module.exports = shape => {
       const n=pick(Math.max(2,Math.ceil((b-a)/.035)),2,2), xs=range(n,i=>lerp(a,b,i/(n-1)));
       return loft(xs.map(x=>r.map(([v,d])=>at(x,y(j)+v,d))));
     };
-    const HOOK=.262, room=.013; // the bars leave a gap for the tow eye
-    const both=list=>list.flatMap(([j,a,b])=>a<0?[[j,a,b]]:[[j,a,b],...(a<HOOK&&b>HOOK?[[j,-b,-HOOK-room],[j,-HOOK+room,-a]].filter(([,p,q])=>q-p>.02):[[j,-b,-a]])]);
+    const HOOK=.262, room=.013; // the bars leave a gap for the tow eye, and on the other side in the two middle rows for the strap
+    const both=list=>list.flatMap(([j,a,b])=>a<0?[[j,a,b]]:[...(j===1&&a<HOOK&&b>HOOK?[[j,a,HOOK-room*1.4],[j,HOOK+room*1.4,b]]:[[j,a,b]]),...(a<HOOK&&b>HOOK?[[j,-b,-HOOK-room],[j,-HOOK+room,-a]].filter(([,p,q])=>q-p>.02):[[j,-b,-a]])]);
     add('GRILLE_BARS',both(bars.filter(b=>!accents.includes(String(b)))).map(bar),GRAPHITE,null,{crease:40});
     add('GRILLE_ACCENTS',both(bars.filter(b=>accents.includes(String(b)))).map(bar),'paint',mint,{crease:40});
     // Frame round the opening, a step behind the painted edge.
@@ -397,6 +398,17 @@ module.exports = shape => {
     const X=-HOOK, Z=at(X,.443,0)[2], hook=([z,y,w])=>[X-.004+w,y,z];
     const eyePath=S.rounded([[Z-.030,.428,.006],[Z+.014,.420,.020],[Z+.046,.424,.022],[Z+.046,.474,.022],[Z+.014,.478,.020],[Z-.030,.464,.006]],pick(6,3,2)), hole=S.rounded([[Z+.004,.434,.012],[Z+.035,.434,.014],[Z+.035,.464,.014],[Z+.004,.464,.012]],pick(6,3,2));
     add('TOW_EYE',board(eyePath,[hole],.008,hook,pick(.0016,0,0)),'paint',mint,{crease:50});
+    // A strap on the left side comes out between the bars and hangs over the lip of the grille.
+    if(pick(1,1,0)) {
+      const z=at(HOOK,.40,0)[2], loop=curve([[-.034,.4395],[.004,.4400],[.0225,.4310],[.0285,.4080],[.0275,.3740],[.0205,.3575],[.0135,.3735],[.0125,.4040],[.0080,.4220],[-.004,.4275],[-.034,.4270]],pick(4,2,1));
+      const run=loop.map(([d,y])=>[HOOK,y,z+d]);
+      add('REAR_STRAP',strap(run,[1,0,0],.0265,.0022),'paint',pink,{crease:30});
+      if(near) { // the seam that holds the loop: two rows of stitches and a cross between them
+        const front=y=>read(loop.slice(8,17).map(([d,v])=>[-v,d]),-y)[1]+.0014, stitch=(x0,y0,x1,y1)=>{ const n=Math.max(1,Math.round(Math.hypot(x1-x0,y1-y0)/.0034)); return range(n,i=>[i/n,(i+.62)/n].map(t=>[HOOK+lerp(x0,x1,t),lerp(y0,y1,t)])).map(([p,q])=>S.tube([p,q].map(([x,y])=>[x,y,z+front(y)]),.00055,{seg:4})); };
+        const [x,a,b]=[.0095,.3960,.4180];
+        add('REAR_STRAP_STITCHES',new Shape().add([stitch(-x,a,x,a),stitch(-x,b,x,b),stitch(-x,a,-x,b),stitch(x,a,x,b),stitch(-x,a,x,b),stitch(x,a,-x,b)].flat()),'white');
+      }
+    }
     if(near) add('TOW_FORK',new Shape().add([-1,1].flatMap(k=>[S.box(.004,.050,.040,{bevel:.001,place:S.move(X+k*.0068,.446,Z-.030)}),bolt([X+k*.0088,.446,Z-.0185],[k,0,0],.0045)])),'steel',null,{crease:40});
   }
 
@@ -480,8 +492,23 @@ module.exports = shape => {
     };
     add('DIFFUSER_FINS',[-1,1].flatMap(k=>FINS.map(x=>fin(k*x,.52,true))),GRAPHITE,null,{crease:30});
     add('DIFFUSER_FENCES',[-1,1].map(k=>fin(k*EDGE_X,.46,false)),GRAPHITE,null,{crease:30});
+    // The two upper steps of every tall fin wear a cap in the accent colour.
+    if(pick(1,1,0)) add('FIN_CAPS',[-1,1].flatMap(k=>FINS.flatMap(x=>{ const Z=hemZ(x); return [[Z+.0055,.2015,.2310,.0062],[Z+.0015,.2725,.2955,.0062]].map(([z,a,b,w])=>S.box(.0098,b-a,.0125,{bevel:near?.0016:0,steps:1,place:S.move(k*x,(a+b)/2,z+w-.0052)})); })),'paint',mint,{crease:40});
     if(near) {
       const feet=[], bolts=[];
+      // Shoes of bare metal along the lower edge of the fins, they take the scrapes. A rod with nuts ties the fins together.
+      const shoes=[], rods=[];
+      for(const k of [-1,1]) {
+        for(const x of FINS) { const Z=hemZ(x), low=[[Z-.300,.1588],[Z-.120,.1700],[Z+.0065,.1953]];
+          shoes.push(loft(low.map(([z,y])=>[[-.0052,-.0026],[.0052,-.0026],[.0052,.0075],[-.0052,.0075]].map(([u,v])=>[k*x+u,y+v,z]))));
+          for(const z of [Z-.030,Z-.105]) { const y=read(low,z)[1]; for(const e of [-1,1]) bolts.push(bolt([k*x+e*.0052,y+.0024,z],[e,0,0],.0021)); }
+        }
+        const z=hemZ(FINS[1])-.074, y=.2555; rods.push(S.tube([[k*(BOX_X-.004),y,z],[k*(EDGE_X-.001),y,z]],.0046,{seg:10}));
+        for(const [x,e] of [[FINS[0],-1],[FINS[0],1],[FINS[1],-1],[FINS[1],1],[EDGE_X,-1]]) rods.push(S.lathe([[.0028,.0088],[.0040,.0088],[.0040,.0076],[.0088,.0076],[.0092,.0064],[.0092,.0040]],6,{place:onto([k*x,y,z],[k*e,0,0])}));
+        rods.push(S.lathe([[.0002,.0100],[.0018,.0098],[.0018,.0076],[.0066,.0076],[.0066,.0040]],6,{place:onto([k*BOX_X,y,z],[k,0,0])}));
+      }
+      add('FIN_SHOES',shoes,'steel',null,{crease:30});
+      add('FIN_RODS',rods,'alu',null,{crease:40});
       for(const k of [-1,1]) for(const x of FINS) for(const side of [-1,1]) { // angles that hold the fins on the ramp
         const u=k*x+side*.0030, v=k*x+side*.0170, run=range(7,i=>lerp(.085,.30,i/6));
         if(Math.abs(v)<BOX_X+.004) continue;
@@ -494,7 +521,7 @@ module.exports = shape => {
       add('DIFFUSER_RIBS',[[0,.34,.84],[-.142,.56,.86],[.142,.56,.86],[-.284,.48,.80],[.284,.48,.80]].map(r=>rib(...r)),GRAPHITE,null,{crease:30});
       add('DIFFUSER_STRIP',loft([-.478,.478].map(x=>[[.885,.002],[.885,-.0022],[.888,-.0030],[.922,-.0030],[.925,-.0022],[.925,.002]].map(([b,v])=>spot(x,b,rampY(b)+v)))),'black',null,{crease:30});
       for(const x of [-.43,-.258,-.086,.086,.258,.43]) bolts.push(bolt(spot(x,.905,rampY(.905)-.0030),[0,-1,0],.0036));
-      for(const k of [-1,1]) for(const [x,y] of [[.174,.3665],[.174,.274]]) bolts.push(bolt([k*x,y,wall(x)],[0,0,1],.0030));
+      for(const k of [-1,1]) for(const y of [.3525,.2745]) bolts.push(bolt([k*.1705,y,wall(.1705)+.0024],[0,0,1],.0026));
       add('DIFFUSER_BOLTS',bolts,'steel');
     }
 
@@ -502,8 +529,19 @@ module.exports = shape => {
     const slotLine=along(SLOT,pick(.02,.05,.1),true), shape=(o,d)=>S.inset(slotLine,o).map(([x,y])=>[x,y,wall(x)+d]);
     add('EXHAUST_FRAME',loft([shape(-.0075,-.001),shape(-.0075,.0028),shape(-.0065,.0040),shape(-.0010,.0040),shape(.0004,.0030),shape(.0010,-.0120)].filter((r,i)=>pick(1,1,i%2===0||i===5)),{caps:false}).facing([0,0,1]),'alloy',null,{crease:32});
     add('EXHAUST_ROOM',new Shape().add([loft([shape(-.0014,-.010),shape(-.004,-.085)],{caps:false}).flip(),sheet([.268,.356].map(y=>[-.17,.17].map(x=>[x,y,wall(x)-.080])),{out:[0,0,1]})]),'dark');
+    if(pick(1,1,0)) { // a heat shield of thin sheet lies round the slot, with a pressed bead
+      const out_=(w,h,r)=>along(S.roundRect(w,h,r,pick(5,2)).map(([x,y])=>[x,y+.3135]),pick(.02,.06),true), hole=S.inset(S.ccw(along(SLOT,pick(.02,.06),true)),-.0045), shield=[board(out_(.356,.0935,.012),[hole],.0036,([x,y,w])=>[x,y,wall(x)-.0012+w],near?.0007:0)];
+      if(near) { const bead=out_(.3440,.0900,.026); shield.push(loft([[-.0011,.0022],[-.0006,.0032],[.0006,.0032],[.0011,.0022]].map(([o,d])=>S.inset(bead,o).map(([x,y])=>[x,y,wall(x)+d])),{caps:false}).facing([0,0,1])); }
+      add('EXHAUST_SHIELD',shield,'heatShield',null,{crease:36});
+    }
     const n=pick(36,18,10), oval=(cx,k,d)=>S.circle(1,n).map(([a,b])=>{ const q=.55; return [cx+Math.sign(a)*Math.abs(a)**q*(.0665-k),.3135+Math.sign(b)*Math.abs(b)**(q+.2)*(.0265-k),wall(cx)+d]; });
-    add('EXHAUST',[-.0755,.0755].map(x=>loft([[.0015,-.078],[.0015,-.034],[0,-.031],[0,-.0095],[.0006,-.0080],[.0016,-.0075],[.0026,-.0082],[.0030,-.0100],[.0030,-.030]].filter((r,i)=>pick(1,i!==2&&i!==4&&i!==6,[0,3,8].includes(i))).map(([k,d])=>oval(x,k,d)),{caps:false})),'polish');
+    // The pipes stand out of the slot a little. Behind the rolled lip the metal shows the colours of heat, band by band.
+    const pipes=(rows,side)=>[-.0755,.0755].map(x=>loft(rows.map(([k,d])=>oval(x,k,d)),{caps:false}).facing(p=>side ? [(p[0]-x)*side*.4,(p[1]-.3135)*side,0] : [0,0,1])), OUT=.0175;
+    if(pick(0,0,1)) add('EXHAUST',[...pipes([[.0015,-.078],[0,OUT]],1),...pipes([[0,OUT],[.0030,OUT-.001]]),...pipes([[.0030,OUT-.001],[.0030,-.008]],-1)],'polish');
+    else {
+      add('EXHAUST',[...pipes([[.0015,-.078],[.0015,-.034],[0,-.031],[0,-.0060]],1),...pipes([[0,OUT-.0050],[-.0012,OUT-.0040],[-.0016,OUT-.0022],[-.0010,OUT-.0006],[.0004,OUT],[.0020,OUT-.0006],[.0030,OUT-.0024]].filter((r,i)=>near||i%2===0)),...pipes([[.0030,OUT-.0024],[.0030,OUT-.0075]],-1),...pipes([[.0030,-.0040],[.0030,-.030]],-1)],'polish',null,{crease:50});
+      for(const [name,finish,a,b,c,d] of [['STRAW','bronze',-.0060,.0010,-.0040,.0020],['VIOLET','purple',.0010,.0068,.0020,.0065],['BLUE','blueGrey',.0068,OUT-.0050,.0065,OUT-.0075]]) add('EXHAUST_HEAT_'+name,[...pipes([[0,a],[0,b]],1),...pipes([[.0030,d],[.0030,c]],-1)],finish);
+    }
     add('EXHAUST_DARK',[-.0755,.0755].map(x=>new Shape().add([loft([oval(x,.0030,-.028),oval(x,.0034,-.076)],{caps:false}).flip(),plate(oval(x,.0034,0).map(p=>p.slice(0,2)),.001,{place:([a,b,d])=>[a,b,wall(x)-.076+d]})])),'dark');
     // Dark walls close the small room between the fences and the corners of the bumper. The outer one turns in over the floor of the corner.
     add('REAR_CAVITY',[-1,1].flatMap(k=>[sheet([.392,.3735].map(y=>[.470,.4966].map(x=>[k*x,y,hemZ(x)-.021])),{out:[0,0,1]}),grid([[.392,.021],[.204,.021],[.2175,.050]].map(([y,b])=>[.4965,.530,.565].map(x=>[k*x,y,hemZ(x)-b])),[0,-.1,1])]),'dark');
@@ -550,11 +588,26 @@ module.exports = shape => {
       const y=foot+FIRST+j*PITCH, r=.0014, n=pick(Math.max(1,Math.round((b-a)/.045)),1,1);
       return loft(range(n+1,i=>lerp(a,b,i/n)).map(u=>[[0,-.022],[0,-.0082],[r,-.0082+r],[HIGH-r,-.0082+r],[HIGH,-.0082],[HIGH,-.022]].filter((q,i)=>pick(1,1,i!==2&&i!==3)).map(([h,e])=>at(Math.min(Math.max(u,.0001),uEnd-.002),y+h,e))));
     };
-    const put=(name,list,finish,lamp)=>add(name,pair(new Shape().add(list.map(cell))),finish,null,lamp?{lamp,crease:12}:{crease:12});
+    // Near by the front of a cell is fluted like a real light guide: every ridge is about seven millimetres wide.
+    const fluted=([j,a,b])=>{
+      const y=foot+FIRST+j*PITCH, r=.0014, n=2*Math.max(1,Math.round((b-a)/.0075)), rows=range(n+1,i=>{ const u=Math.min(Math.max(lerp(a,b,i/n),.0001),uEnd-.002), e=i%2 ? -.0082 : i===0||i===n ? -.0100 : -.0093; return [[0,-.022],[0,e],[r,e+r],[HIGH-r,e+r],[HIGH,e],[HIGH,-.022]].map(([h,d])=>at(u,y+h,d)); });
+      return loft(rows);
+    };
+    const put=(name,list,finish,lamp)=>add(name,pair(new Shape().add(list.map(pick(fluted,cell,cell)))),finish,null,lamp?{lamp,crease:12}:{crease:12});
     put('TAIL_CELLS',cells.tail,'ledRed','tail');
     put('BRAKE_CELLS',cells.brake,'ledRed','brake');
     put('REVERSE_CELLS',cells.reverse,'lens','reverse');
     put('DARK_CELLS',cells.dim,'red');
+    // Thin shelves of metal between the rows and slim posts behind the cells give the case its depth.
+    if(pick(1,1,0)) {
+      const shelves=range(ends.length+1,j=>{
+        const y=foot+FIRST+j*PITCH-(PITCH-HIGH)/2, end=Math.min(j?ends[j-1]:uEnd,j<ends.length?ends[j]:uEnd)-.010, n=pick(22,9);
+        if(end<.1) return null;
+        return loft(range(n+1,i=>lerp(.0001,end,i/n)).map(u=>[[-.0006,-.0245],[-.0006,-.0125],[.0006,-.0125],[.0006,-.0245]].map(([h,d])=>at(u,y+h,d))));
+      }).filter(Boolean);
+      add('LAMP_SHELVES',pair(new Shape().add(shelves)),'steel',null,{crease:30});
+      if(pick(1,0)) add('LAMP_POSTS',pair(new Shape().add(range(11,i=>.035+i*.072).filter(u=>u<uEnd-.05).map(u=>{ const top=upperAt(u)[1]-.0125; return loft([foot+.0095,top].map(y=>[[-.0022,-.0250],[-.0022,-.0215],[.0022,-.0215],[.0022,-.0250]].map(([a,d])=>at(u+a,y,d)))); }))),'vent',null,{crease:30});
+    }
     // The clear cover, one piece on each side, with a rounded edge. At the tip it dives into the black case, so its end is closed.
     const cover=u=>{ const e=slim(u,.0062), k=slim(u,.0100); return pick([[e,-.0036],[lerp(e,k,.3),-.0012],[k,.0004],[.3,.0012],[.5,.0014],[.7,.0012],[1-k,.0004],[1-lerp(e,k,.3),-.0012],[1-e,-.0036]],[[e,-.0030],[k,.0004],[.5,.0014],[1-k,.0004],[1-e,-.0030]],[[e,-.002],[.5,.0014],[1-e,-.002]]); };
     add('LAMP_COVER',pair(grid(us.map((u,i)=>cover(u).map(([v,d])=>face(u,v,i===us.length-1?-.0085:d))),p=>[p[0]*.8,.1,1])),'glass');
@@ -629,6 +682,41 @@ module.exports = shape => {
     add('WING_BRACKETS',stands,'alu',null,{crease:30});
     add('WING_SHOES',feet,'black',null,{crease:30});
     if(near) add('WING_BOLTS',bolts,'steel');
+    // An end plate closes each end of the blade. Its upper edge climbs in steps to the rear.
+    {
+      const X=.5, c=crest(X), m=mid(X), P=(d,h)=>[c.z+d,m(c.z+d)+h], T=.0046, out=k=>([z,y,w])=>[k*(X-.0014+w),y,z];
+      const steps=[[-.096,-.012,.010],[-.052,-.021,.014],[.030,-.028,.014],[.067,-.029,.008],[.067,.047,.004],[.036,.047,.003],[.036,.036,.003],[-.004,.036,.003],[-.004,.025,.003],[-.048,.025,.003],[-.048,.014,.004],[-.096,.014,.008]].map(([d,h,r])=>[...P(d,h),r]);
+      const slots=level?[]:[[-.036,.050,-.0165],[-.010,.050,.0165]].map(([a,b,h])=>S.rounded([[...P(a,h-.0032),.003],[...P(b,h-.0032),.003],[...P(b,h+.0032),.003],[...P(a,h+.0032),.003]],3));
+      add('WING_PLATES',[-1,1].map(k=>board(S.rounded(steps,pick(3,1,0)).map(p=>p.slice(0,2)),slots,T,out(k),pick(.0010,0,0))),GRAPHITE,null,{crease:30});
+      if(level<2) add('WING_PLATE_CAPS',[-1,1].flatMap(k=>[[.0385,.0665,.047],[-.0015,.0315,.036],[-.0460,-.0085,.025]].map(([a,b,h])=>loft([[-.0019,-.0030],[-.0019,.0010],[-.0008,.0022],[T+.0008,.0022],[T+.0019,.0010],[T+.0019,-.0030]].map(([w,y])=>[[a,h+y],[b,h+y]].map(([d,q])=>out(k)([...P(d,q),w]))).reduce((r,[p,q])=>[[...r[0],p],[...r[1],q]],[[],[]])))),'paint',mint,{crease:40});
+      if(near) add('WING_PLATE_BOLTS',[-1,1].flatMap(k=>[-.062,-.020,.022].map(d=>bolt(out(k)([...P(d,.0015),T+.0007]),[k,0,0],.0032))),'alu');
+    }
+    // Two stays with threads hold the blade on the boot lid, and a latch on each side holds the lid. It is the one from the bonnet.
+    const lidUp=(x,z)=>{ const h=.004; return S.unit([-(surface(x+h,z)-surface(x-h,z))/(2*h),1,-(surface(x,z+h)-surface(x,z-h))/(2*h)]); };
+    if(level<2) {
+      const rods=[], hexes=[], pads=[];
+      for(const k of [-1,1]) {
+        const x=.333, c=crest(x), z0=c.z-.232, z1=c.z-.058, n=lidUp(x,z0), foot=[x,surface(x,z0),z0], low=S.add(foot,S.mul(n,.0125)), high=[x,mid(x)(z1)-.8*thick(tOf(z1-c.z))-.0095,z1];
+        const s=stay([k*low[0],low[1],low[2]],[k*high[0],high[1],high[2]],[1,0,0],.0031,level,.0084); rods.push(s.rod); hexes.push(s.hex);
+        // a pad with two ears on the lid, and two ears under the blade
+        const flat=S.frame(S.mirror(foot).map((v,i)=>i||k<0?v:-v),S.unit(S.cross([k*n[0],n[1],n[2]],[1,0,0])),[1,0,0],[k*n[0],n[1],n[2]]);
+        pads.push(plate(S.roundRect(.044,.030,.008,pick(4,2)),.0040,{bevel:.0008,place:([a,b,d])=>{ const p=flat([a,b,0]); p[1]=surface(Math.abs(p[0]),p[2]); return p.map((v,i)=>v+(i?n[i]:k*n[0])*(d-.0010)); }}));
+        for(const e of [-1,1]) {
+          pads.push(plate(S.rounded([[-.0085,.001,.001],[.0085,.001,.001],[.0062,.0185,.006],[-.0062,.0185,.006]],pick(4,2)),.0020,{place:([a,b,d])=>flat([a,e*(.0042+d),b])}));
+          pads.push(plate(S.rounded([[z1-.009,high[1]+.0125,.001],[z1+.009,high[1]+.0125,.001],[z1+.0062,high[1]-.006,.006],[z1-.0062,high[1]-.006,.006]],pick(4,2)),.0020,{place:([z,y,d])=>[k*x+e*(.0042+d),y,z]}));
+          if(near) pads.push(bolt(flat([e*.0155,0,.0024]),[k*n[0],n[1],n[2]],.0021));
+        }
+      }
+      add('WING_STAYS',rods,'alu',null,{crease:40});
+      add('WING_STAY_NUTS',hexes,'paint',mint,{crease:30});
+      add('WING_STAY_PADS',pads,'black',null,{crease:30});
+      const X=.412, Z=1.842, n=lidUp(X,Z), U=S.unit(S.cross(n,[0,0,1])), V=S.cross(U,n), W=V[2]<0?S.mul(V,-1):V, o=[X,surface(X,Z),Z];
+      const lay=([a,b,h])=>{ const p=o.map((v,i)=>v+U[i]*a+W[i]*b); p[1]=surface(p[0],p[2]); return p.map((v,i)=>v+n[i]*h); };
+      const pill=(w,h,r,b,d0,d1,bevel)=>plate(S.roundRect(w,h,r,pick(5,3)).map(([x,y])=>[x,y+b]),d1-d0,{bevel,steps:pick(2,1),back:false,place:([x,y,d])=>lay([x,y,d+d0])}).facing(n);
+      add('BOOT_LATCHES',pair(pill(.034,.094,.011,0,-.001,.0024,.0010)),'gasket');
+      add('BOOT_LATCH_LEVERS',pair(new Shape().add([pill(.022,.058,.005,-.010,.0022,.0056,.0012),...(level?[]:[.0400,-.0418].map(b=>bolt(lay([0,b,.0024]),n,.0017)))])),GRAPHITE);
+      add('BOOT_LATCH_BUTTONS',pair(pill(.016,.011,.0045,.0275,.0022,.0050,.0010)),'paint',mint);
+    }
     // A small riveted sign on the middle of the blade.
     if(level<2) {
       const w=.050, z0=crest(0).z-.012, h=.0078, g=new Shape(), n=S.unit([0,1,-tilt]), t0=tOf(-.012);
