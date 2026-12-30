@@ -10,8 +10,8 @@ const T = require('./letters');
 const { clamp, range, curve } = require('../delorean/textures/shapes');
 const L = B.lines;
 // Colour and shine. The renderer's sun makes the green about a third lighter than it stands here.
-const GREEN = [[80, 108, 48], [62, 63, 60, 200]], BLACK = [[11, 11, 12], [58, 58, 62, 235]];
-const STRIPE = [[13, 13, 14], [54, 54, 57, 206]], RED = [[160, 17, 20], [60, 58, 60, 204]], INK = [[12, 12, 13], [50, 50, 53, 200]];
+const GREEN = [[80, 108, 48], [72, 73, 70, 240]], BLACK = [[11, 11, 12], [66, 66, 70, 242]];
+const STRIPE = [[13, 13, 14], [66, 66, 69, 240]], RED = [[178, 19, 22], [70, 68, 70, 240]], INK = [[12, 12, 13], [64, 64, 67, 240]];
 
 // ---- drawing: outlines with exact edges ----
 let diff, spec, near;

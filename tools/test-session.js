@@ -370,7 +370,7 @@ const tests = {
     });
     await test('a new session after one that ended with test versions in build/', async () => {
       const end = await play({ 'long-beach': 'no', silverstone: 'no', 'tracks-plain': 'no', 'f40-kit': 'no', 'f40-2': 'no', 'f40-2-packed': 'no' }); assert.equal(end.end, 'done'); await run('stock'); calls();
-      await run('new'); await run('do check'); assert.match(out, /The mod is complete: 11 cars, 3 tracks/); assert.match(calls(), /track-build\.js/); assert.equal(pending().question, 'stock-menu'); const r = await play({}); assert.deepEqual(r.steps, ['everything']); await stockAgain('second session');
+      await run('new'); await run('do check'); assert.match(out, /The mod is complete: 14 cars, 3 tracks/); assert.match(calls(), /track-build\.js/); assert.equal(pending().question, 'stock-menu'); const r = await play({}); assert.deepEqual(r.steps, ['everything']); await stockAgain('second session');
     });
     await test('gold wheels that somebody built by hand do not get into the main test', async () => {
       const file = path.join(MOD, 'build/cars/vehicles/textures/drift_f40_wheel_diff.dds'); write(file, 'gold'); calls(); await run('do check'); assert.match(out, /I build the normal one again/); assert.match(calls(), /build-cars\.js \n/); assert.ok(!fs.existsSync(file)); const r = await play({}); assert.deepEqual(r.steps, ['everything']); await stockAgain('by hand');

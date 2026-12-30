@@ -158,9 +158,9 @@ module.exports = body => {
     const endAt = y => Math.min(.5455, bowlLeft(y) - .005), bars = coarse(11, 11, 6), barY = range(bars, i => .479 + i * .168 / (bars - 1));
     const section = coarse([[.0017, .0005], [.0017, .016], [-.0017, .016], [-.0017, .0005], [0, -.0016]], [[.0018, 0], [.0018, .014], [-.0018, .014], [-.0018, 0]], [[.0035, 0], [0, .012], [-.0035, 0]]);
     // A bar is one straight piece on each side, cut to a mitre in the middle.
-    add('GRILLE_BARS', new Shape().add(...barY.map(y => S.loft([-endAt(y), -.28, 0, .28, endAt(y)].map(x => section.map(([a, b]) => [x, y + a, grille(x, y) + b]))))), 'black_paint');
+    add('GRILLE_BARS', new Shape().add(...barY.map(y => S.loft([-endAt(y), -.28, 0, .28, endAt(y)].map(x => section.map(([a, b]) => [x, y + a, grille(x, y) + b]))))), 'iron'); // black paint on black was one dark hole in the game
     const lean = (x, y0, y1, w, from, to) => S.loft([y0, y1].map(y => [[x - w, y, grille(x - w, y) + from], [x + w, y, grille(x + w, y) + from], [x + w, y, grille(x + w, y) + to], [x - w, y, grille(x - w, y) + to]]));
-    if (!g.far) add('GRILLE_UPRIGHTS', pair(new Shape().add(...[.098, .197, .297, .398, .498].map(x => lean(x, .474, .652, .0008, .0040, .0080)), lean(.0275, .474, .652, .0008, .0040, .0080))), 'black_paint');
+    if (!g.far) add('GRILLE_UPRIGHTS', pair(new Shape().add(...[.098, .197, .297, .398, .498].map(x => lean(x, .474, .652, .0008, .0040, .0080)), lean(.0275, .474, .652, .0008, .0040, .0080))), 'iron');
     // The frame round the bars: a lath on top and one below, and an upright piece where the bars end above the bowl.
     const lath = (y, h, d) => S.loft([-.5475, 0, .5475].map(x => [[x, y - h, grille(x, y - h) + .002], [x, y + h, grille(x, y + h) + .002], [x, y + h, grille(x, y + h) + d], [x, y - h, grille(x, y - h) + d]]));
     add('GRILLE_FRAME', new Shape().add(lath(.6545, .0065, .020), S.loft([-.553, 0, .553].map(x => [[x, .4685, grille(x, .4685) + .002], [x, .4735, grille(x, .4735) + .002], [x, .4735, grille(x, .4735) + .030], [x, .4685, grille(x, .4685) + .034]]))), 'black_paint');
@@ -261,7 +261,7 @@ module.exports = body => {
         const mids = path; return net(rows.map(r => r), (p => { let m = mids[0], d = 9; for (const c of mids) { const e = len(sub(p, c)); if (e < d) { d = e; m = c; } } return sub(p, m); }), { closed: true });
       };
       const A = [[-.345, .575, -2.092], [-.316, .527, -2.108], [-.262, .492, -2.112], [-.205, .4745, -2.114], [-.100, .4720, -2.122], [-.017, .4800, -2.126], [.060, .515, -2.118], [.130, .560, -2.104], [.176, .592, -2.090], [.228, .628, -2.070]], B2 = [[-.075, .4745, -2.150], [-.033, .490, -2.146], [.010, .540, -2.130], [.042, .582, -2.108], [.072, .624, -2.080]];
-      add('HOSES', new Shape().add(hose(A, .0085), hose(B2, .0080)), 'lead');
+      add('HOSES', new Shape().add(hose(A, .0085), hose(B2, .0080)), 'black');
       const union = (p, d, r) => turnedPart(p, unit(d), [[0, r * .8], [.001, r * 1.25], [.013, r * 1.25], [.015, r], [.024, r], [.025, 0]], 6).facing(q => sub(q, p));
       if (g.near) add('HOSE_UNIONS', new Shape().add(union(A[0], [-.4, .9, .3], .010), union(A.at(-1), [.7, .6, .3], .010), union(B2.at(-1), [.4, .8, .4], .0095), union([.300, .600, -2.070], [0, 0, -1], .010), union([.300, .560, -2.070], [0, 0, -1], .008)), 'steel');
       // The support in front of the radiator with the bonnet latch.

@@ -3,6 +3,7 @@
 // Everything lies in a plane: x to the reader's right, y up, seen from +z. Nothing overlaps, so nothing can flicker.
 'use strict';
 const S = require('../delorean/textures/shapes');
+const L = require('./letters');
 const { Shape } = S;
 
 // One letter is 4 wide and 6 high. Every stroke is a line of points, two figures each: across, then down. A star closes the line.
@@ -49,8 +50,7 @@ function arc(r0, r1, from, to, n) { const at = (r, i) => { const a = (from + (to
 // A mark that points to the middle of a dial.
 const tick = (angle, r0, r1, w) => { const c = Math.cos(angle * S.RAD), k = Math.sin(angle * S.RAD), at = (a, r) => [k * r + c * a, c * r - k * a, 0]; return new Shape().quad(at(-w / 2, r0), at(w / 2, r0), at(w / 2, r1), at(-w / 2, r1)); };
 
-// A galloping horse, our own drawing, 100 wide, head to the reader's left.
-const HORSE = [[-49, 7], [-50, 12], [-44, 18], [-39, 22], [-37, 28], [-33, 23], [-24, 22], [-13, 15], [0, 11], [13, 14], [20, 13], [27, 18], [36, 16], [43, 19], [50, 17], [44, 11], [36, 9], [28, 9], [24, 4], [26, -4], [35, -8], [45, -15], [49, -21], [44, -22], [34, -14], [23, -12], [26, -19], [35, -25], [38, -30], [32, -30], [21, -22], [13, -8], [3, -1], [-7, -2], [-13, -15], [-21, -20], [-26, -27], [-32, -26], [-30, -19], [-24, -14], [-18, -7], [-25, -5], [-32, -4], [-37, -8], [-39, -14], [-43, -12], [-42, -4], [-35, 1], [-27, 2], [-28, 10], [-36, 11], [-44, 5]];
-const horse = width => area(S.curve(HORSE, 3, true).map(p => p.map(v => v * width / 100)));
+// The running horse of the grille badge, head to the reader's left.
+const horse = width => area(L.horse({ width, detail: 'near' })[0].outer);
 
 module.exports = { word, stroke, area, arc, tick, horse, GLYPHS };

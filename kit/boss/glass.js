@@ -57,10 +57,14 @@ module.exports = body => {
       if (g.far) { add('WINDSCREEN', fill(rim, us, vs, screen, o), 'glass'); return; }
       add('WINDSCREEN', fill(inner, us, vs, screen, o), 'glass');
       add('WINDSCREEN_BORDER', fill(rim, us, vs, screen, { ...o, holes: [inner] }), 'glass_black');
+      // The print shows from outside only. Without a back of its own the driver sees a strip of sky above the cage.
+      const behind = (u, v) => { const p = screen(u, v), n = screenN(clamp(u, -.99, .99), clamp(v, .01, .99)); return p.map((c, i) => c - .003 * n[i]); };
+      add('WINDSCREEN_BACK', fill(rim, us, vs, behind, { out: [0, -.7, .7], holes: [inner] }), 'black');
       const path = rim.map(([u, v]) => [u * .996, v]), P = path.map(([u, v]) => screen(u, v)), N = path.map(([u, v]) => screenN(clamp(u, -.99, .99), clamp(v, .01, .99)));
       add('WINDSCREEN_SEAL', bead(P, N, .0115, .0028, { seg: coarse(8, 5, 3), closed: true, sink: 1 }), 'rubber');
       // The roof stands up to two centimetres above the glass towards its corners. Black rubber closes the step.
-      add('WINDSCREEN_FRAME', S.sheet(along(x => x, -.640, .640, step).map(x => { const z = L.roofFront(Math.abs(x)), a = roof(z, x), b = screen(x / .643, 1); return [[x, a - .0100, z - .0036], [b[0], Math.min(b[1], a - .010) - .004, Math.min(b[2], z) - .0030]]; }), { out: [0, 0, -1] }), 'rubber');
+      const closing = S.sheet(along(x => x, -.640, .640, step).map(x => { const z = L.roofFront(Math.abs(x)), a = roof(z, x), b = screen(x / .643, 1); return [[x, a - .0100, z - .0036], [b[0], Math.min(b[1], a - .010) - .004, Math.min(b[2], z) - .0030]]; }), { out: [0, 0, -1] });
+      add('WINDSCREEN_FRAME', closing, 'rubber'); add('WINDSCREEN_FRAME_BACK', turned(closing), 'rubber');
       const clips = shape(), pins = shape();
       for (const x of [0, .412, -.412]) {
         // A tab of bent metal: it lies on the roof, steps down over the edge and holds the glass.
