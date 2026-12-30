@@ -32,7 +32,10 @@ const PLAIN_ROOM = {
       make('PLAIN_DASH', S.box(1.24, .20, .26, { bevel: .02, steps: 2, place: S.move(0, .74, -.48) }), 'black'),
       make('PLAIN_SEATS', mirrored(new S.Shape().add(S.box(.48, .14, .50, { bevel: .03, steps: 2, place: S.move(.37, .36, .34) }), S.box(.48, .60, .12, { bevel: .03, steps: 2, place: S.move(.37, .70, .62) }))), 'leather'),
       make('PLAIN_WHEEL', S.lathe([[0, .165], [.014, .178], [0, .191], [-.014, .178], [0, .165]], 40).map(([a, b, c]) => [b, c, a]).solid(), 'black', { slot: 'STEERINGWHEEL' }),
-      make('PLAIN_SPOKES', S.box(.35, .03, .006), 'steel', { slot: 'STEERINGWHEEL' })
+      make('PLAIN_SPOKES', S.box(.35, .03, .006), 'steel', { slot: 'STEERINGWHEEL' }),
+      // The game moves these two by itself. They are drawn round the point they turn about, and `at` says where that is.
+      make('PLAIN_LEVER', S.box(.03, .26, .03, { place: S.move(0, .13, 0) }), 'steel', { slot: 'GEARSHIFT', at: [0, .40, -.20] }),
+      make('PLAIN_NEEDLE', S.box(.006, .05, .003, { place: p => S.turn('z', 143)(S.move(0, .02, 0)(p)) }), 'red', { slot: 'NEEDLE_TACH', at: [.44, .80, -.345], tilt: -12 })
     ];
   }
 };

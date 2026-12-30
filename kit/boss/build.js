@@ -2,7 +2,7 @@
 //   node --no-warnings --experimental-ffi kit/boss/build.js [--mesh-only] [--out <folder>]                 the kit, into build/kit/boss
 //   ... --view front,photo [--quick] [--detail near|mid|far] [--only body,wheels] [--out <folder>]          pictures, into build/boss-car
 //   ... --check [--detail near]    counts triangles, looks for holes, turned faces and missing names, writes nothing
-//   more for pictures: --size 1600x900   --lit (lamps on)   --bare (no glass)   --clay (grey paint)   --eye x,y,z --target x,y,z --angle n (free view "free")
+//   more for pictures: --size 1600x900   --lit (lamps on)   --bare (no glass)   --clay (grey paint)   --eye x,y,z --target x,y,z --angle n (free view "free")   --steer 48 (front wheels to the left, minus is right)
 // The modules are body.js, wheels.js, interior.js and paint.js in this folder. One that is missing or throws is named in one
 // line and replaced by a plain stand-in, so everybody can work before the others are ready. Interface: NOTES.md.
 'use strict';
@@ -30,13 +30,13 @@ const views = {
   profile: [[-11.6, .72, .05], [0, .62, .05], 27.2],
   nose: [[.27, 1.15, -5.6], [0, .55, -2.0], 43],
   deck: [[-1.1, 2.3, 4.8], [0, .80, 1.75], 53],
-  cabin: [[.37, 1.05, .30], [.09, .66, -.50], 84],
+  cabin: [[.361, 1.096, .342], [.10, .70, -.50], 84], // the eye is the game's own, see NOTES.md
   dash: [[-.35, 1.05, .30], [.02, .74, -.50], 82],
   wheel: [[2.3, .48, -1.75], [.84, .325, -1.379], 49],
   wheelrear: [[2.3, .48, 1.75], [.86, .345, 1.379], 49],
   seats: [[-.18, 1.06, -.32], [0, .73, .45], 103],
   upper: [[3.6, 4.6, -4.3], [0, .72, .05], 51],
-  top: [[0, 11.5, .06], [0, 0, .05], 27],
+  top: Object.assign([[0, 11.5, .06], [0, 0, .05], 13], { width: 620, height: 1240 }),
   face: [[0, .98, -8.6], [0, .60, -.3], 19.5],
   back: [[0, 1.45, 9.1], [0, .62, .2], 19.5],
   left: [[4.95, 1.45, 7.0], [0, .62, .12], 34],
@@ -59,7 +59,7 @@ function cameras() {
   const file = own('camera.json');
   if (!fs.existsSync(file)) return {};
   const c = JSON.parse(fs.readFileSync(file, 'utf8')), out = {};
-  const as = v => Object.assign([v.eye, v.target, v.angle], { width: v.width, height: v.height, roll: v.roll });
+  const as = v => Object.assign([v.eye, v.target, v.angle], { width: v.width, height: v.height, roll: v.roll, steer: v.steer });
   if (c.eye) out.photo = as(c);
   for (const [name, v] of Object.entries(c)) if (v && v.eye) out[name] = as(v);
   return out;
@@ -163,18 +163,22 @@ function pictures(c) {
   for (const [sheet, files] of Object.entries(FILES)) for (const [key, [suffix, format, from]] of Object.entries(files)) save(sheet + '_' + suffix, DDS.write(images[sheet][key], format, { from }));
 }
 
+// The game turns a front wheel about the ball joints of the donor's axle, and these stand this far inside the middle of the tyre. So a
+// steered wheel also moves to and fro in its arch, 9 cm at full lock.
+const AXIS = .117;
 // The pieces of one level the way the picture maker wants them: wheels at their places, the steering wheel on its axle.
 function shown(c, detail, only) {
   const lean = turn('x', STEERING.tilt);
   const transform = (points, f) => { const out = []; for (let i = 0; i < points.length; i += 3) out.push(...f(points.slice(i, i + 3))); return out; };
   return c.builder.pieces(c.builder.modules(false), detail).filter(p => !p.blur && (!only || only.split(',').includes(p.module))).map(p => {
     const corner = p.parent.match(/^wheel_(..)/);
+    if (p.at) { const tip = turn('x', p.tilt || 0); return { ...p, positions: transform(p.positions, q => add(tip(q), p.at)), normals: transform(p.normals, tip) }; } // a needle or the gear lever
     if (p.node === 'STEERINGWHEEL') return { ...p, positions: transform(p.positions, q => add(lean(q), STEERING.at)), normals: transform(p.normals, lean) };
     const lamp = ['reverse', 'brake'].includes(p.lamp) ? 'none' : p.lamp; // a daylight view has no reversing or brake lights
     return { ...p, lamp, clear: p.material === 'glass' && p.colour !== 'glass_black', material: p.colour === 'glass_black' ? 'glass_black' : p.material, offset: corner ? c.builder.centre(corner[1]) : [0, 0, 0] };
   });
 }
-function preview(c, requested, { detail = 'near', quick = false, out, only, size, lit = false, bare = false, clay = false, free } = {}) {
+function preview(c, requested, { detail = 'near', quick = false, out, only, size, lit = false, bare = false, clay = false, free, steer } = {}) {
   const parts = shown(c, detail, only).filter(p => !bare || !/^glass/.test(p.material)), all = { ...views, ...cameras(), ...(free ? { free } : {}) }, tex = {};
   for (const [key, map] of Object.entries(sheets())) tex[key] = Object.fromEntries(Object.entries(map).map(([k, im]) => [k, { w: im.w, h: im.h, n: 4, d: im.px }]));
   for (const name of requested) {
@@ -182,7 +186,10 @@ function preview(c, requested, { detail = 'near', quick = false, out, only, size
     if (!look) { console.log(`  no view ${name}${name === 'photo' ? ' yet, kit/boss/camera.json is missing' : `. There are: ${Object.keys(all).join(' ')}`}`); continue; }
     const [eye, target, angle] = look, menu = name === 'menu';
     let [width, height] = size || (look.width ? [look.width, look.height] : menu ? [1200, 750] : quick ? [1000, 562] : [1600, 900]);
-    const im = picture(parts, tex, { eye, target, angle, roll: look.roll || 0, menu, clay, lit, width, height, quick, ss: quick ? 1 : 2 });
+    // --steer shows what the game does. A camera with a steered wheel comes from a photo, where the middle of the wheel was measured, so there it turns about that.
+    const deg = steer ?? (look.steer ? -look.steer : 0), swing = turn('y', -deg), arm = steer === undefined ? 0 : AXIS;
+    const now = !deg ? parts : parts.map(p => { const m = p.parent.match(/^wheel_(L|R)F/); if (!m) return p; const by = m[1] === 'L' ? arm : -arm, spin = (list, d) => { const out = []; for (let i = 0; i < list.length; i += 3) { const q = swing([list[i] + d, list[i + 1], list[i + 2]]); out.push(q[0] - d, q[1], q[2]); } return out; }; return { ...p, positions: spin(p.positions, by), normals: spin(p.normals, 0) }; });
+    const im = picture(now, tex, { eye, target, angle, roll: look.roll || 0, menu, clay, lit, width, height, quick, ss: quick ? 1 : 2 });
     const dir = out || (menu ? path.join(root, 'cars', c.id) : c.folder), file = path.join(dir, name + '.png');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(file, png(im.w, im.h, im.rgb));
@@ -224,7 +231,7 @@ if (require.main === module) {
   const args = process.argv.slice(2), has = key => args.includes(key), get = (key, otherwise) => has(key) ? args[args.indexOf(key) + 1] : otherwise;
   const c = car(), num = s => s.split(',').map(Number), out = get('--out') && path.resolve(get('--out'));
   if (has('--check')) check(c, get('--detail', 'near,mid,far').split(','));
-  else if (has('--view') || has('--eye')) preview(c, get('--view', 'free').split(','), { detail: get('--detail', 'near'), quick: has('--quick'), out, only: get('--only'), lit: has('--lit'), bare: has('--bare'), clay: has('--clay'), size: get('--size') && num(get('--size').replace('x', ',')), free: has('--eye') && [num(get('--eye')), num(get('--target', '0,.6,0')), +get('--angle', 30)] });
+  else if (has('--view') || has('--eye')) preview(c, get('--view', 'free').split(','), { detail: get('--detail', 'near'), quick: has('--quick'), out, only: get('--only'), lit: has('--lit'), bare: has('--bare'), steer: has('--steer') ? +get('--steer') : undefined, clay: has('--clay'), size: get('--size') && num(get('--size').replace('x', ',')), free: has('--eye') && [num(get('--eye')), num(get('--target', '0,.6,0')), +get('--angle', 30)] });
   else {
     if (!has('--mesh-only')) pictures(c);
     c.builder.write(out || path.join(root, 'build', 'kit', 'boss'));

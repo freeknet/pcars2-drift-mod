@@ -19,8 +19,9 @@ const fail = m => { throw new Error(m); };
 //   glow        material of the glow round the lamps
 //   calipers    corners that have a node for the caliper: it steers with the wheel and does not turn
 //   moving      donor nodes that the game moves by itself (needles, gear lever). A piece with such a slot is drawn round the point it turns
-//               about and names that point: at: [x, y, z]
-const GTO = { cabin: 'INTERIOR1', sheetInside: 'FERRARI_288GTO_COCKPIT_GLOW.mtx', paintInside: 'FERRARI_288GTO_PAINT_CPIT.mtx', glow: 'GENERIC_LIGHTFLARES.mtx', short: 'FERRARI_288GTO_', calipers: [], moving: [] };
+//               about, face to +z, and names that point: at: [x, y, z], and the lean of its dial: tilt, in degrees, minus leans the top forward
+//   mustHave    donor nodes of the cockpit that another file of the donor names, so they must not be missing
+const GTO = { cabin: 'INTERIOR1', sheetInside: 'FERRARI_288GTO_COCKPIT_GLOW.mtx', paintInside: 'FERRARI_288GTO_PAINT_CPIT.mtx', glow: 'GENERIC_LIGHTFLARES.mtx', short: 'FERRARI_288GTO_', calipers: [], moving: [], mustHave: [] };
 // Where the cabin is closed behind our own parts (lining() below). Metres in the car.
 const LINED = { side: 0.6, low: 0.45, high: 0.84, from: -0.64, to: 1.70, floor: { x: 0.72, y: 0.13, from: -0.8, to: 1.1 }, wall: { x: 0.72, y: 0.76, z: -0.79 } };
 
@@ -105,7 +106,8 @@ const kindOf = slot => slot.endsWith('_BLUR') ? 'BLUR' : slot.replace(/_(LF|RF|L
 const centre = id => { const w = id[1] === 'F' ? stance.front : stance.rear; return [id[0] === 'L' ? w.centreX : -w.centreX, w.y, w.z]; };
 const moved = (p, by) => ({ ...p, parent: 'body', positions: p.positions.map((v, i) => v + by[i % 3]) });
 // Needles and gear lever at their place in the car, as part of the cabin. Only the cockpit view has nodes that move them.
-const atRest = p => DONOR.moving.includes(p.node) ? { ...moved(p, p.at), node: 'INTERIOR' } : p;
+const leaning = (list, tilt) => { const lean = require('./textures/shapes.js').turn('x', tilt || 0), out = []; for (let i = 0; i < list.length; i += 3) out.push(...lean([list[i], list[i + 1], list[i + 2]])); return out; };
+const atRest = p => DONOR.moving.includes(p.node) ? { ...moved({ ...p, positions: leaning(p.positions, p.tilt) }, p.at), normals: leaning(p.normals, p.tilt), node: 'INTERIOR' } : p;
 
 // Sky shade for every level, as stock cars have it in their vertex colour, before the pieces are shared out.
 function shaded(list) {
@@ -205,8 +207,8 @@ function cockpit(list) {
     for (const slot of DONOR.moving) {
       const parts = near.filter(p => p.node === slot);
       if (!parts.length) continue;
-      if (new Set(parts.map(p => p.at.join())).size > 1) fail(`${slot}: all its pieces must turn about the same point`);
-      inside.push({ name: slot + '_CPIT', slot, offset: parts[0].at, parts: parts.map(indoors) });
+      if (new Set(parts.map(p => [...p.at, p.tilt || 0].join())).size > 1) fail(`${slot}: all its pieces must turn about the same point and lean the same way`);
+      inside.push({ name: slot + '_CPIT', slot, offset: parts[0].at, ...(parts[0].tilt ? { orientation: [Math.sin(parts[0].tilt * Math.PI / 360), 0, 0, Math.cos(parts[0].tilt * Math.PI / 360)] } : {}), parts: parts.map(indoors) });
     }
     inside.push({ name: 'STEERINGWHEEL_CPIT', slot: 'STEERINGWHEEL',
       parts: near.filter(p => p.node === 'STEERINGWHEEL').map(indoors) });
@@ -263,14 +265,14 @@ function write(out, { placeholder = false } = {}) {
     console.log(f.file.padEnd(34), String(f.vertices).padStart(6), 'vertices', String(f.triangles).padStart(6), 'triangles ', f.materials.map(t => t.replace(DONOR.short, '').replace(/^GENERIC_|\.mtx$/g, '')).join(' ')); return f;
   };
   for (const n of nodes(list)) made.push({ part: PREFIX + n.name, slot: n.slot, corner: n.corner, offset: n.corner ? centre(n.corner) : [0, 0, 0], files: n.levels.map((parts, i) => ({ lod: 'LOD' + 'ABCD'[i], ...mesh(`${PREFIX}${n.name}_LOD${'ABCD'[i]}`, parts, n.name.startsWith('TIRE')) })) });
-  const inside = cockpit(list).map(n => ({ part: PREFIX + n.name, slot: n.slot, ...(n.offset ? { offset: n.offset } : {}), ...mesh(PREFIX + n.name, n.parts) }));
+  const inside = cockpit(list).map(n => ({ part: PREFIX + n.name, slot: n.slot, ...(n.offset ? { offset: n.offset } : {}), ...(n.orientation ? { orientation: n.orientation } : {}), ...mesh(PREFIX + n.name, n.parts) }));
   const textures = pictures(placeholder).map(({ data, ...t }) => { if (data) files.set(t.file, data); return t; }), slots = new Set(made.map(n => n.slot));
   // Stock parts that stay, as long as we have none of our own: they sit inside the car or behind the wheels. Everything else of the donor goes.
   const keep = ['STEERINGWHEEL', 'INTERIOR', ...CORNERS.map(c => 'DISC_' + c)].filter(s => !slots.has(s)), keepInside = placeholder
     ? ['STEERINGWHEEL', 'GEARSHIFT', 'INTERIOR1', 'INTERIOR2', 'INTANIM', 'GAUGEGLASS',
       ...['SPEED', 'TACHO', 'OILP', 'OILT', 'WATER', 'BOOST', 'FUEL'].map(n => 'NEEDLE_' + n)]
     : [];
-  const info = { note: 'Generated by the body builder. Read by tools/build-cars.js, see docs/own-body.md.', wholeCar: true, placeholder, folder: FOLDER, nodes: made, keep, cockpit: { nodes: inside, keep: keepInside, needed: ['BODY', 'STEERINGWHEEL', DONOR.cabin] }, textures, materials: TABLE.swaps, liveries: TABLE.liveries || [{ name: placeholder ? 'Plain car' : 'Steel' }], exhausts: list.flatMap(m => m.EXHAUSTS || []) };
+  const info = { note: 'Generated by the body builder. Read by tools/build-cars.js, see docs/own-body.md.', wholeCar: true, placeholder, folder: FOLDER, nodes: made, keep, cockpit: { nodes: inside, keep: keepInside, needed: ['BODY', 'STEERINGWHEEL', DONOR.cabin, ...DONOR.mustHave] }, textures, materials: TABLE.swaps, liveries: TABLE.liveries || [{ name: placeholder ? 'Plain car' : 'Steel' }], exhausts: list.flatMap(m => m.EXHAUSTS || []) };
   files.set('parts.json', JSON.stringify(info, null, 1).replace(/\[\s+(-?[\d.e-]+,?\s+)+\]/g, s => s.replace(/\s+/g, ' ')) + '\n');
   fs.rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); fs.mkdirSync(out, { recursive: true }); for (const [n, data] of files) fs.writeFileSync(path.join(out, n), data);
   console.log(`${made.length} nodes, ${made.reduce((n, m) => n + m.files.length, 0) + inside.length} meshes, ${textures.filter(t => t.file).length} pictures in ${out}`); return info;
