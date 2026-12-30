@@ -9,6 +9,29 @@ Everything on this page was seen or measured in the real game, version 7.1.0.1.1
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
 
+## Orange Supra and green Eclipse, 29 December 2026
+
+Drift Yard, driven by the test scripts with the driving keys, 2560x1440. Both cars load with the right name and menu picture. They look whole from outside and from the cockpit, by day (17:00) and at night (21:00). 143 to 144 pictures per second.
+
+One sliding lap of Seven Swings each, from a standing start:
+
+| Car | Lap | Cones | Sideways | Mean angle | Farthest off the line |
+|---|---|---|---|---|---|
+| Orange Supra | 45.13 s | 0 | 51 % | 24 degrees | 2.1 m |
+| Green Eclipse | 45.40 s | 0 | 46 % | 23 degrees | 1.8 m |
+
+The sound of both laps was recorded. It has no gap while the car drives. Nobody has judged it by ear yet.
+
+**Faults seen, all three fixed and looked at again in the game**
+
+| Fault | Cause | Now |
+|---|---|---|
+| The red glow of the tail lamps sat 7 to 20 cm beside the lamps, on Tidebreaker next to the wing | The builder took the middle of all red parts, also of side reflectors, wing lights and rain lights | Only the real tail lamps count. Right on all four street cars |
+| Jagged edge of light on the orange front bumper, under the mesh | The surface turns there within single large triangles | More rows where it turns |
+| Jagged white streak beside the number plate of the green car | The same | More columns in the side wall of the recess. A thin, clean highlight is left |
+
+At night both cabins are very dark apart from the gauges, like in the other cars.
+
 ## The DeLorean at 88 mph, 28 December 2026
 
 Codex's time travel effect and the new lights and cabin parts, driven by a script and filmed from the screen at 2560x1440. Places: Monza by day, Fuji at 21:00, Drift Yard by day and at night. What the effect is: [PARTS.md](../kit/delorean/PARTS.md#time-travel-at-88-mph).

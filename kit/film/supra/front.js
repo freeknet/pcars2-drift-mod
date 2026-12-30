@@ -400,8 +400,9 @@ module.exports = shape => {
     // Inside the mouth the points run from the wire mesh out to the edge of the bumper.
     const lengthOf=path=>path.reduce((a,p,i)=>[...a,i?a[i-1]+Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1]):0],[]);
     const walk=(path,n)=>{ const l=lengthOf(path); return range(n,i=>{ const d=l.at(-1)*i/(n-1), k=clamp(l.findIndex(v=>v>=d),1,l.length-1); return mix(path[k-1],path[k],(d-l[k-1])/(l[k]-l[k-1])); }); };
-    const m=pick(44,22,12), hem1=walk(mesh,m), hem2=walk(crest,m);
-    const funnel=pick([.12,.27,.43,.6,.75,.86,.94,1,1.05,1.12],[.25,.6,.85,1,1.1],[.5,1]).flatMap(t=>range(m-2,i=>mix(hem1[i+1],hem2[i+1],t)));
+    // On the edge itself the skin turns from up to forward within a centimetre. There the points stand close, or the light gets teeth.
+    const bands=pick([[44,[.12,.27,.43,.6,.75]],[118,[.85,.90,.94,.97,1,1.03,1.06,1.10,1.15]]],[[22,[.25,.6]],[46,[.85,.95,1.03,1.1]]],[[12,[.5,1]]]);
+    const funnel=bands.flatMap(([m,rows])=>{ const hem1=walk(mesh,m), hem2=walk(crest,m); return rows.flatMap(t=>range(m-2,i=>mix(hem1[i+1],hem2[i+1],t))); });
     // The raised collar round the fog lamp needs its own rows.
     const pod=pick([.0175,.0235,.0300,.0365,.0430,.0490],[.022,.040],[.030]).flatMap(d=>circle(fog.r+d,pick(40,14,9)).map(([a,b])=>[fog.s+a,fog.v+b]));
     const spots=[...lattice.filter(([s,v])=>Math.hypot(s-fog.s,v-fog.v)>fog.r+pick(.0545,.05,.05)),...pod,...funnel].filter(([s,v])=>v>foot(s)+.004);
@@ -508,12 +509,13 @@ module.exports = shape => {
     add('FOG_GLASS',pair(round(pick([[.0015,.0444],[.0026,.0400],[.0040,.0290],[.0050,.0150],[.0054,.0001]],[[-.001,.044],[.002,.036],[.005,.022],[.006,.0001]],[[-.001,.044],[.005,.022],[.006,.0001]]),face)),'glass');
 
     // ---- turn signals and side markers -----------------------------------------------------------------
-    const amber=S.rounded([[.712,.476,.014],[.83,.484,.03],[.896,.4855,.014],[.906,.456,.02],[.890,.434,.014],[.79,.425,.03],[.722,.423,.014]],pick(4,2,1));
+    const amber=S.rounded([[.712,.476,.014],[.83,.484,.03],[.896,.4855,.014],[.906,.456,.02],[.890,.434,.014],[.79,.425,.03],[.722,.423,.014]],pick(4,2,1))
+      .filter((p,i,all)=>{ const q=all[(i+1)%all.length]; return Math.hypot(p[0]-q[0],p[1]-q[1])>.002; }); // two points in one place would turn over when the edge is moved inwards
     const signal=([s,v,d])=>out(s,v,-.026+d), signalUV=p=>spotOn('markerFront',clamp((Math.abs(p[0])-.69)/.15,0,1),clamp((.49-p[1])/.07,0,1));
     const amberEdge=finer(S.ccw(amber),pick(.02,.05,.1),true), row_=(k,d)=>S.inset(amberEdge,k).map(([s,v])=>out(s,v,d));
-    // The case has a rolled rubber edge that stands round the glass.
+    // The case has a rolled rubber edge that stands round the glass. With few corners a wide bevel would fold over at the short end.
     add('SIGNAL_CASE',pair(loft(pick([[-.001,-.055],[-.0012,-.0225],[-.0004,-.0200],[.0012,-.0192],[.0028,-.0200],[.0034,-.0260]],[[0,-.052],[0,-.0200],[.0030,-.0200],[.0034,-.0260]],[[0,-.052],[0,-.0205],[.0034,-.0205]]).map(q=>row_(...q)),{caps:[true,false]}).facing(p=>[0,p[1]-.455,-.02])),'gasket');
-    add('SIGNAL',pair(plate(S.inset(amberEdge,.003),.014,{bevel:.010,steps:pick(4,2,1),place:signal}).solid()),'amber',signalUV,{lamp:'side',crease:60});
+    add('SIGNAL',pair(plate(S.inset(amberEdge,.003),pick(.014,.014,.008),{bevel:pick(.010,.007,.004),steps:pick(4,2,1),place:signal}).solid()),'amber',signalUV,{lamp:'side',crease:60});
     if(near) {
       const ribs=new Shape(), field=S.inset(amberEdge,.0135);
       for(let s=.720;s<.905;s+=.0072) {
@@ -543,10 +545,12 @@ module.exports = shape => {
     }
 
     // ---- artwork on the nose ------------------------------------------------------------------------------
+    // From far away the bumper has few corners. There the print is laid on its real faces, or it would stand off like a loose sheet.
+    const ground=far&&new Skin([nosePart],.05), laid=(a,v,k)=>{ const hit=ground.hit(over(Math.abs(a),v,.04),k.map(x=>-x),{far:.09}), p=hit?hit.p.map((x,i)=>x+k[i]*.0042):over(Math.abs(a),v,.006); return a<0?S.mirror(p):p; };
     const stamp=(part,name,s,v0,v1)=>{
-      const n=pick(17,9,5), m=pick(13,7,4), uvOf=new Map();
+      const n=pick(17,9,13), m=pick(13,7,7), uvOf=new Map();
       // The print takes its light from the skin below it, so its edges do not show.
-      const rows=range(n,i=>range(m,j=>{ const a=lerp(-s,s,i/(n-1)), v=lerp(v0,v1,j/(m-1)), k=normal(Math.abs(a),v), p=[...over(a,v,pick(.0022,.003,.006)),...(a<0?S.mirror(k):k)]; uvOf.set(p,decal(name,i/(n-1),1-j/(m-1))); return p; }));
+      const rows=range(n,i=>range(m,j=>{ const a=lerp(-s,s,i/(n-1)), v=lerp(v0,v1,j/(m-1)), k=normal(Math.abs(a),v), p=[...(far?laid(a,v,k):over(a,v,pick(.0022,.003))),...(a<0?S.mirror(k):k)]; uvOf.set(p,decal(name,i/(n-1),1-j/(m-1))); return p; }));
       const g=new Shape();
       for(let i=0;i<n-1;i++) for(let j=0;j<m-1;j++) g.quad(rows[i][j],rows[i][j+1],rows[i+1][j+1],rows[i+1][j]);
       add(part,new Shape(),'paint',null,shaded(g.facing([0,.3,-1]),three=>three.map(p=>uvOf.get(p))));

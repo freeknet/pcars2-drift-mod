@@ -89,8 +89,10 @@ module.exports = shape => {
     s=Math.abs(s);
     const r=railY(s), from=r+LEDGE, [a,b]=outward(s);
     if(v>=from) { const p=base(s,v), d=recess(s,v)-stepOut(s,v); return [p[0]-a*d,p[1],p[2]-b*d]; }
-    const p=base(s,from), o=railOut(s)+stepOut(s,from)*smooth(-.02,LEDGE,v-r), z=planAt(s)[2];
-    let d=o*smooth(0,LEDGE+EDGE,from-v);
+    const p=base(s,from), step=stepOut(s,from), o=railOut(s)+step*smooth(-.02,LEDGE,v-r), z=planAt(s)[2];
+    // It starts from the skin above it, which still stands out by the step there. Without that the skin jumps back 4 mm
+    // and looks at the ground, like a torn slit in the paint.
+    let d=lerp(step,o,smooth(0,LEDGE+EDGE,from-v));
     if(v<r-EDGE) d-=.030*smooth(1.80,2.0,z)*((r-EDGE-v)/.13)**1.7+scoop(z,v);
     return [p[0]+a*d,v,p[2]+b*d];
   };
@@ -180,19 +182,22 @@ module.exports = shape => {
     const level={near:0,mid:1,far:2}[detail], pick=(...v)=>v[level], near=!level;
     const across=(a,b,n)=>range(n,i=>lerp(a,b,i/n)), grid=(rows,out)=>loft(rows,{closed:false}).facing(out);
     const back=p=>[p[0]*.8,.1,1];
-    const paint=(name,half,both=true)=>add(name,new Shape(),'paint',null,shaded(both?new Shape().add([half,mirrored(half)]):half,artwork(p=>p[2]<1.93&&Math.abs(p[0])>.56)));
+    // At far one column lies right at the end of the artwork, and the body line stands 3 mm further back there.
+    const paint=(name,half,both=true)=>add(name,new Shape(),'paint',null,shaded(both?new Shape().add([half,mirrored(half)]):half,artwork(p=>p[2]<pick(1.93,1.93,1.934)&&Math.abs(p[0])>.56)));
 
     // ---- skin between the rail and the lamps. The rows below V are shared with the part beside the wheel. -------
     const low=s=>railY(s)-EDGE;
     // Rows of the net from the rail to V. They follow the body line A and the brow of the recess B, where the light changes.
+    // Between them the side walls of the recess lean inwards. With few rows the sun draws a jagged streak on them.
     const rowsAt=(s,top)=>{ const a=low(s), A=lineY(s), B=.677+.010*smooth(.20,.39,planAt(s)[1])**2, from=(q,l)=>l.map(d=>q+d), part=(p,q,l)=>l.map(k=>lerp(p,q,k));
       return [...from(a,pick([0,.0030,.0068,.0106,.0145,.0180,.0260],[0,.0060,.0120,.0180],[0,.0180])),...part(a+.030,A-.026,pick([.33,.70],[.5],[])),...from(A,pick([-.022,-.014,-.0085,-.0045,-.0010,.0025,.0060,.0100,.0150,.0210,.0280,.0370],[-.016,-.0045,.0020,.0070,.0180,.0320],[-.006,.007,.024])),
-        ...part(A+.040,B-.030,pick([.2,.4,.6,.8],[.33,.67],[.5])),...from(B,pick([-.0260,-.0200,-.0150,-.0110,-.0070,-.0030,.0010,.0050,.0090],[-.022,-.012,-.003,.008],[-.018,.006])),top]; };
+        ...part(A+.040,B-.030,pick(range(11,i=>(i+1)/12),[.2,.4,.6,.8],[.5])),...from(B,pick([-.0260,-.0200,-.0150,-.0110,-.0070,-.0030,.0010,.0050,.0090],[-.022,-.012,-.003,.008],[-.018,.006])),top]; };
     const V=seamV(TIP), rows0=rowsAt(sTip,V), t0=rows0.map(v=>(v-rows0[0])/(V-rows0[0]));
     const t1=pick([.15,.3,.45,.6,.75,.88,1],[.35,.7,1],[.6,1]);
     const IN=.630, sIn=sOfX(IN); // with the ledge outside of it the skirt ends at x .645
-    const cols=[...across(0,pick(.27,.29,.31),pick(6,4,2)),...pick([.27,.283,.295,.305,.314,.323,.332,.340,.348,.356,.364,.371,.378,.384,.390,.396,.402,.408,.415],[.29,.31,.33,.35,.37,.385,.40,.415],[.31,.38,.41]),...across(.426,IN,pick(8,4,2)),IN].map(sOfX);
-    const turn=[...across(sIn,sOfZ(1.846),pick(19,7,3)),...pick([1.846,1.823,1.815,1.807,1.785,1.76],[1.846,1.826,1.806],[1.826]).map(sOfZ),sTip];
+    const cols=[...across(0,pick(.27,.29,.31),pick(6,4,2)),...pick([.27,.283,.295,.303,.310,.316,.321,.3255,.330,.334,.338,.342,.346,.351,.357,.364,.371,.378,.384,.390,.396,.402,.408,.415],[.29,.31,.33,.35,.37,.385,.40,.415],[.31,.38,.41]),...across(.426,IN,pick(8,4,2)),IN].map(sOfX);
+    // The artwork of the side ends at z 1.93. With few columns one has to lie right there, or a ring on it is cut off early.
+    const turn=[...(near?across(sIn,sOfZ(1.846),19):[...across(sIn,sOfZ(1.929),pick(0,4,2)),...across(sOfZ(1.929),sOfZ(1.846),pick(0,3,1))]),...pick([1.846,1.823,1.815,1.807,1.785,1.76],[1.846,1.826,1.806],[1.826]).map(sOfZ),sTip];
     const rear=[...cols,...turn.slice(1)];
     const inward=(s,v,d,y)=>{ const p=lift([s,v]), [a,b]=outward(s); return [p[0]-a*d,p[1]+y,p[2]-b*d]; };
     paint('TAIL',new Shape().add([
@@ -253,10 +258,12 @@ module.exports = shape => {
     paint('LOWER_VALANCE',skin({rim,spots,lift:litSag,gap:pick(.004,.012,.03)}).facing([0,.3,1]),false);
     // Under the rail the skin goes back to that part.
     const brow=[...cols.slice(1).reverse().map(s=>[-s,s]),...cols.map(s=>[s,s])];
-    const lipUnder=brow.map(([way,s])=>[[0,0],[.003,-.0045],[.010,-.0070]].map(([d,y])=>inward(s,low(s),d,y)).concat([(()=>{ const x=Math.min(lift([s,low(s)])[0],.64); return [x,LID-.0005,floor(x,LID)]; })()]).map(p=>way<0?S.mirror(p):p));
-    // The upper outer corner of the hole for the exhaust is round too.
-    const zC=lift([sIn,.36])[2]-.004, web=S.ccw([[.6455,.384],[.610,.384],[.610,.3745],...range(pick(7,4,3),(i,n)=>{ const a=Math.PI/2*i/(n-1); return [.611+.0345*Math.sin(a),.339+.0345*Math.cos(a)]; })]);
-    add('REAR_LIP',new Shape().add([grid(lipUnder,[0,-1,0]),plate(web,.030,{place:([x,y,d])=>[x,y,zC-.015+d]})]),'paint',()=>[.5,.5],{crease:70});
+    // Its underside is level and ends in front of the edge, so that no part of it hangs down or stands out behind.
+    const lipUnder=brow.map(([way,s])=>[[0,0],[.003,-.0045],[.010,LID-.0005-low(s)]].map(([d,y])=>inward(s,low(s),d,y)).concat([(()=>{ const x=Math.min(lift([s,low(s)])[0],.64); return [x,LID-.0005,Math.min(floor(way*x,LID),inward(s,low(s),.012,0)[2])]; })()]).map(p=>way<0?S.mirror(p):p));
+    // The upper outer corner of the hole for the exhaust is round too. This piece stands back behind the edge of the
+    // skirt, and its top is hidden above the underside of the rail.
+    const zC=lift([sIn,.36])[2]-.016, web=S.ccw([[.6455,.3760],[.604,.3760],[.604,.3735],...range(pick(9,4,3),(i,n)=>{ const a=Math.PI/2*i/(n-1); return [.6065+.0345*Math.sin(a),.339+.0345*Math.cos(a)]; }),[.6455,.339]]);
+    add('REAR_LIP',new Shape().add([grid(lipUnder,[0,-1,0]),plate(web,.030,{place:([x,y,d])=>[x,y,zC-.030+d]})]),'paint',()=>[.5,.5],{crease:70});
     add('VALANCE_EDGE',grid(hem.map(p=>{ const q=sag(p); return [q,[q[0],q[1]+.002,q[2]-.006],[q[0],q[1]+.004,q[2]-.022]]; }),p=>[p[0]>.2?1:0,-1,0]),'paint',()=>[.5,.5]);
     // Dark room behind the hole and a dark floor to the front, so that one never sees through.
     const wall=1.70, room=[
@@ -272,7 +279,7 @@ module.exports = shape => {
     bumperParts(pick,{cols,turn,low,sL,sag,hem,floor,step});
 
     // ---- lip of the boot lid -----------------------------------------------------------------------------------------------------
-    const us=[...across(0,uAt(4),pick(12,6,3)),...across(uAt(4),uEnd,pick(20,12,5)),uEnd-.002];
+    const us=[...across(0,uAt(4),pick(12,6,3)),...across(uAt(4),uEnd,pick(20,12,10)),uEnd-.002];
     const ts=pick([-1,0,.3,.55,.78,.92,.97,1.03,1.12,1.24,1.4,1.65,2,3],[-1,0,.4,.8,.95,1.05,1.25,1.6,2,3],[-1,0,.9,1.2,2,3]);
     const lipLit=(u,t)=>[...lipSkin(u,t),...lipNormal(u,clamp(t,0,2))];
     paint('BOOT_LIP',grid(us.map(u=>ts.map(t=>lipLit(u,t))),[.3,1,.4]));
@@ -281,14 +288,22 @@ module.exports = shape => {
     const seamX=z=>read([[1.6,.545],[1.7,.54],[1.8,.53],[1.92,.52],[2.045,.512],[2.2,.508]],z)[1];
     const gapAt=t=>{ let u=uOfX(.52); for(let i=0;i<8;i++) { const p=lipSkin(u,t); u+=seamX(p[2])-p[0]; } return lipSkin(u,t); }, z0=gapAt(0)[2]-.008;
     add('BOOT_GAP',pair(line([[seamX(z0),deckY(seamX(z0),z0),z0],...range(pick(26,12,6),(i,n)=>gapAt(2*i/(n-1)))],.0017,pick(6,4,3))),'black');
-    add('TAIL_SEAM',pair(new Shape().add(line([...seam.filter(p=>p[0]>1.435).filter((p,i)=>near||i%pick(1,3,5)===0),[TIP,.72],[TIP,.75],[TIP,.7805]].map(([z,y])=>[panelX(z,y)+.0003,y,z]),.0019,pick(5,4,3)))),'black');
+    add('TAIL_SEAM',pair(new Shape().add(line([...seam.filter(p=>p[0]>1.435).filter((p,i)=>near||i%pick(1,3,5)===0),[TIP,.72],[TIP,.75],[TIP,.7835]].map(([z,y])=>[panelX(z,y)+.0003,y,z]),.0019,pick(5,4,3)))),'black');
 
     lamps(pick,across,grid);
     pocket(pick,near);
 
     // ---- artwork ---------------------------------------------------------------------------------------------------------------------
+    const onNet=(s,v,d)=>{ // a point on the flat pieces of the skin itself
+      const u=Math.abs(s), i=clamp(rear.findIndex(c=>c>=u),1,rear.length-1), n=normal(u,v);
+      const [a,b]=[rear[i-1],rear[i]].map(c=>{ const l=rowsAt(c,V), k=clamp(l.findIndex(y=>y>=v),1,l.length-1); return mix(lift([c,l[k-1]]),lift([c,l[k]]),clamp((v-l[k-1])/(l[k]-l[k-1]),0,1)); });
+      const p=mix(a,b,clamp((u-rear[i-1])/(rear[i]-rear[i-1]),0,1)).map((x,k)=>x+n[k]*d); return s<0 ? S.mirror(p) : p;
+    };
     const stamp=(name,cell,s0,s1,v0,v1)=>{ // s0 is the end where the picture starts, seen from behind
-      const n=pick(15,8,5), k=pick(5,3,2), g=new Shape(), p=range(n,i=>range(k,j=>over(lerp(s0,s1,i/(n-1)),lerp(v1,v0,j/(k-1)),.0022))), uv=(i,j)=>decal(cell,i/(n-1),j/(k-1));
+      // With few triangles the skin runs up to 5 mm outside the true surface. There the print takes the same corners and lies on them.
+      const own=near ? [] : rear.flatMap(s=>s?[-s,s]:[0]).filter(s=>(s-s0)*(s-s1)<0).map(s=>(s-s0)/(s1-s0)).sort((a,b)=>a-b);
+      const ts=near ? range(15,i=>i/14) : [0,...own,1].filter((v,i,l)=>i===l.length-1||l[i+1]-v>.02||!i), n=ts.length, k=pick(5,3,2), g=new Shape();
+      const p=ts.map(q=>range(k,j=>{ const s=lerp(s0,s1,q), v=lerp(v1,v0,j/(k-1)); return near ? over(s,v,.0022) : onNet(s,v,.0025); })), uv=(i,j)=>decal(cell,ts[i],j/(k-1));
       for(let i=0;i<n-1;i++) for(let j=0;j<k-1;j++) g.quad(p[i][j],p[i][j+1],p[i+1][j+1],p[i+1][j],uv(i,j),uv(i,j+1),uv(i+1,j+1),uv(i+1,j));
       add(name,g.facing([0,0,1]),'paint');
     };
@@ -305,11 +320,15 @@ module.exports = shape => {
   function lamps(pick,across,grid) {
     const out=p=>[p[0]*.8,.1,1], mid=uAt(2), gap=.0045, near=pick(1,0,0), far=pick(0,0,1), DEEP=pick(-.0125,-.0125,-.0060);
     // Black frame behind everything, it shows as a line all round the lenses.
+    // It starts a little behind the paint, which turns in there, so no black corner stands out over the lip.
     const us=[...across(0,uAt(5),pick(10,5,3)),...across(uAt(5),uEnd,pick(22,10,5)),uEnd-.001], hold=u=>smooth(uEnd,uEnd-.10,u);
-    add('TAIL_BLACK',pair(grid(us.map(u=>[[0,-.0005],[.03,-.006],[.06,-.009+(DEEP+.0050)*hold(u)],[.5,-.009+(DEEP+.0050)*hold(u)],[.94,-.009+(DEEP+.0050)*hold(u)],[.97,-.006],[1,-.0005]].map(([w,d])=>face(u,w,d))),out)),'black');
-    // A rubber line runs along the frame at the top and at the bottom.
-    const rim=us.filter(u=>u<uEnd-.03), trim=(w,d)=>{ const p=rim.map(u=>face(u,w(u),d)); return line([...p.slice(1).reverse().map(S.mirror),...p],.0016,pick(5,3,3)); };
-    add('LAMP_GASKET',[trim(u=>1-.0055/lampHeight(u),-.0035),trim(u=>.0060/lampHeight(u),-.0035)],'gasket');
+    // The red floor climbs towards the tip, where the lamp is flat. The black lies behind it all the way.
+    const deep=u=>lerp(-.0058,DEEP,hold(u)), share=(u,m)=>Math.min(.45,m/lampHeight(u));
+    add('TAIL_BLACK',pair(grid(us.map(u=>{ const back=deep(u)-.0035; return [[0,-.0040],[share(u,.0045),-.0056],[share(u,.0100),back],[.5,back],[1-share(u,.0085),back],[1-share(u,.0042),-.0056],[1,-.0040]].map(([w,d])=>face(u,w,d)); }),out)),'black');
+    // A rubber line runs all round the frame, at the tips the upper part turns into the lower one.
+    const thick=m=>{ let a=uAt(8), b=uEnd; for(let i=0;i<30;i++) { const c=(a+b)/2; if(lampHeight(c)>m) a=c; else b=c; } return a; }; // the place where the lamp is only that high
+    const turnAt=thick(.0148), rim=[...us.filter(u=>u<turnAt-.004),turnAt], low_=rim.map(u=>face(u,share(u,.0060),-.0035)), high_=rim.map(u=>face(u,1-share(u,.0055),-.0035));
+    add('LAMP_GASKET',S.tube([...low_,...high_.slice().reverse(),...high_.slice(1).map(S.mirror),...low_.slice(1).reverse().map(S.mirror)],.0016,{seg:pick(5,3,3),closed:true}),'gasket');
 
     // A lens between two places along the lamp, with round edges that turn back into the frame.
     const LOW=.0125, HIGH=.0105;
@@ -322,7 +341,7 @@ module.exports = shape => {
       })),out);
     };
     const SPLIT=[[0,.795],[.3,.772],[.5,.752],[.7,.733],[.85,.708],[1,.672]]; // the curved line: height, place along the lamp
-    const rows=pick([0,.02,.07,.25,.5,.75,.93,.98,1],[0,.03,.5,.97,1],[0,.5,1]), tipU=(()=>{ let a=uAt(8), b=uEnd; for(let i=0;i<30;i++) { const m=(a+b)/2; if(lampHeight(m)>LOW+HIGH+.0015) a=m; else b=m; } return a; })();
+    const rows=pick([0,.02,.07,.25,.5,.75,.93,.98,1],[0,.03,.5,.97,1],[0,.5,1]), tipU=thick(LOW+HIGH+.0015);
     const middle=[...across(0,mid-gap-.006,pick(6,3,2)),mid-gap-.006,mid-gap-.0018,mid-gap];
     const half=d=>grid(middle.map((u,i)=>{ const h=lampHeight(u), a=LOW/h, b=1-HIGH/h, k=middle.length-1-i, side=k===0?0:k===1?.0036:.005, m=rows.length; return range(m,j=>face(u,lerp(a,b,rows[j]),d+Math.min(side,j===0||j===m-1?0:j===1||j===m-2?.0036:.005))); }),out);
     const split=w=>read(SPLIT,w)[1], box=uOfX(.456);
@@ -334,7 +353,11 @@ module.exports = shape => {
     } else {
       add('LAMP_COVER',pair(new Shape().add([half(-.0033),lens(mid+gap,tipU,rows,.0017,pick(22,11))])),'glass');
       // A place in the lamp: h metres over its lower edge, d outwards.
-      const at=(u,h,d)=>face(clamp(u,0,uEnd-.002),h/lampHeight(u),d), floorOf=(a,b,n)=>grid(across(0,1,n).concat(1).map(t=>range(3,j=>{ const w=j/2, u=lerp(typeof a==='function'?a(w):a,typeof b==='function'?b(w):b,t), h=lampHeight(u); return face(u,lerp((LOW-.002)/h,1-(HIGH-.002)/h,w),DEEP); })),out);
+      const at=(u,h,d)=>face(clamp(u,0,uEnd-.002),h/lampHeight(u),d), 
+        // A line across the lamp is given by its height in the whole lamp, the lens takes only a part of that. The floors, the
+        // walls and the prisms all go through here, or the wall would stand beside the joint it covers.
+        cross=(f,w)=>{ let u=typeof f==='function'?f(.5):f, W=w; for(let i=0;i<8;i++) { W=lerp(share(u,LOW),1-share(u,HIGH),w); if(typeof f==='function') u=f(W); } return [u,W]; },
+        floorOf=(a,b,n)=>{ const m=typeof a==='function'||typeof b==='function' ? pick(8,4) : 2; return grid(across(0,1,n).concat(1).map(t=>range(m+1,j=>{ const w=j/m, u=lerp(cross(a,w)[0],cross(b,w)[0],t); return face(u,lerp(share(u,LOW-.002),1-share(u,HIGH-.002),w),deep(u)); })),out); };
       const bowls=[[lerp(mid,box,.52),'brake'],[lerp(box,.735,.40),'tail']].map(([u,lamp])=>({u,h:lampHeight(u)*.50,r:Math.min(.036,lampHeight(u)*.5-.017),lamp}));
       // Small pyramids side by side, like in a real reflector. Each has four sides that take the light one after the other.
       const PITCH=pick(.0098,.0200), top=u=>lampHeight(u)-HIGH-.0005;
@@ -344,9 +367,9 @@ module.exports = shape => {
           for(let i=0;i<n;i++) {
             // At a slanted wall both the lower and the upper corners have to stay clear of it.
             const edge=(f,pick_)=>pick_(...[y0,y1].map(y=>f(clamp(y/lampHeight(Math.min(f(.5),uEnd-.03)),0,1)))), left=edge(from,Math.max), u0=left+i*PITCH*wide, u1=u0+PITCH*wide, um=(u0+u1)/2;
-            if(u1>edge(to,Math.min)||u1>uEnd-.02||y1>Math.min(top(u0),top(u1))) continue;
+            if(u1>edge(to,Math.min)||u1>tipU||y1>Math.min(top(u0),top(u1))) continue;
             if(bowls.some(b=>Math.hypot(um-b.u,ym-b.h)<b.r+PITCH*.62)) continue;
-            const e=DEEP+.0020, q=[at(u0,y0,e),at(u1,y0,e),at(u1,y1,e),at(u0,y1,e)], c=wide>1 ? [at(lerp(u0,u1,.25),ym,e+high),at(lerp(u0,u1,.75),ym,e+high)] : [at(um,ym,e+high)];
+            const e=deep(um)+.0020, peak=high*lerp(.55,1,hold(um)), q=[at(u0,y0,e),at(u1,y0,e),at(u1,y1,e),at(u0,y1,e)], c=wide>1 ? [at(lerp(u0,u1,.25),ym,e+peak),at(lerp(u0,u1,.75),ym,e+peak)] : [at(um,ym,e+peak)];
             if(wide>1) g.add(new Shape().quad(q[0],q[1],c[1],c[0]).tri(q[1],q[2],c[1]).quad(q[2],q[3],c[0],c[1]).tri(q[3],q[0],c[0]));
             else g.add(new Shape().tri(q[0],q[1],c[0]).tri(q[1],q[2],c[0]).tri(q[2],q[3],c[0]).tri(q[3],q[0],c[0]));
           } }
@@ -355,16 +378,16 @@ module.exports = shape => {
       const flat=v=>()=>v;
       add('LIGHTBAR',pair(new Shape().add([floorOf(0,mid-gap,pick(5,3)),prisms(flat(.004),flat(mid-gap-.002),.0030,2)])),'ledRed',null,{crease:8});
       add('TAIL_STOP',pair(new Shape().add([floorOf(mid+gap,box-.002,pick(4,2)),prisms(flat(mid+gap+.002),flat(box-.003),.0040)])),'ledRed',null,{lamp:'brake',crease:8});
-      add('TAIL_LAMPS',pair(new Shape().add([floorOf(box+.002,w=>split(w)-.002,pick(10,5)),prisms(flat(box+.003),w=>split(w)-.002,.0040)])),'ledRed',null,{lamp:'tail',crease:8});
-      add('TAIL_REFLECTORS',pair(new Shape().add([floorOf(w=>split(w)+.002,tipU,pick(8,4)),prisms(w=>split(w)+.003,flat(tipU),.0032)])),'ledRed',null,{lamp:'tail',crease:8});
+      add('TAIL_LAMPS',pair(new Shape().add([floorOf(box+.002,w=>split(w)+.0006,pick(10,5)),prisms(flat(box+.003),w=>split(w)-.002,.0040)])),'ledRed',null,{lamp:'tail',crease:8});
+      add('TAIL_REFLECTORS',pair(new Shape().add([floorOf(w=>split(w)-.0006,tipU,pick(12,5)),prisms(w=>split(w)+.003,flat(tipU),.0032)])),'ledRed',null,{lamp:'tail',crease:8});
       // Round bowls with rings, and the bulb in the middle of each.
       const spun=({u,h},list,seg)=>{ const o=at(u,h,DEEP), U=S.unit(S.sub(at(u+.004,h,DEEP),at(u-.004,h,DEEP))), W=S.unit(S.sub(at(u,h+.01,DEEP),at(u,h-.01,DEEP))), N=S.cross(U,W), k=N[2]<0?-1:1; return S.lathe(list,seg,{place:([a,b,c])=>o.map((v,i)=>v+N[i]*k*a+U[i]*b+W[i]*c)}); };
       const ringed=r=>[[.0022,r+.0018],[.0098,r+.0010],[.0104,r],[.0096,r-.0012],...range(near?5:2,(i,n)=>{ const q=r-.0012-(r-.0125)*(i+1)/n, z=.0096-.0066*(1-(q/r)**2); return near ? [[z+.0016,q+(r-.0125)/n*.30],[z,q]] : [[z,q]]; }).flat()];
       for(const lamp of ['brake','tail']) add(lamp==='brake'?'STOP_BOWLS':'TAIL_BOWLS',pair(new Shape().add(bowls.filter(b=>b.lamp===lamp).flatMap(b=>[spun(b,ringed(b.r),pick(36,16)),spun(b,near?[[.0010,.0130],[.0030,.0120],[.0034,.0092],[.0070,.0086],[.0094,.0060],[.0102,.0001]]:[[.0010,.0125],[.0080,.0070],[.0100,.0001]],pick(18,8))]))),'ledRed',null,{lamp,crease:14});
       // Red walls stand between the chambers, and run along the upper and the lower edge.
-      const wall=(at_,d0,d1,t)=>loft(range(pick(9,3),(i,n)=>{ const w=lerp(.09,.91,i/(n-1)), u=typeof at_==='function'?at_(w):at_; return [[-t,d0],[-t,d1],[t,d1],[t,d0]].map(([a,d])=>face(u+a,w,d)); }));
-      const ledge=(w,way)=>{ const list=[...across(0,tipU-.004,pick(30,12)),tipU-.004]; return grid(list.map(u=>[-.0038,DEEP-.0005].map(d=>face(u,w(u),d))),[0,way,0]); };
-      add('LAMP_WALLS',pair(new Shape().add([wall(box,DEEP-.001,-.0052,.0011),wall(split,DEEP-.001,-.0052,.0011),ledge(u=>(LOW-.0006)/lampHeight(u),1),ledge(u=>1-(HIGH-.0006)/lampHeight(u),-1)])),'red',null,{crease:30});
+      const wall=(at_,d0,d1,t)=>loft(range(pick(9,5),(i,n)=>{ const [u,w]=cross(at_,i/(n-1)); return [[-t,d0],[-t,d1],[t,d1],[t,d0]].map(([a,d])=>face(u+a,w,d)); }));
+      const ledge=(w,way)=>{ const list=[...across(0,tipU-.004,pick(30,12)),tipU-.004]; return grid(list.map(u=>[-.0038,deep(u)-.0005].map(d=>face(u,w(u),d))),[0,way,0]); };
+      add('LAMP_WALLS',pair(new Shape().add([wall(box,DEEP-.001,-.0052,.0011),wall(split,DEEP-.001,-.0052,.0011),ledge(u=>share(u,LOW-.0006),1),ledge(u=>1-share(u,HIGH-.0006),-1)])),'red',null,{crease:30});
     }
     // Dark posts between the lenses, and the lock in the middle.
     const post=(u,r)=>line(range(pick(5,3,2),(i,n)=>face(u,lerp(.05,.95,i/(n-1)),-.0015)),r,pick(6,4,3));
@@ -425,8 +448,9 @@ module.exports = shape => {
     const near=pick(1,0,0), far=pick(0,0,1), plain=(s,v,d)=>{ // on the skirt without its scoop
       const p=lift([s,v]), [a,b]=outward(s), k=v<low(s) ? scoop(planAt(s)[2],v)+d : d; return [p[0]+a*k,p[1],p[2]+b*k]; };
     // The skirt is a part of its own: a dark joint runs along under the rail to the wheel.
-    const list=[cols.at(-1),...turn.slice(1).filter((s,i)=>i%pick(1,1,2)===0),sOfZ(1.70),sOfZ(1.665)].filter((s,i,l)=>!i||s>l[i-1]+.002);
-    add('SKIRT_SEAMS',pair(line(list.map(s=>{ const p=lift([s,low(s)-.0022]), [a,b]=outward(s); return [p[0]-a*.0002,p[1],p[2]-b*.0002]; }),.0017,pick(6,4,3))),'black');
+    // It bends at every column of the skin, else the skin covers it in between.
+    const list=[cols.at(-1),...turn.slice(1),sOfZ(1.70),sOfZ(1.665)].filter((s,i,l)=>!i||s>l[i-1]+.002);
+    add('SKIRT_SEAMS',pair(line(list.map(s=>{ const p=lift([s,low(s)-.0022]), [a,b]=outward(s); const d=pick(-.0002,0,.0010); return [p[0]+a*d,p[1],p[2]+b*d]; }),.0017,pick(6,4,3))),'black');
     // The rolled lower edge of the valance.
     add('VALANCE_BEAD',line(hem.map(p=>{ const q=sag(p); return [q[0],q[1]+.0016,q[2]-.0014]; }),.0036,pick(8,5,3)),'paint',()=>[.5,.5]);
     // The same joint goes on between the rail and the valance.
@@ -509,14 +533,14 @@ module.exports = shape => {
     add('WING_MARK',[-1,1].map(k=>{ const p=mark.map(([z,y])=>[k*(span+.0102),y,z]), uv=([,y,z])=>decal('apr',.5+k*(z-2.043)/.161,(1.1285-y)/.05); return new Shape().quad(...p,...p.map(uv)).facing([k,0,0]); }),'paint');
     if(level<2) {
       const w=.093, rows=pick([.97,.81,.65,.50],[.97,.50],[]), g=new Shape();
-      rows.slice(1).forEach((t,i)=>{ const p=(x,k)=>[x,...below(flapFoil,k)], q=k=>(.97-k)/.47; g.quad(p(w,rows[i]),p(-w,rows[i]),p(-w,t),p(w,t),decal('wing',0,q(rows[i])),decal('wing',1,q(rows[i])),decal('wing',1,q(t)),decal('wing',0,q(t))); });
+      rows.slice(1).forEach((t,i)=>{ const p=(x,k)=>[x,...below(flapFoil,k,.0024)], q=k=>(.97-k)/.47; g.quad(p(w,rows[i]),p(-w,rows[i]),p(-w,t),p(w,t),decal('wing',0,q(rows[i])),decal('wing',1,q(rows[i])),decal('wing',1,q(t)),decal('wing',0,q(t))); });
       add('WING_BADGE',g.facing([0,-.3,1]),'paint');
     }
 
     // A low upright strip on the rear edge of the flap, and three small arms that keep the slot between the two elements.
     if(level<2) {
       const T=flapFoil[flapFoil.length/2-1], dir=S.unit([2.120-1.976,1.202-1.157,0]), up=[-dir[1],dir[0]], at=(a,b)=>[T[0]+dir[0]*a+up[0]*b,T[1]+dir[1]*a+up[1]*b];
-      add('WING_GURNEY',loft([-span+.003,span-.003].map(x=>[[-.0110,.0004],[-.0110,.0016],[-.0008,.0016],[-.0008,.0110],[.0010,.0110],[.0010,-.0014],[.0002,-.0014],[.0002,.0004]].map(([a,b])=>{ const [z,y]=at(a,b); return [x,y,z]; }))),'alu',null,{crease:30});
+      add('WING_GURNEY',loft([-span+.003,span-.003].map(x=>[[-.0110,.0004],[-.0110,.0026],[-.0008,.0026],[-.0008,.0110],[.0010,.0110],[.0010,-.0014],[.0002,-.0014],[.0002,.0004]].map(([a,b])=>{ const [z,y]=at(a,b); return [x,y,z]; }))),'alu',null,{crease:30});
       const arm=[[1.952,1.1290],[1.968,1.1500],[1.986,1.1590],[2.020,1.1690],[2.016,1.1560],[2.002,1.1440],[1.996,1.1300],[1.978,1.1240]];
       add('WING_ARMS',[-.352,0,.352].map(x=>plate(S.rounded(arm.map(p=>[...p,.004]),pick(3,1)),.006,{bevel:near?.0010:0,place:([z,y,d])=>[x-.003+d,y,z]}).solid()),'alloy',null,{crease:40});
       if(near) add('WING_ARM_BOLTS',[-.352,0,.352].flatMap(x=>[[1.9790,1.1385],[2.0040,1.1590]].flatMap(([z,y])=>[-1,1].map(k=>bolt([x+k*.0030,y,z],[k,0,0],.0026)))),'steel');
@@ -578,9 +602,9 @@ module.exports = shape => {
     add('WING_DETAILS',clamps,'polish',null,{crease:40});
     if(bolts.length) { add('WING_BOLTS',bolts,'chrome'); add('WING_HOLES',marks,'dark'); }
     // Point on the lower side of a section, t from the nose to the tail, just outside of the skin.
-    function below(section,t) {
+    function below(section,t,off=.0012) {
       const n=section.length/2, list=section.slice(n).reverse(), i=clamp(Math.floor(t*(n-1)),0,n-2), a=list[i], b=list[i+1], f=t*(n-1)-i, d=[b[0]-a[0],b[1]-a[1]], l=Math.hypot(...d);
-      const p=mix(a,b,f); return [p[1]-d[0]/l*.0012,p[0]+d[1]/l*.0012];
+      const p=mix(a,b,f); return [p[1]-d[0]/l*off,p[0]+d[1]/l*off];
     }
   }
 

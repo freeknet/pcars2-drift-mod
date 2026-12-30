@@ -108,10 +108,12 @@ function whole(list) { // the car from far away: the far version of everything o
 
 // The glow round a lit lamp: a square that always faces the camera. All four corners sit on the lamp, uvw1 holds how far each goes out,
 // uv2 the lamp number and strength. Read from the stock glow meshes, except that the corners sit on the lamp: that is a guess.
+// The middle of all lamps of a kind is its place. Small lamps elsewhere shine with the tail lamps, but would pull that middle onto the bumper or the wing.
+const ASIDE = /SIDE_REFLECTOR|WING_LIGHT|RAIN_LIGHT|PLATE_LIGHT/;
 function glows(all) {
   const out = [], S = { head: ['F', 0.78, [0.75, 0], [[1, -4], [2, -4]], -1], tail: ['R', 0.46, [0, 0], [[3, -0.7], [4, -0.7]], 1], tail2: ['R', 0.46, [0, 0], [[5, -0.35], [6, -0.35]], 1] };
   for (const [kind, [end, size, cell, lamps, z]] of Object.entries(S)) for (const side of [0, 1]) {
-    const hits = all.filter(p => p.node === 'LIGHTS' && (p.lamp || { lamp_white: 'head', lamp_red: 'tail' }[p.colour]) === kind.replace('2', '')), lo = [9, 9, 9], hi = [-9, -9, -9];
+    const hits = all.filter(p => p.node === 'LIGHTS' && !ASIDE.test(p.name) && (p.lamp || { lamp_white: 'head', lamp_red: 'tail' }[p.colour]) === kind.replace('2', '')), lo = [9, 9, 9], hi = [-9, -9, -9];
     for (const p of hits) for (let i = 0; i < p.positions.length; i += 3) if (p.positions[i] * (side ? -1 : 1) > 0.05) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p.positions[i + k]); hi[k] = Math.max(hi[k], p.positions[i + k]); }
     if (hi[0] < lo[0]) continue;
     const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, z < 0 ? lo[2] - 0.01 : hi[2] + 0.01], sq = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
