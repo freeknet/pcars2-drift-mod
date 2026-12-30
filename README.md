@@ -43,19 +43,13 @@ Power is worked out from the engine files, weight comes from the physics files. 
 
 ## Install
 
-You need the whole `_DriftMod` folder with a finished build, inside the game folder, and [Node.js](https://nodejs.org) 26. The mod adds about 2 GB.
+You need Project CARS 2 on the PC, without other mods, and 12 GB of free space.
 
-1. **Close the game.**
-2. **First time only:** copy `Pakfiles/BOOTFLOW.bff` and `Pakfiles/PHYSICSPERSISTENT.bff` (26 MB) to a safe place outside the game folder. The installer makes its own backup too, but two are better than one.
-3. **First time only:** double-click `install.cmd`, choose **1**, start the game. If the menu opens and shows the normal cars, close the game and go on.
-4. Double-click `install.cmd` and choose **3, cars and tracks**. That is everything, Drift Yard included.
-5. Make the desktop icon once. Open the `_DriftMod` folder in Explorer, type `powershell` into the address bar and press Enter. Then run:
+1. On this page: green button **Code**, **Download ZIP**. Right-click the ZIP file, **Extract All**.
+2. **Close the game.** Double-click **setup.cmd** in the new folder.
+3. It finds the game, builds the cars and tracks from its files, installs them and puts the icon **PCARS2 Drift** on the desktop. That takes about 20 minutes and needs nobody.
 
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools\play-shortcut.ps1
-   ```
-
-Leave the folder `backup/` alone while the mod is installed, and stay offline. More: [docs/install.md](docs/install.md).
+Step by step, and what to do if something is wrong: [docs/another-pc.md](docs/another-pc.md). Leave the folder `backup/` alone while the mod is installed, and stay offline. To take the mod out: `uninstall.cmd`. More: [docs/install.md](docs/install.md).
 
 ## Play
 
@@ -102,7 +96,7 @@ All the things you can say: [docs/tuning.md](docs/tuning.md).
 
 ## Uninstall
 
-Close the game and double-click `uninstall.cmd`. The original files come back, the mod files go, your saved games stay as they are.
+Close the game and double-click `uninstall.cmd`. The original files come back, the mod files go, also smoke, light and ReShade. Your saved games stay as they are. `setup.cmd` puts everything back.
 
 ## If something goes wrong
 

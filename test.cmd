@@ -1,6 +1,7 @@
 @echo off
 rem The guided in-game test. Double-click it. More: docs\testing.md
 setlocal
+if exist "%~dp0build\node\node.exe" set "PATH=%~dp0build\node;%PATH%"
 where node >nul 2>nul
 if errorlevel 1 goto nonode
 if "%~1"=="" title Drift mod test

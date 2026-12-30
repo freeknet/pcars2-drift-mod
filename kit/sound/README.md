@@ -59,7 +59,7 @@ They are in the sample `ex_offhighrumble`. It runs all the time and is only hear
 
 ## Recordings
 
-All are from freesound.org and are CC0 (free for any use). They are not in git. They belong in `build/sound/ref/<number>.mp3`. If one is missing, the synthetic engine works alone and says so. That sounds less real.
+All are from freesound.org and are CC0 (free for any use). They are not in git. They belong in `build/sound/ref/<number>.mp3`. If one is missing, [recorded.bin](recorded.bin) takes their place: the parts we use, already opened, so another PC needs neither the recordings nor ffmpeg and gets the same sound. After a change of `PULLS` or `BANGS` in `real.js`: `node kit/sound/real.js --pack`.
 
 | Number | What | Used for |
 |---|---|---|

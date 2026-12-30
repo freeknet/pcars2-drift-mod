@@ -8,6 +8,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 |---|---|
 | [play.md](play.md) | First drift lesson on Drift Yard, controls, garage sliders, which car next |
 | [tuning.md](tuning.md) | Change a car by saying what is wrong with it |
+| [another-pc.md](another-pc.md) | Put the mod on another PC, with a double-click |
 | [install.md](install.md) | Install, uninstall, backups, and what to do if something fails |
 | [window.md](window.md) | The desktop icon, and why Alt+Tab turned the screen black |
 | [STATUS.md](STATUS.md) | What works, what is open |
@@ -63,6 +64,8 @@ Coding agents start with [AGENTS.md](../AGENTS.md). It has the commands, the tes
 Read the [house rules](engine.md#house-rules) first. The most important one: never delete `backup/` and never run `git clean` while the mod is installed, because `backup/` can hold the only copy of two original game files.
 
 `extracted/` and `build/` are not in git. They are made from the game's own files:
+
+**`setup.cmd` does all of the following by itself**, on this or [another PC](another-pc.md). The single steps:
 
 ### Unpack the game files once
 

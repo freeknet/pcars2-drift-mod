@@ -108,7 +108,7 @@ What our numbers should give, from recorded drives run through the game's rule [
 
 - `node tools/rebuild.js supra` or the full build. The first time, and after each change of the recipe, one car takes about 2 minutes. Finished banks are kept in `build/sound/cache`, under a name that changes with the recipe, the scripts and the recordings, so later builds take seconds. `--check` does not make the samples, it tries the layers with test tones.
 - Every sample is made twice and compared, and so are the finished banks. The PC this was made on damages a few numbers per minute: 16 bytes in a row turn to zero while a program copies them [measured]. That would be a click in the engine sound. The builder says which samples it had to make again.
-- `render()` mixes in recordings from `build/sound/ref`. They are not in git. Without them the sound is all made by formula, so another PC gets another sound. [code]
+- `render()` mixes in recordings from `build/sound/ref`. They are not in git. Without them it takes the same parts from `kit/sound/recorded.bin`, so another PC gets the same sound. [tested]
 - The banks land in `build/cars/audio/cars/engine` and go loose into the game's `Audio/Cars/engine`. The installer never replaces a stock bank, takes ours out again with `uninstall`, and puts a deleted one back at the next install. [tested, on a made-up game folder]
 - If a car names a bank that is neither in the build nor in the game folder, the installer prints `NOTE: sound banks are missing`.
 

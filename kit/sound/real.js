@@ -1,9 +1,11 @@
 // What we take from real recordings (list and licences in README.md): engine cycles from dyno pulls, and single bangs.
-// The recordings are not in git. Without them load() gives null, and engine.js works with the synthetic engine alone.
-const fs = require('fs'), path = require('path');
+// The recordings are not in git, and only ffmpeg can open them. What we take from them is: recorded.bin, so another PC needs neither.
+// It holds the opened recordings, silent where nothing is taken. After a change of PULLS or BANGS: node kit/sound/real.js --pack. Without both files load() gives null, and engine.js works with the synthetic engine alone.
+const fs = require('fs'), path = require('path'), v8 = require('v8'), zlib = require('zlib');
 const { FS, TAU, random, gain, clamp, mix, rms, peak, low, high, band, pole, run, power, read, readLoop, decode } = require('./dsp.js');
 const { revs, angle, flatten } = require('./track.js');
 const FOLDER = path.join(__dirname, '..', '..', 'build', 'sound', 'ref');
+const PACK = path.join(__dirname, 'recorded.bin');
 const POINTS = 4096;   // samples per engine cycle after flattening
 
 // Where the engine is on the throttle or coasting. main: firing order. ruler: the notes that show the crank angle. All found with track.js and checked by eye on spectrograms.
@@ -32,12 +34,17 @@ function takeWhistle(x, [from, to]) {
   return { x: y, levels };
 }
 
+const recipe = () => JSON.stringify([PULLS, BANGS]);
 let cache = null;
 function load(folder = FOLDER) {
   if (cache) return cache.none ? null : cache;
   const need = [...new Set([...Object.values(PULLS).map(p => p.file), ...BANGS.map(b => b[0])])], missing = need.filter(f => !fs.existsSync(path.join(folder, f + '.mp3')));
-  if (missing.length) { console.warn(`kit/sound: no recordings (${missing.join(', ')}) in build/sound/ref, so the engine is made by the synthesis alone. It sounds less real. The list is in kit/sound/README.md.`); cache = { none: true }; return null; }
-  const files = {}, open = f => files[f] ||= decode(path.join(folder, f + '.mp3')), pulls = {}, whistles = {};
+  let pack = null;
+  if (missing.length) {
+    pack = fs.existsSync(PACK) ? v8.deserialize(zlib.brotliDecompressSync(fs.readFileSync(PACK))) : null;
+    if (pack?.recipe !== recipe()) { console.warn(`kit/sound: no recordings (${missing.join(', ')}) in build/sound/ref${pack ? ' and recorded.bin is older than the recipe' : ''}, so the engine is made by the synthesis alone. It sounds less real. The list is in kit/sound/README.md.`); cache = { none: true }; return null; }
+  }
+  const files = pack ? pack.files : {}, open = f => files[f] ||= decode(path.join(folder, f + '.mp3')), pulls = {}, whistles = {};
   for (const [name, p] of Object.entries(PULLS)) {
     let x = open(p.file); if (p.whistle) { const w = takeWhistle(x, p.whistle); x = w.x; whistles[name] = w.levels; }
     const g = p.guide, guide = g && (t => { let i = 0; while (i < g.length - 2 && g[i + 1][0] < t) i++; return g[i][1] + (g[i + 1][1] - g[i][1]) * clamp((t - g[i][0]) / (g[i + 1][0] - g[i][0]), 0, 1); });
@@ -87,3 +94,10 @@ function weave(flat, { rpm, cycles, length, seed, reach = .08, piece = [5, 13], 
   return { y: out, used: used.size, pieces: pieces.length };
 }
 module.exports = { load, weave, cutBang, PULLS, BANGS, FOLDER };
+if (require.main === module && process.argv[2] === '--pack') {
+  const whole = new Set(Object.values(PULLS).map(p => p.file)), files = {};
+  for (const [f, at, ms] of [...Object.values(PULLS).map(p => [p.file]), ...BANGS]) { const x = decode(path.join(FOLDER, f + '.mp3')); if (whole.has(f)) { files[f] = x; continue; }
+    const y = files[f] ||= new Float32Array(x.length), a = Math.max(0, Math.round((at - .2) * FS)), b = Math.round((at + ms / 1000 + .2) * FS); y.set(x.subarray(a, b), a); }
+  const data = v8.serialize({ recipe: recipe(), files }), small = zlib.brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9, [zlib.constants.BROTLI_PARAM_LGWIN]: 24 } });
+  fs.writeFileSync(PACK, small); console.log(`recorded.bin: ${(small.length / 1e6).toFixed(1)} MB, ${(data.length / 1e6).toFixed(1)} MB unpacked`);
+}

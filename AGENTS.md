@@ -9,7 +9,7 @@ Plain JavaScript (CommonJS) for **Node.js 26**. No packages, no `package.json`, 
 ## Never
 
 - **Never delete `backup/`, never delete `build/` as a whole, never run `git clean`.** While the mod is installed, `backup/` holds the original game archives. `build/` also holds downloads and reference pictures that no tool can make again.
-- **Write only inside `_DriftMod`.** Four tools change the game folder, and each can undo it: `install.js` (also through `traction.js`), `go.js`, `reshade.js`, and `session.js` (`test.cmd`, which installs and uninstalls). Never write a stock archive or the `.exe` by hand.
+- **Write only inside `_DriftMod`.** Four tools change the game folder, and each can undo it: `install.js` (also through `traction.js` and `setup.js`), `go.js`, `reshade.js`, and `session.js` (`test.cmd`, which installs and uninstalls). Never write a stock archive or the `.exe` by hand.
 - Keep every stock `DLC ID`, also in copies. Leave `steam_*`, `*.cdx` and `steam_emu.ini` alone.
 - Stock car meshes store sideways positions scrambled on purpose. Do not work that out, estimate it or copy shapes from them. Copy such files whole, or make our own meshes.
 - No game data in git. `.gitignore` covers the four data folders and the main formats, so look at `git status` before you commit. No paths or names from this PC in files.
@@ -38,6 +38,7 @@ Below, `N` stands for `node --no-warnings --experimental-ffi`.
 
 | To do | Command |
 |---|---|
+| Everything from a fresh copy to an installed mod | `N tools/setup.js` (`--build-only` leaves the game alone), for the owner `setup.cmd`: [docs/another-pc.md](docs/another-pc.md) |
 | Build all cars into `build/cars` | `N tools/build-cars.js` (`--check` writes nothing) |
 | Build one or two cars into `build/cars`, others stay as they are | `node tools/rebuild.js f40 rx7` (10 s) |
 | Try one car without touching `build/` | `N tools/build-cars.js --specs <folder with only that json> --out <scratch folder>` |

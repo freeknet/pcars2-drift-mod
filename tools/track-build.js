@@ -126,22 +126,26 @@ function main() {
   const outDir = take('--out'), base = outDir ? path.resolve(outDir) : path.join(MOD, 'build'), loose = take('--limits-off'), plain = flag('--plain'), stockLap = flag('--stock-lap');
   const inside = (a, b) => (path.resolve(a) + path.sep).toLowerCase().startsWith((path.resolve(b) + path.sep).toLowerCase());
   if (inside(base, GAME) && !inside(base, path.join(MOD, 'build'))) throw new Error('--out must be under _DriftMod/build or outside the game folder: a build deletes what it does not know');
-  const plan = new Map(), lines = [], listOnly = flag('--list'), line = name => `Tracks\\${name}\\@${name}.trd`;
+  const plan = new Map(), lines = [], built = [], listOnly = flag('--list'), line = name => `Tracks\\${name}\\@${name}.trd`;
   if (listOnly) for (const name of args) {
     if (!fs.existsSync(path.join(base, 'tracks/Tracks', name, name + '.trd'))) throw new Error(name + ' is not built');
-    lines.push(line(readSpec(name).name));
+    const spec = readSpec(name); lines.push(line(spec.name)); built.push(spec);
   } else if (loose) {
     const l = loose.toLowerCase(); plan.set(`tracks/${l}/${l}.trd`, Buffer.from(limitsOff(stockTrd(loose)), 'latin1'));
   } else for (const name of args.length ? args : fs.readdirSync(path.join(MOD, 'tracks')).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))) {
     const spec = readSpec(name), { out, course } = trackFiles(spec, { plain, stockLap });
     for (const [k, v] of out) { if (plan.has(k)) throw new Error('two tracks both change ' + k); plan.set(k, v); }
-    lines.push(line(spec.name));
+    lines.push(line(spec.name)); built.push(spec);
     console.log(`${spec.name}: ${out.size} files, ${plain ? 'stock props' : `${course.props.length} props (${course.added.length} new)`}${course.lap && !plain ? stockLap ? ', stock lap' : `, own lap of ${Math.round(course.lap.length)} m` : ''}`);
   }
   if (!listOnly) console.log(`${plan.size} files, ${(writeAll(path.join(base, 'tracks'), plan) / 2 ** 20).toFixed(1)} MB in ${path.join(base, 'tracks')}`);
   fs.mkdirSync(path.join(base, 'lists'), { recursive: true });
   const list = path.join(base, 'lists', 'tracklist.add.txt');
   if (lines.length) fs.writeFileSync(list, lines.join('\r\n') + '\r\n'); else fs.rmSync(list, { force: true });
+  // Force feedback: the game feels less road noise on the tracks named in this file. A copy of such a track needs a record too (docs/menu-assets.md).
+  const quiet = fs.readFileSync(path.join(MOD, 'extracted/PHYSICSPERSISTENT/vehicles/physics/ffb/ffb_specialize.rg'), 'latin1'), wheel = path.join(base, 'lists', 'ffb_specialize.add.txt');
+  const records = built.filter(s => new RegExp(`^RECORD ${s.stock} scanned_track\\b`, 'm').test(quiet)).map(s => `RECORD ${s.name} scanned_track\r\n\tname "${s.name}"\r\n`);
+  if (records.length) fs.writeFileSync(wheel, records.join('')); else fs.rmSync(wheel, { force: true });
   console.log('in the track list: ' + (lines.join(', ') || 'no new track'));
 }
 

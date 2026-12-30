@@ -1,8 +1,10 @@
 # Installing and removing the drift mod
 
-The game runs with the mod installed: all nine cars and all four tracks load (27 December 2026, [game-results.md](game-results.md)). The way back was tested on copies of the game files: after an uninstall every file was the same as before.
+The game runs with the mod installed: all fourteen cars and all four tracks load (30 December 2026, [game-results.md](game-results.md)). The way back was tested on copies of the game files: after an uninstall every file was the same as before.
 
 ## Quick use
+
+**First time on a PC:** double-click `setup.cmd`. It builds and installs everything: [another-pc.md](another-pc.md). The steps here are for a folder with a finished build.
 
 You need Node.js 26, and the folder `_DriftMod` with a finished build must be inside the game folder.
 
@@ -12,7 +14,7 @@ You need Node.js 26, and the folder `_DriftMod` with a finished build must be in
 4. Double-click `install.cmd` and choose **3, cars and tracks**. Choice 2 leaves the tracks out.
 5. Start the game with the desktop icon "PCARS2 Drift" ([window.md](window.md)).
 
-To go back to the original game: close it and double-click `uninstall.cmd`.
+To go back to the original game: close it and double-click `uninstall.cmd`. To put the whole mod back: `setup.cmd`, which skips what is built. `install.cmd` alone brings cars and tracks, not smoke, light and ReShade.
 
 - If the game does not start after step 3, run `uninstall.cmd`. What to look for next: [testing.md](testing.md).
 - Run `install.cmd` again after every new build. It writes only the files that changed.
@@ -47,7 +49,7 @@ In PowerShell, put `.\` in front: `.\install.cmd status`. `install.cmd` without 
 | `install.cmd --stage all` | Boot files, cars, tracks and Drift Yard. This is the default |
 | `install.cmd --dry-run` | Shows what would happen. Writes nothing. Works with every stage and with `uninstall.cmd` |
 | `install.cmd status` | What is installed, whether files changed, whether the backup is good |
-| `uninstall.cmd` | Restores the archives, removes our files and empty folders, checks the archives |
+| `uninstall.cmd` | Restores the archives, removes our files and empty folders, checks the archives. Then takes out smoke, light and ReShade too. With other options than the next one it leaves those three alone |
 | `uninstall.cmd --restore-saves` | The same, and puts the saved games from before the install back |
 
 More options: `--game <path>` for another copy of the game, `--docs <path>` if the Documents folder is not found, `--replace-edited` (next section).

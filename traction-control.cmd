@@ -1,6 +1,7 @@
 @echo off
 rem Traction control on or off in all drift cars. Double-click it. More: docs\play.md
 setlocal
+if exist "%~dp0build\node\node.exe" set "PATH=%~dp0build\node;%PATH%"
 set "want="
 where node >nul 2>nul
 if errorlevel 1 goto nonode

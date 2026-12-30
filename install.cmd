@@ -1,6 +1,7 @@
 @echo off
 rem Installs the drift mod. Double-click for a menu, or pass options: see docs\install.md
 setlocal
+if exist "%~dp0build\node\node.exe" set "PATH=%~dp0build\node;%PATH%"
 set "args="
 where node >nul 2>nul
 if errorlevel 1 goto nonode
