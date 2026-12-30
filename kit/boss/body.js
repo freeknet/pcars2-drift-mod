@@ -102,7 +102,7 @@ const behind = spline([[-.02, .664], [0, .679], [.02, .698], [.045, .714], [.08,
 // The middle of the bonnet stands up a little between two low walls. They begin behind the brow and move apart towards the windscreen.
 const RAISED = { from: -2.13, high: .028, wall: .020, half: z => lerp(.276, .345, clamp((z + 2.13) / 1.25, 0, 1)) };
 const raised = (z, x) => RAISED.high * soft((z - RAISED.from) / .75) * soft((RAISED.half(z) - Math.abs(x)) / RAISED.wall + .5);
-const hood = (z, x) => { const d = z - edgeAt(Math.min(.6, Math.abs(x)))[1]; return behind(d)[0] + .015 * soft(d / .3) * (1 - (x / .58) ** 2) + raised(z, x); };
+const hood = (z, x) => { const e = edgeAt(Math.min(.6, Math.abs(x))), d = z - e[1]; return behind(d)[0] + (e[0] - .679) * (1 - soft(d / .12)) + .015 * soft(d / .3) * (1 - (x / .58) ** 2) + raised(z, x); };
 const gapX = spline([[-2.30, .536], [-2.25, .539], [-2.05, .553], [-1.85, .568], [-1.65, .584], [-1.40, .603], [-1.10, .624], [-.624, .650], [-.40, .662]]);
 const bonnetGap = z => [gapX(z)[0], hood(z, gapX(z)[0]), z];
 
@@ -134,30 +134,37 @@ const shoulderRows = [
 const innerAt = spline(shoulderRows.map(r => r[7] == null ? [r[0], ...bonnetGap(r[0]).slice(0, 2)] : [r[0], r[7], r[8]]));
 const upperAt = spline(shoulderRows.map(r => r.slice(0, 7)));
 // The bonnet gap itself, exactly, as long as the panels lie side by side.
-const inner = z => { const k = soft(clamp((z + .70) / .076, 0, 1)); if (k <= 0) return bonnetGap(z); const a = innerAt(z); if (k >= 1) return [a[0], a[1], z]; const b = bonnetGap(z); return [lerp(b[0], a[0], k), lerp(b[1], a[1], k), z]; };
+const inner = z => { const k = soft((z + .626) / .10); if (k <= 0) return bonnetGap(z); const a = innerAt(z); if (k >= 1) return [a[0], a[1], z]; const b = bonnetGap(z); return [lerp(b[0], a[0], k), lerp(b[1], a[1], k), z]; };
 // ---- glass house: z, middle of the side, window top, two points of the roof, centre line ----
 const houseRows = [
   [-.45, .708, 1.000, .610, 1.150, .520, 1.180, .280, 1.205, 1.215],
   [-.25, .732, 1.028, .645, 1.180, .560, 1.205, .300, 1.226, 1.233],
   [-.10, .744, 1.042, .660, 1.196, .585, 1.226, .310, 1.254, 1.2640],
-  [.10, .755, 1.046, .674, 1.204, .597, 1.242, .315, 1.273, 1.2825],
-  [.30, .762, 1.044, .685, 1.199, .605, 1.242, .320, 1.275, 1.2850],
-  [.50, .764, 1.036, .692, 1.183, .610, 1.232, .320, 1.268, 1.2780],
-  [.70, .761, 1.027, .690, 1.161, .606, 1.216, .318, 1.2545, 1.2645],
-  [.90, .760, 1.016, .681, 1.128, .594, 1.187, .312, 1.2315, 1.2410],
-  [1.20, .759, .997, .670, 1.075, .581, 1.124, .306, 1.152, 1.1600],
-  [1.50, .737, .967, .652, 1.011, .568, 1.046, .300, 1.069, 1.0756],
-  [1.80, .713, .933, .635, .949, .556, .966, .295, .986, .9918],
-  [1.95, .698, .916, .622, .927, .545, .940, .290, .957, .9620],
+  [.10, .755, 1.046, .6725, 1.203, .596, 1.2460, .315, 1.2755, 1.2850],
+  [.30, .762, 1.044, .684, 1.202, .606, 1.2480, .320, 1.2775, 1.2875],
+  [.50, .764, 1.036, .690, 1.189, .612, 1.2385, .320, 1.2720, 1.2830],
+  [.70, .761, 1.027, .687, 1.169, .607, 1.2215, .318, 1.2615, 1.2725],
+  [.90, .760, 1.016, .672, 1.139, .597, 1.1990, .312, 1.2370, 1.2460],
+  [1.20, .759, .997, .657, 1.090, .587, 1.1360, .306, 1.1530, 1.1600],
+  [1.50, .737, .967, .640, 1.026, .575, 1.0530, .300, 1.0690, 1.0750],
+  [1.80, .713, .933, .625, .959, .561, .9700, .295, .9850, .9910],
+  [1.95, .698, .916, .616, .930, .548, .9410, .290, .9570, .9620],
   [2.32, .635, .885, .570, .889, .500, .893, .270, .899, .9000]
 ];
 const houseAt = spline(houseRows);
+const NARROW = -2.20;
 const OUTER = [0, .25, 1, 2, 3, 4], ROOF = [0, 1, 2, 3, 4, 5], kept = new Map();
 // Both halves of a cross section. Behind the door they are one curve without a kink; along the door the belt is a corner.
 function cut(z) {
   const key = Math.round(z * 1e7); let c = kept.get(key); if (c) return c;
   const C = crease(z), a = upperAt(z), q = shelf(z), B = inner(z).slice(0, 2);
   const outer = [C.slice(0, 2), [lerp(lerp(C[0], a[0], .25), C[0] - .010, q), lerp(lerp(C[1], a[1], .25), C[1] + .010, q)], [a[0], a[1]], [a[2], a[3]], [a[4], a[5]], B];
+  // In the last centimetres the brow runs across the car. There the section keeps its form and only gets narrower.
+  if (z < NARROW) {
+    const c = crease(NARROW), b = inner(NARROW), p = upperAt(NARROW), wide = (C[0] - B[0]) / (c[0] - b[0]);
+    for (const [i, x, y] of [[2, p[0], p[1]], [3, p[2], p[3]], [4, p[4], p[5]]]) { const u = (x - c[0]) / (b[0] - c[0]); outer[i] = [lerp(C[0], B[0], u), lerp(C[1], B[1], u) + (y - lerp(c[1], b[1], u)) * wide]; }
+    outer[1] = [lerp(C[0], outer[2][0], .25), lerp(C[1], outer[2][1], .25)];
+  }
   let hi, up = null;
   if (z < -.6) hi = section(OUTER, outer);
   else {
@@ -215,8 +222,9 @@ const chin = (s, v) => { const r = chinAt(14 * Math.abs(s)), p = section([0, 1, 
 
 // ---- tail ----
 const tailZ = (x, y) => 2.334 - .030 * Math.abs(x / .80) ** 5 - .012 * (1 - (x / .84) ** 4) * Math.max(0, 1 - ((y - .665) / .125) ** 2) ** 1.5;
-const rearRail = spline([[0, 0, .484, 2.418], [1, .30, .484, 2.415], [2, .55, .484, 2.404], [3, .68, .484, 2.388], [4, .745, .485, 2.364], [5, .787, .486, 2.330], [6, .809, .488, 2.308], [7, .822, .490, 2.284]]);
-const rearBumper = railOf(rearRail, u => .062 - .022 * soft(clamp((u - 4.5) / 2.5, 0, 1)), 1);
+const rearRail = spline([[0, 0, .484, 2.418], [1, .30, .484, 2.415], [2, .55, .484, 2.404], [3, .68, .484, 2.388], [4, .745, .485, 2.364], [5, .785, .492, 2.334], [6, .800, .511, 2.312], [7, .806, .526, 2.292]]);
+// Its ends stand up a little beside the lamps and turn round the corner.
+const rearBumper = railOf(rearRail, u => .062 + .004 * soft((u - 4.2) / 2), 1);
 
 // ---- humps ----
 // Lip: x, y, z round the wheel from the front foot to the rear foot.
@@ -276,7 +284,7 @@ const line = {
   doorFront: y => [onSkin(doorFrontZ(y)[0], y)[0], y, doorFrontZ(y)[0]], doorRear: y => [onSkin(doorRearZ(y)[0], y)[0], y, doorRearZ(y)[0]], doorLow: .293,
   sill: z => { const y = sillLow(z)[0]; return [low(z, y), y, z]; }, belt: beltLine,
   window: windowOutline, post: [[.632, 1.163], [.645, .888]], glassFoot: u => screen(u, 0), glassTop: u => screen(u, 1), glassSide: v => screen(1, v),
-  rearGlass: { half: .556, top: x => 1.012 + .020 * (x / .556) ** 2, low: 1.800 }, bootGap: .556, lidEnd: 2.325,
+  rearGlass: { half: .556, top: x => .962 + .020 * (x / .556) ** 2, low: 1.800 }, bootGap: .556, lidEnd: 2.325,
   bonnetPanel: [[0, .726, -2.287], [.10, .725, -2.280], [.20, .722, -2.264], [.30, .720, -2.246], [.40, .718, -2.228], [.488, .716, -2.212], [.512, .722, -2.194], [.522, .754, -2.10], [.531, .771, -2.0], [.547, .799, -1.8], [.565, .820, -1.6], [.582, .832, -1.4], [.598, .845, -1.2], [.611, .856, -1.0], [.623, .867, -.8], [.633, .876, -.645], [.42, .88, -.685], [.2, .88, -.705], [0, .88, -.71]],
   bonnetRear: x => -.712 + .088 * (Math.abs(x) / .65) ** 2, scoop: { mouth: -1.56, end: -.76, half: z => lerp(.264, .250, clamp((z + 1.56) / .82, 0, 1)), high: z => .072 * (1 - .72 * soft(clamp((z + 1.45) / .75, 0, 1))) },
   bumper, rearBumper, chinTop: s => chin(s, 0), chinCrease: s => chin(s, 1), chinLow: s => chin(s, 2),
@@ -300,10 +308,11 @@ const hoodLines = g => { const fine = g.far ? [.27, .34] : along(x => x, .262, .
 const hoodSkin = (outline, g, o = {}) => M.fill(outline, hoodLines(g), g.zs, (x, z) => [x, hood(z, x), z], { out: [0, 1, 0], ...o });
 const capSkin = (outline, g, o = {}) => M.fill(outline, along(u => u, 0, 5, g.far ? 1 : g.near ? .1 : .33), along(v => v, 0, 1, g.far ? .5 : g.near ? .05 : .14), cap, { out: [.4, 0, -1], ...o });
 // The turned-in edge of a panel: a strip along part of its outline, `depth` into the car along the skin's normal.
-function hem(points, surface, depth, out, closed = false) {
+// `inside` is any point of the panel's middle: the edge faces away from it.
+function hem(points, surface, depth, out, inside, closed = false) {
   const e = 1e-4, a = points.map(([u, v]) => surface(u, v)), n = points.map(([u, v]) => { const k = S.unit(S.cross(S.sub(surface(u + e, v), surface(u - e, v)), S.sub(surface(u, v + e), surface(u, v - e)))); return S.dot(k, out) < 0 ? k.map(q => -q) : k; });
-  const b = a.map((p, i) => p.map((v, k) => v - n[i][k] * depth)), s = new S.Shape(), mid = a.reduce(S.add, [0, 0, 0]).map(v => v / a.length), m = a.length;
-  for (let i = 0; i < (closed ? m : m - 1); i++) { const j = (i + 1) % m, q = new S.Shape().quad(a[i], a[j], b[j], b[i]); s.add(q.facing(S.sub(a[i], mid))); }
+  const b = a.map((p, i) => p.map((v, k) => v - n[i][k] * depth)), s = new S.Shape(), m = a.length;
+  for (let i = 0; i < (closed ? m : m - 1); i++) { const j = (i + 1) % m, q = new S.Shape().quad(a[i], a[j], b[j], b[i]); s.add(q.facing(S.sub(a[i], inside))); }
   return s;
 }
 const lowAt = (z, y) => [low(z, y), y, z];

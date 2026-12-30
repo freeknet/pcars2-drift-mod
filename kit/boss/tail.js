@@ -60,8 +60,8 @@ module.exports = body => {
       w([[-.02, .050], [.030, .050], [.036, .046], [.030, .042], [.014, .040]], 'steel', 'REVERSE_RING_'); w([[.016, .041], [.030, .034], [.037, .016], [.038, 0]], 'white', 'REVERSE_', { lamp: 'reverse' });
     }
     add('TOW_RING_REAR', S.tube(S.range(coarse(28, 14, 8), i => { const a = i / coarse(28, 14, 8) * S.TAU; return [-.50 + .034 * Math.cos(a), .362 + .034 * Math.sin(a), 2.352]; }), .0065, { seg: coarse(8, 6, 4), closed: true }), 'red');
-    add('PLATE', round(.305, .153, .006, 0, .393, 2.448, .002), 'glossBlack');
-    add('PLATE_HOLDER', round(.20, .10, .10, 0, .393, 2.385, .004), 'black');
+    add('PLATE', round(.305, .153, .006, 0, .400, 2.372, .002), 'glossBlack');
+    add('PLATE_HOLDER', round(.20, .10, .040, 0, .400, 2.349, .004), 'black');
     add('REAR_BAR', round(.75, .012, .014, .08, .318, 2.352, .003), 'polish');
     add('REAR_BAR_STAYS', new S.Shape().add(...[.40, -.20].map(x => round(.014, .040, .030, x, .335, 2.335, .002))), 'black');
   };

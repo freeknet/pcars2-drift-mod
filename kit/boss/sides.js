@@ -59,11 +59,11 @@ module.exports = body => {
     skin('DOOR_LOW', lowSkin([...dl, ...creaseLow(df1, dr0).slice(1, -1)], g));
     skin('DOOR_TOP', highSkin([...creaseHigh(df1, dr0).slice(0, -1), ...up2.slice(0, -1), ...beltEdge.slice().reverse().slice(0, -1), ...up1.slice().reverse().slice(0, -1)], g));
     if (!g.far) { // turned-in edges on both sides of the gap
-      const X = [1, 0, 0], T = [.6, .8, 0], d = .022;
-      add('DOOR_EDGE', pair(new S.Shape().add(hem(dl, lowAt, d, X), hem(up1, high, d, T), hem(up2, high, d, T))), paint, uv.side);
+      const X = [1, 0, 0], T = [.6, .8, 0], d = .022, mid = [.9, .58, .05];
+      add('DOOR_EDGE', pair(new S.Shape().add(hem(dl, lowAt, d, X, mid), hem(up1, high, d, T, mid), hem(up2, high, d, T, mid))), paint, uv.side);
       const flip = s => s.flip();
-      add('DOOR_FRAME', pair(new S.Shape().add(flip(hem(doorHole(1), lowAt, d, X)), flip(hem(highGap(doorFrontZ, -1), high, d, T)), flip(hem(highGap(doorRearZ, 1), high, d, T)))), paint, uv.side);
-      add('SEAM_EDGE', pair(new S.Shape().add(hem(lowGap(seamZ, .412, cy(seamC), 1), lowAt, .015, X), hem(seamTop, high, .015, T))), paint, uv.side);
+      add('DOOR_FRAME', pair(new S.Shape().add(flip(hem(doorHole(1), lowAt, d, X, mid)), flip(hem(highGap(doorFrontZ, -1), high, d, T, mid)), flip(hem(highGap(doorRearZ, 1), high, d, T, mid)))), paint, uv.side);
+      add('SEAM_EDGE', pair(new S.Shape().add(hem(lowGap(seamZ, .412, cy(seamC), 1), lowAt, .015, X, [.8, .55, -1.4]), hem(seamTop, high, .015, T, [.75, .75, -1.4]))), paint, uv.side);
     }
     // Dark strip behind the gaps, or the light shines through them.
     const behind = (pts, surface, w) => { const rows = pts.map(([u, v]) => { const a = surface(u - w, v), b = surface(u + w, v); return [[a[0] - .024, a[1] - .006, a[2]], [b[0] - .024, b[1] - .006, b[2]]]; }); return S.sheet(rows, { out: [1, .3, 0] }); };
@@ -79,7 +79,7 @@ module.exports = body => {
       const edge = hs.map(h => roll.map(q => at(h, q)));
       skin(end === 'front' ? 'LIP_FRONT' : 'LIP_REAR', S.sheet(edge, { out: p => { const h = near(hs, p); return S.sub([h.L[0] - .010, h.L[1] + h.r[1] * .012, h.L[2] + h.r[0] * .012], p).map(v => -v); } }));
       // The foot of a hump is closed: a small floor from its lower edge to the underside of the sill.
-      const feet = new S.Shape(); for (const [h, on] of [[hs[0], end === 'rear'], [hs.at(-1), true]]) if (on) { const e = S.range(n + 1, j => rib(h, j / n)), low = h.skinB[1] - .012; feet.add(S.sheet(e.map(p => [p, [p[0] - .012, low, p[2]], [Math.min(.70, p[0] - .1), low - .01, p[2]]]), { out: [0, -1, 0] })); }
+      const feet = new S.Shape(); for (const [h, on] of [[hs[0], end === 'rear'], [hs.at(-1), true]]) if (on) { const e = S.range(n + 1, j => rib(h, j / n)), low = h.skinB[1] - .012; const away = h === hs[0] ? [-.2, -1, -.6] : [-.2, -1, .6]; feet.add(S.sheet(e.map(p => [p, [p[0] - .012, low, p[2]], [Math.min(.70, p[0] - .1), low - .01, p[2]]]), { out: away, thick: .003 })); }
       add(end === 'front' ? 'FOOT_FRONT' : 'FOOT_REAR', pair(feet), 'black_paint');
       // Wheel house: from the turned lip up behind the hump, then across to the inside.
       const inside = hs.map(h => { const m = rib(h, .5); return [at(h, [-.0135, .030]), [m[0] - .016, m[1], m[2]], [h.skinB[0] - .060, h.skinB[1] - .004, h.skinB[2]], [.62, h.skinB[1] - .012, h.skinB[2]], [.49, h.skinB[1] - .03, h.skinB[2]]]; });
@@ -105,7 +105,7 @@ module.exports = body => {
     add('MIRROR_ARM', pair(S.tube([[.80, .876, -.36], [.83, .895, -.335], [.855, .915, -.31]], .009, { seg: g.far ? 5 : 10 })), 'glossBlack');
     for (const [i, x, y] of [[1, .838, .172], [2, .742, .176]]) {
       const out = .050, wall = .0025, n = g.far ? 10 : 32, z0 = [.05, .18, .41, .49], tip = (a, r) => S.range(n, k => { const q = k / n * S.TAU; return [x + a[0] + r * Math.cos(q), y + a[1] + r * Math.sin(q), a[2] + (a[3] || 0) * Math.cos(q)]; });
-      add('EXHAUST' + i, pair(S.loft([tip([-.10, .02, z0[0]], .032), tip([-.05, .008, z0[1]], .040), tip([-.012, 0, z0[2] - .08], out), tip([0, 0, .475, -.022], out), tip([0, 0, .477, -.022], out - wall), tip([-.012, 0, z0[2] - .08], out - wall), tip([-.012, 0, .29], .040)], { closed: true, caps: [true, true] })), 'polish');
+      add('EXHAUST' + i, pair(S.loft([tip([-.10, .02, z0[0]], .032), tip([-.05, .008, z0[1]], .040), tip([-.012, 0, z0[2] - .08], out), tip([0, 0, .475, -.022], out), tip([0, 0, .477, -.022], out - wall), tip([-.012, 0, z0[2] - .08], out - wall), tip([-.024, .003, .29], .036)], { closed: true, caps: [true, true] })), 'polish');
     }
   };
 };

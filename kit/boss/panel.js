@@ -145,6 +145,11 @@ function net(rows, out, { closed = false } = {}) {
   }
   return s;
 }
+// The points of a net moved along its normals; far(row, column) says how far (minus is inwards).
+function shifted(rows, out, far) {
+  const m = rows.length, n = rows[0].length, side = typeof out === 'function' ? out : () => out;
+  return rows.map((r, i) => r.map((p, j) => { let k = unit(cross(sub(rows[Math.min(m - 1, i + 1)][j], rows[Math.max(0, i - 1)][j]), sub(r[Math.min(n - 1, j + 1)], r[Math.max(0, j - 1)]))); if (dot(k, side(p)) < 0) k = k.map(x => -x); const d = far(i, j); return p.map((v, q) => v + k[q] * d); }));
+}
 // The same skin seen from its other side.
 const turned = shape => { const o = new Shape(), n = p => p.length > 3 ? [p[0], p[1], p[2], -p[3], -p[4], -p[5]] : p; o.t = shape.t.map(([a, b, c, p, q, r]) => [n(a), n(c), n(b), p, r, q]); return o; };
 // The strip of an edge: between a line and the same line moved. Hard edges, so no normals of the skin.
@@ -179,4 +184,4 @@ function part(name, material, shape, { crease = 48, uv = p => [p[0], p[2]], pare
   }
   return out;
 }
-module.exports = { spline, even, half, fill, net, strip, bridge, flat, turned, mirrorPoint, mirrored, part };
+module.exports = { spline, even, half, fill, net, strip, bridge, flat, turned, shifted, mirrorPoint, mirrored, part };

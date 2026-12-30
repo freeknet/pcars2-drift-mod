@@ -150,7 +150,7 @@ function centre(detail) {
       for (let i = 0; i < 10; i += every) out[name].add(both.map(S.turn('x', (MESH.phase + (i + (nut || far ? 0 : 1)) * MESH.step) / S.RAD)));
     }
   }
-  if (!far) out.hub.add(S.lathe([[floor, .0455], [floor + .0016, .0440], [floor + .0016, .0270]], near ? 32 : 24));
+  if (!far) out.hub.add(S.lathe([[floor - .0004, .0456], [floor + .0016, .0440], [floor + .0016, .0270]], near ? 32 : 24));
   return out;
 }
 // Triangles between two rows of different length that run side by side.
@@ -192,7 +192,7 @@ function rim(g, detail, blur) {
   if (blur) {
     // Nobody can count spokes at speed: one see-through dish with the curve of the mesh, and the hollow of the hub behind it.
     put('SPOKE_BLUR', S.lathe(range(9, i => { const r = lerp(MESH.R, MESH.hub, i / 8); return [front(r) - .002, r]; }), n).map(big), 60, faceUV(k), { alpha: true });
-    put('HUB', S.lathe([[front(MESH.hub) - .002, MESH.hub], [MESH.floor, MESH.pad], [MESH.floor, .027]], 48).map(big), 34, 'side', { dim: .7 });
+    put('HUB', S.lathe([[front(MESH.hub) - .002, MESH.hub], [MESH.floor, MESH.pad], [MESH.floor, .027]], 48).map(big), 34, faceUV(k), { dim: .85 });
     return out;
   }
   const mesh = centre(detail);
@@ -200,7 +200,7 @@ function rim(g, detail, blur) {
   if (far) { put('HUB', S.lathe([[front(MESH.hub), MESH.hub + .0013], [MESH.floor, MESH.pad], [MESH.floor, .026]], 20).map(big), 34, faceUV(k), { dim: .75 }); }
   else { put('SPOKE_EDGES', mesh.edges.map(big), 40, 'edge'); put('HUB', mesh.hub.map(big), 34, faceUV(k), { dim: .85 }); put('NUT_CHANNELS', mesh.slots.map(big), 30, faceUV(k)); }
   // Small bolts hold the lip to the mesh. Near by each has a washer and a hexagon head with a hollow in it.
-  const count = 35, x = -.0040, head = () => near ? new Shape().add(S.lathe([[x - .0002, .0055], [x + .0012, .0053], [x + .0013, .0040]], 7), S.lathe([[x + .0010, .0044], [x + .0050, .0040], [x + .0052, .0024], [x + .0034, .0021], [x + .0034, 0]], 6)) : S.lathe([[x - .0005, .0050], [x + .0040, .0042], [x + .0048, 0]], 5);
+  const count = 35, x = -.0040, head = () => near ? new Shape().add(S.lathe([[x - .0002, .0055], [x + .0012, .0053], [x + .0013, .0040]], 7), S.lathe([[x + .0010, .0044], [x + .0050, .0040], [x + .0052, .0025], [x + .0036, 0]], 6)) : S.lathe([[x - .0005, .0050], [x + .0040, .0042], [x + .0048, 0]], 5);
   if (!far) put('RIM_BOLTS', around(range(count, i => (i + .5) * TAU / count), bolt, head), 32, 'bolt');
   // Long open nuts. The end of the stud looks out of each.
   const f = MESH.floor, nuts = range(5, i => MESH.phase + i * TAU / 5), sleeve = near ? () => new Shape().add(S.lathe([[f - .0005, .0127], [f + .0030, .0125], [f + .0046, .0112]], 14), S.lathe([[f + .0040, .0112], [f + .0165, .0112]], 6), S.lathe([[f + .0165, .0097], [f + .0330, .0095], [f + .0352, .0082], [f + .0352, .0064], [f + .0320, .0062]], 12), S.lathe([[f + .0165, .0112], [f + .0172, .0097]], 6))
@@ -223,8 +223,8 @@ const cloud = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = smooth
 const close = (v, w) => 1 - smooth(w * .5, w, Math.abs(v)), blend = (a, b, t) => t <= 0 ? a : [S.mix(a[0], b[0], t), S.mix(a[1], b[1], t), lerp(a[2], b[2], t)];
 // Each finish: colour, mirror colour, sharpness of the mirror.
 const FINISH = {
-  mesh: [[52, 49, 46], [104, 98, 91], 112], edge: [[60, 57, 53], [138, 131, 122], 150], side: [[17, 16, 16], [46, 44, 42], 92], gloss: [[8, 8, 9], [62, 63, 67], 240], nut: [[9, 9, 10], [66, 66, 70], 205], stud: [[74, 62, 48], [196, 176, 150], 190],
-  steel: [[62, 62, 63], [158, 157, 156], 150], chrome: [[44, 45, 46], [214, 215, 218], 238], bolt: [[26, 26, 27], [104, 103, 102], 165], barrel: [[14, 14, 15], [46, 46, 48], 120], disc: [[46, 45, 44], [104, 102, 100], 128], ink: [[9, 9, 10], [50, 50, 52], 200]
+  mesh: [[64, 60, 56], [122, 115, 106], 116], edge: [[76, 72, 67], [156, 148, 138], 150], side: [[17, 16, 16], [46, 44, 42], 92], gloss: [[8, 8, 9], [62, 63, 67], 240], nut: [[9, 9, 10], [66, 66, 70], 205], stud: [[74, 62, 48], [196, 176, 150], 190],
+  steel: [[62, 62, 63], [158, 157, 156], 150], chrome: [[44, 45, 46], [214, 215, 218], 238], bolt: [[26, 26, 27], [104, 103, 102], 165], barrel: [[14, 14, 15], [46, 46, 48], 120], disc: [[34, 33, 32], [86, 84, 82], 124], ink: [[9, 9, 10], [50, 50, 52], 200]
 };
 // How wide the windows are open at a radius, as angles from their middles. Read from the same drawing as the metal.
 const opened = (() => {
@@ -256,7 +256,9 @@ function wheelSheet() {
     put(maps.diff, x, y, S.mix(f[0], [52, 44, 36], dust), 255, k); put(maps.spec, x, y, f[1], f[2] * (1 - .3 * dust) + 26 * rings, k);
     // At speed the mesh is as dense as its metal on each circle, with ten faint fans.
     const solid = share[Math.min(999, r / M | 0)], fan = .5 + .5 * Math.cos((w - MESH.phase - MESH.step / 2) * 10), cover = r < MESH.hub || solid > .97 ? 1 : clamp(.12 + .88 * solid + .14 * (fan - .5), 0, 1);
-    put(maps.blurDiff, x, y, f[0], 255 * cover, .94 + .08 * fan); put(maps.blurSpec, x, y, f[1], 105, .82);
+    // The black nuts leave a dark ring in the hub.
+    const nuts = r < MESH.hub ? 1 - .38 * smooth(.0125, .0060, Math.abs(r - MESH.pcd)) : 1;
+    put(maps.blurDiff, x, y, f[0], 255 * cover, (.94 + .08 * fan) * nuts); put(maps.blurSpec, x, y, f[1], 105, .82 * nuts);
   }
   for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = y * N + x; slope(maps.nmp, x, y, 12 * (height[k + 1] - height[k - 1]), 12 * (height[k + N] - height[k - N])); }
   SQUARES.forEach((name, i) => {
@@ -361,9 +363,9 @@ function tyre(g, w, detail, dir) {
   // A row: [x, radius, depth of the slanted grooves, half of their width]. The ring groove lies towards the inner side.
   const at = (x, d, half = .0043, drop = 0) => [x, crown(x) - drop, d, half], q = v => v * long, G = q(-.062), last = [-(h - .0150), R - .0042, 0, .0030];
   const rows = near ? [[...wall[2], 0, .0030], [...wall[1], .0040, .0036], [...wall[0], .0056, .0042], at(h - .0215, .0064), at(q(.096), .0068), at(q(.056), .0068), at(q(.018), .0066), at(q(-.010), .0054, .0036), at(q(-.030), 0, .0016),
-    at(G + .0056, 0, .002), at(G + .0040, 0, .002, .0068), at(G - .0040, 0, .002, .0068), at(G - .0056, 0, .002), at(G - .0120, 0, .002), at(G - .0200, .0054, .0036), at(q(-.108), .0058), at(-(h - .0215), .0050), last]
+    at(G + .0056, 0, .002), at(G + .0040, 0, .002, .0068), at(G - .0040, 0, .002, .0068), at(G - .0056, 0, .002), at(G - .0190, .0054, .0036), at(q(-.108), .0058), at(-(h - .0215), .0050), last]
     : [[...wall[2], 0, .0030], [...wall[0], .0056, .0042], at(h - .0215, .0064), at(q(.064), .0068), at(q(.010), .0060), at(q(-.028), 0, .0016), at(G + .0056, 0, .002), at(G + .0040, 0, .002, .0068), at(G - .0040, 0, .002, .0068), at(G - .0056, 0, .002), at(G - .0190, .0054, .0036), last];
-  const step = TAU / PITCH, parts = near ? 2 : 1, split = rows.findIndex(r => Math.abs(r[1] - high) < 1e-9);
+  const step = TAU / PITCH, parts = near ? 3 : 1, split = rows.findIndex(r => Math.abs(r[1] - high) < 1e-9);
   const lines = rows.map(([x, r, d, half], i) => {
     const a = rows[Math.max(0, i - 1)], b = rows[Math.min(rows.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ring = r < crown(x) - .003 && Math.abs(x - G) < .005, down = ring ? [0, -1] : [(b[1] - a[1]) / l, -(b[0] - a[0]) / l], sunk = down[1] > 0 ? [-down[0], -down[1]] : down;
     const from = -dir * RISE((h - .015 - x) / long) * long / R, list = [];
@@ -396,7 +398,8 @@ const discOf = ({ rear, face }) => ({ R: rear ? .170 : .178, q: rear ? .1150 : .
 function brake(g, detail) {
   const { R, q, x, t, top } = discOf(g), near = detail === 'near', skin = x + t, out = [], put = (name, shape, crease, uv, more = {}) => out.push({ name, shape, crease, uv, material: 'metal', dim: .62, ...more }), reach = g.R + .0195; // the game knows only two levels of a disc, near and far
   const v = r => (bandAt(3) + 5 + 118 * clamp((r - q) / (R - q), 0, 1)) / SIZE;
-  const plate = near ? [[x - .034, reach], [x - .034, reach - .012], [x - .029, reach - .017], [x - .029, R * .86], [x - .036, R * .82], [x - .036, .040]] : [[x - .034, reach], [x - .034, .040]], shield = S.lathe(plate, near ? 20 : 18); shield.add(shield.map(S.move(-.003, 0, 0)).flip());
+  // Closed to the middle: the mesh has no rear faces, so nobody may look into it from the inner side.
+  const plate = near ? [[x - .034, reach], [x - .034, reach - .012], [x - .029, reach - .017], [x - .029, R * .86], [x - .036, R * .82], [x - .036, 0]] : [[x - .034, reach], [x - .034, 0]], shield = S.lathe(plate, near ? 20 : 18); shield.add(shield.map(S.move(-.003, 0, 0)).flip());
   put('SHIELD', shield, 30, T.spot('black'), { dim: .5 });
   if (!near) {
     const n = detail === 'far' ? 20 : 32; put('DISC', S.lathe([[x - t, R - .01], [x - t, R], [skin, R], [skin, q - .006]], n, { uv: (i, a) => [a, v([R, R, R, q][i])] }), 30, null, { material: 'wheel' });
@@ -430,15 +433,15 @@ function brake(g, detail) {
 // The rear one belongs to the body and the wheel moves up and down against it. Beside the axle that hardly changes its distance to disc and
 // rim. In the game the car stands about 3 cm lower on its wheels than here, so it sits a little higher than the axle.
 function caliper(g, detail) {
-  const { R, x, t } = discOf(g), near = detail === 'near', skin = x + t, k = R / .178, long = g.rear ? 27 : 35, out = [], front = skin + .0235, deep = x - .036;
+  const { R, x, t } = discOf(g), near = detail === 'near', skin = x + t, k = R / .178, long = g.rear ? 27 : 35, out = [], front = skin + .0235, deep = x - .0335;
   const put = (name, tone, shape, crease = 32) => out.push({ name, tone, crease, shape: shape.map(([a, b, c]) => [c, b, -a]) }), polar = (a, r) => [k * r * Math.sin(a * S.RAD), k * r * Math.cos(a * S.RAD)], e = long / 35;
   // Outline from one end over the inner bow to the other end and back over the rim side.
   const edge = [[-35, .150, .008], [-32.5, .1300, .008], [-24, .1235, .020], [-12, .1205, .030], [0, .1195, .030], [12, .1205, .030], [24, .1235, .020], [32.5, .1300, .008], [35, .150, .008], [32, .1790, .010], [24, .1930, .014], [12, .1975, .030], [0, .1985, .030], [-12, .1975, .030], [-24, .1930, .014], [-32, .1790, .010]];
-  const o = S.ccw(S.rounded(edge.map(([a, r, c]) => [...polar(a * e, r), c * k]), near ? 1 : 0)), row = (d, y) => (d ? S.inset(o, d) : o).map(([a, b]) => [a, b, y]);
+  const o = S.ccw(S.rounded(edge.map(([a, r, c]) => [...polar(a * e, r), c * k * e * e]), near ? 1 : 0)), row = (d, y) => (d ? S.inset(o, d) : o).map(([a, b]) => [a, b, y]);
   put('CALIPER', 'red', S.loft(near ? [row(.0010, deep), row(0, deep + .001), row(0, x - .0060), row(.0016, x - .0045), row(.0016, x + .0045), row(0, x + .0060), row(0, front - .0050), row(.0014, front - .0016), row(.0050, front)] : [row(0, deep), row(0, front - .003), row(.003, front)]), 30);
   // The pads and their steel plates look out on the inner side.
   const fan = (r, a, b) => range(5, i => polar(lerp(a, b, i / 4), r)), pad = (y0, y1, from, to, a) => S.loft([skin + y0, skin + y1].map(y => S.ccw([...fan(from, -a, a), ...fan(to, a, -a)]).map(p => [...p, y])));
-  if (near) { put('PAD_PLATES', 'steel', pad(.0052, .0092, .1165 + .009 * (1 - k), .140, 26 * e), 30); put('PADS', 'dark', pad(.0004, .0052, .1210, .140, 25 * e), 30); }
+  if (near) { put('PAD_PLATES', 'steel', pad(.0052, .0092, .1165 + .009 * (1 - k), .140, 26 * e), 30); put('PADS', 'dark', pad(.0004, .0060, .1210, .139, 25 * e), 30); }
   if (!near) return out;
   const post = (rows, n, a, r) => { const [u, v] = polar(a * e, r); return S.lathe(rows, n).map(([c, p, q]) => [p + u, q + v, front + c]); }, pistons = g.rear ? [-15, 15] : [-20, 0, 20];
   put('CALIPER_PISTONS', 'red', new Shape().add(...pistons.map((a, i) => { const s = k * (g.rear ? .0215 : [.0215, .0200, .0185][i]); return post([[-.0010, s], [.0016, s - .0002], [.0030, s - .0018], [.0032, s - .0060], [.0018, s - .0068], [.0018, 0]], 20, a, .1585); })), 34);

@@ -5,7 +5,7 @@
 'use strict';
 const { spot } = require('../delorean/textures/sheet');
 module.exports = body => {
-  const { S, GAP, TAIL, add, pair, round, uv, grid, along, houseSkin, house, houseT, houseX, high, hood, roof, screen, lines: L, fill, strip, turned, doorRearZ, doorFrontZ } = body;
+  const { S, GAP, TAIL, add, pair, round, uv, grid, along, houseSkin, house, houseT, houseX, high, hood, roof, screen, lines: L, fill, strip, turned, hem, doorRearZ, doorFrontZ } = body;
   return detail => {
     const g = grid(detail), step = g.far ? .12 : g.near ? .02 : .05, coarse = (a, b, c) => g.far ? c : g.near ? a : b;
     // ---- side window: its outline on the house ----
@@ -22,13 +22,17 @@ module.exports = body => {
     const lined = [...along(x => { const z = L.roofFront(x) + .02; return [z, x < 1e-6 ? 5 : houseX(z, x)]; }, 0, .62, step), ...upper.filter(p => p[0] > .03 && p[1] > 1.15).map(([z, y]) => [z, houseT(z, y + .004)]), ...along(y => [.86 + (1.12 - y) * .1, houseT(.86 + (1.12 - y) * .1, y)], 1.12, .93, .04), ...along(z => [z, .1], .90, 1.78, .1), ...along(z => [z, houseX(z, rg.half + .01)], 1.78, rg.top(rg.half), step), ...glassTop.map(([z, t]) => [z - .01, t]), ...along(z => [z, 5], rg.top(0) - .01, L.roofFront(0) + .02, .1).slice(1, -1)];
     if (!g.far) add('ROOF_LINING', pair(turned(houseSkin(lined, { ...g, zs: along(z => z, -.2, 2, .12), house: 2 }, { off: -.022 }))), 'cream');
 
+    const mid = [0, .9, .4];
+    add('ROOF_EDGE', pair(new S.Shape().add(hem(front, house, .024, [0, 1, 0], mid), hem(glassSide, house, .016, [0, 1, 0], [.9, 1.0, 1.4]), hem(glassTop, house, .016, [0, 1, 0], [0, 1.2, .4]))), 'black_paint');
     // ---- windscreen, front pillars, clips ----
     const us = along(u => u, -1, 1, coarse(.05, .12, .34)), vs = along(v => v, 0, 1, coarse(.08, .2, .5));
     add('WINDSCREEN', S.sheet(vs.map(v => us.map(u => screen(u, v))), { out: [0, .7, -.7] }), 'glass');
-    const pillar = vs.map(v => { const a = screen(1, v), y = S.lerp(.879, 1.190, v), z = S.lerp(-.424, -.020, v), t = houseT(z, y), b = house(z, t), m = S.mix(a, b, .5); return [a, [m[0] + .006, m[1] + .003, m[2] - .007], b]; });
+    const pk = S.range(coarse(9, 5, 3), i => i / coarse(8, 4, 2)), pillar = vs.map(v => { const a = screen(1, v), y = S.lerp(.879, 1.190, v), z = S.lerp(-.424, -.020, v), t = houseT(z, y), b = house(z, t), m = S.mix(a, b, .5); return pk.map(k => S.mix(a, b, k).map((q, i) => q + [.006, .003, -.007][i] * 4 * k * (1 - k))); });
+    // The last row is the roof's own edge, so pillar and roof are one skin.
+    const c0 = [front.at(-1)[0], front.at(-1)[1]], c1 = inHouse(upper[0]); pillar.push(pk.map(k => house(S.lerp(c0[0], c1[0], k), S.lerp(c0[1], c1[1], k))));
     add('PILLAR', pair(S.sheet(pillar, { out: [.8, .4, -.6] })), 'paint', uv.top);
-    add('PILLAR_BAR', pair(S.sheet(vs.map(v => { const a = screen(.985, v), b = screen(.90, v); return [[a[0] - .006, a[1] - .012, a[2] + .02], [b[0], b[1] - .016, b[2] + .03]]; }), { out: [0, .4, -1], thick: .003 })), 'cream');
-    add('PILLAR_BACK', pair(S.sheet(pillar.map(([a, , b]) => [[a[0] - .012, a[1] - .008, a[2] + .014], [b[0] - .016, b[1], b[2]]]), { out: [-1, 0, .5] })), 'black');
+    add('PILLAR_BAR', pair(S.sheet(vs.map(v => { const a = screen(.985, v), b = screen(.90, v); return [[a[0] - .010, a[1] - .018, a[2] + .026], [b[0], b[1] - .020, b[2] + .032]]; }), { out: [0, .4, -1], thick: .003 })), 'cream');
+    add('PILLAR_BACK', pair(S.sheet(pillar.map(r => [r[0], r.at(-1)]).map(([a, b]) => [[a[0] - .012, a[1] - .008, a[2] + .014], [b[0] - .016, b[1], b[2]]]), { out: [-1, 0, .5] })), 'black');
     const border = (w, off, lift) => S.sheet([0, 1, 2, 3].flatMap(k => { const n = coarse(16, 8, 3); return S.range(n, i => { const t = i / n, c = [[-1 + 2 * t, 0], [1, t], [1 - 2 * t, 1], [-1, 1 - t]][k]; return c; }); }).concat([[-1, 0]]).map(([u, v]) => { const a = screen(u, v), b = screen(u * (1 - w), .5 + (v - .5) * (1 - 2 * w)); return [a, b].map(p => [p[0], p[1] + lift * .7, p[2] - lift * .7]); }), { out: [0, .7, -.7] });
     if (!g.far) { add('WINDSCREEN_SEAL', border(.012, 0, .0012), 'black'); }
     for (const [i, x] of [.075, .235, .417].entries()) add('CLIP' + i, pair(((p, q) => round(.012, .006, .046, x, (p + q) / 2 + .004, L.roofFront(x) - .004, .002))(roof(L.roofFront(x), x), roof(L.roofFront(x), x))), 'polish');
@@ -54,7 +58,7 @@ module.exports = body => {
     const cx = along(x => x, -1, 1, coarse(.05, .12, .34)), row = u => { const f = screen(u, 0), w = Math.abs(u), x0 = .645 * u, z0 = L.bonnetRear(x0) + .003; const a = [x0, hood(z0, x0), z0]; return [a, [a[0], a[1] - .016, a[2] + .012], [S.lerp(a[0], f[0], .7), Math.min(a[1], f[1]) - .010, S.lerp(a[2], f[2], .6)], [f[0], f[1], f[2]]]; };
     add('COWL', S.sheet(cx.map(row), { out: [0, 1, 0] }), 'black_paint');
     const side = along(z => z, L.bonnetRear(.645) + .003, -.462, coarse(.02, .04, .1)), foot = z => { let a = .3, b = 1; for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (screen(m, 0)[2] < z) a = m; else b = m; } const p = screen(a, 0); return z < -.60 ? null : p; };
-    add('COWL_SIDE', pair(S.sheet(side.map(z => { const o = high(z, 4), u = S.clamp((z + .624) / .162, 0, 1), i = S.mix([.645, hood(-.624, .645), -.624], screen(1, 0), u); return [o, [i[0], Math.min(i[1], o[1] + .01), z]]; }), { out: [0, 1, 0] })), 'paint', uv.top);
+    add('COWL_SIDE', pair(S.sheet(side.map(z => { const o = high(z, 4), u = S.clamp((z + .624) / .162, 0, 1), i = S.mix([.645, hood(-.624, .645), -.624], screen(1, 0), u); return [o, [i[0], Math.min(i[1], o[1] + .004), z], [i[0] - .001, i[1] - .03, z]]; }), { out: [-.3, 1, 0] })), 'paint', uv.top);
     // ---- wipers ----
     for (const [i, u, w] of [[1, .62, -.52], [2, -.12, -.50]]) { const a = screen(u, -.01), b = screen(u + w * .55, .055), c0 = screen(u + w * .04, .035), c1 = screen(u + w, .075); const up = p => [p[0], p[1] + .012, p[2] - .014]; add('WIPER' + i, new S.Shape().add(S.tube([a, up(S.mix(a, b, .3)), up(b)].map(p => [p[0], p[1] + .004, p[2]]), .0045, { seg: coarse(8, 5, 3) }), S.tube([up(c0), up(S.mix(c0, c1, .5)), up(c1)], .004, { seg: coarse(6, 4, 3) })), 'glossBlack'); }
   };

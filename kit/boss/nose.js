@@ -4,7 +4,7 @@
 'use strict';
 const { flat } = require('./panel');
 module.exports = body => {
-  const { S, GAP, stance, add, pair, round, uv, grid, along, capSkin, highSkin, hoodSkin, lowSkin, hem, high, highX, hood, cap, chin, seamZ, creaseY, lines: L, strip, net } = body;
+  const { S, GAP, stance, add, pair, round, uv, grid, along, capSkin, highSkin, hoodSkin, lowSkin, hem, high, highX, hood, cap, chin, seamZ, creaseY, lines: L, strip, net, turned, shifted } = body;
   const half = GAP / 2;
   return detail => {
     const g = grid(detail), step = g.far ? .12 : g.near ? .02 : .05, front = [0, 0, -1], coarse = (a, b, c) => g.far ? c : g.near ? a : b;
@@ -22,31 +22,32 @@ module.exports = body => {
     const ring = (h, d, flip) => { const a = h.map(([u, v]) => cap(u, v)), n = h.map(([u, v]) => { const e = 1e-3, k = S.unit(S.cross(S.sub(cap(u + e, v), cap(u - e, v)), S.sub(cap(u, v + e), cap(u, v - e)))); return k[2] > 0 || k[0] < -.5 ? k.map(q => -q) : k; }), b = a.map((p, i) => p.map((q, k) => q - n[i][k] * d)), m = a.reduce(S.add, [0, 0, 0]).map(q => q / a.length); return { a, b, wall: strip(a, b, p => S.sub(m, p), true) }; };
     slots.forEach((h, i) => { const r = ring(h, .035); add('SLOT' + i, pair(r.wall), 'black_paint'); add('SLOT_BACK' + i, pair(flat(r.b, [.6, 0, -.8])), 'grille'); });
     const seamC = (() => { let z = -1.985; for (let k = 0; k < 9; k++) z = seamZ(creaseY(z)) - half; return z; })(), top = [...along(x => { const z = L.seamTop(x)[2] - half; return [z, highX(z, x)]; }, L.bonnetGap(L.seamTop(.546)[2])[0], .832, step), [seamC, 0]];
-    top[0][1] = 4; const z0 = top.at(-1)[0], tip = -2.2745;
+    top[0][1] = 4; const z0 = top.at(-1)[0], tip = -2.2768;
     add('CAP_TOP', pair(highSkin([...top, ...along(z => [z, 0], z0 + .001, tip, step).slice(0, -1), ...along(t => [tip, t], 0, 4, coarse(.5, 1, 4)), ...along(z => [z, 4], tip, top[0][0], step).slice(1, -1)], g)), 'paint', uv.top);
 
     // ---- brow: the bonnet and the cap turn in under their front edge ----
-    const under = along(x => { const e = L.edge(x); return [e, [x, e[1] - .012, e[2] + .004], [x, e[1] - .016, e[2] + .030], [x, e[1] - .010, e[2] + .085]]; }, -.60, .60, step * 1.5);
+    const under = along(x => { const e = L.edge(x); return [e, [x, e[1] - .012, e[2] + .004], [x, e[1] - .016, e[2] + .030], [x, e[1] - .010, e[2] + .085], [x, .664, -2.085]]; }, -.60, .60, step * 1.5);
     add('BROW_UNDER', S.sheet(under, { out: [0, -1, -.4] }), 'paint', uv.front);
 
     // ---- bonnet ----
     const gx = z => L.bonnetGap(z)[0] - half, rear = L.bonnetRear, zc = -.624;
     const side = along(z => [gx(z), z], -2.268, rear(.648) , step), brow = along(x => [x, L.edge(x)[2]], -.534, .534, step);
     add('BONNET', hoodSkin([...brow, ...side, ...along(x => [x, rear(x)], .645, -.645, step), ...side.map(([x, z]) => [-x, z]).reverse()], g), 'paint', uv.hood);
-    if (!g.far) add('BONNET_EDGE', new S.Shape().add(...pair(hem(side, (x, z) => [x, hood(z, x), z], .018, [0, 1, 0])), hem(along(x => [x, rear(x)], -.645, .645, step), (x, z) => [x, hood(z, x), z], .018, [0, 1, 0])), 'paint', uv.hood);
+    if (!g.far) add('BONNET_EDGE', new S.Shape().add(...pair(hem(side, (x, z) => [x, hood(z, x), z], .018, [0, 1, 0], [0, .8, -1.4])), hem(along(x => [x, rear(x)], -.645, .645, step), (x, z) => [x, hood(z, x), z], .018, [0, 1, 0], [0, .8, -1.4])), 'paint', uv.hood);
     add('BONNET_SHADE', pair(S.sheet(along(z => [[gx(z) + .022, hood(z, gx(z)) - .020, z], [gx(z) - .018, hood(z, gx(z)) - .020, z]], -2.25, -.63, step), { out: [0, 1, 0] })), 'black');
     // Scoop: low and wide, open in front, fading out before the windscreen.
     const sc = L.scoop, zs = along(z => z, sc.mouth, sc.end, coarse(.03, .08, .3)), across = coarse(24, 12, 6);
-    const shell = (off) => zs.map(z => { const w = sc.half(z) - off, h = sc.high(z) - off; return S.range(across + 1, i => { const a = -1 + 2 * i / across, x = w * Math.sign(a) * (1 - (1 - Math.abs(a)) ** 1.6 * .0 - 0) * Math.abs(a), k = Math.min(1, (1 - Math.abs(a)) / .20), r = Math.sqrt(1 - (1 - k) ** 2); return [x + (1 - r) * .018 * Math.sign(a), hood(z, x) + Math.max(.0015, h * r) - .001, z]; }); });
+    const shell = (off) => zs.map(z => { const w = sc.half(z) - off, h = sc.high(z) - off; return S.range(across + 1, i => { const a = -1 + 2 * i / across, x = w * a, k = Math.min(1, (1 - Math.abs(a)) / .20), r = Math.sqrt(1 - (1 - k) ** 2); return [x + (1 - r) * .018 * Math.sign(a), hood(z, x) + Math.max(.0015, h * r) - .001, z]; }); });
     const outer = shell(0), inner = shell(.007).slice(0, coarse(12, 5, 2));
     add('SCOOP', new S.Shape().add(S.sheet(outer, { out: [0, 1, 0] }), S.sheet(outer.slice(-1).concat([outer.at(-1).map(([x, y, z]) => [x, hood(z, x), z + .004])]), { out: [0, .5, 1] })), 'paint', uv.black);
     add('SCOOP_INSIDE', new S.Shape().add(S.sheet(inner, { out: [0, -1, 0] }), S.sheet([outer[0], inner[0]], { out: front }), S.sheet([inner.at(-1), inner.at(-1).map(([x, , z]) => [x, hood(z, x), z])], { out: front })), 'black');
     for (const [n, k] of [['LEFT', 1], ['RIGHT', -1]]) add('HOODLOCK_' + n, S.lathe([[0, .024], [.003, .023], [.004, .018], [.004, 0]], coarse(24, 12, 6)).map(([a, b, c]) => [k * .381 + b, hood(-2.026 + c, .381 + b) + a, -2.026 + c]).facing([0, 1, 0]), 'black_paint');
 
     // ---- lamps ----
-    const bowlZ = cap(4, .5)[2], lathe = (rows, n) => S.lathe(rows, n).map(([a, b, c]) => [lampAt[0] + b, lampAt[1] + c, bowlZ + .030 - a]);
-    const rim = hole.map(([u, v]) => cap(u, v)), deep = rim.map(([x, y]) => { const w = x < lampAt[0] ? 0 : 1, a = Math.atan2(y - lampAt[1], x - lampAt[0]); return w ? [lampAt[0] + .094 * Math.cos(a), lampAt[1] + .094 * Math.sin(a), bowlZ + .034] : [x, y > lampAt[1] ? lampAt[1] + .094 : lampAt[1] - .094, bowlZ + .034]; });
-    add('LAMP_BOWL', pair(new S.Shape().add(strip(rim, deep, p => S.sub([lampAt[0] - .05, lampAt[1], p[2]], p)), S.sheet([yLow + .004, yTop - .004].map(y => [[inX, y, bowlZ + .030], [lampAt[0], y, bowlZ + .034], [lampAt[0] + .096, y * .5 + lampAt[1] * .5, bowlZ + .034]]), { out: front }))), 'black_paint');
+    const bowlZ = -2.114, // level with the skin on the outer side, a hand deep beside the grille
+       lathe = (rows, n) => S.lathe(rows, n).map(([a, b, c]) => [lampAt[0] + b, lampAt[1] + c, bowlZ + .030 - a]);
+    const rim = hole.map(([u, v]) => cap(u, v)), deep = rim.map(([x, y]) => { const w = x < lampAt[0] ? 0 : 1, a = Math.atan2(y - lampAt[1], x - lampAt[0]); return w ? [lampAt[0] + .094 * Math.cos(a), lampAt[1] + .094 * Math.sin(a), bowlZ + .030] : [x, y > lampAt[1] ? lampAt[1] + .094 : lampAt[1] - .094, bowlZ + .030]; });
+    add('LAMP_BOWL', pair(new S.Shape().add(strip(rim, deep, p => S.sub([lampAt[0] - .05, lampAt[1], p[2]], p)), S.sheet([yLow + .004, yTop - .004].map(y => [[inX, y, bowlZ + .030], [lampAt[0], y, bowlZ + .030], [lampAt[0] + .096, y * .5 + lampAt[1] * .5, bowlZ + .030]]), { out: front }))), 'black_paint');
     add('LAMP_RING', pair(lathe([[-.004, .096], [.008, .094], [.012, .089], [.006, .084], [-.004, .083]], nr).facing([0, 0, -1])), 'chrome', S_spot('chrome'));
     add('LAMP_BACK', pair(lathe([[-.004, .084], [-.010, .05], [-.014, 0]], nr).facing(front)), 'steel');
     add('LAMP_LED', pair(new S.Shape().add(...[0, 1, 2, 3].map(i => { const a = (i + .5) * Math.PI / 2; return S.lathe([[0, .026], [.010, .024], [.014, 0]], coarse(16, 10, 6)).map(([p, b, c]) => [lampAt[0] + .042 * Math.cos(a) + b, lampAt[1] + .042 * Math.sin(a) + c, bowlZ + .040 - p]).facing(front); }))), 'lampWhite', S_spot('white'), { lamp: 'head' });
@@ -58,7 +59,7 @@ module.exports = body => {
     const bars = coarse(9, 9, 5);
     add('GRILLE_BARS', new S.Shape().add(...S.range(bars, i => { const y = .472 + i * .176 / (bars - 1); return S.loft(xs.map(x => { const z = gz(x, y), r = [[.003, 0], [.0008, -.009], [-.0008, -.009], [-.003, 0], [0, .010]]; return r.map(([a, b]) => [x, y + a, z + b]); }), { caps: [true, true] }); })), 'black_paint');
     if (!g.far) add('GRILLE_UPRIGHTS', new S.Shape().add(...[-.42, -.26, -.10, .10, .26, .42].map(x => round(.005, .20, .012, x, .556, gz(x, .556) + .016, .001))), 'black');
-    add('GRILLE_SIDES', pair(S.sheet(along(y => { const v = S.clamp((.667 - y) / .212, 0, 1), p = cap(inU, v); return [p, [wide + .004, y, gz(wide, y) + .06]]; }, .455, .667, .05), { out: [-1, 0, 0] })), 'black_paint');
+    add('GRILLE_SIDES', pair(S.sheet(along(y => [[inX + .002, y, bowlZ + .030], [wide - .004, y, gz(wide, y) + .055]], .445, .667, .06), { out: front })), 'black_paint');
     add('GRILLE_FLOOR', S.sheet(xs.map(x => [[x, .447, gz(x, .447) + .06], [x, .447, gz(x, .447) - .015], [x, .432, gz(x, .447) - .015]]), { out: [0, 1, -.5] }), 'black_paint');
     add('BADGE', new S.Shape().add(round(.052, .098, .010, 0, .568, gz(0, .57) - .012, .003), round(.125, .020, .008, 0, .572, gz(0, .57) - .021, .003)), 'chrome', S_spot('chrome'));
 
@@ -75,8 +76,11 @@ module.exports = body => {
     const faceOut = p => [p[0] * .7, .2, -1];
     add('CHIN', net(cs.map(s => vs.map(v => chin(s, v))), faceOut), 'paint', uv.front);
     // Its floor runs back under the engine, but at the corners it stays short, because the wheel turns there.
+    // The back of the sheet can be seen past the wheel. It ends a little below the slot, whose box hides the rest.
+    const vb = vs.filter(v => v > .2), sheet = cs.map(s => vb.map(v => chin(s, v)));
+    add('CHIN_BACK', turned(net(shifted(sheet, faceOut, (i, j) => -.006 * Math.min(1, (2 - vb[j]) / .15) - .0006), faceOut)), 'black_paint');
     const edge = cs.map(s => chin(s, 2)), inn = edge.map(([x, y, z], i) => { const k = 1 - S.smooth(.42, .60, Math.abs(cs[i])); const c = S.unit([-x * .9, 0, 1]); return [[x, y, z], [x + c[0] * .004, y - .005, z + c[2] * .004], [x + c[0] * .010, y - .004, z + c[2] * .010], [x + c[0] * (.012 + .09 * k), y + .012 * k, z + c[2] * (.012 + .09 * k)], [x + c[0] * (.014 + .09 * k) , y + .012 * k + .02, z + c[2] * (.014 + .26 * k)]]; });
-    add('CHIN_UNDER', S.sheet(inn, { out: [0, -1, 0] }), 'black_paint');
+    add('CHIN_UNDER', S.sheet(inn, { out: p => [-p[0] * .9, -1.2, .9] }), 'black_paint');
     // The slot between bumper and valance: a dark box behind it.
     add('CHIN_SLOT', S.sheet(cs.filter(s => Math.abs(s) < .84).map(s => { const p = chin(s, 0); return [p, [p[0] * .97, p[1] - .004, p[2] + .02], [p[0] * .95, p[1] + .01, p[2] + .12], [p[0] * .95, .445, p[2] + .13]]; }), { out: [0, .6, -.8] }), 'black');
     // ---- rods, tow ring, amber lamps ----
