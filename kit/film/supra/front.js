@@ -400,8 +400,9 @@ module.exports = shape => {
     // Inside the mouth the points run from the wire mesh out to the edge of the bumper.
     const lengthOf=path=>path.reduce((a,p,i)=>[...a,i?a[i-1]+Math.hypot(p[0]-path[i-1][0],p[1]-path[i-1][1]):0],[]);
     const walk=(path,n)=>{ const l=lengthOf(path); return range(n,i=>{ const d=l.at(-1)*i/(n-1), k=clamp(l.findIndex(v=>v>=d),1,l.length-1); return mix(path[k-1],path[k],(d-l[k-1])/(l[k]-l[k-1])); }); };
-    const m=pick(44,22,12), hem1=walk(mesh,m), hem2=walk(crest,m);
-    const funnel=pick([.12,.27,.43,.6,.75,.86,.94,1,1.05,1.12],[.25,.6,.85,1,1.1],[.5,1]).flatMap(t=>range(m-2,i=>mix(hem1[i+1],hem2[i+1],t)));
+    // On the edge itself the skin turns from up to forward within a centimetre. There the points stand close, or the light gets teeth.
+    const bands=pick([[44,[.12,.27,.43,.6,.75]],[118,[.85,.90,.94,.97,1,1.03,1.06,1.10,1.15]]],[[22,[.25,.6]],[46,[.85,.95,1.03,1.1]]],[[12,[.5,1]]]);
+    const funnel=bands.flatMap(([m,rows])=>{ const hem1=walk(mesh,m), hem2=walk(crest,m); return rows.flatMap(t=>range(m-2,i=>mix(hem1[i+1],hem2[i+1],t))); });
     // The raised collar round the fog lamp needs its own rows.
     const pod=pick([.0175,.0235,.0300,.0365,.0430,.0490],[.022,.040],[.030]).flatMap(d=>circle(fog.r+d,pick(40,14,9)).map(([a,b])=>[fog.s+a,fog.v+b]));
     const spots=[...lattice.filter(([s,v])=>Math.hypot(s-fog.s,v-fog.v)>fog.r+pick(.0545,.05,.05)),...pod,...funnel].filter(([s,v])=>v>foot(s)+.004);

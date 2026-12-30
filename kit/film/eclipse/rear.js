@@ -188,13 +188,14 @@ module.exports = shape => {
     // ---- skin between the rail and the lamps. The rows below V are shared with the part beside the wheel. -------
     const low=s=>railY(s)-EDGE;
     // Rows of the net from the rail to V. They follow the body line A and the brow of the recess B, where the light changes.
+    // Between them the side walls of the recess lean inwards. With few rows the sun draws a jagged streak on them.
     const rowsAt=(s,top)=>{ const a=low(s), A=lineY(s), B=.677+.010*smooth(.20,.39,planAt(s)[1])**2, from=(q,l)=>l.map(d=>q+d), part=(p,q,l)=>l.map(k=>lerp(p,q,k));
       return [...from(a,pick([0,.0030,.0068,.0106,.0145,.0180,.0260],[0,.0060,.0120,.0180],[0,.0180])),...part(a+.030,A-.026,pick([.33,.70],[.5],[])),...from(A,pick([-.022,-.014,-.0085,-.0045,-.0010,.0025,.0060,.0100,.0150,.0210,.0280,.0370],[-.016,-.0045,.0020,.0070,.0180,.0320],[-.006,.007,.024])),
-        ...part(A+.040,B-.030,pick([.2,.4,.6,.8],[.33,.67],[.5])),...from(B,pick([-.0260,-.0200,-.0150,-.0110,-.0070,-.0030,.0010,.0050,.0090],[-.022,-.012,-.003,.008],[-.018,.006])),top]; };
+        ...part(A+.040,B-.030,pick(range(11,i=>(i+1)/12),[.2,.4,.6,.8],[.5])),...from(B,pick([-.0260,-.0200,-.0150,-.0110,-.0070,-.0030,.0010,.0050,.0090],[-.022,-.012,-.003,.008],[-.018,.006])),top]; };
     const V=seamV(TIP), rows0=rowsAt(sTip,V), t0=rows0.map(v=>(v-rows0[0])/(V-rows0[0]));
     const t1=pick([.15,.3,.45,.6,.75,.88,1],[.35,.7,1],[.6,1]);
     const IN=.630, sIn=sOfX(IN); // with the ledge outside of it the skirt ends at x .645
-    const cols=[...across(0,pick(.27,.29,.31),pick(6,4,2)),...pick([.27,.283,.295,.305,.314,.323,.332,.340,.348,.356,.364,.371,.378,.384,.390,.396,.402,.408,.415],[.29,.31,.33,.35,.37,.385,.40,.415],[.31,.38,.41]),...across(.426,IN,pick(8,4,2)),IN].map(sOfX);
+    const cols=[...across(0,pick(.27,.29,.31),pick(6,4,2)),...pick([.27,.283,.295,.303,.310,.316,.321,.3255,.330,.334,.338,.342,.346,.351,.357,.364,.371,.378,.384,.390,.396,.402,.408,.415],[.29,.31,.33,.35,.37,.385,.40,.415],[.31,.38,.41]),...across(.426,IN,pick(8,4,2)),IN].map(sOfX);
     // The artwork of the side ends at z 1.93. With few columns one has to lie right there, or a ring on it is cut off early.
     const turn=[...(near?across(sIn,sOfZ(1.846),19):[...across(sIn,sOfZ(1.929),pick(0,4,2)),...across(sOfZ(1.929),sOfZ(1.846),pick(0,3,1))]),...pick([1.846,1.823,1.815,1.807,1.785,1.76],[1.846,1.826,1.806],[1.826]).map(sOfZ),sTip];
     const rear=[...cols,...turn.slice(1)];

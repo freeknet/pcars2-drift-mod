@@ -1,6 +1,6 @@
 # Status, 29 December 2026
 
-**The mod is installed.** Eleven cars and four tracks are in the build. All eleven cars and all four tracks have been driven in the game, the Supra and Eclipse since 28 December. [Game results](game-results.md)
+**The mod is installed.** Thirteen cars and four tracks are in the build. All of them have been driven in the game, the orange Supra and the green Eclipse since 29 December. [Game results](game-results.md)
 
 ## Who works on what right now
 
@@ -17,7 +17,7 @@ Took something over, or finished? Change this table in the same commit.
 | What | Now |
 |---|---|
 | **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
-| **Orange Supra and green Eclipse are back** ([kit/film](../kit/film/README.md)) | The two film cars Codex began, now cars 12 and 13 next to Tidebreaker and Static. Handling and sound of the sister cars. On 29 December both got a detail round outside and inside (about 586,000 and 551,000 triangles close up), an independent check and repairs. Installed. Not driven in the game yet |
+| **Orange Supra and green Eclipse are back** ([kit/film](../kit/film/README.md)) | The two film cars Codex began, now cars 12 and 13 next to Tidebreaker and Static. Handling and sound of the sister cars. On 29 December both got a detail round outside and inside (about 586,000 and 551,000 triangles close up), an independent check and repairs. Installed and driven in the game by day and at night, one drift lap each without a cone, 143 to 144 pictures per second. [Results](game-results.md#orange-supra-and-green-eclipse-29-december-2026). Left on purpose: one skirt logo on the orange car reads backwards |
 | **Detail round for Tidebreaker and Static** | More real parts outside and in the cabin, about 660,000 and 635,000 triangles close up. An independent check found 28 faults, nearly all are repaired. Left: a strip 0.8 mm too close on Static's arches, uneven rubber under Static's headlamp, a half hidden name on the cooler, thin open edges on some window bands. Seen in the game by day, at night and from the cockpit, 144 pictures per second |
 | **Engine sounds of our own** ([sound.md](sound.md)) | Tidebreaker and Static, with a hard, banging rev limiter. Recorded and measured in the game, not judged by a person yet |
 | **RX-7** | Paint at double sharpness, new leather, cloth and carbon in the cabin. Seen in the game, 144 pictures per second |
@@ -47,7 +47,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 | Part | Seen |
 |---|---|
-| Cars | All eleven are in the class Drift with name, picture and livery, and drive |
+| Cars | All thirteen are in the class Drift with name, picture and livery, and drive |
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |
