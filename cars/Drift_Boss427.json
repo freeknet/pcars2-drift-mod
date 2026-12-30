@@ -209,5 +209,6 @@
     }
   },
   "menuPower": 625,
+  "xlastId": 249,
   "notes": "Green widebody 1970 Mustang with a body of our own on the 1966 Mustang: chassis, H-pattern gearbox and steering place are the donor's. Engine data and engine sound come from the 7-litre race V8 of the Ford GT40 Mk IV, torque x1.26: about 813 Nm and 625 hp. The limiter bounces 250 rpm wide, so it is heard hard. Wide modern tyres (the tyre file of the BMW 1M), so springs, dampers and bars are firmer than in the Mustang 66 and the final drive is shorter: third gear ends at about 140 km/h. Lock 48 degrees, because the front tyre is 315 mm wide and the arches are drawn for 50. The tie rods are the moved ones of the Mustang 66, and all front links stand 136 mm further out, together with the wheels, so the wheels turn about the same axis as in the stock car. Traction control is off by default: node tools/tune.js boss427 set traction-control on. Build the body with kit/boss/build.js before the car."
 }

@@ -80,4 +80,6 @@ Nothing of the donor's cockpit stays: needles, lever, glass, wipers, seats and d
 
 `cars/Drift_Boss427.json`. Engine: the 7-litre V8 of the Ford GT40 Mk IV with 1.26 times the torque, 813 Nm and 626 hp, limiter 7000 with a 250 rpm bounce. Sound: the same car's, with loud bangs, no samples of our own. Tyres: the file of the BMW 1M. Gears 69, 99, 140 and 191 km/h, push 1.44 in second and 1.02 in third. `node tools/tune.js boss427 show` prints the rest.
 
-`stance.json` and the car file must agree on `centreX`, `width` and `radius`, or the builder stops.
+`stance.json` and the car file must agree on `centreX`, `width` and `radius`, or the builder stops. If the front `centreX` changes, move `[Body]#2`, `#3` and `[BAR]#1` to `#10` under `suspension` by the same distance.
+
+`xlastId` is fixed at 249, so the other thirteen cars keep their numbers.

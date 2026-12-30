@@ -140,6 +140,12 @@ function strip(a, b, out, closed = false) {
   for (let i = 0; i < (closed ? n : n - 1); i++) { const j = (i + 1) % n, e = new Shape().quad(P(a[i]), P(a[j]), P(b[j]), P(b[i])); s.add(e.facing(typeof out === 'function' ? out(P(a[i])) : out)); }
   return s;
 }
+// Fills a nearly flat closed line of points in space.
+function flat(ring, out) {
+  const mid = ring.reduce(S.add, [0, 0, 0]).map(v => v / ring.length), s = new Shape();
+  ring.forEach((p, i) => { s.add(new Shape().tri(mid, p, ring[(i + 1) % ring.length]).facing(out)); });
+  return s;
+}
 const mirrorPoint = p => p.length > 3 ? [-p[0], p[1], p[2], -p[3], p[4], p[5]] : [-p[0], p[1], p[2]];
 const mirrored = shape => { const o = new Shape(); o.t = (Array.isArray(shape) ? new Shape().add(shape) : shape).t.map(([a, b, c, p, q, r]) => [mirrorPoint(a), mirrorPoint(c), mirrorPoint(b), p, r, q]); return o; };
 
@@ -160,4 +166,4 @@ function part(name, material, shape, { crease = 48, uv = p => [p[0], p[2]], pare
   }
   return out;
 }
-module.exports = { spline, even, half, fill, net, strip, bridge, mirrorPoint, mirrored, part };
+module.exports = { spline, even, half, fill, net, strip, bridge, flat, mirrorPoint, mirrored, part };
