@@ -1,5 +1,5 @@
 {
-  "photo": {"eye":[-4.5198,1.3368,-5.0409],"target":[-0.3601,0.5949,-0.781],"angle":38.841,"roll":-0.02932,"width":1080,"height":949,"picture":"photo.jpg","steer":-36},
+  "photo": {"eye":[-4.5198,1.3368,-5.0409],"target":[-0.3601,0.5949,-0.781],"angle":38.841,"roll":-0.02932,"width":1080,"height":949,"picture":"photo.jpg","steer":-25},
   "front34": {"eye":[3.8787,0.5094,-6.2676],"target":[0.5453,0.5721,-1.2792],"angle":30.642,"roll":0.02187,"width":881,"height":379,"picture":"front34.png","steer":-2.4},
   "rear34": {"eye":[2.5062,1.2228,8.0957],"target":[0.5107,0.7192,2.4597],"angle":22.854,"roll":0.00464,"width":759,"height":379,"picture":"rear34.png","steer":0},
   "faceOn": {"eye":[0.0548,0.9822,-6.4791],"target":[-0.1072,0.6829,-0.4887],"angle":42.653,"roll":0.00947,"width":1008,"height":566,"picture":"front.jpg","steer":0},

@@ -1,5 +1,6 @@
 // Outline of the Boss 427, a widebody 1970 fastback. Metres from the midpoint of the axles: x left, y up, z backwards. All numbers
-// were measured from six pictures with solved cameras (camera.json); good to 1 or 2 cm. Left half only, `pair` mirrors it.
+// were measured from six pictures with solved cameras (camera.json); good to 1 or 2 cm, the sail beside the rear glass to 3 or 4, because
+// the pictures do not agree there. Left half only, `pair` mirrors it. After a change run match.js --edge (outline) and clear.js (tyres).
 //
 // SURFACES, all smooth, and valid a little beyond their panels
 //   low(z, y) -> x            side below the crease, sill to crease
@@ -9,6 +10,7 @@
 //   screen(u, v) -> [x,y,z]   windscreen, u -1..1 across, v 0 foot .. 1 top
 //   cap(u, v) -> [x,y,z]      nose beside the grille: u 0 fender seam, 3 outer side of the lamp, 5 inner side; v 0 brow edge .. 1 bumper
 //   chin(s, v) -> [x,y,z]     green valance: s 0 middle .. 1 arch, v 0 at the bumper, 1 crease, 2 lowest edge
+//   cheek(u, v) -> [x,y,z]    fender under the horizontal seam, beside the chin: u 0 front .. 1 wheel, v 0 seam .. 1 low edge
 //   tailZ(x, y) -> z          upright rear panel           arch(end, s, v) -> [x,y,z]   hump: s 0 front foot .. 1 rear foot, v 0 body .. 1 lip
 // CURVES (body.lines, points or functions; both neighbours of an edge take the same one)
 //   crease(z), edge(x) brow, bonnetGap(z), seam(y) and seamTop nose cap to fender, doorFront(y), doorRear(y), doorLow, sill(z), belt(z),
@@ -19,9 +21,11 @@
 //
 // WHO OWNS WHAT, and where the borders run
 //   sides.js   fenders behind the seam, doors, quarters, sills, both humps with lips and wheel houses, vent, side scoop, mirrors, handles, pipes
-//   nose.js    everything in front of the seam (cap, brow, lamps, grille, bumper, chin) and the bonnet with scoop up to bonnetRear
+//   nose.js    everything in front of the seam (cap, brow, lamps, grille, bumper, chin), the cheek under the horizontal seam, and the bonnet
+//              with scoop up to bonnetRear
 //   glass.js   windscreen, cowl between bonnetRear and glassFoot, pillars, roof and sail (house, down to t 0 and back to lidEnd), all glass, wipers
 //   tail.js    behind z = TAIL on the side and behind the rear glass on top: boot lid, spoiler, panel, lamps, bumper, valance
+// Meshes come from panel.js: a panel is an outline in the coordinates of a surface, cut out by lowSkin, highSkin, houseSkin, hoodSkin, capSkin.
 // A gap is GAP wide: every panel ends GAP/2 before the shared curve and turns inwards there.
 'use strict';
 const S = require('../delorean/textures/shapes');
@@ -139,14 +143,14 @@ const inner = z => { const k = soft((z + .626) / .10); if (k <= 0) return bonnet
 const houseRows = [
   [-.45, .708, 1.000, .610, 1.150, .520, 1.180, .280, 1.205, 1.215],
   [-.25, .732, 1.028, .645, 1.180, .560, 1.205, .300, 1.226, 1.233],
-  [-.10, .744, 1.042, .660, 1.196, .585, 1.226, .310, 1.254, 1.2640],
-  [.10, .755, 1.046, .6725, 1.203, .596, 1.2460, .315, 1.2755, 1.2850],
-  [.30, .762, 1.044, .684, 1.202, .606, 1.2480, .320, 1.2775, 1.2875],
+  [-.10, .744, 1.042, .660, 1.198, .585, 1.232, .310, 1.260, 1.2700],
+  [.10, .755, 1.046, .6725, 1.206, .597, 1.2510, .315, 1.2805, 1.2900],
+  [.30, .762, 1.044, .684, 1.204, .606, 1.2510, .320, 1.2805, 1.2905],
   [.50, .764, 1.036, .690, 1.189, .612, 1.2385, .320, 1.2720, 1.2830],
   [.70, .761, 1.027, .687, 1.169, .607, 1.2215, .318, 1.2615, 1.2725],
-  [.90, .760, 1.016, .672, 1.139, .597, 1.1990, .312, 1.2370, 1.2460],
-  [1.20, .759, .997, .657, 1.090, .587, 1.1360, .306, 1.1530, 1.1600],
-  [1.50, .737, .967, .640, 1.026, .575, 1.0530, .300, 1.0690, 1.0750],
+  [.90, .760, 1.016, .672, 1.142, .597, 1.2020, .312, 1.2390, 1.2480],
+  [1.20, .759, .997, .657, 1.095, .587, 1.1400, .306, 1.1530, 1.1600],
+  [1.50, .737, .967, .640, 1.030, .575, 1.0550, .300, 1.0690, 1.0750],
   [1.80, .713, .933, .625, .959, .561, .9700, .295, .9850, .9910],
   [1.95, .698, .916, .616, .930, .548, .9410, .290, .9570, .9620],
   [2.32, .635, .885, .570, .889, .500, .893, .270, .899, .9000]
@@ -216,9 +220,9 @@ const chinRows = [
   [0, 0, .302, -2.262, 0, .215, -2.095, 0, .119, -2.180], [1, .1, .304, -2.257, .1, .215, -2.093, .1, .119, -2.174], [2, .2, .307, -2.243, .2, .215, -2.085, .2, .119, -2.152],
   [3, .3, .307, -2.220, .3, .217, -2.062, .3, .119, -2.128], [4, .4, .309, -2.192, .4, .221, -2.036, .4, .120, -2.107], [5, .5, .322, -2.172, .5, .231, -2.014, .5, .123, -2.092],
   [6, .6, .358, -2.140, .6, .251, -1.992, .6, .127, -2.076], [7, .7, .376, -2.078, .7, .279, -1.964, .7, .138, -2.052], [8, .77, .383, -2.010, .775, .303, -1.945, .768, .163, -2.034],
-  [9, .803, .389, -1.955, .800, .322, -1.932, .805, .200, -2.012], [10, .826, .396, -1.918, .816, .343, -1.912, .822, .256, -1.955], [11, .838, .403, -1.897, .826, .368, -1.892, .824, .312, -1.910], [12, .862, .4115, -1.878, .846, .384, -1.868, .835, .352, -1.868], [13, .905, .4118, -1.832, .894, .388, -1.832, .884, .364, -1.836], [14, .943, .412, -1.790, .940, .400, -1.792, .936, .388, -1.796]];
+  [9, .803, .389, -1.955, .800, .322, -1.932, .805, .200, -2.012], [10, .826, .396, -1.918, .816, .343, -1.912, .822, .256, -1.955], [11, .838, .403, -1.897, .826, .368, -1.892, .824, .312, -1.910], [12, .848, .409, -1.884, .834, .390, -1.879, .824, .360, -1.880]];
 const chinAt = spline(chinRows);
-const chin = (s, v) => { const r = chinAt(14 * Math.abs(s)), p = section([0, 1, 2], [r.slice(0, 3), r.slice(3, 6), r.slice(6, 9)])(v); return [s < 0 ? -p[0] : p[0], p[1], p[2]]; };
+const chin = (s, v) => { const r = chinAt(12 * Math.abs(s)), p = section([0, 1, 2], [r.slice(0, 3), r.slice(3, 6), r.slice(6, 9)])(v); return [s < 0 ? -p[0] : p[0], p[1], p[2]]; };
 
 // ---- tail ----
 const tailZ = (x, y) => 2.334 - .030 * Math.abs(x / .80) ** 5 - .012 * (1 - (x / .84) ** 4) * Math.max(0, 1 - ((y - .665) / .125) ** 2) ** 1.5;
@@ -251,7 +255,7 @@ function makeHump(end) {
     const [z, y, sharp] = H[i], B = onSkin(z, y), d = [B[2] - l[2], B[1] - l[1]], chord = Math.hypot(...d), r = [d[0] / chord, d[1] / chord], w = [z, y];
     const skin = slopeIn(z, y)(-r[0], -r[1]); // how the skin itself runs towards the wheel
     const lift = free(i / (N - 1));
-    return { sharp, B: [B[0] + lift, B[1], B[2]], skinB: B, L: l, r, chord, take: Math.atan(skin) + clamp(sharp, 0, 1) * (end === 'front' ? .62 : .60) };
+    return { sharp, full: end === 'front' ? .47 : .60, B: [B[0] + lift, B[1], B[2]], skinB: B, L: l, r, chord, take: Math.atan(skin) + clamp(sharp, 0, 1) * (end === 'front' ? .62 : .60) };
   });
   // The direction in which the ribs leave changes slowly along the hump, whatever the skin does under it: no lumps.
   const calm = [], R = 22; made.forEach((_, i) => { let a = 0, b = 0; for (let k = -R; k <= R; k++) { const j = clamp(i + k, 0, N - 1), w = 1 - (k / (R + 1)) ** 2; a += w * made[j].take; b += w; } calm.push(a / b); });
@@ -263,12 +267,15 @@ const ventRise = s => { const k = clamp((s - .755) / .045, 0, 1) * clamp((.925 -
 const HUMP = { front: makeHump('front'), rear: makeHump('rear') };
 // One rib of a hump from the body (v 0) to the lip (v 1), a curve that leaves the skin, swells over the lip and turns down to it.
 function rib(h, v) {
-  const reach = h.chord, a = Math.cos(h.take), b = Math.sin(h.take), run = .36 * reach, over = Math.min(.60 * reach, .15), lean = .27;
+  const reach = h.chord, a = Math.cos(h.take), b = Math.sin(h.take), run = h.full * .60 * reach, over = Math.min(h.full * reach, .15), lean = .27 * (h.full / .60) ** 2;
   const P = [[reach, h.B[0]], [reach - run * a, h.B[0] + run * b], [over * Math.cos(lean), h.L[0] + over * Math.sin(lean)], [0, h.L[0]]], w = 1 - v;
   const q = [0, 1].map(k => w ** 3 * P[0][k] + 3 * w * w * v * P[1][k] + 3 * w * v * v * P[2][k] + v ** 3 * P[3][k]);
   return [q[1], h.L[1] + h.r[1] * q[0], h.L[2] + h.r[0] * q[0]];
 }
 const arch = (end, s, v) => { const i = clamp(s, 0, 1) * (N - 1), j = Math.min(N - 2, Math.floor(i)), f = i - j; return f < 1e-6 ? rib(HUMP[end][j], v) : mix(rib(HUMP[end][j], v), rib(HUMP[end][j + 1], v), f); };
+// The fender goes on under the horizontal seam: a cheek that turns in under the car. Its rear edge keeps on round the wheel where the lip ends.
+const cheekLow = spline([[0, .785, .284, -1.815], [.18, .812, .302, -1.807], [.48, .857, .334, -1.801], [.76, .903, .371, -1.796], [1, .941, .402, -1.790]]);
+const cheek = (u, v) => { const a = rib(HUMP.front[0], u), b = cheekLow(u), k = 4 * v * (1 - v) * (1 - u); return a.map((q, i) => lerp(q, b[i], v) + [.010, -.006, -.010][i] * k); };
 const humpLine = end => HUMP[end].map(h => h.skinB);
 
 // ---- shared lines ----
@@ -304,8 +311,12 @@ const lowSkin = (outline, g, o = {}) => M.fill(outline.map(([z, y]) => [z, y - c
 const highSkin = (outline, g, o = {}) => M.fill(outline, g.zs, g.t, high, { out: [1, .6, 0], ...o });
 const houseSkin = (outline, g, o = {}) => { const ts = []; for (let i = 1; i < 5 * g.house; i++) ts.push(i / g.house); return M.fill(outline, g.zs, ts, house, { out: [.5, 1, 0], ...o }); };
 // The bonnet is drawn whole, both halves in one: x runs from right to left.
-const hoodLines = g => { const fine = g.far ? [.27, .34] : along(x => x, .262, .358, g.near ? .006 : .024), rest = along(x => x, 0, .65, g.far ? .22 : g.near ? .03 : .08).filter(x => x < .25 || x > .37); const r = [...rest, ...fine].sort((a, b) => a - b); return [...r.slice(1).reverse().map(x => -x), ...r]; };
-const hoodSkin = (outline, g, o = {}) => M.fill(outline, hoodLines(g), g.zs, (x, z) => [x, hood(z, x), z], { out: [0, 1, 0], ...o });
+// The mesh of the bonnet runs along the walls of its raised middle (w = WALL there), or the walls would get teeth.
+const WALL = .31, REST = .50;
+const wide = (w, z) => { const a = Math.abs(w), h = RAISED.half(z); return Math.sign(w) * (a < WALL ? a * h / WALL : a < REST ? h + (a - WALL) * (REST - h) / (REST - WALL) : a); };
+const narrow = (x, z) => { const a = Math.abs(x), h = RAISED.half(z); return Math.sign(x) * (a < h ? a * WALL / h : a < REST ? WALL + (a - h) * (REST - WALL) / (REST - h) : a); };
+const hoodLines = g => { const fine = (g.far ? [-.012, .012] : g.near ? [-.016, -.0105, -.007, -.0035, 0, .0035, .007, .0105, .016] : [-.011, -.004, .004, .011]).map(d => WALL + d), rest = along(x => x, 0, .65, g.far ? .22 : g.near ? .03 : .08).filter(x => Math.abs(x - WALL) > .024); const r = [...rest, ...fine].sort((a, b) => a - b); return [...r.slice(1).reverse().map(x => -x), ...r]; };
+const hoodSkin = (outline, g, o = {}) => M.fill(outline.map(([x, z]) => [narrow(x, z), z]), hoodLines(g), g.zs, (w, z) => { const x = wide(w, z); return [x, hood(z, x), z]; }, { out: [0, 1, 0], ...o });
 const capSkin = (outline, g, o = {}) => M.fill(outline, along(u => u, 0, 5, g.far ? 1 : g.near ? .1 : .33), along(v => v, 0, 1, g.far ? .5 : g.near ? .05 : .14), cap, { out: [.4, 0, -1], ...o });
 // The turned-in edge of a panel: a strip along part of its outline, `depth` into the car along the skin's normal.
 // `inside` is any point of the panel's middle: the edge faces away from it.
@@ -334,7 +345,7 @@ const flank = (z, y) => low(z, y);
 const shoulder = z => S.range(13, i => high(z, i / 3));
 const top = (z, x) => { const u = Math.abs(x), i = inner(z); if (u <= i[0]) return z < -.63 ? hood(z, x) : z > .62 ? roof(z, x) : i[1]; return high(z, highX(z, Math.min(u, creaseX(z))))[1]; };
 
-const body = { GAP, TAIL, stance, out, uv, S, ...M, section, low, high, house, hood, roof, screen, cap, chin, tailZ, arch, rib, HUMP, inner, onSkin, creaseY: z => creaseY(z)[0], doorFrontZ: y => doorFrontZ(y)[0], doorRearZ: y => doorRearZ(y)[0], seamZ: y => seamAt(y)[0], sillLow: z => sillLow(z)[0], ventRise, grid, along, lowSkin, highSkin, houseSkin, hoodSkin, capSkin, hem, lowAt, highT, highX, houseT, houseX, lines: line,
+const body = { GAP, TAIL, stance, out, uv, S, ...M, section, low, high, house, hood, roof, screen, cap, chin, cheek, tailZ, arch, rib, HUMP, inner, onSkin, creaseY: z => creaseY(z)[0], doorFrontZ: y => doorFrontZ(y)[0], doorRearZ: y => doorRearZ(y)[0], seamZ: y => seamAt(y)[0], sillLow: z => sillLow(z)[0], ventRise, grid, along, lowSkin, highSkin, houseSkin, hoodSkin, capSkin, hem, lowAt, highT, highX, houseT, houseX, lines: line,
   add, pair, round, line: wire, ring, face, at, flank, shoulder, top, edge: line.edge, crease, bumper, rearBumper };
 module.exports = Object.assign(body, {
   EXHAUSTS: [[.832, .172, .49], [-.832, .172, .49]],

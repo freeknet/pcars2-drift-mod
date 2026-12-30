@@ -1,9 +1,11 @@
 // Do the tyres have room? Turns and lifts them through their whole travel and measures the way to every corner of the body mesh.
 //   node --no-warnings kit/boss/clear.js        prints the tightest places, ends with code 1 if a tyre touches
-// The tyre counts as a rounded drum of the size in stance.json. It is turned about the middle of the wheel.
+// The tyre counts as a rounded drum of the size in stance.json. It turns about an axle that stands ARM further in than its middle (AXIS in
+// build.js), so at full lock it also moves 9 cm to and fro.
 'use strict';
 const stance = require('./stance.json');
 const B = require('./body');
+const ARM = .117;
 
 function measure(parts, end, steers, lifts) {
   const w = stance[end], R = w.radius, half = w.width / 2, r = .028, seen = new Map();
@@ -11,7 +13,7 @@ function measure(parts, end, steers, lifts) {
     const P = p.positions, pts = [];
     for (let i = 0; i < P.length; i += 3) if (P[i] > .30 && Math.abs(P[i + 2] - w.z) < .75 && P[i + 1] < 1.0) pts.push([P[i] - w.centreX, P[i + 1] - w.y, P[i + 2] - w.z]);
     for (const s of steers) { const c = Math.cos(s * Math.PI / 180), n = Math.sin(s * Math.PI / 180); for (const l of lifts) for (const [x, y, z] of pts) {
-      const a = Math.abs(x * c - z * n), d = Math.hypot(y - l, x * n + z * c), u = a - (half - r), v = d - (R - r), gap = Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0) - r, old = seen.get(p.name);
+      const X = x + ARM, a = Math.abs(X * c - z * n - ARM), d = Math.hypot(y - l, X * n + z * c), u = a - (half - r), v = d - (R - r), gap = Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0) - r, old = seen.get(p.name);
       if (!old || gap < old.gap) seen.set(p.name, { gap, steer: s, lift: l, at: [x + w.centreX, y + w.y, z + w.z] });
     } }
   }

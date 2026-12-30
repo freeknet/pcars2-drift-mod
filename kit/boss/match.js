@@ -49,11 +49,13 @@ function curves(side) {
   return out;
 }
 
-// Pieces of the car with the front wheels turned as in the picture.
+// Pieces of the car with the front wheels turned as in the picture. They turn about an axle that stands ARM further in, as in build.js, so a
+// turned wheel also moves to and fro. The photo shows that: its front wheel stands 5 cm further forward than one that only turns.
+const ARM = .117;
 function steered(c, degrees) {
-  const a = degrees * Math.PI / 180, C = Math.cos(a), N = Math.sin(a), move = l => { for (let i = 0; i < l.length; i += 3) [l[i], l[i + 2]] = [l[i] * C + l[i + 2] * N, l[i + 2] * C - l[i] * N]; return l; };
+  const a = degrees * Math.PI / 180, C = Math.cos(a), N = Math.sin(a), move = (l, d) => { for (let i = 0; i < l.length; i += 3) { const x = l[i] + d, z = l[i + 2]; l[i] = x * C + z * N - d; l[i + 2] = z * C - x * N; } return l; };
   const real = c.builder.pieces.bind(c.builder);
-  return { ...c, builder: { ...c.builder, centre: c.builder.centre.bind(c.builder), modules: c.builder.modules.bind(c.builder), pieces: (...q) => real(...q).map(p => /^wheel_.F/.test(p.parent) ? { ...p, positions: move([...p.positions]), normals: move([...p.normals]) } : p) } };
+  return { ...c, builder: { ...c.builder, centre: c.builder.centre.bind(c.builder), modules: c.builder.modules.bind(c.builder), pieces: (...q) => real(...q).map(p => /^wheel_.F/.test(p.parent) ? { ...p, positions: move([...p.positions], p.parent[6] === 'L' ? ARM : -ARM), normals: move([...p.normals], 0) } : p) } };
 }
 // Which pixels the car covers, and what lies on its border.
 function mask(parts, see, w, h) {
@@ -88,14 +90,14 @@ if (require.main === module) {
       const im = { ...pic, rgb: Buffer.from(pic.rgb) }; for (const side of [1, -1]) if (!has('--near') || side === Math.sign(c.eye[0])) for (const [p, colour] of curves(side)) draw(im, see, p, colour);
       fs.writeFileSync(path.join(out, name + '-lines.png'), png(im.w, im.h, im.rgb)); console.log(path.relative(root, path.join(out, name + '-lines.png'))); continue;
     }
-    const K = require('./build'), car = steered(K.car(), c.steer || 0);
+    const K = require('./build'), plain = K.car(), car = steered(plain, c.steer || 0);
     const parts = car.builder.pieces(car.builder.modules(false), 'mid').filter(p => !p.blur).map(p => ({ ...p, offset: /^wheel_/.test(p.parent) ? car.builder.centre(p.parent.slice(6)) : [0, 0, 0] })), m = mask(parts, see, c.width, c.height);
     compare(name, c, m);
     if (has('--edge')) { // our outline in red on the picture
       const { w, h } = pic, im = { w, h, rgb: Buffer.from(pic.rgb) }; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) if (m[y * w + x] && !(m[y * w + x - 1] && m[y * w + x + 1] && m[(y - 1) * w + x] && m[(y + 1) * w + x])) im.rgb.set([255, 30, 30], 3 * (y * w + x));
       fs.writeFileSync(path.join(out, name + '-edge.png'), png(w, h, im.rgb)); console.log(path.relative(root, path.join(out, name + '-edge.png'))); continue;
     }
-    K.preview(car, [name], { quick: !has('--full'), out, detail: get('--detail', 'near'), clay: has('--clay') });
+    K.preview(plain, [name], { quick: !has('--full'), steer: c.steer ? -c.steer : undefined, out, detail: get('--detail', 'near'), clay: has('--clay') });
     const ours = path.join(out, name + '.png'), real = path.join(REF, c.picture), over = path.join(out, name + '-over.png');
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', ours, '-i', real, '-filter_complex', `[1]scale=${c.width}:${c.height},format=rgb24,split[p][q];[0]scale=${c.width}:${c.height},format=rgb24,split[r][s];[p][r]blend=all_mode=average[m];[q][s][m]${c.width > 1.6 * c.height ? 'v' : 'h'}stack=3`, over]);
     console.log(path.relative(root, over));

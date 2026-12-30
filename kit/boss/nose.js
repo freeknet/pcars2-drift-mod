@@ -4,7 +4,7 @@
 'use strict';
 const { flat } = require('./panel');
 module.exports = body => {
-  const { S, GAP, stance, add, pair, round, uv, grid, along, capSkin, highSkin, hoodSkin, lowSkin, hem, high, highX, hood, cap, chin, seamZ, creaseY, lines: L, strip, net, turned, shifted } = body;
+  const { S, GAP, stance, add, pair, round, uv, grid, along, capSkin, highSkin, hoodSkin, lowSkin, hem, high, highX, hood, cap, chin, cheek, seamZ, creaseY, lines: L, strip, net, turned, shifted } = body;
   const half = GAP / 2;
   return detail => {
     const g = grid(detail), step = g.far ? .12 : g.near ? .02 : .05, front = [0, 0, -1], coarse = (a, b, c) => g.far ? c : g.near ? a : b;
@@ -69,20 +69,27 @@ module.exports = body => {
     const o = blade(0), i2 = blade(.004), wayOut = p => [p[0] * .4, 0, -1];
     add('BUMPER', new S.Shape().add(S.sheet(o, { out: wayOut }), S.sheet(i2, { out: p => wayOut(p).map(v => -v) }), S.sheet([o.map(r => r[0]), i2.map(r => r[0])], { out: [0, -1, 0] }), S.sheet([o.map(r => r.at(-1)), i2.map(r => r.at(-1))], { out: [0, 1, 0] }), ...[0, o.length - 1].map(k => S.sheet([o[k], i2[k]], { out: [k ? 1 : -1, 0, .5] }))), 'chrome', S_spot('chrome'));
     // Between bumper and grille a green shelf, as wide as the car.
-    add('BUMPER_SHELF', S.sheet(ss.filter(s => Math.abs(s) < 8.7).map(s => { const b = L.bumper(s), u = Math.min(.862, Math.abs(b.at[0])) * Math.sign(b.at[0]); return [[b.at[0], b.at[1] + b.half * .6, b.at[2] - b.out[2] * .008], [u * .985, .445, b.at[2] + .075], [u * .97, .46, b.at[2] + .16]]; }), { out: [0, 1, 0] }), 'paint', uv.front);
+    add('BUMPER_SHELF', S.sheet(ss.filter(s => Math.abs(s) < 8.7).map(s => { const b = L.bumper(s), u = Math.min(.862, Math.abs(b.at[0])) * Math.sign(b.at[0]); return [[b.at[0], b.at[1] + b.half * .6, b.at[2] - b.out[2] * .008], [u * .985, .445, b.at[2] + .075], [u * .97, .46, Math.min(b.at[2] + .16, S.lerp(-1.80, -1.845, S.smooth(.60, .75, Math.abs(u))))]]; }), { out: [0, 1, 0] }), 'paint', uv.front);
 
     // ---- chin ----
-    const cs = along(s => s, -1, 1, coarse(.018, .05, .16)), vs = coarse([0, .12, .25, .4, .55, .7, .85, 1, 1.15, 1.3, 1.5, 1.7, 1.85, 2], [0, .3, .6, 1, 1.4, 2], [0, 1, 2]);
-    const faceOut = p => [p[0] * .7, .2, -1];
+    const cs = along(s => s, -1, 1, coarse(.018, .04, .16)), vs = coarse([0, .12, .25, .4, .55, .7, .85, 1, 1.15, 1.3, 1.5, 1.7, 1.85, 2], [0, .3, .6, 1, 1.4, 2], [0, 1, 2]);
+    const faceOut = p => [p[0] * 1.8, .1, -1];
     add('CHIN', net(cs.map(s => vs.map(v => chin(s, v))), faceOut), 'paint', uv.front);
     // Its floor runs back under the engine, but at the corners it stays short, because the wheel turns there.
     // The back of the sheet can be seen past the wheel. It ends a little below the slot, whose box hides the rest.
     const vb = vs.filter(v => v > .2), sheet = cs.map(s => vb.map(v => chin(s, v)));
     add('CHIN_BACK', turned(net(shifted(sheet, faceOut, (i, j) => -.006 * Math.min(1, (2 - vb[j]) / .15) - .0006), faceOut)), 'black_paint');
-    const edge = cs.map(s => chin(s, 2)), inn = edge.map(([x, y, z], i) => { const k = 1 - S.smooth(.42, .60, Math.abs(cs[i])); const c = S.unit([-x * .9, 0, 1]); return [[x, y, z], [x + c[0] * .004, y - .005, z + c[2] * .004], [x + c[0] * .010, y - .004, z + c[2] * .010], [x + c[0] * (.012 + .09 * k), y + .012 * k, z + c[2] * (.012 + .09 * k)], [x + c[0] * (.014 + .09 * k) , y + .012 * k + .02, z + c[2] * (.014 + .26 * k)]]; });
-    add('CHIN_UNDER', S.sheet(inn, { out: p => [-p[0] * .9, -1.2, .9] }), 'black_paint');
+    const edge = cs.map(s => chin(s, 2)), inn = edge.map(([x, y, z], i) => { const k = 1 - S.smooth(.49, .70, Math.abs(cs[i])); const c = S.unit([-x * .9, 0, 1]); return [[x, y, z], [x + c[0] * .004, y - .005, z + c[2] * .004], [x + c[0] * .010, y - .004, z + c[2] * .010], [x + c[0] * (.012 + .09 * k), y + .012 * k, z + c[2] * (.012 + .09 * k)], [x + c[0] * (.014 + .09 * k) , y + .012 * k + S.lerp(-.003, .02, k), z + c[2] * (.014 + .26 * k)]]; });
+    add('CHIN_UNDER', S.sheet(inn.filter((_, i) => Math.abs(cs[i]) < .74), { out: p => [-p[0] * .9, -1.2, .9], thick: .002 }), 'black_paint');
+    // The side of the chin, back to the cheek of the fender, and the cheek itself. Its back shows past the wheel, so it is a real sheet.
+    const m = coarse(16, 8, 3), chinRim = [...S.range(m + 1, i => chin(S.lerp(.70, 1, i / m), 2)), ...S.range(coarse(6, 3, 1), i => chin(1, 2 - 2 * (i + 1) / coarse(6, 3, 1)))];
+    add('CHIN_SIDE', pair(S.sheet(chinRim.map((p, i) => { const q = cheek(0, 1 - i / (chinRim.length - 1)); return [p, S.mix(p, q, .5), q]; }), { out: [1, -.8, .1], thick: .003 })), 'paint', uv.front);
+    const cu = S.range(coarse(17, 8, 4), i => i / coarse(16, 7, 3)), cv = S.range(coarse(9, 5, 2), i => i / coarse(8, 4, 1)), cheeks = cu.map(u => cv.map(v => cheek(u, v))), outwards = [.7, -.5, -.6];
+    const back = shifted(cheeks, outwards, () => -.005);
+    add('CHEEK', pair(net(cheeks, outwards)), 'paint', uv.side);
+    add('CHEEK_BACK', pair(new S.Shape().add(turned(net(back, outwards)), strip(cheeks.map(r => r.at(-1)), back.map(r => r.at(-1)), () => [-.4, -.4, 1]))), 'black_paint');
     // The slot between bumper and valance: a dark box behind it.
-    add('CHIN_SLOT', S.sheet(cs.filter(s => Math.abs(s) < .84).map(s => { const p = chin(s, 0); return [p, [p[0] * .97, p[1] - .004, p[2] + .02], [p[0] * .95, p[1] + .01, p[2] + .12], [p[0] * .95, .445, p[2] + .13]]; }), { out: [0, .6, -.8] }), 'black');
+    add('CHIN_SLOT', S.sheet(cs.filter(s => Math.abs(s) < .98).map(s => { const p = chin(s, 0); return [p, [p[0] * .97, p[1] - .004, p[2] + .02], [p[0] * .95, p[1] + .01, Math.min(p[2] + .12, S.lerp(-1.80, -1.858, S.smooth(.60, .75, Math.abs(p[0]))))], [p[0] * .95, .445, Math.min(p[2] + .13, S.lerp(-1.80, -1.850, S.smooth(.60, .75, Math.abs(p[0]))))]]; }), { out: [0, .6, -.8] }), 'black');
     // ---- rods, tow ring, amber lamps ----
     const rod = (n, a, b) => add(n, pair(new S.Shape().add(S.tube([a, b], .0045, { seg: coarse(8, 5, 3) }), ...(g.far ? [] : [a, b].map(p => ball(S, p, .010, g.near ? 10 : 6))))), 'steel');
     const on = (x, v, d = .008) => { let a = 0, b = 1; for (let k = 0; k < 30; k++) { const m = (a + b) / 2; if (chin(m, v)[0] < x) a = m; else b = m; } const p = chin(a, v); return [p[0], p[1], p[2] - d]; };
