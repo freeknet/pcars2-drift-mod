@@ -19,7 +19,20 @@ module.exports = body => {
 
   // ---- how the skin turns round the end of the car ----
   // The whole section of the car at z: q 0..1 from the lower edge to the crease, 1..2 over the shoulder, 2..3 over the sail to the gap of the lid.
-  const contour = (q, z) => q <= 1 ? [low(z, lerp(LOW, creaseY(z), q)), lerp(LOW, creaseY(z), q), z] : q <= 2 ? high(z, 4 * (q - 1)) : house(z, (q - 2) * houseX(z, XG));
+  const plain = (q, z) => q <= 1 ? [low(z, lerp(LOW, creaseY(z), q)), lerp(LOW, creaseY(z), q), z] : high(z, 4 * (q - 1));
+  // sides.js smooths the crease away behind the rear arch, as in the photo, and lets it come back before TAIL. When it leaves it out up to
+  // TAIL, set IRON to 1: then the same smooth curve goes on here. The two must change together, or the skins part at TAIL.
+  const IRON = 0, UNDER = .10, ABOVE = .12, ironed = new Map();
+  function iron([x, y, z]) {
+    const c = creaseY(z), u = (y - c + UNDER) / (UNDER + ABOVE), v = 1 - u; if (!IRON || u <= 0 || v <= 0) return [x, y, z];
+    let q = ironed.get(z);
+    if (!q) {
+      const topAt = h => { let a = 1, b = 2; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (plain(m, z)[1] < h) a = m; else b = m; } return plain(a, z)[0]; }, e = .004, y0 = c - UNDER, y1 = c + ABOVE;
+      ironed.set(z, q = [low(z, y0), topAt(y1), (low(z, y0) - low(z, y0 - e)) / e, (topAt(y1 + e) - topAt(y1)) / e]);
+    }
+    return [v * v * (1 + 2 * u) * q[0] + u * u * (3 - 2 * u) * q[1] + (UNDER + ABOVE) * u * v * (v * q[2] - u * q[3]), y, z];
+  }
+  const contour = (q, z) => q <= 2 ? iron(plain(q, z)) : house(z, (q - 2) * houseX(z, XG));
   const END = 2.30, table = S.range(601, i => contour(i / 200, END)), way = table.reduce((a, p, i) => { a.push(i ? a[i - 1] + Math.hypot(p[0] - table[i - 1][0], p[1] - table[i - 1][1]) : 0); return a; }, []);
   const qAt = s => { let i = way.findIndex(v => v >= s); if (i <= 0) return i < 0 ? 3 : 0; return (i - 1 + (s - way[i - 1]) / (way[i] - way[i - 1])) / 200; }, sAt = q => { const i = Math.min(599, Math.floor(q * 200)); return lerp(way[i], way[i + 1], q * 200 - i); };
   // Its direction outwards, taken over a centimetre and a half, so that the small shelf at the crease does not kink the rounding.
@@ -60,8 +73,10 @@ module.exports = body => {
     const rimLine = [...outer, ...along(y => [xg, y], outer.at(-1)[1], LIP - .001, coarse(.03, .06, .2)).slice(1, -1), ...dense.slice().reverse(), ...along(x => [x, sag(x)], 0, outer[0][0], coarse(.03, .10, .4)).slice(0, -1)];
     add('FACE', pair(fill(rimLine, xs, ys, faceAt, { out: back })), 'paint', uv.rear);
     // From the rim a small rounding and a slanting wall lead down to the panel.
-    const round0 = .0045, wallN = dense.map((p, i) => { const a = dense[Math.max(0, i - 1)], b = dense[Math.min(dense.length - 1, i + 1)], t = Math.hypot(b[0] - a[0], b[1] - a[1]); return i === 0 ? [0, 1] : [-(b[1] - a[1]) / t, (b[0] - a[0]) / t]; });
-    const slant = dense.map(p => p[0] > .74 && p[1] < .77 ? .011 : .004), wall = dense.map(([x, y], i) => {
+    const round0 = .0045, reach = g.far ? 0 : g.near ? .008 : .014, // the direction comes from points a little further off, because some lie almost on each other
+      far = (i, k) => { let j = i; while (dense[j + k] && (j === i || Math.hypot(dense[j][0] - dense[i][0], dense[j][1] - dense[i][1]) < reach)) j += k; return dense[j]; };
+    const wallN = dense.map((p, i) => { const a = far(i, -1), b = far(i, 1), t = Math.hypot(b[0] - a[0], b[1] - a[1]); return i === 0 ? [0, 1] : [-(b[1] - a[1]) / t, (b[0] - a[0]) / t]; });
+    const slant = dense.map(p => lerp(.004, .011, S.smooth(.730, .762, p[0]) * S.smooth(.776, .752, p[1]))), wall = dense.map(([x, y], i) => {
       const m = wallN[i], z = tailZ(x, y), n = coarse(3, 1, 1), w = slant[i], out = S.range(n + 1, k => { const a = Math.PI / 2 * k / n, c = Math.cos(a), q = Math.sin(a); return lit([x + m[0] * round0 * q, y + m[1] * round0 * q, z - round0 * (1 - c)], [m[0] * q, m[1] * q, c]); });
       const P = [x + m[0] * (round0 + w), y + m[1] * (round0 + w)], end = [P[0], P[1], panelZ(...P) - .0015], h = Math.hypot(w, DEEP), nn = [m[0] * DEEP / h, m[1] * DEEP / h, w / h];
       out.push(lit(end, nn)); return out;
@@ -157,10 +172,10 @@ module.exports = body => {
         const r = R(...k), zt = r + .052 - .028 * fold, zk = r + .046 - .028 * fold, inner = d => mix(t, k, d / .075), front = S.range(bendy, i => { const u = (i + 1) / (bendy + 1), s = Math.sin(Math.PI * u) / .075; return [lerp(a[0], t[0], u) + (k[0] - t[0]) * .013 * s, lerp(a[1], t[1], u) + (k[1] - t[1]) * .013 * s, lerp(a[2], zt - .005, u) + .012 * s * Math.hypot(k[0] - t[0], k[1] - t[1])]; });
         const u0 = mix(k, t, .10), k0 = mix(k, t, -.04);
         // Underneath it goes back to the foot, always a sheet's thickness behind the hollow of the front face.
-        const m = Math.hypot(k[0] - t[0], k[1] - t[1]), way = [(k[0] - t[0]) / m, (k[1] - t[1]) / m], drop = p => (p[0] - t[0]) * way[0] + (p[1] - t[1]) * way[1], face = [a, ...front, [...t, zt]], last = [...k0, r + .0010];
+        const m = Math.hypot(k[0] - t[0], k[1] - t[1]), way = [(k[0] - t[0]) / m, (k[1] - t[1]) / m], drop = p => (p[0] - t[0]) * way[0] + (p[1] - t[1]) * way[1], face = [a, ...front, [...t, zt]];
         const behind = (p, w) => { const j = Math.max(0, face.findIndex((q, h) => h && q[2] >= p[2]) - 1), f = mix(face[j], face[j + 1], clamp((p[2] - face[j][2]) / (face[j + 1][2] - face[j][2]), 0, 1)), d = Math.max(0, drop(f) + w - drop(p)); return [p[0] + way[0] * d, p[1] + way[1] * d, p[2]]; };
-        const under = S.range(turns, i => { const z = Math.min(face[turns - i][2], last[2] - .0015 * (i + 1)), p = mix(last, a, (last[2] - z) / (last[2] - a[2])); return behind(p, .0040 + .0050 * fold); });
-        return [a, ...front, [...inner(.0012), zt - .0052], [...t, zt - .0035], [...t, zt - .0012], [...inner(.0016), zt], [...mix(t, k, .35), lerp(zt, zk, .35) - .0012], [...mix(t, k, .70), lerp(zt, zk, .70) - .0014], [...mix(t, k, .975), zk], [...k, zk - .0014], [...k, zk - .0034], behind([...u0, r + .0085], .0030 + .0050 * fold), [...k0, r + .0085], last, ...under];
+        const last = behind([...k0, r + .0010], .0036), under = S.range(turns, i => { const z = Math.min(face[turns - i][2], last[2] - .0015 * (i + 1)), p = mix(last, a, (last[2] - z) / (last[2] - a[2])); return behind(p, .0040); });
+        return [a, ...front, [...inner(.0012), zt - .0052], [...t, zt - .0035], [...t, zt - .0012], [...inner(.0016), zt], [...mix(t, k, .35), lerp(zt, zk, .35) - .0012], [...mix(t, k, .70), lerp(zt, zk, .70) - .0014], [...mix(t, k, .975), zk], [...k, zk - .0014], [...k, zk - .0034], behind([...u0, r + .0085], .0030), behind([...k0, r + .0085], .0034), last, ...under];
       };
       // The faces of a blade are smoothed one by one and meet in clear edges; its two ends are closed.
       const J = bendy + 1, faces = [[0, J], [J, J + 3], [J + 3, J + 6], [J + 6, J + 8], [J + 8, J + 10], [J + 10, J + 11], [J + 11, J + 12 + turns]];
@@ -178,7 +193,10 @@ module.exports = body => {
       const deck = (x, z) => [x, roof(z, x) - .0015, z];
       wing('SPOILER', cx.map(x => section([x, topY(x)], [x, lowY(x)], deck(x, R(x, .9) - .050), 0)));
       for (const [name, k] of [['SPOILER_LEFT', 1], ['SPOILER_RIGHT', -1]]) {
-        const rows = T.map((t, i) => { const fold = i / n, q = K[i]; return section(t, q, footOf(q, R(...q), fold), S.smooth(.45, 1, fold)); });
+        // The nearest place on the skin jumps from line to line of it; smoothed, the blade shines without waves.
+        let feet = K.map((q, i) => footOf(q, R(...q), i / n));
+        for (let k = coarse(6, 2, 0); k--;) feet = feet.map((p, i) => i && i < n ? p.map((v, j) => (feet[i - 1][j] + 2 * v + feet[i + 1][j]) / 4) : p);
+        const rows = T.map((t, i) => section(t, K[i], feet[i], S.smooth(.45, 1, i / n)));
         wing(name, rows.map(r => r.map(([x, y, z]) => [x * k, y, z])));
       }
       // Flange: a plate a hand's breadth lower, with three tabs on the lid and a round of small screws.
@@ -226,8 +244,8 @@ module.exports = body => {
       const sx = x => x / .30, plateCut = [[sx(.182), -1], [sx(.172), -.93], [sx(.1665), -.80], [sx(.1665), -.42], [sx(.162), -.29], [sx(.150), -.22]], low0 = s => -1 + 1.45 * S.smooth(5.25, 7.05, Math.abs(s)) ** 1.6;
       const right = along(s => [s, low0(s)], sx(.182), 6.78, coarse(.12, .4, 1)).slice(1), half = [...plateCut.slice().reverse(), ...right], bend = (a, b, c) => S.range(coarse(6, 3, 1), (i, n) => { const t = (i + 1) / (n + 1); return mix(mix(a, b, t), mix(b, c, t), t); }), kx = low0(6.78), tip = [...bend([6.78, kx], [7, kx + .11], [7, .60]), [7, .60], [7, .76], ...bend([7, .76], [7, 1], [6.80, 1])], topR = along(s => [s, 1], 6.80, -6.80, coarse(.12, .4, 1));
       const line = [...half.slice().reverse().map(([s, h]) => [-s, h]), ...half, ...tip, ...topR, ...tip.slice().reverse().map(([s, h]) => [-s, h])];
-      const ss = along(s => s, -7, 7, coarse(.10, .35, 1.4)), hs = coarse(S.range(19, i => -1 + (i + 1) / 10), [-.7, -.3, .05, .18, .35, .7], [.18]);
-      const o = onNet(line, ss, hs), skin = fill(o, ss, hs, at, { out }), edge = rolled(at, o, { out, r: .0030, turn: 150, steps: coarse(5, 3, 1), depth: .010 });
+      const ss = along(s => s, -7, 7, coarse(.14, .35, 1.4)), hs = coarse(S.range(13, i => -1 + (i + 1) / 7), [-.7, -.3, .05, .18, .35, .7], [.18]);
+      const o = onNet(line, ss, hs), skin = fill(o, ss, hs, at, { out }), edge = rolled(at, o, { out, r: .0030, turn: 150, steps: coarse(4, 3, 1), depth: .010 });
       add('BUMPER_REAR', shape(skin, edge), 'chrome', chrome);
       // Its hollow back is black, seen from below and through the slot above.
       const inner = along(s => s, -6.8, 6.8, coarse(.2, .5, 2)), low1 = s => Math.abs(s) < sx(.19) ? -.12 : low0(s) + .10, inset = [...inner.map(s => [s, low1(s)]), ...inner.slice().reverse().map(s => [s, .90])], rearAt = (s, h) => { const p = at(s, h), b = L.rearBumper(s); return [p[0] - b.out[0] * .0055, p[1], p[2] - b.out[2] * .0055]; };
@@ -246,7 +264,7 @@ module.exports = body => {
       add('VALANCE_LIP', pair(weave(roll)), 'paint', uv.rear);
       add('VALANCE_UNDER', pair(weave(roll.map((r, i) => { const p = r.at(-1), n = N[i]; return [p, [p[0] - n[0] * .020, p[1], p[2] - n[2] * .020], [p[0] - n[0] * .021, p[1] + .030, p[2] - n[2] * .021]].map((q, k) => lit(q, k < 2 ? [0, -1, 0] : [-n[0], 0, -n[2]])); }))), 'black_paint');
       // The floor of sides.js ends at TAIL. From there a black plate goes up to the lip, so nobody looks into the empty boot.
-      add('REAR_FLOOR', pair(S.sheet(roll.map((r, i) => { const p = r.at(-1), n = N[i], x = p[0] - n[0] * .018; return [[x, p[1] + .003, p[2] - n[2] * .018], [x, lerp(.3172, .3335, S.smooth(.47, .50, x)), TAIL - .012]]; }), { out: [0, -1, 0] })), 'black');
+      add('REAR_FLOOR', pair(S.sheet(roll.map((r, i) => { const p = r.at(-1), n = N[i], x = p[0] - n[0] * .018; return [[x, p[1] + .003, p[2] - n[2] * .018], [x, lerp(.3140, .3276 + (x - .48) * .0095, S.smooth(.47, .48, x)), TAIL - .006]]; }), { out: [0, -1, 0] })), 'black');
       if (!g.far) {
         add('TANK', S.box(.86, .115, .43, { bevel: .028, steps: coarse(4, 2, 1), place: S.move(0, .322, 2.010) }), 'black');
         add('TANK_STRAPS', shape(...[-.22, .22].map(x => { const ring = d => S.roundRect(.430 + 2 * d, .115 + 2 * d, .028 + d, coarse(3, 2, 1)); return S.loft([[-.015, -.002], [-.015, .003], [.015, .003], [.015, -.002]].map(([dx, d]) => ring(d).map(([z, y]) => [x + dx, .322 + y, 2.010 + z])), { closed: true, caps: [false, false] }).facing(p => [0, p[1] - .322, p[2] - 2.010]); })), 'steel');

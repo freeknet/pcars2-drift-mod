@@ -7,7 +7,7 @@
 'use strict';
 const { spot } = require('../delorean/textures/sheet');
 const { flat, fill, spline } = require('./panel');
-const { normal, lit, weave, stand, turnedPart, screw } = require('./fittings');
+const { normal, lit, weave, onNet, stand, turnedPart, screw } = require('./fittings');
 const { horse } = require('./letters');
 const S = require('../delorean/textures/shapes');
 const { range, lerp, clamp, smooth, mix, unit, cross, sub, dot, len, Shape } = S;
@@ -22,7 +22,7 @@ const OPENING = [[.600, .656], [.630, .6565], [.658, .6565], [.684, .656], [.703
 const BOWL = [[.600, .449, -2.094], [.592, .464, -2.140], [.574, .4765, -2.159], [.555, .4895, -2.168], [.535, .5145, -2.177], [.5235, .545, -2.188], [.5205, .576, -2.201], [.527, .602, -2.215], [.546, .629, -2.229], [.572, .648, -2.238], [.600, .656, -2.242]];
 // The two openings behind the lamp: x, y, radius of the corner. Behind them stands a honeycomb: its z at the inner end, and how it runs outwards.
 const SLOTS = [
-  { edge: [[.7515, .6215, .008], [.8505, .6230, .013], [.8595, .5695, .010], [.7560, .5605, .008]], mesh: [-2.046, .72] },
+  { edge: [[.7515, .6215, .008], [.8505, .6230, .013], [.8595, .5695, .010], [.7560, .5605, .008]], mesh: [-2.0510, .84] },
   { edge: [[.7510, .5525, .007], [.8590, .5545, .008], [.8610, .4980, .010], [.7390, .4905, .013]], mesh: [-2.022, .86] }
 ];
 // Strip of paint between grille and bumper: z of its upper edge (y .456) and of its foot (y .428) over x.
@@ -34,9 +34,10 @@ module.exports = body => {
   const ROLL = .0014, half = GAP / 2 + ROLL, // a rolled edge stands out by its radius, so the panels end that much earlier
     mirrorOne = k => p => [k * p[0], p[1], p[2]];
   // In front of the bonnet's corner the line of the cap's crest passes into the line of the brow, 1 mm higher. Both skins, the front and the top
-  // of the cap, are pulled to one common line there, or a step would show.
+  // of the cap, are pulled to one common line there, or a step would show. At the seam the front skin ends 3 mm inside the crease, so it is
+  // pulled out to it as well.
   const zOf = x => { let a = -2.279, b = -1.95; for (let k = 0; k < 44; k++) { const m = (a + b) / 2; if (body.crease(m)[0] < x) a = m; else b = m; } return (a + b) / 2; };
-  const crestAt = x => { const c = body.crease(zOf(x)), k = 1 - smooth(.555, .68, x); if (!k) return c; const e = L.edge(x); return [x, lerp(c[1], e[1], k), lerp(c[2], e[2], k)]; }, pull = q => q[0] > .69 ? null : sub(crestAt(q[0]), q);
+  const crestAt = x => { const c = body.crease(zOf(x)), k = 1 - smooth(.555, .68, x); if (!k) return c; const e = L.edge(x); return [x, lerp(c[1], e[1], k), lerp(c[2], e[2], k)]; }, pull = q => q[0] > .69 ? sub(body.crease(q[2]), q) : sub(crestAt(q[0]), q);
   const cap = (u, v) => { const p = body.cap(u, v), a = (1 - clamp(v / .45, 0, 1)) ** 2, d = a && pull(body.cap(u, 0)); return d ? p.map((x, k) => x + d[k] * a) : p; };
   const high = (z, t) => { const p = body.high(z, t), q = body.high(z, 0), d = z < -2.15 && pull(q); if (!d) return p; const a = 1 - smooth(0, .05, len(sub(p, q))); return p.map((x, k) => x + d[k] * a); };
   const onCrest = p => p[2] < -1.95 && len(sub(p.slice(0, 3), p[0] > .69 ? body.crease(p[2]) : crestAt(p[0]))) < 4e-6;
@@ -61,32 +62,33 @@ module.exports = body => {
   const valanceOut = p => [p[0] * 1.8, .1, -1];
 
   return detail => {
-    const g = grid(detail), coarse = (a, b, c) => g.far ? c : g.near ? a : b, step = coarse(.02, .05, .12);
+    const g = grid(detail), coarse = (a, b, c) => g.far ? c : g.near ? a : b, step = coarse(.02, .035, .07);
     const lathe = (rows, n, place) => S.lathe(rows, n).map(place), at = ([x, y, z]) => ([a, b, c]) => [x + b, y + c, z - a]; // a profile spun round an axle that looks forward
     const capOut = [.4, 0, -1];
 
     // ======== nose cap ========
-    const openPath = S.curve(OPENING, coarse(4, 2, 1)), dense = l => l.flatMap((p, i) => { const q = l[(i + 1) % l.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / coarse(.012, .036, .2))); return range(n, k => mix(p, q, k / n)); }), slots = SLOTS.map(o => dense(S.rounded(o.edge, coarse(5, 2, 1))).map(([x, y]) => onCap(x, y)));
+    const openPath = S.curve(OPENING, coarse(4, 2, 1)), dense = l => l.flatMap((p, i) => { const q = l[(i + 1) % l.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / coarse(.012, .024, .06))); return range(n, k => mix(p, q, k / n)); }), slots = SLOTS.map(o => dense(S.rounded(o.edge, coarse(5, 2, 1))).map(([x, y]) => onCap(x, y)));
     const seamC = (() => { let z = -1.985; for (let k = 0; k < 9; k++) z = seamZ(creaseY(z)) - half; return z; })(), tip = -2.2768;
     const uAt = z => { const x = body.crease(z)[0]; let a = -.2, b = 5; for (let k = 0; k < 44; k++) { const m = (a + b) / 2; if (cap(m, 0)[0] > x) a = m; else b = m; } return (a + b) / 2; };
     const sorted = list => [...new Set(list.map(v => +v.toFixed(7)))].sort((a, b) => b - a), crest0 = sorted([...along(z => z, seamC, tip, step), ...g.zs.filter(z => z < seamC && z > tip)]), foot = .656, inX = .5395;
     const crest = crest0.map(z => [uAt(z), 0]), seamSide = along(v => { const e = Math.hypot(...sub(cap(.05, v), cap(0, v))) / .05; return [half / e, v]; }, 1, 0, coarse(.06, .2, .5));
-    const low = [...along(x => onCap(x, .428), .60, .76, coarse(.02, .05, .16)), ...along(k => { const a = onCap(.76, .428); return [lerp(a[0], seamSide[0][0], k), lerp(a[1], 1, k)]; }, 0, 1, coarse(.1, .25, .5)).slice(1, -1)];
-    const corner = S.rounded([[inX - .004, .700], [inX, foot, .0085], [.58, foot]], coarse(5, 2, 1)).slice(1, -1), innerEnd = [cap(...crest.at(-1)).slice(0, 2), ...corner].map(([x, y], i) => i ? onCap(x, y) : crest.at(-1)), lipLine = along(x => onCap(x, foot), corner.at(-1)[0], .600, coarse(.012, .03, .07)), openUV = openPath.map(([x, y]) => onCap(x, y)), on3 = list => list.map(p => cap(p[0], p[1]));
+    const low = [...along(x => onCap(x, .428), .60, .76, coarse(.02, .035, .08)), ...along(k => { const a = onCap(.76, .428); return [lerp(a[0], seamSide[0][0], k), lerp(a[1], 1, k)]; }, 0, 1, coarse(.1, .2, .34)).slice(1, -1)];
+    const corner = S.rounded([[inX - .004, .700], [inX, foot, .0085], [.58, foot]], coarse(5, 3, 2)).slice(1, -1), innerEnd = [cap(...crest.at(-1)).slice(0, 2), ...corner].map(([x, y], i) => i ? onCap(x, y) : crest.at(-1)), lipLine = along(x => onCap(x, foot), corner.at(-1)[0], .600, coarse(.012, .024, .05)), openUV = openPath.map(([x, y]) => onCap(x, y)), on3 = list => list.map(p => cap(p[0], p[1]));
     const capLine = [...crest.slice(1), ...innerEnd.slice(1), ...lipLine.slice(1), ...openUV.slice(1), ...low, ...seamSide];
-    const capShape = fill(capLine, along(u => u, 0, 5, coarse(.1, .33, 1)), along(v => v, 0, 1, coarse(.05, .14, .5)), cap, { out: capOut, holes: slots }), capRim = border(capShape);
+    const capU = along(u => u, 0, 5, coarse(.1, .2, .5)), capV = along(v => v, 0, 1, coarse(.05, .1, .2)), capShape = clean(fill(capLine, capU, capV, cap, { out: capOut, holes: slots })), capRim = rimOf(cap, capLine, capU, capV, capOut), slotRims = slots.map(o => rimOf(cap, o, capU, capV, capOut, true));
     add('CAP', pair(capShape), 'paint', uv.front);
     if (!g.far) {
-      add('CAP_EDGE', pair(roll(capShape, on(on3(seamSide)), { r: .0014, steps: coarse(3, 2, 1), depth: .014 })), 'paint', uv.green);
-      add('LAMP_EDGE', pair(roll(capShape, (l => (p, q) => l(p, q) && !(onCrest(p) && onCrest(q)))(on(on3([...innerEnd, ...lipLine, ...openUV]), .003)), { r: .0035, steps: coarse(4, 2, 1), depth: 0, more: e => [[e[0], e[1], e[2] + .010]] })), 'paint', uv.green);
+      add('CAP_EDGE', pair(roll(capRim, on(on3(seamSide)), { r: .0014, steps: coarse(3, 2, 1), depth: .014 })), 'paint', uv.green);
+      add('LAMP_EDGE', pair(roll(capRim, (l => (p, q) => l(p, q) && !(onCrest(p) && onCrest(q)))(on(on3([...innerEnd, ...lipLine, ...openUV]), .003)), { r: .0035, steps: coarse(4, 2, 1), depth: 0, more: e => [[e[0], e[1], e[2] + .010]] })), 'paint', uv.green);
     }
     // The top of the cap, from the crest back to the seam and in to the bonnet. Along the crest it takes every corner that the cap has there.
     const crestZ = sorted([seamC, tip, ...capRim.map(e => e[0]).filter(onCrest).map(p => p[0] > .69 ? p[2] : zOf(p[0])).filter(z => z > tip && z < seamC)]);
     const back = along(x => { const z = L.seamTop(x)[2] - half; return [z, highX(z, x)]; }, L.bonnetGap(L.seamTop(.546)[2])[0], .832, step); back[0][1] = 4;
+    const round = back.at(-1); back.push(...along(k => mix(round, [seamC, 0], k), 0, 1, coarse(.1, .25, .5)).slice(1, -1));
     const inner4 = along(z => [z, 4], tip, back[0][0], step), topLine = [...back, ...crestZ.map(z => [z, 0]), ...along(t => [tip, t], 0, 4, coarse(.5, 1, 4)).slice(1), ...inner4.slice(1, -1)];
-    const topShape = fill(topLine, g.zs, g.t, high, { out: [1, .6, 0] }), onTop = list => list.map(([z, t]) => high(z, t));
+    const topShape = clean(fill(topLine, g.zs, g.t, high, { out: [1, .6, 0] })), onTop = list => list.map(([z, t]) => high(z, t));
     add('CAP_TOP', pair(topShape), 'paint', uv.top);
-    if (!g.far) add('CAP_TOP_EDGE', pair(roll(topShape, ((side, front) => (p, q) => side(p, q) || front(p) && front(q))(on(onTop([...back, [seamC, 0]]), onTop(inner4)), p => Math.abs(p[2] - high(tip, 0)[2]) < 2e-4 && p[0] < high(tip, 0)[0] + 1e-5), { r: .0014, steps: coarse(3, 2, 1), depth: .014 })), 'paint', uv.green);
+    if (!g.far) add('CAP_TOP_EDGE', pair(roll(rimOf(high, topLine, g.zs, g.t, [1, .6, 0]), ((side, front) => (p, q) => side(p, q) || front(p) && front(q))(on(onTop([...back, [seamC, 0]]), onTop(inner4)), p => Math.abs(p[2] - high(tip, 0)[2]) < 2e-4 && p[0] < high(tip, 0)[0] + 1e-5), { r: .0014, steps: coarse(3, 2, 1), depth: .014 })), 'paint', uv.green);
     // Dark strips under the gaps, or one would look through them at the road.
     add('SEAM_SHADE', pair(new Shape().add(
       S.sheet(along(v => { const a = cap(.10, v), b = L.seam(Math.max(.41, Math.min(.664, a[1]))); return [[a[0] - .018, a[1], a[2] + .012], [b[0] - .022, a[1], b[2] + .022]]; }, 0, 1, coarse(.1, .25, .5)), { out: [1, 0, -.5] }),
@@ -94,10 +96,10 @@ module.exports = body => {
 
     // ---- slots: a rolled edge, walls straight into the car, a honeycomb at the end of them ----
     SLOTS.forEach((o, i) => {
-      const zAt = x => o.mesh[0] + (x - .751) * o.mesh[1], walls = [], ring = on3([...slots[i], slots[i][0]]);
-      add('SLOT' + i, pair(roll(capShape, on(ring, g.far ? .006 : .0015), { r: g.far ? .0002 : .0022, steps: coarse(3, 2, 1), depth: 0, walls, more: e => [[e[0], e[1], Math.max(zAt(e[0]), e[2] + .003)]] })), 'paint', uv.green);
+      const zAt = x => o.mesh[0] + (x - .751) * o.mesh[1] + coarse(0, .014, .010), walls = [];
+      add('SLOT' + i, pair(roll(slotRims[i], () => true, { r: g.far ? .0002 : .0022, steps: coarse(3, 2, 1), depth: 0, walls, more: e => [[e[0], e[1], Math.max(zAt(e[0]), e[2] + .003)]] })), 'paint', uv.green);
       const xs = walls.map(r => r.at(-1)[0]), ys = walls.map(r => r.at(-1)[1]), box = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      const plane = S.frame([(box[0] + box[1]) / 2, (box[2] + box[3]) / 2, zAt((box[0] + box[1]) / 2) - .001], unit([1, 0, o.mesh[1]]), UP, unit([o.mesh[1], 0, -1])), w = (box[1] - box[0]) * Math.hypot(1, o.mesh[1]) / 2 + .002, h = (box[3] - box[2]) / 2 + .002;
+      const plane = S.frame([(box[0] + box[1]) / 2, (box[2] + box[3]) / 2, zAt((box[0] + box[1]) / 2) - .001], unit([1, 0, o.mesh[1]]), UP, unit([o.mesh[1], 0, -1])), w = (box[1] - box[0]) * Math.hypot(1, o.mesh[1]) / 2 + coarse(.002, 0, 0), h = (box[3] - box[2]) / 2 + .002;
       if (!g.far) add('SLOT_MESH' + i, pair(honeycomb(w, h, coarse(.0085, .0170), coarse(.0013, .0026), g.near).map(plane)), 'glossBlack');
       add('SLOT_BACK' + i, pair(S.sheet([-1, 1].map(b => [-1, 1].map(a => plane([a * (w + .004), b * (h + .004), g.far ? 0 : -.016]))), { out: [.5, 0, -1] })), 'dark');
     });
@@ -111,7 +113,7 @@ module.exports = body => {
       return loop[0];
     };
     // Beside the grille the bowl opens forward of the lamp, on the outer side the lamp stands proud of the skin and the bowl goes in behind it.
-    const nr = coarse(84, 36, 16), turns = range(nr, i => i / nr * S.TAU), rim = turns.map(rimAt), neck = z => .0902 - .085 * Math.max(0, z - LAMP[2] - .012);
+    const nr = coarse(84, 48, 24), turns = range(nr, i => i / nr * S.TAU), rim = turns.map(rimAt), neck = z => .0902 - .085 * Math.max(0, z - LAMP[2] - .012);
     const seat = turns.map((a, i) => { const h = LAMP[2] + .012, d = rim[i][2] + .034 - h, z = h + (d + Math.sqrt(d * d + 2e-4)) / 2, r = neck(z); return [LAMP[0] + r * Math.cos(a), LAMP[1] + r * Math.sin(a), z]; });
     const deep = coarse(6, 3, 2), wall = range(deep + 1, k => rim.map((p, i) => { const t = k / deep, q = seat[i], f = t ** 1.7, b = 1 - (1 - t) ** 1.7; return [lerp(p[0], q[0], f), lerp(p[1], q[1], f), lerp(p[2], q[2], b)]; }));
     const toAxle = p => [LAMP[0] - p[0], LAMP[1] - p[1], -.06], fromAxle = p => [p[0] - LAMP[0], p[1] - LAMP[1], 0];
@@ -120,7 +122,7 @@ module.exports = body => {
       const free = range(nr, i => i).filter(i => rim[i][0] < .600), o = free.map(i => { const p = rim[i], d = unit(fromAxle(p)); return [p[0] + d[0] * .0028, p[1] + d[1] * .0028, p[2] + .001]; });
       add('LAMP_BOWL_BACK', pair(new Shape().add(S.sheet([o, free.map((i, k) => [o[k][0], o[k][1], -2.085])], { out: p => fromAxle(p) }), strip(free.map(i => rim[i]), o, FRONT))), 'black_paint');
     }
-    const lamp = at(LAMP), nl = coarse(56, 28, 12), chrome = spot('chrome');
+    const lamp = at(LAMP), nl = coarse(56, 36, 20), chrome = spot('chrome');
     add('LAMP_BUCKET', pair(lathe(coarse([.0030, -.011, -.05, -.10, -.175], [.0030, -.08, -.175], [-.011, -.175]).map(a => [a, neck(LAMP[2] - a) - .0006]), nl, lamp)), 'black_paint');
     add('LAMP_RING', pair(lathe(coarse([[.0029, .0898], [.0046, .0894], [.0060, .0884], [.0066, .0870], [.0062, .0857], [.0046, .0849], [.0020, .0845]], [[.0029, .0898], [.0062, .0880], [.0058, .0854], [.0020, .0845]], [[-.011, .0900], [.006, .0875], [.001, .0838]]), nl, lamp)), 'chrome', chrome);
     add('LAMP_GLASS', pair(lathe(coarse([[.0008, .0836], [.0070, .0780], [.0108, .0680], [.0136, .0540], [.0155, .0360], [.0164, .0180], [.0166, 0]], [[.0008, .0836], [.0095, .072], [.0145, .044], [.0166, 0]], [[.0008, .0836], [.013, .05], [.0166, 0]]), nl, lamp)), 'glass');
@@ -129,8 +131,8 @@ module.exports = body => {
 
     // ======== bonnet, its front edge is the brow: folded down and back ========
     const gx = z => L.bonnetGap(z)[0] - .0046, rear = x => L.bonnetRear(x) - ROLL, crown = (x, z) => [x, hood(z, x), z], browEnd = g.near ? [.5235, .5265, .5290, .5308] : [], brow = [...browEnd.map(x => -x).reverse(), ...along(x => x, -.520, .520, step), ...browEnd]; brow.push(.532); brow.unshift(-.532);
-    const side = along(z => [gx(z), z], -2.268, rear(.648), step), bonnet = [...brow.map(x => [x, L.edge(x)[2]]), ...side, ...along(x => [x, rear(x)], .645, -.645, step), ...side.map(([x, z]) => [-x, z]).reverse()];
-    const hoodShape = hoodSkin(bonnet, g); hoodShape.t = hoodShape.t.filter(([a, b, c]) => len(cross(sub(b, a), sub(c, a))) > 1e-9); const browLine = on(brow.map(x => crown(x, L.edge(x)[2])));
+    const zEnd = rear(.648), side = [-2.268, ...g.zs.filter(z => z > -2.262 && z < zEnd - .006), zEnd].map(z => [gx(z), z]), bonnet = [...brow.map(x => [x, L.edge(x)[2]]), ...side, ...along(x => [x, rear(x)], .645, -.645, step), ...side.map(([x, z]) => [-x, z]).reverse()];
+    const hoodShape = clean(hoodSkin(bonnet, g)), browLine = on(brow.map(x => crown(x, L.edge(x)[2])));
     add('BONNET', hoodShape, 'paint', uv.hood);
     if (!g.far) add('BONNET_EDGE', roll(hoodShape, (p, q) => !browLine(p, q), { r: .0014, steps: coarse(3, 2, 1), depth: .016 }), 'paint', uv.green);
     const fold = coarse([[0, 0], [.0035, -.0014], [.0100, -.0010], [.0145, .0006], [.0168, .0042], [.0172, .0090], [.0172, .034]], [[0, 0], [.010, -.001], [.0168, .0042], [.0172, .034]], [[0, 0], [.0165, .004], [.0165, .034]]);
@@ -144,9 +146,9 @@ module.exports = body => {
     for (const [n, k] of [['LEFT', 1], ['RIGHT', -1]]) {
       const x = .382 * k, z = -2.025, N = normal((a, b) => crown(a, b), x, z, UP), o = crown(x, z), rows = coarse([[-.002, .0285], [.0012, .0282], [.0026, .0268], [.0034, .0235], [.0038, .0160], [.0040, 0]], [[-.002, .0285], [.0022, .0274], [.0038, .016], [.004, 0]], [[-.002, .0285], [.0035, .024], [.0035, 0]]);
       add('HOODLOCK_' + n, turnedPart(o, N, rows, coarse(32, 16, 8)), 'paint', uv.hood);
-      if (g.near) { // key: a small dark cross slot in the middle and a fine ring
+      if (g.near) { // a small dark slot for the key in the middle
         const put = stand(o.map((v, i) => v + N[i] * .0036), N);
-        add('HOODLOCK_KEY_' + n, new Shape().add(S.box(.009, .0022, .0014, { place: put }), S.lathe([[.0002, .0215], [.0009, .0212], [.0009, .0203], [.0002, .0200]], 28).map(([a, b, c]) => put([b, c, a - .0004]))), 'glossBlack');
+        add('HOODLOCK_KEY_' + n, new Shape().add(S.box(.009, .0022, .0014, { place: put })), 'glossBlack');
       }
     }
     scoop();
@@ -184,7 +186,7 @@ module.exports = body => {
       const floor = -.0158, dish = (x, y, R, d, n) => S.lathe(range(5, i => { const a = i / 4; return [floor + .013 - d * (1 - (1 - a) ** 2), Math.max(0, R * (1 - a))]; }), n).map(([a, b, c]) => put([a, x + b, y + c]));
       const collar = (x, y, R, n) => S.lathe([[floor, R + .0022], [floor + .0128, R + .0020], [floor + .0142, R + .0008], [floor + .013, R]], n).map(([a, b, c]) => put([a, x + b, y + c]));
       const square = (x, y, w, h, r) => { const at = (k, a) => S.roundRect(w * k, h * k, r * k, coarse(4, 2, 1)).map(([p, q]) => put([a, x + p, y + q])); return { walls: S.loft([at(1, floor + .013), at(.86, floor + .006), at(.62, floor + .0022)], { caps: [false, false] }), floor: flat(at(.62, floor + .0022), FRONT), collar: [at(1.10, floor), at(1.08, floor + .0135), at(1, floor + .013)] }; };
-      const box = (x, y, w, h, a, d) => S.box(w, h, d, { place: ([p, q, r]) => put([a + r, x + p, y + q]) }), chip = (x, y, r, a) => S.lathe([[a, r], [a + r * .55, r * .82], [a + r * .85, r * .4], [a + r * .9, 0]], coarse(12, 8, 5)).map(([c, p, q]) => put([c, x + p, y + q]));
+      const box = (x, y, w, h, a, d) => S.box(w, h, d, { place: ([p, q, r]) => put([a + r, x + p, y + q]) }), chip = (x, y, r, a) => S.lathe([[a, r], [a + r * .55, r * .82], [a + r * .85, r * .4], [a + r * .9, 0]], coarse(20, 8, 5)).map(([c, p, q]) => put([c, x + p, y + q]));
       const facing = s => s.facing(p => FRONT), n = coarse(28, 14, 7);
       if (g.far) { // one bright cross and a ring say enough from there
         add('LAMP_MIRROR', pair(facing(new Shape().add(dish(0, .038, .026, .009, 8), ...[-1, 1].map(k => square(k * .044, -.002, .034, .040, .006).floor)))), 'lens', null, { lamp: 'head' });
@@ -193,7 +195,7 @@ module.exports = body => {
       const tiles = [-1, 1].map(k => square(k * .0455, -.002, .036, .043, .007));
       add('LAMP_MIRROR', pair(new Shape().add(facing(dish(0, .0400, .0265, .0105, n)), ...tiles.flatMap(t => [t.walls.facing(p => FRONT), t.floor]), facing(dish(-.0165, -.0445, .0125, .006, coarse(18, 10))), facing(dish(.0165, -.0445, .0125, .006, coarse(18, 10))))), 'chrome', chrome);
       add('LAMP_COLLAR', pair(new Shape().add(collar(0, .0400, .0265, n), ...[-1, 1].map(k => collar(k * .0165, -.0445, .0125, coarse(18, 10))), ...tiles.map(t => S.loft(t.collar, { caps: [false, false] })))), 'polish');
-      add('LAMP_LED', pair(new Shape().add(chip(0, .0400, .0150, floor + .003), ...[-1, 1].flatMap(k => [chip(k * .0455, .0075, .0088, floor + .0022), chip(k * .0455, -.0115, .0088, floor + .0022), chip(k * .0165, -.0445, .0085, floor + .0068)]))), 'lens', null, { lamp: 'head' });
+      add('LAMP_LED', pair(new Shape().add(chip(0, .0400, .0180, floor + .004), ...[-1, 1].flatMap(k => [chip(k * .0455, .0084, .0100, floor + .0022), chip(k * .0455, -.0124, .0100, floor + .0022), chip(k * .0165, -.0445, .0096, floor + .0072)]))), 'lens', null, { lamp: 'head' });
       // Ribs between the mirrors and a ring round all of them: the cross that one sees in the unlit lamp.
       add('LAMP_RIBS', pair(new Shape().add(box(0, -.0085, .012, .040, floor + .006, .012), box(0, -.024, .060, .0050, floor + .005, .010), box(0, .0065, .050, .0035, floor + .005, .010), S.lathe([[floor, .0775], [floor + .0050, .0765], [floor + .0062, .0750], [floor + .0058, .0735], [floor, .0725]], coarse(56, 24)).map(([a, b, c]) => put([a, b, c])))), 'polish');
     }
@@ -202,7 +204,7 @@ module.exports = body => {
     function scoop() {
       const topY = spline([[-1.62, .930], [-1.535, .934], [-1.39, .942], [-1.23, .945], [-1.06, .938], [-.97, .9265], [-.89, .9135], [-.84, .9075]]), end = -.845, W = .2375;
       const foot = z => lerp(.270, .255, clamp((z + 1.58) / .66, 0, 1)), rise = z => Math.max(0, topY(z)[0] - hood(z, .235)) * (1 - smooth(-.93, end, z));
-      const nTop = coarse(9, 4, 2), nBend = coarse(5, 3, 2), nSide = coarse(4, 2, 1), zs = [...along(z => z, -1.545, end, coarse(.024, .07, .23))];
+      const nTop = coarse(9, 6, 3), nBend = coarse(5, 4, 2), nSide = coarse(4, 3, 2), zs = [...along(z => z, -1.545, end, coarse(.024, .044, .10))];
       // Half a cross section at z: from the middle over the bend to the foot. h 0..1 is the height, used for the lean of the mouth.
       const sect = (z, off) => {
         const H = Math.max(.0004, rise(z) - off), F = foot(z) - off * 1.05, T = lerp(F - .004, W - off * .9, clamp(H / .05, 0, 1)), r = Math.min(.016, H * .42), base = hood(z, T), out = [];
@@ -283,7 +285,7 @@ module.exports = body => {
 
     // ---- bumper: a slim blade. Its top runs back to the strip, its front leans, its foot is rolled under ----
     function bumper() {
-      const green = x => { const u = Math.abs(x); return u <= .60 ? stripLow(u)[0] : capZ(Math.min(.862, u), .4295); }, ss = [...along(s => s, -8.3, 8.3, coarse(.14, .42, 1.4))], tail = coarse([.2, .38, .54, .68, .79, .88, .945, .98, .9985], [.4, .7, .9, .99], [.9]).map(t => 8.3 + .7 * t);
+      const green = x => { const u = Math.abs(x); return u <= .60 ? stripLow(u)[0] : capZ(Math.min(.862, u), .4295); }, ss = [...along(s => s, -8.3, 8.3, coarse(.14, .28, .7))], tail = coarse([.2, .38, .54, .68, .79, .88, .945, .98, .9985], [.4, .7, .9, .99], [.9]).map(t => 8.3 + .7 * t);
       const list = [...tail.map(s => -s).reverse(), ...ss, ...tail], face = coarse([[-.006, .985], [.006, .93], [.0155, .80], [.0235, .58], [.0295, .30], [.0328, 0], [.0336, -.30], [.0315, -.56], [.0265, -.77], [.0190, -.91], [.0090, -.985], [-.002, -1]], [[-.004, .98], [.014, .83], [.027, .42], [.0334, -.15], [.0300, -.65], [.016, -.95], [-.002, -1]], [[0, .97], [.028, .4], [.030, -.55], [0, -1]]);
       // How far the skin lies behind the rail: at the corner the nearest rib of the cap, in the middle the strip.
       const ribs = range(coarse(121, 61, 31), i => { const [x, , z] = cap(3 - 3 * i / coarse(120, 60, 30), 1.02); return [x, z]; }), gapAt = (b, u) => {
@@ -309,13 +311,13 @@ module.exports = body => {
 
     // ---- valance, spoiler, slot, rods, amber lamps, tow ring ----
     function chinParts() {
-      const cs = along(s => s, -1, 1, coarse(.0167, .04, .125)), vs = coarse([.05, .12, .2, .3, .4, .5, .6, .7, .78, .85, .91, .96], [.12, .35, .6, .8, .92], [.5]);
+      const cs = along(s => s, -1, 1, coarse(.0167, .025, .0625)), vs = coarse([.05, .12, .2, .3, .4, .5, .6, .7, .78, .85, .91, .96], [.08, .2, .35, .5, .65, .8, .92], [.25, .5, .75]);
       // Valance: v runs from the slot to its own rolled edge. Cut out of the surface, because the amber lamps need a hole in it.
       const skin = (s, w) => valance(s, w * foldAt(s)), hole = k => { const c = [.6790, .3370]; return S.circle(1, coarse(40, 18, 8)).map(([a, b]) => { const [s, v] = onChin(c[0] + .0365 * a, c[1] + .0225 * b); return [k * s, v / foldAt(s)]; }); };
       const outline = [...cs.map(s => [s, 0]), ...vs.map(w => [1, w]), ...cs.slice().reverse().map(s => [s, 1]), ...vs.slice().reverse().map(w => [-1, w])], holes = [hole(1), hole(-1)];
-      const valanceShape = fill(outline, cs.slice(1, -1), vs, skin, { out: valanceOut, holes }); add('VALANCE', valanceShape, 'paint', uv.front);
+      const valanceShape = clean(fill(outline, cs.slice(1, -1), vs, skin, { out: valanceOut, holes })); add('VALANCE', valanceShape, 'paint', uv.front);
       const under = cs.filter(s => Math.abs(s) < .955).map(s => skin(s, 1));
-      add('VALANCE_EDGE', roll(valanceShape, on(under), { r: .0030, turn: 100, steps: coarse(4, 2, 1), depth: .007 }), 'paint', uv.green);
+      add('VALANCE_EDGE', roll(rimOf(skin, outline, cs.slice(1, -1), vs, valanceOut), on(under), { r: .0030, turn: 100, steps: coarse(4, 2, 1), depth: .007 }), 'paint', uv.green);
       // Upper edge: rolled into a shelf that runs back under the bumper, the bright line above the slot.
       const deepEnd = x => S.lerp(-1.80, -1.858, smooth(.60, .75, Math.abs(x))), shelfRows = cs.filter(s => Math.abs(s) < .985).map(s => {
         const p = skin(s, 0), d = unit([p[0] * .9, 0, -1]), room = clamp((deepEnd(p[0]) - p[2]) / .30, .05, 1), m = (b, y) => [p[0] - d[0] * b * room, p[1] + y * room, p[2] - d[2] * b * room];
@@ -327,11 +329,11 @@ module.exports = body => {
       if (!g.far) add('CHIN_RIBS', pair(new Shape().add(...[.118, .468].map(x => { const [s] = onChin(x, chin(x / 1.2, 0)[1]), p = chin(s, 0); return S.loft([.006, .030].map(b => [[x - .0013, p[1] + .001, p[2] + b], [x + .0013, p[1] + .001, p[2] + b], [x + .0013, .418, p[2] + b - .012], [x - .0013, .418, p[2] + b - .012]])); }))), 'black_paint');
 
       // Spoiler: starts behind the valance and runs down to the edge near the road.
-      const ws = coarse([0, .02, .07, .15, .25, .36, .48, .6, .72, .84, .94, 1], [0, .06, .22, .45, .7, .9, 1], [0, .5, 1]), from = s => foldAt(s) - .06 * lap(s), sv = (s, w) => { const a = from(s); return a + (2 - a) * w; };
+      const ws = coarse([0, .02, .07, .15, .25, .36, .48, .6, .72, .84, .94, 1], [0, .06, .16, .3, .45, .6, .75, .9, 1], [0, .25, .5, .75, 1]), from = s => foldAt(s) - .06 * lap(s), sv = (s, w) => { const a = from(s); return a + (2 - a) * w; };
       const spoiler = cs.map(s => ws.map(w => chin(s, sv(s, w)))), faceOut = p => [p[0] * 1.8, .1, -1];
       add('CHIN', skinOf(spoiler, faceOut), 'paint', uv.front);
       // The back of the sheet can be seen past the wheel.
-      const vb = coarse([.2, .4, .55, .7, .85, 1, 1.15, 1.3, 1.5, 1.7, 1.85, 2], [.3, .6, 1, 1.4, 2], [1, 2]), backs = cs.map(s => vb.map(v => chin(s, v)));
+      const vb = coarse([.2, .4, .55, .7, .85, 1, 1.15, 1.3, 1.5, 1.7, 1.85, 2], [.3, .6, 1, 1.4, 2], [.5, 1, 2]), backs = cs.map(s => vb.map(v => chin(s, v)));
       add('CHIN_BACK', skinOf(shifted(backs, faceOut, (i, j) => -.0066 * Math.min(1, (2 - vb[j]) / .15) - .0006).map(r => r.map(p => p.slice(0, 3))), p => faceOut(p).map(v => -v)), 'black_paint');
       const edge = cs.map(s => chin(s, 2)), inn = edge.map(([x, y, z], i) => { const k = 1 - smooth(.49, .70, Math.abs(cs[i])); const c = unit([-x * .9, 0, 1]); return [[x, y, z], [x + c[0] * .0012, y - .0032, z + c[2] * .0012], [x + c[0] * .005, y - .0052, z + c[2] * .005], [x + c[0] * .010, y - .0045, z + c[2] * .010], [x + c[0] * (.012 + .09 * k), y + .012 * k, z + c[2] * (.012 + .09 * k)], [x + c[0] * (.014 + .09 * k), y + .012 * k + lerp(-.003, .02, k), z + c[2] * (.014 + .26 * k)]]; });
       add('CHIN_UNDER', S.sheet(inn.filter((_, i) => Math.abs(cs[i]) < .74), { out: p => [-p[0] * .9, -1.2, .9], thick: .002 }), 'black_paint');
@@ -339,7 +341,7 @@ module.exports = body => {
       const plate = inn.filter((_, i) => Math.abs(cs[i]) < .60).map(r => r.at(-1)), rearX = plate.at(-1)[0];
       add('BELLY', S.sheet(plate.map(([x, y, z]) => { const X = x / rearX * .42, end = [X, lerp(.175, .200, smooth(.28, .42, Math.abs(X))), -1.858]; return [[x, y + .002, z - .004], mix([x, y, z], end, .5), end]; }), { out: [0, -1, 0] }), 'underbody');
       // The side of the chin, back to the cheek of the fender, and the cheek itself. Its back shows past the wheel, so it is a real sheet.
-      const m = coarse(16, 8, 3), k6 = coarse(6, 3, 1), chinRim = [...range(m + 1, i => chin(lerp(.70, 1, i / m), 2)), ...range(k6, i => chin(1, 2 - 2 * (i + 1) / k6))];
+      const m = coarse(16, 10, 5), k6 = coarse(6, 3, 1), chinRim = [...range(m + 1, i => chin(lerp(.70, 1, i / m), 2)), ...range(k6, i => chin(1, 2 - 2 * (i + 1) / k6))];
       add('CHIN_SIDE', pair(S.sheet(chinRim.map((p, i) => { const q = cheek(0, 1 - i / (chinRim.length - 1)); return [p, mix(p, q, .5), q]; }), { out: [1, -.8, .1], thick: .003 })), 'paint', uv.front);
       const cu = range(coarse(17, 8, 4), i => i / coarse(16, 7, 3)), cv = range(coarse(9, 5, 2), i => i / coarse(8, 4, 1)), cheeks = cu.map(u => cv.map(v => cheek(u, v))), outwards = [.7, -.5, -.6];
       const cheekBack = shifted(cheeks, outwards, () => -.005);
@@ -347,8 +349,8 @@ module.exports = body => {
       add('CHEEK_BACK', pair(new Shape().add(turned(net(cheekBack, outwards)), strip(cheeks.map(r => r.at(-1)), cheekBack.map(r => r.at(-1)), () => [-.4, -.4, 1]))), 'black_paint');
 
       // ---- amber lamps: round, looking straight ahead, in an oval hole of the slanting skin ----
-      const depth = -1.952, C = [.6800, .3375, -2.0260], walls = [], rim = [...hole(1), hole(1)[0]].map(p => skin(...p));
-      const bowl = roll(valanceShape, on(rim, .003), { r: g.far ? .0002 : .0030, steps: coarse(3, 2, 1), depth: 0, walls, more: e => [[e[0], e[1], Math.max(depth, e[2] + .004)]] });
+      const depth = -1.952, C = [.6800, .3375, -2.0260], walls = [];
+      const bowl = roll(rimOf(skin, hole(1), cs.slice(1, -1), vs, valanceOut, true), () => true, { r: g.far ? .0002 : .0030, steps: coarse(3, 2, 1), depth: 0, walls, more: e => [[e[0], e[1], Math.max(depth, e[2] + .004)]] });
       add('AMBER_BOWL', pair(bowl.add(flat(walls.map(r => r.at(-1).slice(0, 3)), FRONT))), 'black_paint');
       const amber = at(C), na = coarse(32, 16, 8);
       add('AMBER', pair(lathe(coarse([[-.050, .0230], [-.004, .0228], [.0024, .0219], [.0078, .0196], [.0122, .0156], [.0154, .0100], [.0168, .0045], [.0170, 0]], [[-.060, .0230], [-.002, .0228], [.0095, .0185], [.0170, 0]], [[-.05, .0230], [0, .0225], [.015, 0]]), na, amber)), 'amber', null, { lamp: 'side' });
@@ -389,22 +391,31 @@ module.exports = body => {
   };
 };
 
+// fill() leaves needles along curved outlines, thinner than a hair and some of them folded back. They would confuse the search for free edges.
+function clean(shape, least = 1e-5) { shape.t = shape.t.filter(([a, b, c]) => len(cross(sub(b, a), sub(c, a))) > least * Math.max(len(sub(a, b)), len(sub(b, c)), len(sub(c, a)))); return shape; }
 // The free edges of a skin, each in the direction of its triangle: the skin lies to its left. Points keep their normals.
 function border(shape) {
   const key = p => p[0].toFixed(6) + ',' + p[1].toFixed(6) + ',' + p[2].toFixed(6), seen = new Map();
   for (const t of shape.t) for (let i = 0; i < 3; i++) { const a = t[i], b = t[(i + 1) % 3], x = key(a), y = key(b); if (x === y) continue; const back = y + '|' + x; if (seen.has(back)) seen.delete(back); else seen.set(x + '|' + y, [a, b]); }
   return [...seen.values()];
 }
+// The same for a piece cut out of a surface by fill(): its outline with every corner that fill() makes, in order. This is safer than the search.
+function rimOf(f, outline, us, vs, out, hole = false) {
+  let o = onNet(S.ccw(outline), us, vs).filter((p, i, a) => { const q = a[(i + a.length - 1) % a.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-7; });
+  const [u, v] = o[0], e = 1e-4, P = f(u, v), left = dot(cross(sub(f(u + e, v), P), sub(f(u, v + e), P)), normal(f, u, v, out)) > 0; if (left === hole) o = o.slice().reverse();
+  const L = o.map(p => lit(f(p[0], p[1]), normal(f, p[0], p[1], out))); return L.map((p, i) => [p, L[(i + 1) % L.length]]);
+}
 // Says whether an edge lies on one of the given lines. The last argument may say how near is near enough.
 const on = (...lines) => { const near = typeof lines.at(-1) === 'number' ? lines.pop() : .0012, to = p => { let d = 9; for (const l of lines) for (let i = 0; i + 1 < l.length; i++) { const e = sub(l[i + 1], l[i]), w = sub(p, l[i]), t = clamp(dot(w, e) / (dot(e, e) || 1), 0, 1); d = Math.min(d, len([0, 1, 2].map(k => w[k] - e[k] * t))); } return d; }; return (p, q) => to(p) < near && to(q) < near && to(mix(p.slice(0, 3), q.slice(0, 3), .5)) < near; };
 // The rolled edge of a panel, laid along its free edges, so both have the very same corners and no light falls through between them.
+//   edges: from border() or rimOf(), or a skin, keep(p, q): which of them get an edge
 //   r: radius, turn: degrees, depth: how far it then goes straight on, more(last point): further points, walls: gets the rows, in order
-function roll(shape, keep, { r = .0014, turn = 90, steps = 3, depth = .012, more, walls } = {}) {
-  const key = p => p[0].toFixed(6) + ',' + p[1].toFixed(6) + ',' + p[2].toFixed(6), edges = border(shape).filter(e => keep(...e)), from = new Map(edges.map(e => [key(e[0]), e])), to = new Map(edges.map(e => [key(e[1]), e])), rows = new Map(), s = new Shape();
+function roll(source, keep, { r = .0014, turn = 90, steps = 3, depth = .012, more, walls } = {}) {
+  const key = p => p[0].toFixed(6) + ',' + p[1].toFixed(6) + ',' + p[2].toFixed(6), edges = (Array.isArray(source) ? source : border(source)).filter(e => keep(...e)), from = new Map(edges.map(e => [key(e[0]), e])), to = new Map(edges.map(e => [key(e[1]), e])), rows = new Map(), s = new Shape();
   const way = ([a, b], N) => unit(cross(sub(b.slice(0, 3), a.slice(0, 3)), N));
-  const row = p => {
+  const row = p => { // a very short edge beside a long one has no direction to trust
     const k = key(p); if (rows.has(k)) return rows.get(k);
-    const N = p.slice(3), T = [to.get(k), from.get(k)].filter(Boolean).map(e => way(e, N)); let m = T[0]; if (T.length > 1) { m = unit([0, 1, 2].map(i => T[0][i] + T[1][i])); const c = Math.max(.5, dot(m, T[0])); m = m.map(v => v / c); }
+    const N = p.slice(3), size = e => len(sub(e[0].slice(0, 3), e[1].slice(0, 3))), side = [to.get(k), from.get(k)].filter(Boolean), T = side.filter(e => size(e) > .08 * Math.max(...side.map(size))).map(e => way(e, N)); let m = T[0]; if (T.length > 1) { m = unit([0, 1, 2].map(i => T[0][i] + T[1][i])); const c = Math.max(.5, dot(m, T[0])); m = m.map(v => v / c); }
     const one = unit(m), out = range(steps + 1, i => { const a = turn * S.RAD * i / steps, c = Math.cos(a), q = Math.sin(a); return lit([0, 1, 2].map(j => p[j] + r * ((c - 1) * N[j] + q * m[j])), unit(N.map((v, j) => c * v + q * one[j]))); });
     if (depth) { const a = turn * S.RAD, e = out.at(-1); out.push(lit([0, 1, 2].map(j => e[j] + depth * (Math.cos(a) * m[j] - Math.sin(a) * N[j])), e.slice(3))); }
     if (more) for (const q of more(out.at(-1))) out.push(lit(q, out.at(-1).slice(3)));

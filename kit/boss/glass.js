@@ -36,7 +36,7 @@ module.exports = body => {
     const sail = onNet(line, g.zs, ts);
     const roofSkin = houseSkin(sail, g); add('ROOF', pair(roofSkin), 'paint', uv.top);
     // Its edges are rolled over: at the windscreen, round the side window, round the rear glass and along the lid.
-    const hn = coarse(3, 2, 1), onLine = poly => { const f = p => poly.some((a, i) => { const b = poly[i + 1]; return b && Math.abs(Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(p[0] - b[0], p[1] - b[1]) - Math.hypot(a[0] - b[0], a[1] - b[1])) < 1e-7; }); return (p, q) => f(p) && f(q); };
+    const hn = coarse(2, 2, 1), onLine = poly => { const f = p => poly.some((a, i) => { const b = poly[i + 1]; return b && Math.abs(Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(p[0] - b[0], p[1] - b[1]) - Math.hypot(a[0] - b[0], a[1] - b[1])) < 1e-7; }); return (p, q) => f(p) && f(q); };
     const gap = [...along(z => [z, houseX(z, XG)], TAIL, LF, step), ...along(x => onRoof([x, LF]), XG, 0, step).slice(1)];
     add('ROOF_EDGE', pair(shape(rolled(house, sail, { out: OUT, r: .003, depth: p => Math.max(.007, p[1] - screen(p[0] / .643, 1)[1] - .0085), steps: hn, keep: onLine(front) }), rolled(house, sail, { out: OUT, r: .003, depth: .006, steps: hn, keep: onLine(upper.slice(0, -1).map(inHouse)) }), rolled(house, sail, { out: OUT, r: .0025, depth: .008, steps: hn, keep: onLine(open.map(onRoof)) }), rolled(house, sail, { out: OUT, depth: .012, steps: hn, keep: onLine(gap) }))), 'paint', uv.top);
     // Under the skin of the quarter the sail goes on for a finger's breadth, so that no light falls through the joint.
@@ -160,7 +160,8 @@ module.exports = body => {
       // Below the slots it is dark, and the gap behind the bonnet has a floor.
       if (!g.far) add('COWL_FLOOR', shape(S.sheet(cx.map(u => [.02, .98].map(w => { const p = at(u, w); return [p[0], p[1] - .010, p[2]]; })), { out: UP }), S.sheet(cx.map(u => { const a = bon(u), b = at(u, 0); return [[a[0], a[1] - .030, a[2] - .016], [b[0], b[1] - .020, b[2] + .001]]; }), { out: UP }), S.sheet(cx.map(u => { const b = at(u, 0); return [[b[0], b[1], b[2]], [b[0], b[1] - .021, b[2]]]; }), { out: [0, 0, -1] })), 'dark');
       const side = along(z => z, L.bonnetRear(.645) + .003, -.462, coarse(.02, .04, .1));
-      add('COWL_SIDE', pair(S.sheet(side.map(z => { const o = high(z, 4), u = clamp((z + .624) / .162, 0, 1), i = mix([.645, hood(-.624, .645), -.624], screen(1, 0), u); return [o, [i[0], Math.min(i[1], o[1] + .004), z], [i[0] - .001, i[1] - .03, z]]; }), { out: [-.3, 1, 0] })), 'paint', uv.top);
+      const sides = side.map(z => { const o = high(z, 4), u = clamp((z + .624) / .162, 0, 1), i = mix([.645, hood(-.624, .645), -.624], screen(1, 0), u); return [o, [i[0], Math.min(i[1], o[1] + .004), z], [i[0] - .001, i[1] - .03, z]]; }), [o0, i0, low0] = sides[0];
+      add('COWL_SIDE', pair(shape(S.sheet(sides, { out: [-.3, 1, 0] }), new Shape().quad(o0, i0, low0, [o0[0], low0[1], o0[2]]).facing([0, 0, -1]))), 'paint', uv.top);
     }
 
     // ---- wipers: post, arm, blade with its bridge. Both lie at the foot of the glass and point to the car's right ----
