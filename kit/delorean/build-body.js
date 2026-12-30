@@ -10,12 +10,27 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..'), M = require('../../tools/mesh.js'), { dds } = require('../../tools/livery.js'), { shade } = require('../shade.js');
-const CORNERS = ['LF', 'RF', 'LR', 'RR'], WHEELS = /^(WHEEL|TIRE|DISC)_(LF|RF|LR|RR)(_BLUR)?$/, SKIN = /^(steel|paint)$/;
+const CORNERS = ['LF', 'RF', 'LR', 'RR'], WHEELS = /^(WHEEL|TIRE|DISC|CALIPER)_(LF|RF|LR|RR)(_BLUR)?$/, SKIN = /^(steel|paint)$/;
 const fail = m => { throw new Error(m); };
 
+// What differs from one donor to the next. A materials.json for another donor than the Ferrari 288 GTO says so in "donor".
+//   cabin       name of the donor's cockpit node that takes our cabin
+//   sheetInside, paintInside    the donor's materials that show in the cockpit view
+//   glow        material of the glow round the lamps
+//   calipers    corners that have a node for the caliper: it steers with the wheel and does not turn
+//   moving      donor nodes that the game moves by itself (needles, gear lever). A piece with such a slot is drawn round the point it turns
+//               about, face to +z, and names that point: at: [x, y, z], and the lean of its dial: tilt, in degrees, minus leans the top forward
+//   mustHave    donor nodes of the cockpit that another file of the donor names, so they must not be missing
+const GTO = { cabin: 'INTERIOR1', sheetInside: 'FERRARI_288GTO_COCKPIT_GLOW.mtx', paintInside: 'FERRARI_288GTO_PAINT_CPIT.mtx', glow: 'GENERIC_LIGHTFLARES.mtx', short: 'FERRARI_288GTO_', calipers: [], moving: [], mustHave: [] };
+// Where the cabin is closed behind our own parts (lining() below). Metres in the car.
+const LINED = { side: 0.6, low: 0.45, high: 0.84, from: -0.64, to: 1.70, floor: { x: 0.72, y: 0.13, from: -0.8, to: 1.1 }, wall: { x: 0.72, y: 0.76, z: -0.79 } };
+
 // Each body on this donor needs its own cache, wheel positions and texture names.
-function createBuilder({ prefix: PREFIX, table: TABLE, stance, source, picturesDir, sky = false }) { // sky: bake the shade of kit/shade.js into the meshes
-const FOLDER = TABLE.folder;
+//   sky        bake the shade of kit/shade.js into the meshes
+//   steering   { at, tilt }: the steering wheel's matrix in the donor's .vhf. Without it the place in the 288 GTO
+//   lined      changes to LINED for a body of another size
+function createBuilder({ prefix: PREFIX, table: TABLE, stance, source, picturesDir, sky = false, steering, lined }) {
+const FOLDER = TABLE.folder, DONOR = { ...GTO, ...TABLE.donor }, LINING = { ...LINED, ...lined };
 // ---- the materials for tools/mesh.js: names that say "as" share one material, because a mesh must not list a material twice ----
 const RECIPES = { folder: FOLDER, materials: { sheet: TABLE.sheet } };
 for (const [name, r] of Object.entries(TABLE.materials)) if (!r.as) RECIPES.materials[name] = r;
@@ -31,7 +46,8 @@ function modules(placeholder) {
 }
 const ROOM = /interior|cabin|cockpit|seat|cage|dash/i;
 function slotOf(p, module) { // where a piece belongs in the car model
-  if (/^CALIPER/.test(p.slot || '')) fail(`${p.name}: this donor has no node for calipers, and a disc turns with the wheel`);
+  if (/^CALIPER/.test(p.slot || '') && !DONOR.calipers.includes(p.slot.slice(8))) fail(`${p.name}: this donor has no node for a caliper there, and a disc turns with the wheel`);
+  if (DONOR.moving.includes(p.slot) && !(p.at?.length === 3 && p.at.every(Number.isFinite))) fail(`${p.name} moves in the game, so it needs the point it turns about: at: [x, y, z]`);
   if (p.slot) return p.slot;
   if (p.parent !== 'body') fail(`${p.name} sits on ${p.parent} but has no slot`);
   if (SKIN.test(p.material) || /^glass/.test(p.material)) return 'BODY';
@@ -53,7 +69,8 @@ const black = p => ({ ...p, material: 'glass', streams: { ...p.streams, uv0: Arr
 // The steering wheel turns in the game, so it must be a node of its own, lying flat round its axle. The interior module draws it together with
 // the seats, at the place below. It is taken out here piece by piece (a piece is everything that hangs together) and goes on the donor's
 // steering matrix: that one turns, and the driver's hands are there. The old column goes too, a new one reaches from the dashboard to the wheel.
-const DRAWN = { at: [0.320, 0.71074, -0.42361], tilt: 30 }, HUNG = { at: [0.320, 0.71074, -0.42361], tilt: -30 }; // the second is the matrix in the donor's .vhf. Ours is drawn at the same place
+// A car that names its steering place draws the wheel exactly there, or flat round its axle with the slot STEERINGWHEEL.
+const DRAWN = steering || { at: [0.320, 0.71074, -0.42361], tilt: 30 }, HUNG = steering || { at: [0.320, 0.71074, -0.42361], tilt: -30 }; // the second is the matrix in the donor's .vhf. Ours is drawn at the same place
 function wheelApart(all) {
   const { turn, tube, part } = require('./textures/shapes.js'), { spot } = require('./textures/sheet.js'), flat = turn('x', -DRAWN.tilt), out = []; let found = 0;
   if (all.some(p => p.node === 'STEERINGWHEEL')) return all;
@@ -83,21 +100,24 @@ function pieces(list, detail) { // everything the car shows at one detail level
 // ---- nodes -------------------------------------------------------------------------------------------------------------------
 // Detail of the levels A to D. The game shows the body up to 7, 30 and 61 m, wheels to 7, 12.5 and 63 m (vehicles\cars.lod). From 60 m
 // to 2 km only level D of CHASSIS is there, so that one holds the whole car, wheels too.
-const LEVELS = { BODY: ['near', 'mid', 'far'], CHASSIS: ['near', 'mid', 'far', 'whole'], LIGHTS: ['near', 'mid', 'far'], INTERIOR: ['near', 'mid', 'far'], WHEEL: ['near', 'mid', 'far'], TIRE: ['near', 'mid', 'far'], BLUR: ['near'], DISC: ['near', 'far'], STEERINGWHEEL: ['near', 'far'], LIGHTGLOWS: ['near'] };
+const LEVELS = { BODY: ['near', 'mid', 'far'], CHASSIS: ['near', 'mid', 'far', 'whole'], LIGHTS: ['near', 'mid', 'far'], INTERIOR: ['near', 'mid', 'far'], WHEEL: ['near', 'mid', 'far'], TIRE: ['near', 'mid', 'far'], BLUR: ['near'], DISC: ['near', 'far'], CALIPER: ['near', 'far'], STEERINGWHEEL: ['near', 'far'], LIGHTGLOWS: ['near'] };
 const MORE = { BODY: 'PANELS', CHASSIS: 'TRIM', LIGHTS: 'LAMPS', INTERIOR: 'CABIN' }; // names of further meshes, if one is too big. No word the game knows may be in them
 const kindOf = slot => slot.endsWith('_BLUR') ? 'BLUR' : slot.replace(/_(LF|RF|LR|RR|F|R)$/, '');
 const centre = id => { const w = id[1] === 'F' ? stance.front : stance.rear; return [id[0] === 'L' ? w.centreX : -w.centreX, w.y, w.z]; };
 const moved = (p, by) => ({ ...p, parent: 'body', positions: p.positions.map((v, i) => v + by[i % 3]) });
+// Needles and gear lever at their place in the car, as part of the cabin. Only the cockpit view has nodes that move them.
+const leaning = (list, tilt) => { const lean = require('./textures/shapes.js').turn('x', tilt || 0), out = []; for (let i = 0; i < list.length; i += 3) out.push(...lean([list[i], list[i + 1], list[i + 2]])); return out; };
+const atRest = p => DONOR.moving.includes(p.node) ? { ...moved({ ...p, positions: leaning(p.positions, p.tilt) }, p.at), normals: leaning(p.normals, p.tilt), node: 'INTERIOR' } : p;
 
 // Sky shade for every level, as stock cars have it in their vertex colour, before the pieces are shared out.
 function shaded(list) {
-  if (sky) for (const detail of ['near', 'mid', 'far']) { const all = pieces(list, detail); shade(all, { centre, hung: HUNG, indoor: p => /^(INTERIOR|STEERINGWHEEL)$/.test(p.node), note: s => console.log(`  ${detail}: ${s}`) }).forEach((p, i) => { all[i] = p; }); }
+  if (sky) for (const detail of ['near', 'mid', 'far']) { const all = pieces(list, detail); shade(all.map(atRest), { centre, hung: HUNG, indoor: p => /^(INTERIOR|STEERINGWHEEL)$/.test(p.node), note: s => console.log(`  ${detail}: ${s}`) }).forEach((p, i) => { all[i] = DONOR.moving.includes(all[i].node) ? { ...all[i], streams: p.streams } : p; }); }
 }
 
 function whole(list) { // the car from far away: the far version of everything outside in one mesh, wheels in plain colours of the parts sheet
   const { spot } = require('./textures/sheet.js'), out = [];
-  for (const p of pieces(list, 'far')) {
-    if (/_BLUR$|^DISC|^STEERING/.test(p.node)) continue; // the cabin stays: its dashboard closes the gap under the windscreen
+  for (const p of pieces(list, 'far').map(atRest)) {
+    if (/_BLUR$|^DISC|^CALIPER|^STEERING/.test(p.node)) continue; // the cabin stays: its dashboard closes the gap under the windscreen
     const corner = (p.node.match(WHEELS) || [])[2], q = corner ? moved(p, centre(corner)) : p, plain = TABLE.farSpots[p.colour];
     if (!plain) { out.push(p.material === 'glass' ? black(q) : q); continue; } // there is no cabin behind the far windows, so they are dark
     const at = spot(plain), uvs = []; for (let i = 0; i < p.positions.length; i += 3) uvs.push(...at(p.positions.slice(i, i + 3)));
@@ -122,7 +142,7 @@ function glows(all) {
   }
   return out;
 }
-RECIPES.materials.glow = { file: 'GENERIC_LIGHTFLARES.mtx', streams: ['uv0', 'uvw1', 'uv2'], uv: { mode: 'own' } };
+RECIPES.materials.glow = { file: DONOR.glow, streams: ['uv0', 'uvw1', 'uv2'], uv: { mode: 'own' } };
 
 // A slot with too many points for one mesh becomes two or more nodes. Each of them needs all levels, or its panels would be gone a few metres
 // away. So every piece goes with its name: the near level decides, the others follow.
@@ -139,10 +159,10 @@ function grouped(levels, slot) {
   return out;
 }
 function nodes(list) { // [{ name, slot, corner, levels: [[pieces]] }]
-  const near = pieces(list, 'near'), slots = [...new Set(near.map(p => p.node))], out = [];
+  const near = pieces(list, 'near').map(atRest), slots = [...new Set(near.map(p => p.node))], out = [];
   for (const need of ['BODY', 'CHASSIS', ...CORNERS.flatMap(c => ['WHEEL_' + c, 'TIRE_' + c, `WHEEL_${c}_BLUR`])]) if (!slots.includes(need)) fail(`there is no piece for ${need}`);
   for (const slot of slots) {
-    const levels = (LEVELS[kindOf(slot)] || fail(`unknown slot ${slot}`)).map(d => d === 'whole' ? whole(list) : pieces(list, d).filter(p => p.node === slot)), split = grouped(levels, slot), n = split[0].length;
+    const levels = (LEVELS[kindOf(slot)] || fail(`unknown slot ${slot}`)).map(d => d === 'whole' ? whole(list) : pieces(list, d).map(atRest).filter(p => p.node === slot)), split = grouped(levels, slot), n = split[0].length;
     if (levels.some(l => !l.length)) fail(`${slot} has pieces near by, but none further away`);
     for (let i = 0; i < n; i++) out.push({ name: i ? `${MORE[slot] || fail(`${slot} is too big for one mesh`)}_${i + 1}` : slot, slot: i ? null : slot, corner: (slot.match(WHEELS) || [])[2] || null, levels: split.map(s => s[i]) });
   }
@@ -158,12 +178,12 @@ function lining(near) {
     const now = new Map(), P = p.positions, N = p.normals, take = i => { if (!now.has(i)) { now.set(i, o.positions.length / 3); const q = [0, 1, 2].map(k => P[3 * i + k] - N[3 * i + k] * T); o.positions.push(...q); o.normals.push(-N[3 * i], -N[3 * i + 1], -N[3 * i + 2]); o.uvs.push(...at(q)); } return now.get(i); };
     // Rolled panel edges are rounder than T: moved inwards their small triangles would turn over, so those stay away.
     const turned = v => { const q = v.map(i => [0, 1, 2].map(k => P[3 * i + k] - N[3 * i + k] * T)), n = cross(sub(q[1], q[0]), sub(q[2], q[0])), m = [0, 1, 2].map(k => N[3 * v[0] + k] + N[3 * v[1] + k] + N[3 * v[2] + k]); return dot(n, m) <= 1e-9; };
-    for (let i = 0; i < p.indices.length; i += 3) { const v = p.indices.slice(i, i + 3), mid = k => (P[3 * v[0] + k] + P[3 * v[1] + k] + P[3 * v[2] + k]) / 3; if (!turned(v) && mid(1) > (Math.abs(mid(0)) > 0.6 ? 0.45 : 0.84) && mid(2) > -0.64 && mid(2) < 1.70) o.indices.push(...[v[0], v[2], v[1]].map(take)); }
+    for (let i = 0; i < p.indices.length; i += 3) { const v = p.indices.slice(i, i + 3), mid = k => (P[3 * v[0] + k] + P[3 * v[1] + k] + P[3 * v[2] + k]) / 3; if (!turned(v) && mid(1) > (Math.abs(mid(0)) > LINING.side ? LINING.low : LINING.high) && mid(2) > LINING.from && mid(2) < LINING.to) o.indices.push(...[v[0], v[2], v[1]].map(take)); }
   }
   // A dark plate just above the road, in case the donor's floor went away with its chassis part. If the floor is there, it hides the plate.
-  const k = o.positions.length / 3; for (const [x, z] of [[-0.72, -0.8], [0.72, -0.8], [0.72, 1.1], [-0.72, 1.1]]) { o.positions.push(x, 0.13, z); o.normals.push(0, 1, 0); o.uvs.push(...at([x, 0.13, z])); } o.indices.push(k, k + 2, k + 1, k, k + 3, k + 2);
+  const f = LINING.floor, k = o.positions.length / 3; for (const [x, z] of [[-f.x, f.from], [f.x, f.from], [f.x, f.to], [-f.x, f.to]]) { o.positions.push(x, f.y, z); o.normals.push(0, 1, 0); o.uvs.push(...at([x, f.y, z])); } o.indices.push(k, k + 2, k + 1, k, k + 3, k + 2);
   // And a wall behind the dashboard. Without it one sees the road under the passenger's side [game]. Its normal points to the rear, at the driver.
-  const w = o.positions.length / 3; for (const [x, y] of [[-0.72, 0.13], [0.72, 0.13], [0.72, 0.76], [-0.72, 0.76]]) { o.positions.push(x, y, -0.79); o.normals.push(0, 0, 1); o.uvs.push(...at([x, y, -0.79])); } o.indices.push(w, w + 1, w + 2, w, w + 2, w + 3);
+  const b = LINING.wall, w = o.positions.length / 3; for (const [x, y] of [[-b.x, f.y], [b.x, f.y], [b.x, b.y], [-b.x, b.y]]) { o.positions.push(x, y, b.z); o.normals.push(0, 0, 1); o.uvs.push(...at([x, y, b.z])); } o.indices.push(w, w + 1, w + 2, w, w + 2, w + 3);
   return o.indices.length ? [{ ...o, streams: { uv4: lightOf({ ...o, material: 'interior', lamp: 'none' }) } }] : [];
 }
 function cockpit(list) {
@@ -171,17 +191,24 @@ function cockpit(list) {
   const exterior = near.filter(p => ['BODY', 'LIGHTS', 'CHASSIS'].includes(p.node));
   const panels = exterior.filter(p => !/^glass/.test(p.material))
     .map(p => p.material === 'paint' ? { ...p, material: 'paint_inside' } : p);
-  const lined = lining(exterior), inside = M.split([...panels, ...(sky ? shade(lined, { blockers: near, centre, hung: HUNG, indoor: () => true }) : lined)]).map((parts, i) => ({
+  const lined = lining(exterior), inside = M.split([...panels, ...(sky ? shade(lined, { blockers: near.map(atRest), centre, hung: HUNG, indoor: () => true }) : lined)]).map((parts, i) => ({
     name: (i ? 'PANELS_' + (i + 1) : 'BODY') + '_CPIT', slot: i ? null : 'BODY', parts: parts.map(indoors)
   }));
   const room = near.filter(p => p.node === 'INTERIOR');
   if (room.length) {
-    // The donor's INTERIOR1 slot owns the stationary cabin. Keep the steering
-    // matrix for the driver's hands and the simulated steering rotation.
+    // One node of the donor (INTERIOR1 in the 288 GTO) owns the stationary cabin. Keep the
+    // steering matrix for the driver's hands and the simulated steering rotation.
     const sections = M.split(room);
     for (const [i, parts] of sections.entries()) {
-      inside.push({ name: i ? 'CABIN_' + (i + 1) + '_CPIT' : 'INTERIOR1_CPIT',
-        slot: i ? null : 'INTERIOR1', parts: parts.map(indoors) });
+      inside.push({ name: i ? 'CABIN_' + (i + 1) + '_CPIT' : DONOR.cabin + '_CPIT',
+        slot: i ? null : DONOR.cabin, parts: parts.map(indoors) });
+    }
+    // What the game moves gets the donor's nodes, so it keeps its own point to turn about.
+    for (const slot of DONOR.moving) {
+      const parts = near.filter(p => p.node === slot);
+      if (!parts.length) continue;
+      if (new Set(parts.map(p => [...p.at, p.tilt || 0].join())).size > 1) fail(`${slot}: all its pieces must turn about the same point and lean the same way`);
+      inside.push({ name: slot + '_CPIT', slot, offset: parts[0].at, ...(parts[0].tilt ? { orientation: [Math.sin(parts[0].tilt * Math.PI / 360), 0, 0, Math.cos(parts[0].tilt * Math.PI / 360)] } : {}), parts: parts.map(indoors) });
     }
     inside.push({ name: 'STEERINGWHEEL_CPIT', slot: 'STEERINGWHEEL',
       parts: near.filter(p => p.node === 'STEERINGWHEEL').map(indoors) });
@@ -191,9 +218,13 @@ function cockpit(list) {
 // The lamp material shows nothing at all in the cockpit view [game]: it has the BROKEN_LIGHT switch, which hides a lamp by a picture. The
 // donor's dashboard material has the same pictures and lamp numbers without that switch. The outside paint shows nothing there either [game]:
 // painted parts of the cabin need the paint for the cockpit, like the panels one sees from the seat.
-function indoors(p) { return p.material === 'sheet' || p.material === 'paint' ? { ...p, material: p.material + '_inside' } : p; }
-RECIPES.materials.sheet_inside = { ...TABLE.sheet, file: 'FERRARI_288GTO_COCKPIT_GLOW.mtx' };
-RECIPES.materials.paint_inside = { ...TABLE.materials.paint, file: 'FERRARI_288GTO_PAINT_CPIT.mtx' };
+// A material with "inside": "sheet" (real chrome) has no twin for the cockpit, so there its own spot of the parts sheet shows.
+function indoors(p) {
+  if (TABLE.materials[p.material]?.inside === 'sheet') return { ...p, material: 'sheet_inside', streams: { ...p.streams, uv4: lightOf({ ...p, material: 'metal', lamp: 'none' }) } };
+  return p.material === 'sheet' || p.material === 'paint' ? { ...p, material: p.material + '_inside' } : p;
+}
+RECIPES.materials.sheet_inside = { ...TABLE.sheet, file: DONOR.sheetInside };
+RECIPES.materials.paint_inside = { ...TABLE.materials.paint, file: DONOR.paintInside };
 
 // ---- pictures ----------------------------------------------------------------------------------------------------------------
 // Looks for the .dds files our painters made. For the box car a missing one is drawn here in plain colours.
@@ -231,17 +262,17 @@ function write(out, { placeholder = false } = {}) {
   const mesh = (name, parts, tyre) => {
     const data = M.write(parts, { name, table: RECIPES, skin: tyre ? p => skin(p, stance, 'rigid') : null }), m = M.parse(data); files.set(name + '.meb', data);
     const f = { file: name + '.meb', vertices: m.vertexCount, triangles: m.materials.reduce((n, t) => n + t.indices.length / 3, 0), box: round(m.box), materials: m.materials.map(t => t.path.split('\\').pop()) };
-    console.log(f.file.padEnd(34), String(f.vertices).padStart(6), 'vertices', String(f.triangles).padStart(6), 'triangles ', f.materials.map(t => t.replace(/^FERRARI_288GTO_|^GENERIC_|\.mtx$/g, '')).join(' ')); return f;
+    console.log(f.file.padEnd(34), String(f.vertices).padStart(6), 'vertices', String(f.triangles).padStart(6), 'triangles ', f.materials.map(t => t.replace(DONOR.short, '').replace(/^GENERIC_|\.mtx$/g, '')).join(' ')); return f;
   };
   for (const n of nodes(list)) made.push({ part: PREFIX + n.name, slot: n.slot, corner: n.corner, offset: n.corner ? centre(n.corner) : [0, 0, 0], files: n.levels.map((parts, i) => ({ lod: 'LOD' + 'ABCD'[i], ...mesh(`${PREFIX}${n.name}_LOD${'ABCD'[i]}`, parts, n.name.startsWith('TIRE')) })) });
-  const inside = cockpit(list).map(n => ({ part: PREFIX + n.name, slot: n.slot, ...mesh(PREFIX + n.name, n.parts) }));
+  const inside = cockpit(list).map(n => ({ part: PREFIX + n.name, slot: n.slot, ...(n.offset ? { offset: n.offset } : {}), ...(n.orientation ? { orientation: n.orientation } : {}), ...mesh(PREFIX + n.name, n.parts) }));
   const textures = pictures(placeholder).map(({ data, ...t }) => { if (data) files.set(t.file, data); return t; }), slots = new Set(made.map(n => n.slot));
   // Stock parts that stay, as long as we have none of our own: they sit inside the car or behind the wheels. Everything else of the donor goes.
   const keep = ['STEERINGWHEEL', 'INTERIOR', ...CORNERS.map(c => 'DISC_' + c)].filter(s => !slots.has(s)), keepInside = placeholder
     ? ['STEERINGWHEEL', 'GEARSHIFT', 'INTERIOR1', 'INTERIOR2', 'INTANIM', 'GAUGEGLASS',
       ...['SPEED', 'TACHO', 'OILP', 'OILT', 'WATER', 'BOOST', 'FUEL'].map(n => 'NEEDLE_' + n)]
     : [];
-  const info = { note: 'Generated by the body builder. Read by tools/build-cars.js, see docs/own-body.md.', wholeCar: true, placeholder, folder: FOLDER, nodes: made, keep, cockpit: { nodes: inside, keep: keepInside, needed: ['BODY', 'STEERINGWHEEL', 'INTERIOR1'] }, textures, materials: TABLE.swaps, liveries: TABLE.liveries || [{ name: placeholder ? 'Plain car' : 'Steel' }], exhausts: list.flatMap(m => m.EXHAUSTS || []) };
+  const info = { note: 'Generated by the body builder. Read by tools/build-cars.js, see docs/own-body.md.', wholeCar: true, placeholder, folder: FOLDER, nodes: made, keep, cockpit: { nodes: inside, keep: keepInside, needed: ['BODY', 'STEERINGWHEEL', DONOR.cabin, ...DONOR.mustHave] }, textures, materials: TABLE.swaps, liveries: TABLE.liveries || [{ name: placeholder ? 'Plain car' : 'Steel' }], exhausts: list.flatMap(m => m.EXHAUSTS || []) };
   files.set('parts.json', JSON.stringify(info, null, 1).replace(/\[\s+(-?[\d.e-]+,?\s+)+\]/g, s => s.replace(/\s+/g, ' ')) + '\n');
   fs.rmSync(out, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); fs.mkdirSync(out, { recursive: true }); for (const [n, data] of files) fs.writeFileSync(path.join(out, n), data);
   console.log(`${made.length} nodes, ${made.reduce((n, m) => n + m.files.length, 0) + inside.length} meshes, ${textures.filter(t => t.file).length} pictures in ${out}`); return info;

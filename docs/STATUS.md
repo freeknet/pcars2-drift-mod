@@ -1,6 +1,6 @@
-# Status, 29 December 2026
+# Status, 30 December 2026
 
-**The mod is installed.** Thirteen cars and four tracks are in the build. All of them have been driven in the game, the orange Supra and the green Eclipse since 29 December. [Game results](game-results.md)
+**The mod is installed.** Fourteen cars and four tracks are in the build. All of them have been driven in the game, the green Mustang Boss 427 since 30 December. [Game results](game-results.md)
 
 ## Who works on what right now
 
@@ -16,6 +16,7 @@ Took something over, or finished? Change this table in the same commit.
 
 | What | Now |
 |---|---|
+| **Ford Mustang Boss 427, car 14** ([kit/boss](../kit/boss/NOTES.md)) | The green widebody 1970 Mustang from the owner's photo, with a body, wheels and cabin of our own on the 1966 Mustang. About 568,000 triangles close up. Moving needles and gear lever, the first of our bodies that has them. Seen in the game by day and in the dark, one sliding lap in 45.5 s without a cone. The engine sound is a stock V8, not one of our own recordings |
 | **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
 | **Orange Supra and green Eclipse are back** ([kit/film](../kit/film/README.md)) | The two film cars Codex began, now cars 12 and 13 next to Tidebreaker and Static. Handling and sound of the sister cars. On 29 December both got a detail round outside and inside (about 586,000 and 551,000 triangles close up), an independent check and repairs. Installed and driven in the game by day and at night, one drift lap each without a cone, 143 to 144 pictures per second. [Results](game-results.md#orange-supra-and-green-eclipse-29-december-2026). Left on purpose: one skirt logo on the orange car reads backwards |
 | **Detail round for Tidebreaker and Static** | More real parts outside and in the cabin, about 660,000 and 635,000 triangles close up. An independent check found 28 faults, nearly all are repaired. Left: a strip 0.8 mm too close on Static's arches, uneven rubber under Static's headlamp, a half hidden name on the cooler, thin open edges on some window bands. Seen in the game by day, at night and from the cockpit, 144 pictures per second |
@@ -47,7 +48,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 | Part | Seen |
 |---|---|
-| Cars | All thirteen are in the class Drift with name, picture and livery, and drive |
+| Cars | All fourteen are in the class Drift with name, picture and livery, and drive |
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |
@@ -85,6 +86,6 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 ## Tests that pass today
 
-Tuning 13,243 checks. Installer 27. Liveries 857. Menu pictures 156. Sound banks: all. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
+Tuning 14,051 checks. Installer 27. Liveries 857. Menu pictures 158. Sound banks: all. Guided session 103. Drift Yard, meshes, archives, tracks, F40 kit, RX-7 body: all.
 
 How to build everything again, in the right order: [README.md](README.md#build-everything). How to test: [testing.md](testing.md).

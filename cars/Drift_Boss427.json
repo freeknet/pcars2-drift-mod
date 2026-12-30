@@ -1,0 +1,214 @@
+{
+  "id": "Drift_Boss427",
+  "vehicleName": "Ford Mustang Boss 427 Drift",
+  "shortName": "Boss 427",
+  "model": "Mustang Boss 427",
+  "manufacturer": "Ford",
+  "donor": "Ford_Mustang_Fastback66",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_H-PATTERN_SYNCHRO_MEDIUM_MEDIUM",
+    "dl:minhz": 3000
+  },
+  "crd": {
+    "Vehicle Year": "1970",
+    "Shadow Width": "5.2",
+    "Shadow Length": "7.9",
+    "Engine Heat Position 1": "0;1.02;-1.25",
+    "Blown Engine Smoke Position": "0;1.02;-1.25",
+    "Left Mirror Pos": "0.914;0.93;-0.3",
+    "Right Mirror Pos": "-0.914;0.93;-0.3",
+    "AABBMin": "-1.06;0;-2.37",
+    "AABBMax": "1.06;1.50;2.48"
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "Mass": 1480,
+      "inertia": [1600, 2090, 530],
+      "CGRearRange": [0.47, 0, 0],
+      "CGRearSetting": 0
+    },
+    "[CONTROLS]": {
+      "SteerLockRange": [48, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 5.5,
+      "SteerRatioRange": [6, 0.5, 8],
+      "SteerRatioSetting": 6,
+      "HandbrakePressRange": [1.7, 0.05, 20],
+      "HandbrakePressSetting": 10,
+      "TCstandard": 0,
+      "SCstandard": 0,
+      "TractionControlSlipRange": [0.1, 0.4, 40],
+      "TractionControlSlipSetting": 4,
+      "TractionControlSlipBase": 6,
+      "TractionControlFallOffSpeed": 56
+    },
+    "[Suspension]": {
+      "FrontAntiSwayRange": [50000, 5000, 4],
+      "FrontAntiSwaySetting": 2,
+      "RearAntiSwayRange": [12000, 4000, 4],
+      "RearAntiSwaySetting": 2,
+      "LeftCasterRange": [3, 0.5, 5],
+      "LeftCasterSetting": 2,
+      "RightCasterRange": [3, 0.5, 5],
+      "RightCasterSetting": 2
+    },
+    "[driveline]": {
+      "ClutchTorque": 1000,
+      "BaulkTorque": 1100,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0,
+      "DiffRearTorsenRange": [0, 0, 0],
+      "DiffRearTorsenSetting": 0,
+      "DiffRearViscousRange": [0, 0, 0],
+      "DiffRearViscousSetting": 0,
+      "DiffRearRatchetingRange": [0, 0, 0],
+      "DiffRearRatchetingSetting": 0
+    },
+    "[FrontLeft]": {
+      "SpringRange": [43700, 8755, 10],
+      "SpringSetting": 5,
+      "SlowBumpRange": [4300, 250, 6],
+      "SlowBumpSetting": 3,
+      "SlowReboundRange": [6900, 500, 10],
+      "SlowReboundSetting": 3
+    },
+    "[FrontRight]": {
+      "SpringRange": [43700, 8755, 10],
+      "SpringSetting": 5,
+      "SlowBumpRange": [4300, 250, 6],
+      "SlowBumpSetting": 3,
+      "SlowReboundRange": [6900, 500, 10],
+      "SlowReboundSetting": 3
+    },
+    "[RearLeft]": {
+      "SpringRange": [29000, 4378, 10],
+      "SpringSetting": 2,
+      "SlowBumpRange": [4600, 250, 6],
+      "SlowBumpSetting": 3,
+      "SlowReboundRange": [7200, 500, 10],
+      "SlowReboundSetting": 3,
+      "BrakeTorque": 3700
+    },
+    "[RearRight]": {
+      "SpringRange": [29000, 4378, 10],
+      "SpringSetting": 2,
+      "SlowBumpRange": [4600, 250, 6],
+      "SlowBumpSetting": 3,
+      "SlowReboundRange": [7200, 500, 10],
+      "SlowReboundSetting": 3,
+      "BrakeTorque": 3700
+    }
+  },
+  "physicsFrom": {
+    "engine": "Ford_GT40_MkIV",
+    "tyre": "BMW_1M_SW"
+  },
+  "torqueScale": 1.26,
+  "engine": {
+    "RevLimitLogic": 250
+  },
+  "gearbox": {
+    "[FINAL_DRIVE]": {
+      "bevel": [17, 27]
+    }
+  },
+  "suspension": {
+    "[Body]#2": {
+      "Pos": [0.792, 0, -1.2]
+    },
+    "[Body]#3": {
+      "Pos": [-0.792, 0, -1.2]
+    },
+    "[BAR]#1": {
+      "Pos": [-0.898, 0.1485, -1.35],
+      "nEg": [0.612, 0.466, -1.227]
+    },
+    "[BAR]#2": {
+      "Pos": [-0.895, 0.143, -1.05],
+      "nEg": [0.612, 0.466, -1.227]
+    },
+    "[BAR]#3": {
+      "Pos": [0.449, -0.026, -1.528],
+      "nEg": [0.719, -0.061, -1.227]
+    },
+    "[BAR]#4": {
+      "Pos": [0.449, -0.026, -1.2],
+      "nEg": [0.719, -0.061, -1.227]
+    },
+    "[BAR]#5": {
+      "Pos": [0.436, -0.02, -1.325],
+      "nEg": [0.734, -0.058, -1.316]
+    },
+    "[BAR]#6": {
+      "Pos": [0.898, 0.1485, -1.35],
+      "nEg": [-0.612, 0.466, -1.227]
+    },
+    "[BAR]#7": {
+      "Pos": [0.895, 0.143, -1.05],
+      "nEg": [-0.612, 0.466, -1.227]
+    },
+    "[BAR]#8": {
+      "Pos": [-0.449, -0.026, -1.528],
+      "nEg": [-0.719, -0.061, -1.227]
+    },
+    "[BAR]#9": {
+      "Pos": [-0.449, -0.026, -1.2],
+      "nEg": [-0.719, -0.061, -1.227]
+    },
+    "[BAR]#10": {
+      "Pos": [-0.436, -0.02, -1.325],
+      "nEg": [-0.734, -0.058, -1.316]
+    }
+  },
+  "wheels": {
+    "front": {
+      "centreX": 0.824,
+      "y": 0.323,
+      "z": -1.379,
+      "width": 0.315,
+      "radius": 0.323
+    },
+    "rear": {
+      "centreX": 0.799,
+      "y": 0.345,
+      "z": 1.379,
+      "width": 0.345,
+      "radius": 0.345
+    }
+  },
+  "kit": {
+    "parts": "build/kit/boss/parts.json",
+    "optional": true,
+    "bonnetCamera": [0, 1.16, -0.82]
+  },
+  "soundFrom": "Ford_GT40_MkIV",
+  "sound": {
+    "backfire": "Loud_Generic",
+    "splutter": "GT",
+    "shiftPop": true,
+    "loudness": {
+      "splutter": 1.2,
+      "backfire": 1.25,
+      "exhaustOnStab": 0.5
+    },
+    "bangs": {
+      "threshold": 0.012,
+      "downshiftFactor": 0.9,
+      "liftSpeed": 2,
+      "wait": [0.05, 0.16],
+      "downshift": 0.8,
+      "fullThrottle": 0.6,
+      "lift": 0.9,
+      "loudDownshift": 0.8,
+      "loudLift": 0.6
+    }
+  },
+  "menuPower": 625,
+  "xlastId": 249,
+  "notes": "Green widebody 1970 Mustang with a body of our own on the 1966 Mustang: chassis, H-pattern gearbox and steering place are the donor's. Engine data and engine sound come from the 7-litre race V8 of the Ford GT40 Mk IV, torque x1.26: about 813 Nm and 625 hp. The limiter bounces 250 rpm wide, so it is heard hard. Wide modern tyres (the tyre file of the BMW 1M), so springs, dampers and bars are firmer than in the Mustang 66 and the final drive is shorter: third gear ends at about 140 km/h. Lock 48 degrees, because the front tyre is 315 mm wide and the arches are drawn for 50. The tie rods are the moved ones of the Mustang 66, and all front links stand 136 mm further out, together with the wheels, so the wheels turn about the same axis as in the stock car. Traction control is off by default: node tools/tune.js boss427 set traction-control on. Build the body with kit/boss/build.js before the car."
+}

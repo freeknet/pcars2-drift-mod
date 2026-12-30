@@ -9,6 +9,31 @@ Everything on this page was seen or measured in the real game, version 7.1.0.1.1
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
 
+## Ford Mustang Boss 427, 30 December 2026
+
+Drift Yard, driven by the test scripts with the driving keys, 2560x1440. It loaded and drove at the first try. 144 pictures per second by day (15:00, 17:00) and at night (21:00).
+
+| Lap of Seven Swings, sliding, from a standing start | Time | Cones | Sideways | Mean angle | Farthest off the line |
+|---|---|---|---|---|---|
+| First run | 45.60 s | 0 | 58 % | 23 degrees | 0.9 m |
+| Second run, after the repairs | 45.54 s | 0 | 58 % | 23 degrees | 0.8 m |
+| Third run, filmed as a replay with the cameras of the map | 45.65 s | 0 | | | |
+
+That is the largest share sideways of the street cars so far. In the donut test it turned 115 degrees a second on the spot.
+
+Works: name and menu picture, all lamps by day and at night, the hands on the steering wheel, the red rings of the dials, the needles for speed and revs. The driver's helmet clears the roof.
+
+**Faults seen, all four repaired and looked at again**
+
+| Fault | Cause | Now |
+|---|---|---|
+| Large white spot of sun on the boot lid | The green lacquer was not sharp enough in the gloss picture, so the sun became a wide oval | Gloss 246 instead of 200, stronger reflection. The spot is gone. The paint still mirrors less than on the photo |
+| The grille was one black hole, only its hoses showed | Black bars in front of black | Bars in dark metal, hoses in black |
+| Strip of sky above the cage, seen from the seat | The black print of the windscreen shows from outside only | It has a back now |
+| The horse on the steering wheel looked like a spider | Too few points | The horse of the grille badge |
+
+Not looked at: the horse on the steering wheel and the closed strip of sky after the repair in daylight, the gear lever while it moves, the car on other tracks, its damage. Nobody has judged the sound by ear yet.
+
 ## Orange Supra and green Eclipse, 29 December 2026
 
 Drift Yard, driven by the test scripts with the driving keys, 2560x1440. Both cars load with the right name and menu picture. They look whole from outside and from the cockpit, by day (17:00) and at night (21:00). 143 to 144 pictures per second.
