@@ -389,18 +389,33 @@ const textures = supra => ({ wheel: wheelSheet(supra), tyre: tyreSheet(supra) })
 // Slots cut the outer rib of the tread into blocks and run on over the shoulder. They stand where the picture of the wall has its slots,
 // long and short in turn. A row is [out, radius, depth of a long slot, depth of a short one]; `side` 1 is the outer shoulder, -1 the inner one.
 const SLOTS = 72;
-function blocks(rows, low, high, side, R) {
+// `sides`: the round pieces beside the blocks have so many flat sides. The first and the last row take over their corners, so no light shows in the joint.
+function blocks(rows, low, high, side, R, sides = 0) {
+  const ends = i => sides && (i === 0 || i === rows.length - 1), turns = []; // the angles of every row
   const way = [0]; for (let i = 1; i < rows.length; i++) way.push(way[i - 1] + Math.hypot(rows[i][0] - rows[i - 1][0], rows[i][1] - rows[i - 1][1]));
   const edge = way[rows.findIndex(q => Math.abs(q[1] - high) < 1e-9)], scale = .115 / (high - low), cut = [[-.0018, 0], [-.0012, 1], [.0012, 1], [.0018, 0]];
   const lines = rows.map(([x, r, long, short], i) => {
     const a = rows[Math.max(0, i - 1)], b = rows[Math.min(rows.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), inward = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+    if (ends(i)) { const t = TAU / sides; turns[i] = range(sides + 1, k => k * t); return turns[i].map(w => [side * x, r * Math.cos(w), r * Math.sin(w)]); }
+    turns[i] = [];
     const place = r <= high + 1e-9 ? .375 + (r - low) * scale : .49 + (edge - way[i]) * scale; // where the picture has this row, and on over the tread
     return range(SLOTS * 4 + 1, k => {
       const n = k >> 2, [s, on] = cut[k & 3], d = on * (n % 2 ? long : short), w = ((n + .5 + (place - .478) * 9) / SLOTS - .5) * TAU + Math.PI / 2 + s / R, q = r + inward[1] * d;
+      turns[i].push(w);
       return [side * (x + inward[0] * d), q * Math.cos(w), q * Math.sin(w)];
     });
   });
-  return from => to => { const s = new Shape(); for (let i = from; i < to; i++) for (let k = 0; k < SLOTS * 4; k++) s.quad(lines[i][k], lines[i][k + 1], lines[i + 1][k + 1], lines[i + 1][k]); return s.facing(p => [side * .5 * R, p[1], p[2]]); };
+  // Triangles between two closed rows with different numbers of points.
+  const stitch = (s, i) => {
+    const A = lines[i], a = turns[i], ring = lines[i + 1], b0 = turns[i + 1], m = ring.length - 1, wrap = Math.round((a[0] - b0[0]) / TAU * m), swap = ends(i);
+    // The ring starts at the corner that is nearest to the first point of the other row.
+    const from = swap ? Math.round((b0[0] - a[0]) / TAU * (A.length - 1)) : wrap, around = (list, turn, n) => [range(n + 1, k => list[((k + from) % n + n) % n]), range(n + 1, k => turn[0] + (k + from) * TAU / n)];
+    const [P, p] = swap ? around(A, a, A.length - 1) : [A, a], [Q, q] = swap ? [ring, b0] : around(ring, b0, m);
+    for (let j = 0, k = 0; j < P.length - 1 || k < Q.length - 1;) {
+      if (k === Q.length - 1 || j < P.length - 1 && p[j] + p[j + 1] < q[k] + q[k + 1]) s.tri(P[j], P[++j], Q[k]); else s.tri(P[j], Q[k + 1], Q[k++]);
+    }
+  };
+  return from => to => { const s = new Shape(); for (let i = from; i < to; i++) if (ends(i) || ends(i + 1)) stitch(s, i); else for (let k = 0; k < SLOTS * 4; k++) s.quad(lines[i][k], lines[i][k + 1], lines[i + 1][k + 1], lines[i + 1][k]); return s.facing(p => [side * .5 * R, p[1], p[2]]); };
 }
 function tyre(g, w, detail) {
   const R = w.radius, h = g.h, E = g.flange, H = R - E, near = detail === 'near', far = detail === 'far', n = pick(detail, 96, 48, 26);
@@ -420,11 +435,13 @@ function tyre(g, w, detail) {
   if (!near) { run.push([h - .0310, crown(h - .031)], [h - .0230, R - .0044], wall[0]); return parts(S.lathe([...flip(run.slice(1)), ...run], n), S.lathe(outer, n), S.lathe(flip(inner), n)); }
   const x0 = lanes[1] + .0080; run.push([x0, crown(x0)]);
   const rows = [[x0, crown(x0), 0, 0], [x0 + .0022, crown(x0 + .0022), .0046, .0046], [h - .0300, crown(h - .030), .0050, .0050], [h - .0230, R - .0044, .0050, .0050], [...wall[0], .0048, .0046], [...wall[1], .0040, .0030], [h - .0098, R - .0145, .0032, 0], [...wall[2], .0024, 0], [...wall[3], 0, 0]];
-  const cut = blocks(rows, low, high, 1, R), few = [...rows.slice(0, 2), rows[3], [...wall[0], .0020, .0020]], back = blocks(few, low, high, -1, R); // on the inner side the slots end at the shoulder
+  // On the inner side the slots end at the shoulder. The last row of the Supra has none, so it closes with the wall.
+  const sides = g.supra ? n : 0, last = g.supra ? [[h - .0186, R - .0079, .0020, .0020], [...wall[0], 0, 0]] : [[...wall[0], .0020, .0020]];
+  const cut = blocks(rows, low, high, 1, R, sides), few = [...rows.slice(0, 2), rows[3], ...last], back = blocks(few, low, high, -1, R, sides);
   // Low bars across the grooves show how far the tread is worn.
   const bars = new Shape(), at = lanes.flatMap(x => [x, -x]);
   range(24, i => bars.add(S.box(.0076, .0026, .0100).map(S.move(at[i % 4], crown(at[i % 4]) - .0056, 0)).map(S.turn('x', 60 * (i >> 2) + 30))));
-  return parts(S.lathe([...flip(run.slice(1)), ...run], n).add(cut(0)(4), back(0)(3), bars), S.lathe(outer, n).add(cut(4)(8)), S.lathe(flip(inner), n));
+  return parts(S.lathe([...flip(run.slice(1)), ...run], n).add(cut(0)(4), back(0)(few.length - 1), bars), S.lathe(outer, n).add(cut(4)(8)), S.lathe(flip(inner), n));
 }
 
 // ---- brakes ----------------------------------------------------------------------------------------------------------------------
@@ -433,7 +450,8 @@ function tyre(g, w, detail) {
 // R: outer radius, q: where the bell begins, t: half of the thickness, x: middle of the disc, skin: its outer face, top: end of the bell, 3 mm behind the hub.
 const discOf = ({ supra, rear, face, h }) => {
   const R = supra ? rear ? .148 : .160 : rear ? .120 : .131, t = .0125, skin = supra ? face - (rear ? .049 : .043) : h - .0735;
-  return { R, q: .66 * R, t, skin, x: skin - t, top: supra ? skin + .016 : h - .051 };
+  // The bell is smaller at the rear of the Supra, because the pads and the caliper stand close round it.
+  return { R, q: (supra && rear ? .60 : .66) * R, t, skin, x: skin - t, top: supra ? skin + .016 : h - .051 };
 };
 function brake(g, detail) {
   const { R, q, x, t, skin, top } = discOf(g), far = detail !== 'near', n = pick(detail, 60, 32, 18), reach = g.k * (g.supra ? .2190 : .1952); // the game knows only two levels of a disc, near and far

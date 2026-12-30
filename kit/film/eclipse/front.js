@@ -78,7 +78,8 @@ function keepSides(net, at, sides) {
   for (const [a,b] of sides) for (let round=0; round<60 && !net.some(t=>t.includes(a)&&t.includes(b)); round++) if (!swap(a,b,true)&&!swap(a,b,false)) break;
   return net;
 }
-function skin({rim,holes=[],spots=[],lift,gap=.006,squeeze=1}) {
+// firm keeps the sides of the rim as well. A coarse net needs it where the rim makes a narrow strip.
+function skin({rim,holes=[],spots=[],lift,gap=.006,squeeze=1,firm=false}) {
   const rings = holes.flatMap(h=>(h.rings||[]).flatMap(d=>S.inset(S.ccw(h.path),-d)
     .filter(p=>away(p,h.path)>.85*d&&away(p,rim)<-.6*gap&&holes.every(o=>o===h||away(p,o.path)>Math.max(gap,.7*d)))));
   const wide = h => Math.max(0,...(h.rings||[]));
@@ -86,6 +87,7 @@ function skin({rim,holes=[],spots=[],lift,gap=.006,squeeze=1}) {
   const flat = [rim,...holes.map(h=>h.path)].flat().concat(rings,loose), on=flat.map(lift), out=new Shape();
   let first=rim.length;
   const sides=holes.flatMap(({path})=>{ const from=first; first+=path.length; return path.map((p,i)=>[from+i,from+(i+1)%path.length]); });
+  if (firm) sides.push(...rim.map((p,i)=>[i,(i+1)%rim.length]));
   for (const [a,b,c] of keepSides(delaunay(flat.map(([a,b])=>[a*squeeze,b])).map(t=>[...t]),flat,sides)) {
     const [A,B,C]=[flat[a],flat[b],flat[c]], m=[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3];
     if (Math.abs((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]))<4e-8) continue;
@@ -518,13 +520,13 @@ module.exports = shape => {
     const cuts=[opening(rimOfHole,hole,[0,0,-1],()=>.015),
       opening(triRim,tri,[1,0,0],([s,v])=>{ const m=smooth(-.004,.014,((v-.186)*.170-(s-.952)*.152)/.228); return Math.max(.004,Math.min(lerp(.010,.036,m),.62*(read(edge,s)[1]-v))); })];
     const gap=pick(.005,.010,.02), clear=pick(.022,.02,.03), forward=p=>[p[0]*.6,.2,-1];
-    const face=skin({rim:[...footLine,...lowV.map(v=>[sRear(v),v]),...underLine.slice().reverse()],holes:[cuts[1]],lift:litIn(null,under),gap,squeeze:.5,
+    const face=skin({rim:[...footLine,...lowV.map(v=>[sRear(v),v]),...underLine.slice().reverse()],holes:[cuts[1]],lift:litIn(null,under),gap,squeeze:.5,firm:!near,
       spots:cols.slice(1).flatMap(s=>{ const f=foot(s), e=under(s); return [...pick([.004,.010],[.010],[]).map(d=>f+d),...pick([.2,.4,.6,.8],[.35,.7],[.5]).map(t=>lerp(f+.012,e,t))].map(v=>[s,v]); })}).facing(forward);
     const lip=loft(pick([0,.07,.2,.38,.58,.8,1],[0,.12,.5,1],[0,1]).map(t=>underLine.map((p,i)=>litIn(under,above)(mix(p,aboveLine[i],t)))),{closed:false}).facing([.6,.5,-1]);
     const halo=pick([.0035,.008,.016],[.012],[]).flatMap(d=>S.inset(finer(lipOfMouth,pick(.022,.05,.1),true),-d).filter(p=>p[0]>.004&&p[1]>above(p[0])+.004));
     const main=skin({rim:[...aboveLine,...highV.map(v=>[endS(v),v]),...topS.slice().reverse().map(s=>[s,topV(s)]),
         ...across(topV(0),frame[0][1],pick(20,10,6)).slice(1).map(v=>[0,v]),...bed],
-      holes:[cuts[0]],lift:litIn(above,null),gap:pick(.003,.010,.02),squeeze:.5,
+      holes:[cuts[0]],lift:litIn(above,null),gap:pick(.003,.010,.02),squeeze:.5,firm:!near,
       spots:[...halo,...[...cols.slice(1),1.22].flatMap(s=>[...pick([.07,.18,.32,.47,.61,.74,.87],[.12,.3,.5,.7,.87],[.35,.7]).map(t=>lerp(above(s),S0,t)),
         // Close rows where the wall turns into the brow, there the light changes most.
         ...pick([-.005,.005,.010,.017,.026,.038,.054],[.012,.03],[]).map(d=>S0+d),

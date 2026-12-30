@@ -369,11 +369,14 @@ module.exports = shape => {
     // The square end of the blade.
     const end=last.map(p=>[p[0]-.004,p[1]-.012,p[2]-.002]);
     wing.add(sheet([last.slice(0,7),last.slice(0,7).map((p,i)=>i>4?last[Math.min(9,13-i)]:end[i])],{out:[0,0,1]}));
+    // The rolled lip under the bumper runs on along the side panel up to the skirt, or it would end in a step at the joint.
+    if(detail!=='far') wing.add(sheet(trim.filter(([z])=>z>1.899).map(([z,y])=>[[0,0],[.005,.004],[.015,.005],[.05,.003]].map(([a,b])=>[flank(z,y)-a,y-b,z])),{out:[.2,-1,0]}));
     add('REAR_SKIRTS',pair(new Shape().add(panel,wing)),'paint',sideUV,{crease:42});
     // The panel is screwed on along the wheel opening.
     if(detail==='near') add('SKIRT_SCREWS',pair(new Shape().add([.392,.316,.240].map(y=>{ const z=round_(y)+.0145; return screw(seat([lower(z,y),y,z],S.unit([1,-(lower(z,y+.004)-lower(z,y-.004))/.008,-(lower(z+.004,y)-lower(z-.004,y))/.008])),.0036); }))),'steel');
     // Dark floor between the lower edge, the wheel and the blade.
-    const floor=trim.map(([z,y])=>{ const x=lower(Math.min(z,1.92),y); return [[x-.014,y+.006,z],[x-.06,y+.010,z],[.50,y+.020,z]]; });
+    // Behind the skirt the body gets narrower, and the floor has to stay inside it.
+    const floor=trim.map(([z,y])=>{ const x=z>1.92?Math.min(lower(1.92,y),flank(z,y+.006)+.008):lower(z,y); return [[x-.014,y+.006,z],[x-.06,y+.010,z],[.50,y+.020,z]]; });
     const under=top.map(p=>[p.at(-1),S.add(p[0],[-.004,-.012,0])]), front=rail.filter(q=>q[3]<=.33&&q[2]<1.65&&q[3]>.18);
     add('CORNER_FLOOR',pair(new Shape().add(sheet(floor,{out:[0,-1,0]}),sheet(under,{out:[-.3,-1,0]}),
       sheet(front.map(q=>[[lower(q[2],q[3])-.040,q[3],q[2]+.006],[.47,q[3],q[2]+.006]]),{out:[0,0,-1]}))),'dark');
