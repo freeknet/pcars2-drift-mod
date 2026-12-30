@@ -18,12 +18,12 @@ Metres. x left is plus, y up, z backwards, so the nose is at negative z. Ground 
 | Hub x | about 0.80 in front, 0.81 behind. The shape lead settles it from the photo; it then stands in `cars/Drift_Boss427.json` |
 | Length | front bumper z about -2.325, rear bumper z about 2.435 |
 | Width | stock body 1.82. Over the arches about 2.02 to 2.10, tyre face level with the arch lip |
-| Roof | highest about y 1.245 at z 0.25. The game's driver wears a helmet: do not go lower than 1.235 between z 0.1 and 0.6 |
+| Roof | highest y 1.292, measured on the photos. The game's driver wears a helmet: do not go lower than 1.235 between z 0.1 and 0.6 |
 | Windscreen | foot in the middle z -0.60, y 0.885; foot at the pillar x 0.66, z -0.42, y 0.87; top z -0.03 to 0.05, y 1.20 |
 | Belt line | y about 0.865 along the door |
 | Door | from z -0.62 to z 0.62 |
 | Rear glass | from z 1.02, y 1.15 down to z 1.78, y 0.94 |
-| Sill, lowest edge | y about 0.165 |
+| Sill, lowest edge | y about 0.21, measured on the photos |
 | Steering wheel | centre x 0.3698, y 0.8304, z -0.1075, leaning 20 degrees (the donor's; the driver's hands are there) |
 
 ## What the car looks like
@@ -32,7 +32,7 @@ Metres. x left is plus, y up, z backwards, so the nose is at negative z. Ground 
 
 **Nose.** Grille opening the full width between two thin green edges, set back, with about nine thin black horizontal bars, few uprights, and the radiator and hoses dimly behind it. The upright badge in the middle: silver frame, red-white-blue bars, running horse across it. One round lamp at each end of the grille, about 0.18 m wide, in a black bowl with a thin bright ring, modern clear lens with inner LED shapes. Outside each lamp two short horizontal slots one above the other with black honeycomb. The nose leans forward at the top, the leading edge of the bonnet is a sharp brow, lowest at the sides. The small pony-size badge on the bumper middle.
 
-**Bumper and chin.** Slim chrome bumper, wraps round the corners, ends at the arch. Under it a dark slot across the middle, then a deep green valance that sweeps down and forward to a wide, thin chin edge close to the road (y about 0.10), corners rounded like a shovel. Six thin rods with ball ends: one upright pair near the corners, two slanted pairs nearer the middle, from the slot down to the chin. Amber round lamp in an oval recess on each side below the bumper (red-orange in some pictures, amber in the owner's: take amber). Red tow ring on the car's left of the middle, small red arrow under it. Small round red-orange marker lamp on the front fender ahead of the arch.
+**Bumper and chin.** Slim chrome bumper, wraps round the corners, ends at the arch. Under it a dark slot across the middle, then a deep green valance that sweeps down and forward to a wide, thin chin edge close to the road (y about 0.10), corners rounded like a shovel. Four thin rods with ball ends: one upright pair near the corners, one slanted pair nearer the middle, from the slot down to the chin. Amber round lamp in an oval recess on each side below the bumper (red-orange in some pictures, amber in the owner's: take amber). Red tow ring on the car's left of the middle, small red arrow under it. Small round red-orange marker lamp on the front fender ahead of the arch.
 
 **Bonnet.** Black gloss carbon, only the middle panel: it leaves green edges at both sides and a green brow in front. Raised scoop in the middle, open to the front, wide and low, about 0.62 m wide at the mouth and 0.09 high, fading out to the windscreen, with a flat ram shape beside it. A red stripe about 0.16 m wide on the car's left, from the windscreen to the front edge, with a red handwritten word "Ruffian" across its front end. Two round flush hood locks. Black cowl grille, two wipers.
 
@@ -41,7 +41,7 @@ Black side scoop, triangular with two fins, high behind the door, just under the
 Black C-shaped stripe on the fender and door: a band along the crease from the arch to the rear of the door, down at the front end around the letters, and a second band low along the door. Thin black pinline beside both bands. Letters "BOSS" in black with "427" in red below it, on the fender at the front end of the stripe, between arch and door. Small red arrow on the sill ahead of the rear wheel, pointing to the jack place.
 Slim black door handle. Small black mirrors on thin stalks. Chrome only at bumpers and a thin line round the side glass.
 
-**Exhaust.** Two round polished pipes side by side under the sill on **each** side, tips about 0.10 m wide, cut slantwise, pointing back and a little out, tip at z about 0.62, y 0.13 to 0.20, ahead of the rear wheel.
+**Exhaust.** Two round polished pipes side by side under the sill on **each** side, tips about 0.10 m wide, cut slantwise, pointing back and a little out, tips at z 0.31 and 0.44, y about 0.18, ahead of the rear wheel.
 
 **Glass.** Flush windscreen, six bright clips along its top edge, pillar bars with round holes inside behind it (a perforated strip along each pillar, cream). Door glass, small quarter glass behind it that ends in a point. Flat, long rear glass with two bright straps from top to bottom.
 

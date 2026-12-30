@@ -5,7 +5,7 @@ Installed? If not: [README](../README.md#install). Start the game with the deskt
 ## Before you drive
 
 - **Quick Play → Private Testing**, no other cars. Clear weather, a fixed time of day.
-- Car class **Drift**. It holds our thirteen cars and the two drift cars of the game itself.
+- Car class **Drift**. It holds our fourteen cars and the two drift cars of the game itself.
 - For the start: **MX-5 Drift Easy** or **RX-7 Drift**, on **Drift Yard**.
 - Use the car's own garage setup. A setup you saved earlier can bring old values back.
 - Know where your handbrake is. On a keyboard with the game's own layout it is the right Shift key, and you drive with the arrow keys. On a pad look it up in the control options.
@@ -134,7 +134,7 @@ You found a value you like? Make it permanent, or let the tool find one: [tuning
 
 It is **off** in all our cars, also when the game's own setting is High. In the stock drift cars High cuts the throttle in every slide.
 
-**To have it back:** close the game and double-click `traction-control.cmd` in the `_DriftMod` folder. Choose 1 for on. It takes about half a minute and changes all thirteen cars. Choose 2 to switch it off again.
+**To have it back:** close the game and double-click `traction-control.cmd` in the `_DriftMod` folder. Choose 1 for on. It takes about half a minute and changes all fourteen cars. Choose 2 to switch it off again.
 
 Then the aid works as strongly as the game's own setting says (Options, Driving Aids: Low or High). Not driven yet with our cars. The game also has a key that switches traction control while you drive (K in some layouts, see your controls).
 
