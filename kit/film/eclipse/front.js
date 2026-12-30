@@ -597,7 +597,7 @@ module.exports = shape => {
     const vAt=(s,y)=>{ let a=S0, b=topV(s); for(let i=0;i<20;i++) { const m=(a+b)/2; if(lift([s,m])[1]<y) a=m; else b=m; } return a; };
     // The rows are even in height, so that the letters keep their shape in the view from the front.
     const stamp=(name,s0,s1,y0,y1,t0,t1)=>{
-      const n=pick(25,13,7), k=pick(15,8,4), rows=range(n,i=>{ const s=lerp(s0,s1,i/(n-1)); return range(k,j=>over(s,vAt(Math.abs(s),lerp(y0,y1,j/(k-1))),.0022)); });
+      const n=pick(25,13,13), k=pick(15,8,7), out=pick(.0022,.0022,.0045), rows=range(n,i=>{ const s=lerp(s0,s1,i/(n-1)); return range(k,j=>over(s,vAt(Math.abs(s),lerp(y0,y1,j/(k-1))),out)); });
       const uv=(i,j)=>decal(name,i/(n-1),lerp(t1,t0,j/(k-1))), g=new Shape();
       for(let i=0;i<n-1;i++) for(let j=0;j<k-1;j++) g.quad(rows[i][j],rows[i][j+1],rows[i+1][j+1],rows[i+1][j],uv(i,j),uv(i,j+1),uv(i+1,j+1),uv(i+1,j));
       add(name,g.facing([0,.3,-1]),'paint');

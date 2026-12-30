@@ -182,7 +182,8 @@ module.exports = shape => {
     const level={near:0,mid:1,far:2}[detail], pick=(...v)=>v[level], near=!level;
     const across=(a,b,n)=>range(n,i=>lerp(a,b,i/n)), grid=(rows,out)=>loft(rows,{closed:false}).facing(out);
     const back=p=>[p[0]*.8,.1,1];
-    const paint=(name,half,both=true)=>add(name,new Shape(),'paint',null,shaded(both?new Shape().add([half,mirrored(half)]):half,artwork(p=>p[2]<1.93&&Math.abs(p[0])>.56)));
+    // At far one column lies right at the end of the artwork, and the body line stands 3 mm further back there.
+    const paint=(name,half,both=true)=>add(name,new Shape(),'paint',null,shaded(both?new Shape().add([half,mirrored(half)]):half,artwork(p=>p[2]<pick(1.93,1.93,1.934)&&Math.abs(p[0])>.56)));
 
     // ---- skin between the rail and the lamps. The rows below V are shared with the part beside the wheel. -------
     const low=s=>railY(s)-EDGE;
@@ -277,7 +278,7 @@ module.exports = shape => {
     bumperParts(pick,{cols,turn,low,sL,sag,hem,floor,step});
 
     // ---- lip of the boot lid -----------------------------------------------------------------------------------------------------
-    const us=[...across(0,uAt(4),pick(12,6,3)),...across(uAt(4),uEnd,pick(20,12,5)),uEnd-.002];
+    const us=[...across(0,uAt(4),pick(12,6,3)),...across(uAt(4),uEnd,pick(20,12,10)),uEnd-.002];
     const ts=pick([-1,0,.3,.55,.78,.92,.97,1.03,1.12,1.24,1.4,1.65,2,3],[-1,0,.4,.8,.95,1.05,1.25,1.6,2,3],[-1,0,.9,1.2,2,3]);
     const lipLit=(u,t)=>[...lipSkin(u,t),...lipNormal(u,clamp(t,0,2))];
     paint('BOOT_LIP',grid(us.map(u=>ts.map(t=>lipLit(u,t))),[.3,1,.4]));
@@ -446,8 +447,9 @@ module.exports = shape => {
     const near=pick(1,0,0), far=pick(0,0,1), plain=(s,v,d)=>{ // on the skirt without its scoop
       const p=lift([s,v]), [a,b]=outward(s), k=v<low(s) ? scoop(planAt(s)[2],v)+d : d; return [p[0]+a*k,p[1],p[2]+b*k]; };
     // The skirt is a part of its own: a dark joint runs along under the rail to the wheel.
-    const list=[cols.at(-1),...turn.slice(1).filter((s,i)=>i%pick(1,1,2)===0),sOfZ(1.70),sOfZ(1.665)].filter((s,i,l)=>!i||s>l[i-1]+.002);
-    add('SKIRT_SEAMS',pair(line(list.map(s=>{ const p=lift([s,low(s)-.0022]), [a,b]=outward(s); const d=pick(-.0002,0,.0030); return [p[0]+a*d,p[1],p[2]+b*d]; }),.0017,pick(6,4,3))),'black');
+    // It bends at every column of the skin, else the skin covers it in between.
+    const list=[cols.at(-1),...turn.slice(1),sOfZ(1.70),sOfZ(1.665)].filter((s,i,l)=>!i||s>l[i-1]+.002);
+    add('SKIRT_SEAMS',pair(line(list.map(s=>{ const p=lift([s,low(s)-.0022]), [a,b]=outward(s); const d=pick(-.0002,0,.0010); return [p[0]+a*d,p[1],p[2]+b*d]; }),.0017,pick(6,4,3))),'black');
     // The rolled lower edge of the valance.
     add('VALANCE_BEAD',line(hem.map(p=>{ const q=sag(p); return [q[0],q[1]+.0016,q[2]-.0014]; }),.0036,pick(8,5,3)),'paint',()=>[.5,.5]);
     // The same joint goes on between the rail and the valance.

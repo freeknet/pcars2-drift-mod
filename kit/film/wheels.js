@@ -390,8 +390,8 @@ const textures = supra => ({ wheel: wheelSheet(supra), tyre: tyreSheet(supra) })
 // long and short in turn. A row is [out, radius, depth of a long slot, depth of a short one]; `side` 1 is the outer shoulder, -1 the inner one.
 const SLOTS = 72;
 // `sides`: the round pieces beside the blocks have so many flat sides. The first and the last row take over their corners, so no light shows in the joint.
-function blocks(rows, low, high, side, R, sides = 0) {
-  const ends = i => sides && (i === 0 || i === rows.length - 1), turns = []; // the angles of every row
+function blocks(rows, low, high, side, R, sides) {
+  const ends = i => i === 0 || i === rows.length - 1, turns = []; // the angles of every row
   const way = [0]; for (let i = 1; i < rows.length; i++) way.push(way[i - 1] + Math.hypot(rows[i][0] - rows[i - 1][0], rows[i][1] - rows[i - 1][1]));
   const edge = way[rows.findIndex(q => Math.abs(q[1] - high) < 1e-9)], scale = .115 / (high - low), cut = [[-.0018, 0], [-.0012, 1], [.0012, 1], [.0018, 0]];
   const lines = rows.map(([x, r, long, short], i) => {
@@ -435,9 +435,9 @@ function tyre(g, w, detail) {
   if (!near) { run.push([h - .0310, crown(h - .031)], [h - .0230, R - .0044], wall[0]); return parts(S.lathe([...flip(run.slice(1)), ...run], n), S.lathe(outer, n), S.lathe(flip(inner), n)); }
   const x0 = lanes[1] + .0080; run.push([x0, crown(x0)]);
   const rows = [[x0, crown(x0), 0, 0], [x0 + .0022, crown(x0 + .0022), .0046, .0046], [h - .0300, crown(h - .030), .0050, .0050], [h - .0230, R - .0044, .0050, .0050], [...wall[0], .0048, .0046], [...wall[1], .0040, .0030], [h - .0098, R - .0145, .0032, 0], [...wall[2], .0024, 0], [...wall[3], 0, 0]];
-  // On the inner side the slots end at the shoulder. The last row of the Supra has none, so it closes with the wall.
-  const sides = g.supra ? n : 0, last = g.supra ? [[h - .0186, R - .0079, .0020, .0020], [...wall[0], 0, 0]] : [[...wall[0], .0020, .0020]];
-  const cut = blocks(rows, low, high, 1, R, sides), few = [...rows.slice(0, 2), rows[3], ...last], back = blocks(few, low, high, -1, R, sides);
+  // On the inner side the slots end at the shoulder. The last row has none, so it closes with the wall.
+  const last = [[h - .0186, R - .0079, .0020, .0020], [...wall[0], 0, 0]];
+  const cut = blocks(rows, low, high, 1, R, n), few = [...rows.slice(0, 2), rows[3], ...last], back = blocks(few, low, high, -1, R, n);
   // Low bars across the grooves show how far the tread is worn.
   const bars = new Shape(), at = lanes.flatMap(x => [x, -x]);
   range(24, i => bars.add(S.box(.0076, .0026, .0100).map(S.move(at[i % 4], crown(at[i % 4]) - .0056, 0)).map(S.turn('x', 60 * (i >> 2) + 30))));
@@ -450,8 +450,8 @@ function tyre(g, w, detail) {
 // R: outer radius, q: where the bell begins, t: half of the thickness, x: middle of the disc, skin: its outer face, top: end of the bell, 3 mm behind the hub.
 const discOf = ({ supra, rear, face, h }) => {
   const R = supra ? rear ? .148 : .160 : rear ? .120 : .131, t = .0125, skin = supra ? face - (rear ? .049 : .043) : h - .0735;
-  // The bell is smaller at the rear of the Supra, because the pads and the caliper stand close round it.
-  return { R, q: (supra && rear ? .60 : .66) * R, t, skin, x: skin - t, top: supra ? skin + .016 : h - .051 };
+  // The bell is smaller at the rear, because the pads and the caliper stand close round it.
+  return { R, q: (rear ? .60 : .66) * R, t, skin, x: skin - t, top: supra ? skin + .016 : h - .051 };
 };
 function brake(g, detail) {
   const { R, q, x, t, skin, top } = discOf(g), far = detail !== 'near', n = pick(detail, 60, 32, 18), reach = g.k * (g.supra ? .2190 : .1952); // the game knows only two levels of a disc, near and far
@@ -497,9 +497,9 @@ function caliper(g, detail) {
   if (!near) return out;
   const spot = (a, r) => { const [u, v] = polar([[a, r]])[0]; return [u, v, front(v)]; }, tilt = Math.atan(supra ? .02 : .12), on = ([u, v, w]) => ([a, b, c]) => [u + a, v + b * Math.cos(tilt) - c * Math.sin(tilt), w + c * Math.cos(tilt) + b * Math.sin(tilt)];
   const post = (rows, seg, a, r) => S.lathe(rows, seg).map(([c, a_, b]) => [a_, b, c]).map(on(spot(a, r)));
-  // Four bolts hold the halves together, a cover closes each piston.
-  const ends = supra ? [[-19.5, .1435], [-17.5, .1670], [19.5, .1435], [17.5, .1670]] : [[-20.5, .1240], [-19, .1530], [20.5, .1240], [19, .1530]];
-  put('CALIPER_BOLTS', 'steel', new Shape().add(...ends.map(([a, r]) => new Shape().add(post([[-.001, .0058], [.0012, .0056], [.0016, .0046]], 12, a, r), post([[.0008, .0046], [.0048, .0046], [.0057, .0040], [.0057, .0026], [.0030, .0024], [.0030, 0]], 6, a, r)))));
+  // Four bolts hold the halves together, a cover closes each piston. The spokes of the Eclipse pass close by, so its bolts are flat.
+  const ends = supra ? [[-19.5, .1435], [-17.5, .1670], [19.5, .1435], [17.5, .1670]] : [[-20.5, .1240], [-19, .1530], [20.5, .1240], [19, .1530]], tall = supra ? .0057 : .0032;
+  put('CALIPER_BOLTS', 'steel', new Shape().add(...ends.map(([a, r]) => new Shape().add(post([[-.001, .0058], [.0012, .0056], [.0016, .0046]], 12, a, r), post([[.0008, .0046], [tall - .0009, .0046], [tall, .0040], [tall, .0026], [Math.min(tall - .0018, .0030), .0024], [Math.min(tall - .0018, .0030), 0]], 6, a, r)))));
   const pistons = [-8.5, 8.5].map(a => [a, supra ? .1530 : .1375]);
   put('CALIPER_COVERS', supra ? 'alloy' : 'alu', new Shape().add(...pistons.map(([a, r]) => post([[-.001, .0135 * k + .001], [.0018, .0135 * k + .001], [.0026, .0135 * k], [.0026, .0090 * k], [.0014, .0082 * k], [.0014, 0]], 22, a, r))));
   // Ribs between and beside the covers cool it.

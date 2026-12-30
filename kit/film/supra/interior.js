@@ -97,7 +97,7 @@ function interior() {
         if (r < .0045) { heads.push(spin([[z - .0004, r], [z + r * .75, r * .90], [z + r * .80, r * .50], [z + r * .3, 0]], 8, place)); return; }
         const ring = (k, w) => circle(k, 12).map(p => place([...p, w])), hex = (k, w) => circle(1, 12).map(([x, y], i) => place([x * k * (i % 2 ? .866 : 1), y * k * (i % 2 ? .866 : 1), w]));
         heads.push(loft([ring(r, z - .0004), ring(r * .94, z + r * .84), hex(r * .60, z + r * .92)], { caps: false }));
-        sockets.push(loft([hex(r * .60, z + r * .92), hex(r * .57, z + r * .35)], { caps: [false, true] })); // dark inside, or the hexagon looks like an open ring
+        sockets.push(loft([hex(r * .60, z + r * .92), hex(r * .57, z + r * .35)], { caps: [false, true] }).flip()); // seen from inside and dark, or the hexagon looks like an open ring
       },
       pieces: () => heads.length ? [piece(name + '_SCREWS', heads, head), ...washers.length ? [piece(name + '_WASHERS', washers, washer)] : [], ...sockets.length ? [piece(name + '_SOCKETS', sockets, 'dark')] : []] : []
     };

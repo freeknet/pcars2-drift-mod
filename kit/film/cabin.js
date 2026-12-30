@@ -205,9 +205,11 @@ function greenhouse(plain) {
       return { p:side(z,a), n:sideNormal(z,a) };
     }
     const t0 = Math.abs(x);
-    if (z > z1) { let s = (z-z1)/(tail-z1), t = t0/e[0]; for (let i = 0; i < 8; i++) { const p = boot(s,t); s += (z-p[2])/(tail-z1); t *= t0 ? t0/p[0] : 1; } return { p:boot(s,t), n:[0,1,0] }; }
-    let q = z, t = t0/e[0];
-    for (let i = 0; i < 12; i++) { const p = top(q,t); q += z-p[2]; t = t0/rows(q)[3]; }
+    // The foot of the rear glass runs in a bow, so in the middle the glass goes on behind the last row of the roof edge.
+    const behind = z > z1 && z > top(q1,Math.min(1,t0/rows(q1)[3]))[2];
+    if (behind) { let s = (z-z1)/(tail-z1), t = t0/e[0]; for (let i = 0; i < 8; i++) { const p = boot(s,t); s += (z-p[2])/(tail-z1); t *= t0 ? t0/p[0] : 1; } return { p:boot(s,t), n:[0,1,0] }; }
+    let q = Math.min(z,q1), t = t0/e[0];
+    for (let i = 0; i < 12; i++) { const p = top(q,t); q = Math.min(q+z-p[2],q1); t = t0/rows(q)[3]; }
     return { p:top(q,t), n:topNormal(q,t) };
   };
   // Rounded corners of the two glass openings: how far out the glass reaches in row q.
@@ -260,10 +262,11 @@ module.exports = plain => {
         for (let i = 0; i < many(16,9,6); i++) put(lerp(q1-rf,hatch+r,i/many(16,9,6)),1);
       }
       for (let i = 0; i < c; i++) { const w = i/c*Math.PI/2; put(line+sign*r*(1-Math.sin(w)),t0+(1-t0)*Math.cos(w)); }
-      for (let i = 0; i <= many(9,5,3); i++) put(line,lerp(t0,0,i/many(9,5,3)));
+      for (let i = 0; i <= many(9,5,6); i++) put(line,lerp(t0,0,i/many(9,5,6))); // far too, or the edge of the roof stands off the straight pieces
       const heart = (p,up) => up ? [0,1,0] : top((a+b)/2,0);
       const wide = front ? (supra ? .014 : .02) : .045;
-      add(name+'_SEAL',pair(trim(half,[[-.004,-.002],[-.0025,.0016],[.004,.002],[.009,-.001]],heart)),'gasket');
+      // Its inner edge goes down through the black print. Else a slit stays open between the two, and one sees the cabin in it.
+      add(name+'_SEAL',pair(trim(half,[[-.004,-.002],[-.0025,.0016],[.004,.002],[.009,-.001],[.0092,-.0050]],heart)),'gasket');
       // The black print follows the curve of the glass, or the middle of the window would come through it.
       const onGlass = (p,h) => { const q = G.skin(p[2],Math.min(Math.abs(p[0]),G.edge(p[2])[0]-1e-4)); return plus(q.p,mul(q.n,h)); };
       add(name+'_BAND',pair(trim(half,far ? [[.0085,-.0030],[wide,-.0034]] : [[.0085,-.0030],[lerp(.0085,wide,.5),-.0032],[wide,-.0034]],heart,false,onGlass)),'glossBlack');
@@ -299,19 +302,21 @@ module.exports = plain => {
     };
     add('WINDOW_CORNERS',pair(new Shape().add([cornerCap(from+.012,.024,.012,.35),...(supra ? [] : [cornerCap(to-.012,.022,.0065,-.35)])])),'gasket',null,{ crease:50 });
     if (!far) {
-      // Over the window a small gutter leads the rain away. It runs out flat at both ends.
+      // Over the window a small gutter leads the rain away. It runs out flat at both ends, and its foot goes under the seal, or a hairline of paint shows between them.
       const out = t => smooth(0,.06,t)*smooth(1,.94,t), some = list => near ? list : list.filter((_,i) => i%2 === 0);
       const gutter = spread(from+.05,to-(supra ? .13 : .06),many(48,24,0)).map(z => at2(z,1));
-      add('DRIP_RAILS',pair(trim(gutter,t => some([[-.0142,-.0022],[-.0136,.0020],[-.0122,.0034],[-.0104,.0034],[-.0092,.0012],[-.0066,.0006],[-.0046,-.0010]]).map(([s,h]) => [s,h > 0 ? lerp(-.0008,h,out(t)) : h]),heart)),'gasket',null,{ crease:50 });
+      add('DRIP_RAILS',pair(trim(gutter,t => some([[-.0142,-.0022],[-.0136,.0020],[-.0122,.0034],[-.0104,.0034],[-.0092,.0022],[-.0060,.0022],[-.0028,.0014]]).map(([s,h]) => [s,h > 0 ? lerp(-.0008,h,out(t)) : h]),heart)),'gasket',null,{ crease:50 });
       // Along the door a thick lip lies on the glass and wipes it when the window goes down.
       const lip = range(many(40,18,0),(i,n) => lerp(from+.05,postZ(0,0)-.004,i/(n-1))).map(z => at2(z,low(z)));
       add('BELT_SEALS',pair(trim(lip,t => some([[.0010,-.0006],[.0016,.0046],[.0040,.0064],[.0072,.0062],[.0098,.0036],[.0122,-.0016],[.0136,-.0066]]).map(([s,h]) => [s,h > 0 ? lerp(.0012,h,out(t)) : h]),heart)),'rubber',null,{ crease:50 });
     }
     // The black border is wide above the glass and narrow along the door.
-    const upper = zs.map(z => at2(z,1)), lower = zs.map(z => at2(z,low(z)));
-    const w = supra ? .032 : .027;
-    add('WINDOW_BAND',pair(new Shape().add(trim(upper,[[.009,-.0014],[w,-.0036]],heart),trim(lower,[[.009,-.0014],[supra?.02:.014,-.0036]],heart),
-      windowSheet(to-.036,to-e,.0034,6))),'glossBlack');
+    // It leaves out the B pillar, and on the Eclipse all behind it, because the black frame of the small window lies there. Two prints in one place would flicker.
+    const w = supra ? .032 : .027, border = [];
+    for (const [t,v,deep] of [[1,() => 1,w],[0,low,supra ? .02 : .014]]) for (const [a,b] of [[from+e,postZ(0,t)+.001],...(supra ? [[postZ(1,t)-.001,to-e]] : [])])
+      border.push(trim([a,...zs.filter(z => z > a+.004 && z < b-.004),b].map(z => at2(z,v(z))),[[.009,-.0014],[deep,-.0036]],heart));
+    if (supra) border.push(windowSheet(to-.036,to-e,.0034,6));
+    add('WINDOW_BAND',pair(new Shape().add(border)),'glossBlack');
     const strip = (z1At,z2At,d,n = 9) => sheet(range(n,(j,m) => { const t = j/(m-1); return range(3,k => { const z = lerp(z1At(t),z2At(t),k/2); return pane(z,t,d); }); }),{out:[1,.35,0]});
     add('B_POST',pair(strip(t => postZ(0,t),t => postZ(1,t),.0024)),'glossBlack');
     // The inner side. The seat looks at the back of border and post, and a sheet has none: so both have a second skin behind the
@@ -320,7 +325,7 @@ module.exports = plain => {
     if (!far) {
       const zi = spread(from+e,to-e,many(34,22,0)), k_ = z => smooth(.6,1.16,z), innerWall = (l, d0, d1, s) => trim(l,[[s,-d1],[s-.0006,-d0]],heart).facing(p => sub(heart(p),p));
       const beside = (p, z, share) => supra || z < .56 ? p : { ...p, room:Math.min(p.room,share*Math.hypot(...sub(side(z,1),side(z,0)))) }; // on the Eclipse they stay clear of the ring round the small window
-      const up = zi.map(z => beside(at2(z,1),z,.45*lerp(.16,.38,k_(z)))), down = zi.map(z => beside(at2(z,low(z)),z,.55*lerp(.13,.2,k_(z)))), wd = supra ? .02 : .014;
+      const up = zi.map(z => beside(at2(z,1),z,.45*lerp(.16,.38,k_(z)))), down = zi.map(z => beside(at2(z,low(z)),z,.55*lerp(.13,.2,k_(z)))), wd = supra ? .02 : .0165;
       add('WINDOW_BAND_INNER',pair(new Shape().add([trim(up,[[-.012,-.0105],[w,-.0105]],heart).flip(),innerWall(up,.0036,.0105,w),trim(down,[[-.010,-.0105],[wd,-.0105]],heart).flip(),innerWall(down,.0036,.0105,wd),
         windowSheet(to-.036,to-e,.0105,4).flip()])),'trim',null,room);
       // The rubber between door glass and rear glass stands a little out of the post.
@@ -516,7 +521,7 @@ module.exports = plain => {
       const deep = (p,q) => (p[1]+q[1])/2 > cy-.0112 || Math.abs((p[2]+q[2])/2-cz+.012) > .05;
       const rows = [skin[0],floor(.93,.0028),floor(.8,.002)];
       wall(rows[1],rows[0],deep); wall(rows[2],rows[1],() => false); paint.t.push(...cover(rows[2]));
-      dark.add(loft([out(-.002,.0014,.0012),out(.0014,.0014,.0012),out(.0014,-.002)],{caps:[false,false]}));
+      dark.add(loft([out(-.002,.0008,.0018),out(.0014,.0008,.0018),out(.0014,-.002)],{caps:[false,false]})); // a joint below the handle, well inside it on top
       if (detail !== 'far') { // joint at the rear end of the grip
         const z = cz+.0495, line = range(8,i => cy-.0085+.0315*i/7), row = (dz,d) => line.map(y => lay(z+dz,y,rise([z,y])+d));
         dark.add(sheet([row(-.0006,-.001),row(-.0003,.0008),row(.0003,.0008),row(.0006,-.001)],{out:[1,0,0]}));
