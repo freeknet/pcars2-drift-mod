@@ -38,4 +38,6 @@ If it stops or the PC goes off, double-click `setup.cmd` again. Finished steps a
 
 Options for tests are at the top of [setup.js](../tools/setup.js), and `-Game <folder>` names the game folder.
 
-**Tested on 30 December 2026** in a clean copy of the game folder on the PC the mod was made on, without ffmpeg and with everything built from a fresh copy from GitHub: 17 minutes on an i7-9700K, and 2,795 of the 2,796 installed files are the same as in the mod that was driven. The one other file is the far model of the DeLorean, which GitHub has in a newer version. Uninstalling brought both original archives back. **Not tested:** a real second PC, the Steam version, and a PC with less than 32 GB of memory.
+**Tested on 30 December 2026** on the PC the mod was made on: the ZIP from GitHub, unpacked, `setup.cmd`, a clean copy of the game in a folder like that of Steam, no Node.js or ffmpeg to be found. READY after 17 and 21 minutes (i7-9700K, 32 GB of memory). 2,795 of the 2,796 installed files are the same as in the mod that was driven. The other one is the far model of the DeLorean, which GitHub has in a newer version. Uninstalling brought both original archives back.
+
+**Not tested:** a real second PC, starting the game from that copy, the Steam version, and a PC with less memory.
