@@ -7,7 +7,8 @@
 const { spot } = require('../delorean/textures/sheet');
 const F = require('./fittings');
 module.exports = body => {
-  const { S, GAP, TAIL, add, pair, round, uv, grid, along, houseSkin, house, houseT, houseX, high, hood, roof, screen, lines: L, fill, even, turned } = body;
+  const { S, GAP, TAIL, add: put, pair, round, uv, grid, along, houseSkin, house, houseT, houseX, high, hood, roof, screen, lines: L, fill, even, turned } = body;
+  const add = (name, geometry, ...rest) => put(name, F.clean(new S.Shape().add(geometry)), ...rest);
   const { lit, weave, rolled, onNet, screw, bead, stand, turnedPart, plus, LID_FRONT, EDGE } = F, { lerp, clamp, mix, unit, dot, sub, Shape } = S;
   const chrome = spot('chrome'), RG = L.rearGlass, XG = L.bootGap + GAP / 2 + EDGE, OUT = [.5, 1, 0], UP = [0, 1, 0];
   const inHouse = ([z, y]) => [z, houseT(z, y)], houseN = (z, t) => F.normal(house, z, t, OUT, 1e-3);
@@ -33,11 +34,11 @@ module.exports = body => {
     const zd = upper.at(-1)[0], LF = LID_FRONT - GAP / 2 - EDGE;
     const line = [...front, ...upper.slice(0, -1).map(inHouse), ...along(z => [z, 0], zd + .004, TAIL, step), ...along(t => [TAIL, t], 0, houseX(TAIL, XG), .5).slice(1), ...along(z => [z, houseX(z, XG)], TAIL, LF, step).slice(1), ...along(x => onRoof([x, LF]), XG, 0, step).slice(1), ...open.map(onRoof), ...along(z => [z, 5], glassZ(0), L.roofFront(0), step).slice(1, -1)];
     const sail = onNet(line, g.zs, ts);
-    add('ROOF', pair(houseSkin(sail, g)), 'paint', uv.top);
+    const roofSkin = houseSkin(sail, g); add('ROOF', pair(roofSkin), 'paint', uv.top);
     // Its edges are rolled over: at the windscreen, round the side window, round the rear glass and along the lid.
     const hn = coarse(3, 2, 1), onLine = poly => { const f = p => poly.some((a, i) => { const b = poly[i + 1]; return b && Math.abs(Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(p[0] - b[0], p[1] - b[1]) - Math.hypot(a[0] - b[0], a[1] - b[1])) < 1e-7; }); return (p, q) => f(p) && f(q); };
     const gap = [...along(z => [z, houseX(z, XG)], TAIL, LF, step), ...along(x => onRoof([x, LF]), XG, 0, step).slice(1)];
-    add('ROOF_EDGE', pair(shape(rolled(house, sail, { out: OUT, r: .003, depth: .007, steps: hn, keep: onLine(front) }), rolled(house, sail, { out: OUT, r: .003, depth: .006, steps: hn, keep: onLine(upper.slice(0, -1).map(inHouse)) }), rolled(house, sail, { out: OUT, r: .0025, depth: .008, steps: hn, keep: onLine(open.map(onRoof)) }), rolled(house, sail, { out: OUT, depth: .012, steps: hn, keep: onLine(gap) }))), 'paint', uv.top);
+    add('ROOF_EDGE', pair(shape(rolled(house, sail, { out: OUT, r: .003, depth: p => Math.max(.007, p[1] - screen(p[0] / .643, 1)[1] - .0085), steps: hn, keep: onLine(front) }), rolled(house, sail, { out: OUT, r: .003, depth: .006, steps: hn, keep: onLine(upper.slice(0, -1).map(inHouse)) }), rolled(house, sail, { out: OUT, r: .0025, depth: .008, steps: hn, keep: onLine(open.map(onRoof)) }), rolled(house, sail, { out: OUT, depth: .012, steps: hn, keep: onLine(gap) }))), 'paint', uv.top);
     // Under the skin of the quarter the sail goes on for a finger's breadth, so that no light falls through the joint.
     add('ROOF_TONGUE', pair(weave(along(z => [0, 1].map(k => { const p = high(z, 4 - .35 * k), n = F.normal(high, z, 3.9 - .35 * k, [1, .6, 0], 1e-3); return lit(plus(p, n, -.0014), n); }), zd - .01, TAIL, step))), 'paint', uv.top);
 
@@ -59,7 +60,7 @@ module.exports = body => {
       const path = rim.map(([u, v]) => [u * .996, v]), P = path.map(([u, v]) => screen(u, v)), N = path.map(([u, v]) => screenN(clamp(u, -.99, .99), clamp(v, .01, .99)));
       add('WINDSCREEN_SEAL', bead(P, N, .0115, .0028, { seg: coarse(8, 5, 3), closed: true, sink: 1 }), 'rubber');
       // The roof stands up to two centimetres above the glass towards its corners. Black rubber closes the step.
-      add('WINDSCREEN_FRAME', S.sheet(along(x => x, -.640, .640, step).map(x => { const z = L.roofFront(Math.abs(x)), a = roof(z, x), b = screen(x / .643, 1); return [[x, a - .006, z - .0012], [b[0], Math.min(b[1], a - .006) - .004, b[2] - .0012]]; }), { out: [0, 0, -1] }), 'rubber');
+      add('WINDSCREEN_FRAME', S.sheet(along(x => x, -.640, .640, step).map(x => { const z = L.roofFront(Math.abs(x)), a = roof(z, x), b = screen(x / .643, 1); return [[x, a - .0100, z - .0036], [b[0], Math.min(b[1], a - .010) - .004, Math.min(b[2], z) - .0030]]; }), { out: [0, 0, -1] }), 'rubber');
       const clips = shape(), pins = shape();
       for (const x of [0, .412, -.412]) {
         // A tab of bent metal: it lies on the roof, steps down over the edge and holds the glass.
@@ -80,14 +81,17 @@ module.exports = body => {
       const m = rows.length, N = rows.map((r, i) => r.map((p, j) => { const q = unit(S.cross(sub(rows[Math.min(m - 1, i + 1)][j], rows[Math.max(0, i - 1)][j]), sub(r[Math.min(k, j + 1)], r[Math.max(0, j - 1)]))), w = dot(q, [.8, .4, -.6]) < 0 ? q.map(v => -v) : q, h = houseN(lerp(c0[0], c1[0], j / k), lerp(c0[1], c1[1], j / k)); return F.slerp(w, h, S.smooth(.80, 1, i / (m - 1))); }));
       const skin = rows.map((r, i) => r.map((p, j) => lit(p, N[i][j])));
       const foot = skin[0].map(p => lit([p[0], p[1] - .024, p[2] + .004], p.slice(3))), under = skin.at(-1).map((p, j) => { const q = house(lerp(c0[0], c1[0], j / k) + .010, lerp(c0[1], c1[1], j / k)); return lit(plus(q, p.slice(3), -.0014), p.slice(3)); }), last = skin.at(-1).map(p => lit(plus(p, p.slice(3), -.0014), p.slice(3)));
-      add('PILLAR', pair(shape(weave([foot, ...skin]), weave([last, under]))), 'paint', uv.top);
+      const pillarSkin = weave([foot, ...skin]); add('PILLAR', pair(shape(pillarSkin, weave([last, under]))), 'paint', uv.top);
       // Both long edges are rolled over like those of the roof.
       const side = (j, dir) => weave(skin.map((r, i) => { const p = r[j], nn = N[i][j], t = unit(sub(rows[Math.min(m - 1, i + 1)][j], rows[Math.max(0, i - 1)][j])), T0 = unit(S.cross(t, nn)), T = dot(T0, sub(r[j], r[j ? j - 1 : 1])) < 0 ? T0.map(v => -v) : T0; const o = S.range(hn + 1, q => { const a = Math.PI / 2 * q / hn, c = Math.cos(a), s = Math.sin(a); return lit(p.slice(0, 3).map((v, h) => v + .003 * ((c - 1) * nn[h] + s * T[h])), nn.map((v, h) => v * c + T[h] * s)); }); o.push(lit(plus(o.at(-1), nn, -dir), T)); return o; }));
       add('PILLAR_EDGE', pair(shape(side(0, .005), side(k, .006))), 'paint', uv.top);
       // Drip rail: from the foot of the pillar over the side window to the sail.
       const at = rows.slice(0, -1).map((r, i) => { const w = S.len(sub(r[0], r[k])), j = clamp(1 - .019 / w, 0, 1) * k, a = Math.floor(j); return { p: mix(r[a], r[a + 1], j - a), n: N[i][k - 1] }; });
       const over = upper.filter(([z, y]) => z > .005 && y > 1.05).map(([z, y], i, all) => { const a = all[Math.max(0, i - 1)], b = all[Math.min(all.length - 1, i + 1)], t = Math.hypot(b[0] - a[0], b[1] - a[1]), q = [z - (b[1] - a[1]) / t * .019, y + (b[0] - a[0]) / t * .019], h = houseT(...q); return { p: house(q[0], h), n: houseN(q[0], h) }; });
-      const rail = [...at, ...over], run = even(rail.map(o => [...o.p, ...o.n]), coarse(90, 26, 6)), ends = t => .0062 * S.smooth(0, .03, t) * S.smooth(1, .93, t) + .0004;
+      // Where pillar and roof meet, the rail runs in a soft bend. Each of its points is then dropped on the skin that is really drawn.
+      const tris = [...roofSkin.t.filter(([a]) => a[2] < 1 && a[0] > .5), ...pillarSkin.t], drop = (p, n) => { let best = p, far = .02; for (const [a, b, c] of tris) { if (Math.abs(a[2] - p[2]) > .25) continue; const e = sub(b, a), f = sub(c, a), k = S.cross(e, f), d = dot(k, n); if (Math.abs(d) < 1e-12) continue; const t = dot(k, sub(a, p)) / d; if (Math.abs(t) > Math.abs(far)) continue; const q = sub(plus(p, n, t), a), m = dot(k, k), u = dot(S.cross(q, f), k) / m, v = dot(S.cross(e, q), k) / m; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1.000001) { far = t; best = plus(p, n, t); } } return best; };
+      let rail = even([...at, ...over].map(o => [...o.p, ...o.n]), 121); for (let k = 0; k < 12; k++) rail = rail.map((q, i, a) => i && i < 120 ? q.map((v, j) => (a[i - 1][j] + 2 * v + a[i + 1][j]) / 4) : q);
+      const run = even(rail, coarse(90, 26, 6)).map(q => { const n = unit(q.slice(3)); return [...drop(q.slice(0, 3), n), ...n]; }), ends = t => .0062 * S.smooth(0, .03, t) * S.smooth(1, .93, t) + .0004;
       add('DRIP_RAIL', pair(bead(run.map(p => p.slice(0, 3)), run.map(p => unit(p.slice(3))), .0085, ends, { seg: coarse(8, 5, 3), sink: .5 })), 'paint', uv.top);
       if (g.far) return;
       // Behind the skin: a black cover towards the cabin.
@@ -95,27 +99,30 @@ module.exports = body => {
       // The strip: light metal with round holes, wide at its foot, three centimetres behind the glass. The holes stand nearer to its inner edge.
       const barU = (w, v) => lerp(lerp(.810, .840, v), lerp(.978, .966, v), w), bar = d => (w, v) => { const u = barU(w, v), p = screen(u, v), q = screenN(.9, clamp(v, .02, .98)); return plus(p, q, d); };
       const vBar = [.015, .975], hn2 = coarse(14, 8, 4), holes = S.range(8, i => { const v = lerp(.115, .915, i / 7), r = lerp(.0135, .0070, i / 7), c = [lerp(.40, .52, v), v], wU = S.len(sub(bar(0)(1, v), bar(0)(0, v))), wV = S.len(sub(bar(0)(.5, v + .01), bar(0)(.5, v - .01))) / .02; return S.range(hn2, j => { const a = (j + .5) / hn2 * S.TAU; return [c[0] + r * Math.cos(a) / wU, c[1] + r * Math.sin(a) / wV]; }); });
-      const vb = along(v => v, vBar[0], vBar[1], coarse(.05, .12, .5)), barLine = [...vb.map(v => [1, v]), [.5, vBar[1]], ...vb.slice().reverse().map(v => [0, v]), [.5, vBar[0]]], o = { holes }, fw = d => S.sheet;
+      const vb = along(v => v, vBar[0], vBar[1], coarse(.05, .12, .5)), barLine = [...vb.map(v => [1, v]), [.5, vBar[1]], ...vb.slice().reverse().map(v => [0, v]), [.5, vBar[0]]];
       const face = (d, out) => fill(barLine, [.25, .5, .75], vb.slice(1, -1), bar(d), { out, holes }), ringed = (list, inwards) => { const s = shape(), m2 = list.length, mid = list.reduce((a, p) => [a[0] + p[0] / m2, a[1] + p[1] / m2], [0, 0]); list.forEach((p, i) => { const q = list[(i + 1) % m2], e = new Shape().quad(bar(-.028)(...p), bar(-.028)(...q), bar(-.0315)(...q), bar(-.0315)(...p)), c = bar(-.03)(...mid), h = mix(bar(-.03)(...p), bar(-.03)(...q), .5); s.add(e.facing(sub(inwards ? c : h, inwards ? h : c))); }); return s; };
       add('PILLAR_BAR', pair(shape(face(-.028, [0, .7, -.7]), face(-.0315, [0, -.7, .7]), ringed(barLine, false), ...holes.map(h => ringed(h, true)))), 'cream');
     }
 
     // ---- side window: rubber, bright line, door glass, post, quarter glass ----
     function sideGlass() {
-      const ring = S.ccw(wide.slice(0, -1).concat([wide.at(-1)])), W = ring.map(p => { const [z, y] = p; return y < .935 && z < .82 ? .55 : z < -.02 && y < 1.19 ? .8 : 1.35; });
+      // Below, the opening ends at the belt, the upper edge of the door.
+      const belt = z => L.belt(z)[1], ring = S.ccw([...wide, ...along(z => [z, belt(z) + .0004], .60, -.38, coarse(.04, .10, .33))]), W = ring.map(p => { const [z, y] = p; return y < .935 && z < .82 ? .55 : z < -.02 && y < 1.19 ? .8 : 1.35; });
       const soft = W.map((_, i) => { let s = 0; const n = W.length, r = coarse(6, 2, 1); for (let k = -r; k <= r; k++) s += W[(i + k + n) % n]; return s / (2 * r + 1); });
       // A point of the opening, moved d towards its middle and set h deep under the skin.
-      const inn = [0, 1].map(d => S.inset(ring, .010 * d)), P = (i, d, h) => { const a = inn[0][i], b = inn[1][i], k = d / .010, q = [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], t = houseT(...q), n = houseN(q[0], Math.max(.02, t)); return { p: plus(house(q[0], t), n, -h), n }; };
+      const inn = [0, 1].map(d => S.inset(ring, .010 * d)), P = (i, d, h) => { const a = inn[0][i], b = inn[1][i], k = d / .010, q = [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], t = houseT(...q), n = houseN(q[0], Math.max(.02, t)); const p = plus(house(q[0], t), n, -h); p[1] += Math.min(0, q[1] - belt(q[0])); return { p, n }; };
       const band = prof => prof.map(([d, h]) => ring.map((_, i) => P(i, d < 0 ? d : d * (soft[i]), h).p));
       const loops = band(g.far ? [[-.001, .006], [.016, .009]] : [[-.0035, .0095], [-.0012, .0066], [.0016, .0050], [.0060, .0044], [.0110, .0046], [.0148, .0060], [.0160, .0085], [.0160, .0145]]);
-      const mid = [0, 1.02, .2], outw = p => [.93, .36, 0];
+      const outw = p => [.93, .36, 0];
       add('WINDOW_SEAL', pair(S.loft(loops, { closed: true, caps: [false, false] }).facing(outw)), 'rubber');
       if (!g.far) {
-        const line = ring.map((_, i) => P(i, -.0004, .0046)); add('WINDOW_TRIM', pair(bead(line.map(o => o.p), line.map(o => o.n), .0042, .0022, { seg: coarse(6, 4, 3), closed: true, sink: .8 })), 'chrome', chrome);
+        // A bright strip lies on the upper edge of the door, from the pillar to the post, and covers the joint between paint and rubber.
+        const line = along(z => z, -.418, .662, coarse(.03, .09, .36)).map(z => { const y = z > .60 ? lerp(belt(.60), .8888, (z - .60) / .062) : belt(z), t = houseT(z, y), n = houseN(z, .03); return { p: plus(house(z, t), n, -.0022), n: unit([n[0] * .45, 1, n[2]]) }; });
+        add('WINDOW_TRIM', pair(bead(line.map(o => o.p), line.map(o => o.n), .0088, u => .0030 * S.smooth(0, .012, u) * S.smooth(1, .985, u) + .0003, { seg: coarse(8, 5, 3), sink: 1.2 })), 'chrome', chrome);
         const inside = band([[.0160, .0145], [.0100, .0190], [-.0120, .0215], [-.0300, .0205]]); add('WINDOW_INNER', pair(S.loft(inside, { closed: true, caps: [false, false] }).facing([-1, -.2, 0])), 'black');
       }
       // The panes lie under the rubber. Between them stands the bright post.
-      const post = L.post, cutAt = y => lerp(post[1][0], post[0][0], (y - post[1][1]) / (post[0][1] - post[1][1])), pane = S.inset(ring, .0055), DEEP = .0105, across = [0, 1];
+      const post = L.post, cutAt = y => lerp(post[1][0], post[0][0], (y - post[1][1]) / (post[0][1] - post[1][1])), pane = S.inset(ring, .0055), DEEP = .0105;
       const clip = (poly, keep) => { const out = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], da = keep * (cutAt(a[1]) - a[0]), db = keep * (cutAt(b[1]) - b[0]); if (da >= 0) out.push(a); if (da >= 0 !== db >= 0) out.push(mix(a, b, da / (da - db))); }); return out; };
       for (const [name, k] of [['GLASS_DOOR', 1], ['GLASS_QUARTER', -1]]) add(name, pair(houseSkin(clip(pane, k).map(inHouse), { ...g, house: coarse(3, 2, 1) }, { off: -DEEP })), 'glass');
       const ys = along(y => y, .892, 1.158, coarse(.03, .09, .27)), prof = g.far ? [[-.012, .006], [.012, .006]] : [[-.0185, .0105], [-.0180, .0068], [-.0125, .0062], [-.0118, .0036], [-.0100, .0022], [-.0050, .0012], [0, .0008], [.0050, .0012], [.0100, .0022], [.0118, .0036], [.0125, .0062], [.0180, .0068], [.0185, .0105]];

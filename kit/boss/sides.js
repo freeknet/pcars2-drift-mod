@@ -11,7 +11,8 @@ const { flat } = require('./panel');
 module.exports = body => {
   const { S, GAP, TAIL, add, pair, round, uv, grid, along, fill, strip, section, lowSkin, hem, lowAt, high, low, creaseY, crease, lines: L, doorFrontZ, doorRearZ, seamZ, sillLow, HUMP, rib } = body;
   const { lerp, mix, clamp, unit, sub, dot, cross, range } = S;
-  const half = GAP / 2, SEAM_LOW = .412, soft = t => S.smooth(0, 1, t), X = [1, 0, 0];
+  const half = GAP / 2, SEAM_LOW = .412, PAN = .210, // PAN: height of the floor pan, 2.5 cm under the cabin's floor
+    soft = t => S.smooth(0, 1, t), X = [1, 0, 0];
 
   // ---- the skin above the crease ----
   // In the pictures the paint above the crease mirrors the sky for 4 or 5 cm and then stays bright: it leans in from the crease on, and is
@@ -125,9 +126,9 @@ module.exports = body => {
   const lathed = (rows, seg, o, n) => { const N = unit(n), U = unit(cross(Math.abs(N[1]) < .9 ? [0, 1, 0] : X, N)), V = cross(N, U); return S.lathe(rows, seg).map(([a, b, c]) => [0, 1, 2].map(k => o[k] + N[k] * a + U[k] * b + V[k] * c)); };
 
   return detail => {
-    const g = grid(detail), pick = (a, b, c) => g.far ? c : g.near ? a : b, step = pick(.02, .05, .1), every = Math.round(240 / (g.ribs - 1));
+    const g = grid(detail), pick = (a, b, c) => g.far ? c : g.near ? a : b, step = pick(.02, .05, .1), ribs = pick(241, 81, 41), every = 240 / (ribs - 1); // more ribs than `grid` has, for the round lip
     // The ribs of this level. The first one of the front arch lies half a gap above the horizontal seam.
-    const ribsOf = end => range(g.ribs, k => k * every);
+    const ribsOf = end => range(ribs, k => k * every);
     const start = (() => { const [a, b] = FLARE.front.S0, u = (SEAM_LOW + half - a[1]) / (b[1] - a[1]); return u; })();
     const place = (end, i) => { const p = FLARE[end].S0; return end === 'front' && i === 0 ? mix(p[0], p[1], start) : p[i]; };
     const H = Object.fromEntries(['front', 'rear'].map(end => [end, ribsOf(end).map(i => { const p = place(end, i); return { y: p[1], z: p[2], i }; })])), cy = z => creaseY(z);
@@ -161,11 +162,11 @@ module.exports = body => {
     const doorLine = side => [...lowGap(doorRearZ, cy(side > 0 ? dr1 : dr0), doorLowY + corner, side), ...bow(zr + side * half, doorLowY - side * half, -corner, corner).slice(1), ...bow(zf - side * half, doorLowY - side * half, corner, corner).reverse().slice(0, -1), ...lowGap(doorFrontZ, doorLowY + corner, cy(side > 0 ? df0 : df1), -side)];
     // Behind the free edge of the front arch the fender runs on forwards, so the vent looks onto paint and not into a hole.
     const under = F.after.map(p => { const i = Math.round(p.i), o = FLARE.front.open(Math.min(240, i)); return [p.z - .055 * soft(o / .010), p.y]; });
-    // Over the mouths of the pipes the edge of the sill is cut out.
-    const NOTCH = { from: .200, to: .520, y: .2370, r: .012 }, notch = (() => {
-      const n = pick(6, 3, 1), q = [], arc = (z, y, a0, a1) => range(n + 1, i => { const a = lerp(a0, a1, i / n) * Math.PI / 2; return [z + NOTCH.r * Math.cos(a), y + NOTCH.r * Math.sin(a)]; }), s = sillLow(.35);
-      q.push(...arc(NOTCH.from - NOTCH.r, s + NOTCH.r, -1, 0), ...arc(NOTCH.from + NOTCH.r, NOTCH.y - NOTCH.r, 2, 1), ...arc(NOTCH.to - NOTCH.r, NOTCH.y - NOTCH.r, 1, 0), ...arc(NOTCH.to + NOTCH.r, s + NOTCH.r, 2, 3));
-      return q.map(([z, y]) => [z, Math.max(y, sillLow(z))]);
+    // Over the mouths of the pipes the edge of the sill is cut out: a slanted bow in front, a rounded corner behind (exhaust.jpg).
+    const NOTCH = { from: .192, top: .258, to: .545, y: .2475, r: .013 }, notch = (() => {
+      const n = pick(8, 4, 2), m = pick(5, 2, 1), r = NOTCH.r, rise = range(n + 1, i => { const u = i / n, z = lerp(NOTCH.from, NOTCH.top, u); return [z, lerp(sillLow(z), NOTCH.y, soft(u))]; });
+      const arc = (z, y, a0, a1) => range(m + 1, i => { const a = lerp(a0, a1, i / m) * Math.PI / 2; return [z + r * Math.cos(a), y + r * Math.sin(a)]; });
+      return [...rise, ...arc(NOTCH.to - r, NOTCH.y - r, 1, 0), [NOTCH.to + .004, sillLow(NOTCH.to) + .0015], [NOTCH.to + .0065, sillLow(NOTCH.to)]].map(([z, y]) => [z, Math.max(y, sillLow(z))]);
     })();
     const sillLine = [...along(z => [z, sillLow(z)], H.front.at(-1).z, notch[0][0], step).slice(0, -1), ...notch, ...along(z => [z, sillLow(z)], notch.at(-1)[0], H.rear[0].z, step).slice(1)];
     const apart = list => list.filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-5);
@@ -194,7 +195,7 @@ module.exports = body => {
     add('GAP_SHADE', pair(new S.Shape().add(...[doorFrontZ, doorRearZ].map(f => behind(lowGap(f, doorLowY - .01, .70, 0), lowAt, .02)), ...[doorFrontZ, doorRearZ].map(f => behind(highGap(f, 0), up, .02)), S.sheet(along(z => [[low(z, .31) - .024, .315, z], [low(z, .272) - .024, .272, z]], zf, zr, step), { out: X }))), 'black');
 
     // ---- arches ----
-    const vs = { near: [0, .02, .045, .08, .12, .17, .23, .30, .37, .44, .51, .58, .65, .72, .785, .845, .90, .95, 1], mid: [0, .05, .14, .26, .40, .54, .68, .82, .93, 1], far: [0, .22, .5, .78, 1] }[detail] || null;
+    const vs = { near: [0, .02, .045, .08, .12, .17, .23, .30, .37, .44, .51, .58, .65, .72, .785, .845, .90, .95, 1], mid: [0, .04, .10, .18, .28, .39, .50, .61, .72, .82, .91, 1], far: [0, .12, .32, .55, .78, 1] }[detail] || null;
     for (const end of ['front', 'rear']) {
       const A = FLARE[end], up1st = end === 'front' ? 'FRONT' : 'REAR', list = ribsOf(end), lines = list.map(i => A.line(i, vs, pick(5, 3, 1), pick(3, 2, 1)));
       if (end === 'front') { const next = A.line(1, vs, pick(5, 3, 1), pick(3, 2, 1)); for (const k of ['sheet', 'foot']) lines[0][k] = lines[0][k].map((p, j) => { const q = mix(p, next[k][j], start); return [...q.slice(0, 3), ...unit(q.slice(3))]; }); }
@@ -214,7 +215,7 @@ module.exports = body => {
       const s = new S.Shape(), A = FLARE[end], n = pick(3, 2, 1);
       for (const [k, sign] of [[0, -1], [lines.length - 1, 1]]) {
         if (end === 'front' && k === 0) continue; // there the cheek goes on
-        const row = lines[k].sheet, away = unit([0, -1, 0]), r = .008;
+        const row = lines[k].sheet.slice(0, -1), away = unit([0, -1, 0]), r = .008;
         s.add(weave([row, ...range(n, i => { const a = (i + 1) / n * Math.PI / 2; return row.map(p => { const N = p.slice(3), o = unit([N[0], 0, N[2]]), c = p.map((v, q) => q < 3 ? v - N[q] * r : v); return [...[0, 1, 2].map(q => c[q] + r * (N[q] * Math.cos(a) + away[q] * Math.sin(a))), ...unit([0, 1, 2].map(q => N[q] * Math.cos(a) + away[q] * Math.sin(a)))]; }); }), row.map(p => { const N = p.slice(3); return [Math.min(.66, p[0] - .08), p[1] - r - .004, p[2] - N[2] * r, 0, -1, 0]; })]));
       }
       add('FOOT_' + (end === 'front' ? 'FRONT' : 'REAR'), pair(s), 'paint', uv.side);
@@ -264,7 +265,7 @@ module.exports = body => {
       ring.forEach((o, i) => { const q = ring[(i + 1) % ring.length], back = (o.p[0] + q.p[0]) / 2 > SPLIT, f = back ? slotAt : floorAt; (back ? dark : walls).add(new S.Shape().quad(o.a, q.a, f(...q.p), f(...o.p)).facing(sub(m, o.a))); });
       const cuts = ring.filter(o => o.cut).map(o => o.p).sort((p, q) => p[1] - q[1]), ledge = along(y => y, cuts[0][1], cuts[1][1], pick(.012, .03, .2));
       dark.add(S.sheet(ledge.map(y => [floorAt(SPLIT, y), slotAt(SPLIT, y)]), { out: [0, 0, 1] }));
-      rows.unshift(O.map(([z, y], i) => { const p = rows[0][i]; return [...[0, 1, 2].map(c => p[c] - side[i][c] * .0015 - nose[i][c] * .0004), ...p.slice(3)]; })); // a hair under the skin, so no light shows between the two
+      rows.unshift(O.map(([z, y], i) => { const p = rows[0][i]; return [...[0, 1, 2].map(c => p[c] - side[i][c] * .0015 - nose[i][c] * .0008), ...p.slice(3)]; })); // a hair under the skin, so no light shows between the two
       const paintRim = weave(rows.map(r => [...r, r[0]]));
       add('SIDE_SCOOP', pair(new S.Shape().add(paintRim, walls)), 'paint', uv.side);
       const cells = pick(.012, .025, .06), zs = along(z => z, .70, .98, cells), ys = along(y => y, .70, .89, cells);
@@ -277,56 +278,65 @@ module.exports = body => {
         return S.loft([[z0, x0], [z1, x1]].map(([z, x]) => [[x, y + .0012, z], [x, y - .0012, z], [x - .020, y - .005, z], [x - .020, y - .0026, z]]), { caps: [true, true] });
       }))), 'black_paint');
     }
-    // ---- sill, turned under the car, with the lined cut over the pipes ----
+    // ---- sill: rolls under the car, carries the welded flange, and is lined with a black tray over the pipes ----
     function sill() {
-      const rows = sillLine.map(([z, y]) => { const cut = y - sillLow(z) > .004, x = low(z, y); return cut ? [[x, y, z], [x - .006, y - .001, z], [x - .10, y - .004, z], [.655, .213, z]] : [[x, y, z], [x - .008, y - .0065, z], [x - .024, y - .0115, z], [.655, .195, z]]; });
-      add('SILL_UNDER', pair(S.sheet(apart(rows.map(r => r)).length ? rows : rows, { out: [0, -1, 0] })), 'black_paint');
+      const rows = sillLine.map(([z, y]) => { const x = low(z, y), w = soft((y - sillLow(z)) / .012), a = [[x, y], [x - .008, y - .0065], [x - .024, y - .0110], [x - .0255, y - .0215], [x - .0285, y - .0215], [x - .030, y - .0100], [Math.min(.735, x - .036), .2065], [.655, PAN]], b = [[x, y], [x - .004, y - .0005], [x - .008, y], [x - .010, y], [x - .012, y], [.757, y - .001], [.747, Math.min(y, .2295)], [.655, PAN]]; return a.map((p, i) => [lerp(p[0], b[i][0], w), lerp(p[1], b[i][1], w), z]); });
+      // At both ends it goes on for 5 cm above the feet of the arches, without the flange, so nothing shows between them.
+      const over = (row, dz) => [.0005, .05].map(d => row.map(p => [Math.min(p[0], .775 - (d > .01) * .02), Math.max(p[1], .2075), p[2] + dz * d]));
+      const tail = along(z => z, H.rear.at(-1).z - .04, TAIL, step * 2).map(z => { const x = low(z, .338); return [[x, .338, z], [x - .010, .3315, z], [.48, .3285, z]]; });
+      add('QUARTER_UNDER', pair(S.sheet(tail, { out: [0, -1, 0] })), 'black_paint');
+      rows.unshift(...over(rows[0], -1).reverse()); rows.push(...over(rows.at(-1), 1));
+      add('SILL_UNDER', pair(S.sheet(rows, { out: [0, -1, 0] })), 'black_paint');
     }
     // ---- floor: pan with tunnel and frame rails, the cross members, and the axle with its gear case ----
     function floor() {
-      const f = .195, pan = [[0, .305], [.085, .300], [.125, .285], [.150, f], [.385, f], [.392, .160], [.468, .160], [.475, f], [.655, f]], zs = pick([-.95, -.62, -.60, -.30, -.28, .05, .07, .40, .42, .74, .76, .90], [-.95, -.3, .4, .90], [-.95, .90]);
+      const f = PAN, pan = [[0, .305], [.085, .300], [.125, .285], [.150, f], [.215, f], [.222, f - .010], [.288, f - .010], [.295, f], [.655, f]], zs = pick([-.95, -.62, -.60, -.30, -.28, .05, .07, .40, .42, .74, .76, .90], [-.95, -.3, .4, .90], [-.95, .90]);
       const bead = i => pick([0, 0, .006, .006, 0, 0, .006, .006, 0, 0, .006, 0], [0, 0, 0, 0], [0, 0])[i];
-      const down = new S.Shape().add(S.sheet(zs.map((z, i) => pan.map(([x, y]) => [x, y === f && x > .14 && x < .39 ? y + bead(i) : y, z])), { out: [0, -1, 0] }));
+      const down = new S.Shape().add(S.sheet(zs.map((z, i) => pan.map(([x, y]) => [x, y === f && x > .29 && x < .65 ? y + bead(i) : y, z])), { out: [0, -1, 0] }));
       // Between the wheel houses: in front the engine's tray, behind the space of the axle.
       down.add(S.sheet([-1.86, -1.45, -.95].map((z, i) => [[0, .175, z], [.30, .175, z], [.42, .20 + .06 * (i === 1), z]]), { out: [0, -1, 0] }));
-      down.add(S.sheet([[.90, .195], [.98, .30], [1.20, .44], [1.60, .44], [1.84, .34], [TAIL, .315]].map(([z, y]) => [[0, y, z], [.30, y, z], [.50, y, z]]), { out: [0, -1, 0] }));
+      down.add(S.sheet([[.90, PAN], [.98, .30], [1.20, .44], [1.60, .44], [1.84, .34], [TAIL, .315]].map(([z, y]) => [[0, y, z], [.30, y, z], [.50, y, z]]), { out: [0, -1, 0] }));
       add('FLOOR', pair(down), 'underbody');
       if (g.far) return;
       const seg = pick(14, 8, 4), iron = new S.Shape();
       iron.add(S.tube([[0, .345, 1.379], [.30, .345, 1.379], [.60, .345, 1.379]], .038, { seg, caps: [false, true] }));
       iron.add(S.lathe([[0, .115], [.05, .110], [.085, .085], [.10, .05], [.13, .040]], seg).map(([a, b, c]) => [a, .345 + b, 1.379 + c * 1.15]).facing(p => sub(p, [0, .345, 1.379])));
-      for (const z of [-.70, .55]) iron.add(S.box(.38, .030, .070, { place: S.move(.19, .178, z) }));
-      iron.add(S.box(.050, .012, 1.30, { place: S.move(.545, .262, 1.40) }));
-      add('AXLE', pair(iron), 'iron');
+            iron.add(S.box(.050, .012, 1.30, { place: S.move(.545, .262, 1.40) }));
+      add('AXLE', [...pair(iron), ...[-.70, .55].map(z => S.box(.54, .024, .070, { place: S.move(0, .196, z) }))], 'iron');
       const shaft = S.tube([[0, .245, -.60], [0, .255, .20], [0, .315, 1.18]], .036, { seg }); add('DRIVESHAFT', shaft, 'steel');
     }
-    // ---- side pipes: two on each side, with collector and muffler under the floor; the tips turn out under the sill, cut level with it ----
+    // ---- side pipes: two on each side, one behind the other. Each comes across under the floor from a muffler beside the tunnel; the
+    // polished tip turns a little back and its mouth is cut level with the side of the car (exhaust.jpg, photo.jpg, front34.png) ----
     function pipes() {
-      const seg = pick(28, 14, 7), A = 57 * S.RAD, D = [Math.sin(A), 0, Math.cos(A)], TIP = [{ z: .310, run: .655 }, { z: .436, run: .549 }], Y = .177, FACE = .84, RUN = .156, R1 = .0505;
+      const seg = pick(32, 16, 8), A = 57 * S.RAD, D = [Math.sin(A), 0, Math.cos(A)], TIP = [{ z: .310, run: .475 }, { z: .436, run: .365 }], Y = .183, RUN = .165, FACE = .84, R1 = .0450, R2 = .0325, w = .0026;
       const ringAt = (o, d, r, cutAt) => { const U = unit(cross([0, 1, 0], d)), V = cross(d, U); return range(seg, i => { const a = i / seg * S.TAU, p = [0, 1, 2].map(k => o[k] + r * (U[k] * Math.cos(a) + V[k] * Math.sin(a))); if (cutAt === undefined) return p; const t = (cutAt - p[0] - (p[2] - o[2]) * .05) / (d[0] + d[2] * .05); return p.map((v, k) => v + d[k] * t); }); };
-      const tips = new S.Shape(), bands = new S.Shape(), black = new S.Shape(), tubes = new S.Shape();
+      const tips = new S.Shape(), bands = new S.Shape(), black = new S.Shape(), tubes = new S.Shape(), open = { caps: [false, false] };
       TIP.forEach(({ z, run }) => {
-        const c = [FACE, Y, z], back = s => c.map((v, k) => v - D[k] * s), w = .0028;
-        // Outer skin, rounded edge of the mouth, and the inside as far as one can look.
-        tips.add(S.loft([ringAt(back(.118), D, .040), ringAt(back(.114), D, .0455), ringAt(back(.085), D, R1 - .001), ringAt(back(.02), D, R1, FACE - .003), ringAt(back(0), D, R1 - .0006, FACE - .0008), ringAt(back(0), D, R1 - w / 2, FACE), ringAt(back(0), D, R1 - w + .0004, FACE - .0008), ringAt(back(.01), D, R1 - w, FACE - .006), ringAt(back(.085), D, R1 - w - .001)], { caps: [false, false] }));
-        black.add(S.loft([ringAt(back(.085), D, R1 - w - .001), ringAt(back(.13), D, .030)], { caps: [false, false] }).flip(), flat(ringAt(back(.13), D, .030), D));
-        const P = back(.114), Q = back(.140), t = (Q[0] - run) / D[0], C = [run, RUN + .004, Q[2] - D[2] * t], E = [run, RUN, C[2] - .10], n = pick(8, 4, 2), way = [P, Q, ...range(n, i => { const u = (i + 1) / n, v = 1 - u; return [0, 1, 2].map(k => v * v * Q[k] + 2 * u * v * C[k] + u * u * E[k]); }), [run, RUN, .02]];
-        tubes.add(S.tube(way, u => .0375, { seg, caps: [false, false] }));
-        if (!g.far) { const M = back(.127), clampAt = [run, RUN + .001, E[2] - .035]; bands.add(S.tube([back(.138), M, back(.116)], .0432, { seg }), S.tube([[run, RUN, clampAt[2] - .022], [run, RUN, clampAt[2] + .022]], .0402, { seg }), S.box(.010, .014, .030, { bevel: .002, place: S.move(run, RUN - .044, clampAt[2]) })); }
+        const c = [FACE, Y, z], back = s => c.map((v, k) => v - D[k] * s);
+        // Outside: the slim neck with its ring, the shoulder, the straight sleeve and the rounded edge of the mouth. Inside as far as one can look.
+        const neck = pick([[.148, .0335], [.1465, .0355], [.127, .0355], [.1255, .0335], [.1215, .0335], [.116, .0362], [.109, .0416], [.103, .0441], [.096, R1]], [[.148, .0350], [.124, .0350], [.112, .0400], [.098, R1]], [[.148, .035], [.10, R1]]).map(([q, r]) => ringAt(back(q), D, r));
+        const mouth = pick([[.03, R1, .010], [0, R1, .0022], [0, R1 - .0005, .0006], [0, R1 - w / 2, 0], [0, R1 - w + .0005, .0006], [0, R1 - w, .0024]], [[0, R1, .0015], [0, R1 - w / 2, 0], [0, R1 - w, .0015]], [[0, R1, 0], [0, R1 - w, .001]]).map(([q, r, cut]) => ringAt(back(q), D, r, FACE - cut));
+        tips.add(S.loft([...neck, ...mouth, ringAt(back(.092), D, R1 - w - .001)], open));
+        black.add(S.loft([ringAt(back(.092), D, R1 - w - .001), ringAt(back(.118), D, .031), ringAt(back(.20), D, .029)], open), flat(ringAt(back(.20), D, .029), D));
+        // The pipe itself: out of the neck, straight across, and forwards into the muffler.
+        const P = back(.142), Q = back(.165), T = Q[2] - .030, corner = .085, n = pick(7, 4, 2), bez = (p, q, r) => range(n, i => { const u = (i + 1) / n, v = 1 - u; return [0, 1, 2].map(k => v * v * p[k] + 2 * u * v * q[k] + u * u * r[k]); });
+        const X1 = Q[0] - .07, way = [P, Q, ...bez(Q, [Q[0] - .035, lerp(Y, RUN, .4), T + .004], [X1, RUN + .004, T]), [run + corner, RUN, T], ...bez([run + corner, RUN, T], [run, RUN, T], [run, RUN, T - corner]), [run, RUN, .010]];
+        tubes.add(S.tube(way, u => R2, { seg, caps: [false, false] }));
+        if (!g.far) { // a clamp on the straight piece, with its bolt
+          const x = X1 - .045; bands.add(S.tube([[x + .030, RUN + .002, T], [x + .029, RUN + .002, T], [x - .029, RUN + .002, T], [x - .030, RUN + .002, T]], u => u < .02 || u > .98 ? R2 + .0005 : R2 + .0030, { seg }), S.box(.020, .012, .010, { bevel: .002, place: S.move(x, RUN - R2 - .006, T) }), S.tube([[x - .016, RUN - R2 - .007, T], [x + .016, RUN - R2 - .007, T]], .0032, { seg: 6 }));
+        }
       });
-      // Muffler: a flat oval box with rolled seams. The collector in front of it takes the two pipes of the four cylinders of this side.
-      const oval = (z, w, h) => range(pick(28, 16, 8), i => { const a = i / pick(28, 16, 8) * S.TAU, c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 3 + Math.abs(s) ** 3) ** (-1 / 3); return [.602 + w * c * k, .150 + h * s * k, z]; });
-      const can = S.loft([oval(.030, .070, .030), oval(.022, .088, .036), oval(.015, .098, .0415), oval(.007, .098, .0415), oval(.005, .094, .0385), oval(-.385, .094, .0385), oval(-.387, .098, .0415), oval(-.395, .098, .0415), oval(-.402, .088, .036), oval(-.410, .070, .030)], { caps: [true, true] });
+      // Muffler: a flat oval box with rolled seams, under the floor between tunnel and sill.
+      const m = pick(28, 16, 8), MX = .420, oval = (z, w, h) => range(m, i => { const a = i / m * S.TAU, c = Math.cos(a), q = Math.sin(a), k = (Math.abs(c) ** 3 + Math.abs(q) ** 3) ** (-1 / 3); return [MX + w * c * k, .152 + h * q * k, z]; });
+      const can = S.loft(pick([oval(.030, .075, .030), oval(.022, .093, .036), oval(.015, .103, .0415), oval(.007, .103, .0415), oval(.005, .099, .0385), oval(-.385, .099, .0385), oval(-.387, .103, .0415), oval(-.395, .103, .0415), oval(-.402, .093, .036), oval(-.410, .075, .030)], [oval(.030, .075, .030), oval(.015, .102, .041), oval(-.395, .102, .041), oval(-.410, .075, .030)], [oval(.020, .098, .040), oval(-.40, .098, .040)]), { caps: [true, true] });
       add('MUFFLER', pair(can), 'alu');
-      for (const [x, inn] of [[.655, .40], [.549, .33]]) tubes.add(S.tube(S.curve([[x, RUN, -.40], [x, RUN, -.50], [x - .02, RUN + .008, -.62], [lerp(x, inn, .6), .185, -.78], [inn, .24, -.92]], pick(5, 2, 1)), .031, { seg, caps: [false, false] }));
+      for (const [x, inn] of [[.475, .385], [.365, .315]]) tubes.add(S.tube(S.curve([[x, RUN - .004, -.40], [x, RUN - .004, -.50], [lerp(x, inn, .3), RUN + .002, -.62], [lerp(x, inn, .85), .172, -.78], [inn, .20, -.93]], pick(5, 2, 1)), .031, { seg, caps: [false, false] }));
       if (!g.far) {
-        for (const x of [.655, .549]) bands.add(S.tube([[x, RUN, -.452], [x, RUN, -.418]], .0345, { seg }));
-        // Hangers: a strap round both pipes on a rubber block under the frame rail.
-        for (const z of [.075, -.47]) { black.add(round(.020, .026, .030, .602, .190, z, .004)); bands.add(S.sheet([[.700, .168], [.655, .1195 - .0025], [.549, .1195 - .0025], [.504, .168]].map(([x, y]) => [[x, y, z - .011], [x, y, z + .011]]), { out: [0, -1, 0], thick: .003 })); }
-        // The black shield between pipes and sill shows over the mouths.
-        black.add(S.sheet(range(pick(9, 5, 2), i => { const u = i / (pick(9, 5, 2) - 1), z = lerp(.205, .515, u), y = .2345 - .010 * (2 * u - 1) ** 4; return [[.768, y, z], [.70, y - .004, z], [.62, y - .024, z]]; }), { out: [0, -1, 0], thick: .002 }));
+        for (const x of [.475, .365]) bands.add(S.tube([[x, RUN - .004, -.452], [x, RUN - .004, -.418]], .0345, { seg }));
+        // Hangers: a strap round the muffler on two rubber blocks under the floor.
+        for (const z of [-.06, -.32]) { for (const x of [.305, .535]) black.add(round(.022, .020, .030, x, .197, z, .004)); bands.add(S.sheet([[.546, .186], [.534, .186], [.530, .140], [.500, .1085], [.340, .1085], [.310, .140], [.306, .186], [.294, .186]].map(([x, y]) => [[x, y, z - .011], [x, y, z + .011]]), { out: [0, -1, 0], thick: .002 })); }
       }
-      add('EXHAUST_TIPS', pair(tips), 'polish'); add('EXHAUST_PIPES', pair(tubes), 'heatShield'); if (!g.far) add('EXHAUST_BANDS', pair(bands), 'steel'); add('EXHAUST_BLACK', pair(black), 'black');
+      add('EXHAUST_TIPS', pair(tips), 'polish'); add('EXHAUST_PIPES', pair(tubes), 'steel'); if (!g.far) add('EXHAUST_BANDS', pair(bands), 'polish'); add('EXHAUST_BLACK', pair(black), 'black');
     }
     // ---- handles, mirrors, marker lamps ----
     function fittings() {

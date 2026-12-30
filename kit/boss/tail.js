@@ -7,7 +7,8 @@ const { spot } = require('../delorean/textures/sheet');
 const F = require('./fittings');
 const letters = require('./letters');
 module.exports = body => {
-  const { S, GAP, TAIL, add, pair, round, uv, grid, along, low, high, house, houseX, roof, creaseY, lines: L, strip, fill, spline, even } = body;
+  const { S, GAP, TAIL, add: put, pair, round, uv, grid, along, low, high, house, houseX, roof, creaseY, lines: L, strip, fill, spline, even } = body;
+  const add = (name, geometry, ...rest) => put(name, F.clean(new S.Shape().add(geometry)), ...rest);
   const { lit, weave, rolled, onNet, screw, bead, stand, turnedPart, LID_FRONT, EDGE } = F, { lerp, clamp, mix, unit, dot, sub, Shape } = S;
   const back = [0, 0, 1], chrome = spot('chrome');
   const BG = L.bootGap, XG = BG + GAP / 2 + EDGE, XL = BG - GAP / 2 - EDGE; // edge of the quarter and of the lid, before they roll over
@@ -211,13 +212,15 @@ module.exports = body => {
     // ---- chrome bumper: across s -7 .. 7, height h -1 .. 1. Its face leans back above a soft edge, so the upper half mirrors the sky ----
     function bumper() {
       const D = spline([[-1, .0100], [-.92, .0190], [-.75, .0270], [-.45, .0325], [-.12, .0378], [.06, .0422], [.18, .0438], [.28, .0425], [.45, .0350], [.70, .0225], [.90, .0110], [1, .0040]]);
-      // At the ends the upper edge rises: it stays high on the side of the car and round the corner.
-      const rise = spline([[0, 0], [3.2, 0], [3.7, .003], [4.2, .017], [4.7, .029], [5.2, .0275], [6, .0135], [7, -.004]]), upper = s => Math.abs(s) < 3.2 ? 0 : rise(Math.abs(s))[0];
-      const at = (s, h) => { const b = L.rearBumper(s), d = D(h)[0] - .040; return [b.at[0] + b.out[0] * d, b.at[1] + h * b.half + Math.max(0, h) * upper(s), b.at[2] + b.out[2] * d]; }, out = p => [p[0] * .9, .2, 1];
+      // Round the corner it flattens, so that its ends lie outside the paint of the quarter. At the ends the upper edge rises: it stays high on the side of the car and round the corner.
+      const upper = s => .034 * S.smooth(3.2, 4.9, Math.abs(s)) - .038 * S.smooth(4.7, 7.6, Math.abs(s));
+      // The line of the bumper is a table; averaged over a short way round the corner it gives a chrome without waves.
+      const soft = [1, 6, 15, 20, 15, 6, 1], rail = s => { const e = lerp(.02, .16, S.smooth(3, 5, Math.abs(s))), o = { at: [0, 0, 0], out: [0, 0, 0], half: 0 }; soft.forEach((w, i) => { const b = L.rearBumper(clamp(s + (i - 3) * e, -7, 7)); for (let k = 0; k < 3; k++) { o.at[k] += b.at[k] * w / 64; o.out[k] += b.out[k] * w / 64; } o.half += b.half * w / 64; }); o.out = unit(o.out); return o; };
+      const at = (s, h) => { const b = rail(s), d = (D(h)[0] - .040) * lerp(1, .13, S.smooth(4.4, 6.2, Math.abs(s))); return [b.at[0] + b.out[0] * d, b.at[1] + h * b.half + Math.max(0, h) * upper(s), b.at[2] + b.out[2] * d]; }, out = p => [p[0] * .9, .2, 1];
       // Its lower edge steps up round the plate and rises towards the ends.
       const sx = x => x / .30, plateCut = [[sx(.182), -1], [sx(.172), -.93], [sx(.1665), -.80], [sx(.1665), -.42], [sx(.162), -.29], [sx(.150), -.22]], low0 = s => -1 + 1.45 * S.smooth(5.25, 7.05, Math.abs(s)) ** 1.6;
-      const right = along(s => [s, low0(s)], sx(.182), 6.96, coarse(.12, .4, 1)).slice(1), half = [...plateCut.slice().reverse(), ...right], tip = [[7, lerp(low0(6.96), 1, .25)], [7, .90]], topR = along(s => [s, 1], 6.94, -6.94, coarse(.12, .4, 1));
-      const line = [...half.slice().reverse().map(([s, h]) => [-s, h]), ...half, ...tip, ...topR, [-7, .90], [-7, lerp(low0(6.96), 1, .25)]];
+      const right = along(s => [s, low0(s)], sx(.182), 6.78, coarse(.12, .4, 1)).slice(1), half = [...plateCut.slice().reverse(), ...right], bend = (a, b, c) => S.range(coarse(6, 3, 1), (i, n) => { const t = (i + 1) / (n + 1); return mix(mix(a, b, t), mix(b, c, t), t); }), kx = low0(6.78), tip = [...bend([6.78, kx], [7, kx + .11], [7, .60]), [7, .60], [7, .76], ...bend([7, .76], [7, 1], [6.80, 1])], topR = along(s => [s, 1], 6.80, -6.80, coarse(.12, .4, 1));
+      const line = [...half.slice().reverse().map(([s, h]) => [-s, h]), ...half, ...tip, ...topR, ...tip.slice().reverse().map(([s, h]) => [-s, h])];
       const ss = along(s => s, -7, 7, coarse(.10, .35, 1.4)), hs = coarse(S.range(19, i => -1 + (i + 1) / 10), [-.7, -.3, .05, .18, .35, .7], [.18]);
       const o = onNet(line, ss, hs), skin = fill(o, ss, hs, at, { out }), edge = rolled(at, o, { out, r: .0030, turn: 150, steps: coarse(5, 3, 1), depth: .010 });
       add('BUMPER_REAR', shape(skin, edge), 'chrome', chrome);

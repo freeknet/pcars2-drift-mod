@@ -13,7 +13,6 @@ const { TAU, RAD, Shape, range, lerp, mix, clamp, curve, circle, loft, box, tube
 
 // Finishes that more than one piece shares.
 const LEATHER = 'dash', SEAT = 'gasket', PANEL = 'black', CREAM = 'cream', THREAD = 'brown';
-const EYE = [.361, 1.096, .342];
 
 // ---- tools ---------------------------------------------------------------------------------------------------------------------------
 // Faces without any width can appear where a cut meets a corner. They are left out.
@@ -174,7 +173,7 @@ function dashboard(detail) {
     if (near) put('DASH_SEAMS', [left, right].map(h => { const b = h.back(.1125); return pipe(b.line.map((p, i) => sub(p, mul(b.up[i], .0008))), .0018, { seg: 5 }); }), PANEL);
   }
   // The strip lies in the opening, a little inside the lip, and shows a brown edge towards the driver.
-  const strip = h => { const at = (k, w) => h.info.map(({ L, N }, i) => add(mix(sub(L, mul(N, ROLL)), h.inner[i], k), mul(N, w))); return loft([at(.04, .001), at(.04, -.0042), at(.10, -.0055), at(.22, -.0055), at(.26, .001)].map(r => r), { closed: false }); };
+  const strip = h => { const at = (k, w) => h.info.map(({ L, N }, i) => add(mix(sub(L, mul(N, ROLL)), h.inner[i], k), mul(N, w))); return loft([at(.04, .001), at(.04, -.0042), at(.10, -.0055), at(.22, -.0055), at(.26, .001)], { closed: false }); };
   put('DASH_WOOD', [left, right].map(h => strip(h).facing(p => sub([h === left ? .40 : -.42, .74, p[2] + .05], p))), 'brown');
 
   out.push(...gauges(detail), ...controls(detail, middle));
@@ -220,7 +219,7 @@ function gauges(detail) {
     const high = deep + .0052;
     if (g.slot) {
       const o = at([0, 0, high]), more = { slot: g.slot, at: o, tilt: LEAN }, mark = g.slot.slice(7);
-      out.push(piece('NEEDLE_' + mark, needle(g.zero).map(reading(p => p)), 'white', { ...more, ...lit }), piece('NEEDLE_CAP_' + mark, cap.map(p => p), 'black', more));
+      out.push(piece('NEEDLE_' + mark, needle(g.zero).map(reading(p => p)), 'white', { ...more, ...lit }), piece('NEEDLE_CAP_' + mark, cap, 'black', more));
     } else { rest.push(needle(g.zero + g.sweep * g.still).map(chain(move(0, 0, high), read))); hubs.push(cap.map(chain(move(0, 0, high), at))); }
   }
   put('GAUGE_BEZELS', bezel, 'polish'); put('GAUGE_RINGS', ring, 'ledRed', lit); put('GAUGE_FACES', faces, 'dark');
@@ -316,14 +315,13 @@ function steering(detail) {
   const dome = r => Z + .0440 + .0034 * (1 - (r / .0338) ** 2);
   put('WHEEL_BADGE', spin([.0338, .0290, .0200, .0100, 0].map(r => [dome(r), r]), seg), 'glossBlack');
   if (!far) {
-    const lay = (s, lift) => s.map(p => p), onDome = lift => p => [p[0], p[1], dome(Math.hypot(p[0], p[1])) + lift], printed = (s, lift) => bend(lay(s, 0).map(mirror), onDome(lift));
+    const onDome = lift => p => [p[0], p[1], dome(Math.hypot(p[0], p[1])) + lift], printed = (s, lift) => bend(s.map(mirror), onDome(lift));
     const bar = (x0, x1) => { const s = new Shape(), k = near ? 6 : 4; for (let i = 0; i < k; i++) { const y = j => lerp(-.0175, .0175, j / k); s.quad([x0, y(i), 0], [x1, y(i), 0], [x1, y(i + 1), 0], [x0, y(i + 1), 0]); } return s; };
     put('BADGE_RED', printed(bar(-.0050, -.0017), .0007), 'vermilion'); put('BADGE_WHITE', printed(bar(-.0017, .0017), .0007), 'white'); put('BADGE_BLUE', printed(bar(.0017, .0050), .0007), 'ledBlue');
     if (near) {
       put('BADGE_HORSE', printed(D.horse(.0350).map(move(.001, .0010, 0)), .0016), 'chrome');
       const round = (text, radius, low) => { const s = new Shape(), step = 14.5; [...text].forEach((c, i) => { const a = (i - (text.length - 1) / 2) * step; s.add(D.word(c, .0052, { weight: .16 }).map(chain(move(0, low ? -radius : radius, 0), turn('z', low ? a : -a)))); }); return s; };
       put('BADGE_LETTERS', printed(new Shape().add(round('FORD', .0258), round('MUSTANG', .0258, true)), .0008), 'alu');
-      const s = screws('WHEEL_HUB', detail, 'polish'); for (let i = 0; i < 6; i++) { const a = (30 + i * 60) * RAD; s.add(chain(move(.0415 * Math.cos(a), .0415 * Math.sin(a), Z - .0018), p => p), .0001, true); } void s;
     }
   }
   // ---- what stands still behind it: red collar, column, lever of the indicators ----
@@ -360,13 +358,13 @@ const sideForm = ([, , w, b, wi, t]) => [[wi, -.001], [wi + .006, .010 + b * .10
 function seats(detail) {
   const near = detail === 'near', far = detail === 'far', F = seatForm(detail), { rows, at } = F, out = [], put = (name, shape, finish, more) => out.push(piece(name, both(shape), finish, more)), here = move(SEAT_AT, 0, 0), T = F.last;
   // ---- the padding: quilted middle, two thick sides, shell behind; both ends are rounded ----
-  const round = pick(detail, 4, 2, 1), ends = [...range(round, i => [0, i / round * Math.PI / 2, -1]).reverse().map(e => e), ...range(T - 1, i => [i + 1, 0, 0]), ...range(round, i => [T, i / round * Math.PI / 2, 1])];
+  const round = pick(detail, 4, 2, 1), ends = [...range(round, i => [0, i / round * Math.PI / 2, -1]).reverse(), ...range(T - 1, i => [i + 1, 0, 0]), ...range(round, i => [T, i / round * Math.PI / 2, 1])];
   ends[0] = [0, Math.PI / 2 * .999, -1]; ends.splice(round, 0, [0, 0, 0]); ends.push([T, Math.PI / 2 * .999, 1]);
   const uniq = ends.filter((e, i) => !i || e[0] !== ends[i - 1][0] || Math.abs(e[1] - ends[i - 1][1]) > 1e-6);
   const PLEATS = 7, per = pick(detail, 4, 2, 1), cols = pick(detail, PLEATS * 4 + 1, PLEATS + 1, 3);
   const section = ([s, a, dir]) => { // the closed round of one station, moved out and flattened towards both ends
     const r = F.row(s), narrow = 1 - .30 * Math.sin(a) ** 3 * (dir > 0), [w, b, wi, t] = [r[2] * narrow, r[3], r[4] * narrow, r[5]], mid = -t / 2, c = Math.cos(a), push = dir * Math.sin(a) * (t / 2 + .004), dirOf = mul(unit(sub(F.at(clamp(s + .01, 0, T), 0, 0), F.at(clamp(s - .01, 0, T), 0, 0))), push);
-    const fade = smooth(s / T * 9) * smooth((T - s) / T * 7), point = (x, n) => add(add(F.at(s, x, mid + (n - mid) * c), dirOf), [0, 0, 0]);
+    const fade = smooth(s / T * 9) * smooth((T - s) / T * 7), point = (x, n) => add(F.at(s, x, mid + (n - mid) * c), dirOf);
     const pad = range(cols, i => { const u = lerp(-1, 1, i / (cols - 1)), q = Math.abs(Math.sin(u * PLEATS * Math.PI / 2)); return point(wi * u, near ? -.0065 * (1 - q ** .6) * fade - .001 : -.001); });
     const bolster = k => curve(sideForm([0, 0, w, b, wi, t]), per).map(([x, n]) => point(k * x, n));
     const shell = pick(detail, 7, 5, 3), behind = range(shell, i => { const u = lerp(1, -1, i / (shell - 1)); return point((w - .002) * u, lerp(-t * .45, -t - .006, Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 3)))); });
@@ -517,8 +515,8 @@ function console_(detail) {
   const base = facing([0, tunnelTop(-.335) + .0045, -.335], [0, 1, .085], [0, 0, -1]), outer = S.rounded([[0, .150, .02], [.098, .058, .02], [.098, -.058, .02], [0, -.150, .02], [-.098, -.058, .02], [-.098, .058, .02]], pick(detail, 4, 2, 0)), inner = S.rounded([[0, .108, .016], [.070, .042, .016], [.070, -.042, .016], [0, -.108, .016], [-.070, -.042, .016], [-.070, .042, .016]], pick(detail, 4, 2, 0));
   put('SHIFT_FRAME', slab(outer, [inner], -.006, .0040, base, { back: false, edge: near ? .0012 : 0, step: .06 }), 'black');
   const m = pick(detail, 48, 20, 8), ray = (o, a) => { let best = .01; o.forEach((p, i) => { const q = o[(i + 1) % o.length], e = [q[0] - p[0], q[1] - p[1]], d = [Math.cos(a), Math.sin(a)], k = d[0] * e[1] - d[1] * e[0]; if (Math.abs(k) < 1e-12) return; const t = (p[0] * e[1] - p[1] * e[0]) / k, u = (p[0] * d[1] - p[1] * d[0]) / k; if (t > 0 && u > -1e-6 && u < 1 + 1e-6) best = Math.max(best, t); }); return best; };
-  const neck = [-PIVOT[0], .006], folds = [[0, 1, 0], [.010, .93, .1], [.018, .74, 1], [.026, .60, -1], [.034, .47, 1], [.041, .36, -.35], [.048, .27, .1], [.054, .205, 0], [.066, .185, 0]];
-  put('SHIFT_BOOT', loft(folds.map(([h, k, f]) => range(m, i => { const a = i / m * TAU, r = Math.max(.0125, ray(inner, a) * k * (1 + (near ? .055 * f * Math.sin(a * 5 + h * 90) : 0))), t = smooth(1 - k); return base([r * Math.cos(a) - neck[0] * -1 * t * 0 + PIVOT[0] * t, r * Math.sin(a), h]); })), { caps: false }), SEAT);
+  const folds = [[0, 1, 0], [.010, .93, .1], [.018, .74, 1], [.026, .60, -1], [.034, .47, 1], [.041, .36, -.35], [.048, .27, .1], [.054, .205, 0], [.066, .185, 0]];
+  put('SHIFT_BOOT', loft(folds.map(([h, k, f]) => range(m, i => { const a = i / m * TAU, r = Math.max(.0125, ray(inner, a) * k * (1 + (near ? .055 * f * Math.sin(a * 5 + h * 90) : 0))), t = smooth(1 - k); return base([r * Math.cos(a) + PIVOT[0] * t, r * Math.sin(a), h]); })), { caps: false }), SEAT);
   if (!far) { const s = screws('SHIFT', detail, 'polish'); for (let i = 0; i < 10; i++) { const a = (i + .5) / 10 * TAU, r = (ray(outer, a) + ray(inner, a)) / 2; s.add(chain(move(r * Math.cos(a), r * Math.sin(a), .0042), base), .0046); } out.push(...s.pieces()); }
 
   // ---- the lever: drawn round the point it turns about, because the game moves it ----
@@ -622,19 +620,22 @@ function rear(detail) {
   // Riser and deck with carpet, a hinge across, and the wall in front of the boot.
   put('REAR_RISER', sheet([[FLOOR - .004, .985], [DECK - .02, .990], [DECK, 1.000]].map(([y, z]) => range(5, i => [lerp(-.720, .720, i / 4), y, z])), { out: [0, .2, -1] }), CREAM);
   out.push(carpet('REAR_DECK', sheet([.988, 1.20, 1.50, END].map(z => range(5, i => [lerp(-.720, .720, i / 4), DECK + .006, z])), { out: [0, 1, 0] }), detail));
-  put('REAR_BULKHEAD', sheet([[DECK, END - .004], [.80, END - .004], [.945, END - .010]].map(([y, z]) => range(7, i => { const x = lerp(-.74, .74, i / 6); return [x, y > .9 ? B.roof(1.782, x) - .022 : y, z]; })), { out: [0, 0, -1] }), PANEL);
-  // Between the rear glass and the boot lid the body leaves five centimetres open. A black ledge below keeps the look into the cabin shut.
-  put('REAR_LEDGE', sheet([1.776, 1.815, 1.856].map((z, k) => range(9, i => { const x = lerp(-.72, .72, i / 8); return [x, B.roof(z, x) - [.022, .024, .021][k], z]; })), { out: [0, 1, 0] }), PANEL);
+  const skinY = (z, x) => B.house(z, x ? B.houseX(z, Math.abs(x)) : 5)[1];
+  put('REAR_BULKHEAD', sheet([[DECK, END - .004], [.80, END - .004], [.945, END - .010]].map(([y, z]) => range(13, i => { const x = lerp(-.74, .74, i / 12); return [x, y > .9 ? skinY(1.782, x) - .009 : y, z]; })), { out: [0, 0, -1] }), PANEL);
+  // Behind the bulkhead a black ledge, so nobody sees the backs of the body through the last slit under the rear glass.
+  put('REAR_LEDGE', sheet([1.776, 1.815, 1.856].map((z, k) => range(13, i => { const x = lerp(-.72, .72, i / 12); return [x, skinY(z, x) - [.020, .023, .026][k], z]; })), { out: [0, 1, 0] }), PANEL);
+  // Inner frame of the rear glass: from under the pane to the edge of the lining, because the printed border of the pane shows only from outside.
+  { const { half: H, top, low } = B.lines.rearGlass, k = pick(detail, 9, 5, 3), way = [...range(k, i => [H, lerp(low + .02, top(H) + .02, i / (k - 1)), 1, 0]), ...range(2 * k - 1, i => { const x = lerp(H - .012, 0, i / (2 * k - 2)); return [x, top(x), i ? 0 : .7, i ? -1 : -.7]; })];
+    put('REAR_FRAME', both(sheet([[-.016, .0075], [.004, .0140], [.034, .0310]].map(([o, d]) => way.map(([x, z, a, b]) => { const X = Math.max(0, x + a * o), Z = z + b * o; return [X, skinY(Z, X) - d, Z]; })), { out: [-.4, -1, .3] })), PANEL); }
   // The roof lining ends behind the side window. This piece goes on to the frame of the window and lies a little nearer to the skin.
   { const cut = [[.640, 1.170], [.680, 1.1575], [.735, 1.1465], [.768, 1.1285], [.790, 1.1025], [.808, 1.0625], [.824, 1.0155], [.8365, .972], [.8365, .952], [.822, .9355], [.790, .9245], [.740, .9135], [.690, .9015], [.700, .898]], back = [[.930, B.inner(.93)[1] + .004], [.912, 1.000], [.900, 1.130], [.720, 1.180]], turnIn = (z, y) => { const p = (a, b) => B.house(a, B.houseT(a, b)), o = p(z, y), n = unit(cross(sub(p(z + .004, y), o), sub(p(z, y + .004), o))), k = n[0] > 0 ? -.0165 : .0165; return add(o, mul(n, k)); };
-    const line = [...curve(cut, pick(detail, 3, 1, 1)), ...back]; put('REAR_PILLARS', both(bare(M.fill(line, lines(line, 0, pick(detail, .04, .08, .2)), lines(line, 1, pick(detail, .04, .08, .2)), turnIn, { out: [-1, 0, 0] }))), CREAM); }
+    const line = [...curve(cut, pick(detail, 3, 1, 1)), ...back]; put('REAR_PILLARS', both(bare(M.fill(line, lines(line, 0, pick(detail, .04, .08, .2)), lines(line, 1, pick(detail, .04, .08, .2)), turnIn, { out: [-1, 0, 0] }))), PANEL); }
   if (!far) {
     put('DECK_HINGE', [block(1.150, .0040, .030, move(0, DECK + .0080, 1.300), .001), pipe([[-.579, DECK + .0110, 1.300], [.579, DECK + .0110, 1.300]], .0042, { seg: near ? 8 : 4 })], 'alu');
     const s = screws('REAR', detail); for (let i = -5; i <= 5; i++) for (const d of [-.010, .010]) if (near) s.add(facing([i * .105, DECK + .0100, 1.300 + d], [0, 1, 0]), .0026, true); for (const m of [1, -1]) for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) s.add(facing([m * (.545 + i * .034), DECK + .0140, 1.530 + j * .040], [0, 1, 0]), .0055); out.push(...s.pieces());
     put('STAY_FEET', both(block(.092, .008, .108, move(.545, DECK + .0100, 1.530), .002)), CREAM);
     // Red pull rings that open the deck.
     put('DECK_PULLS', [.26, -.26].map(x => ribbon(curve([[x, DECK + .008, 1.060], [x, DECK + .030, 1.045], [x, DECK + .034, 1.010], [x, DECK + .010, .986], [x, DECK - .030, .981]], near ? 4 : 1), [0, 1, -.4], .028, .003)), 'red');
-    // Small speakers? The photos show none. What they show is the wing nut plate of the spare wheel: left out on purpose.
   }
   return out;
 }
@@ -649,5 +650,5 @@ module.exports = {
   build({ detail = 'near' } = {}) {
     return [...dashboard(detail), ...steering(detail), ...seats(detail), ...cage(detail), ...tub(detail), ...console_(detail), ...pedals(detail), ...doors(detail), ...rear(detail), ...mirrorOnTop(detail)].filter(p => p.indices.length);
   },
-  EYE, GAUGES
+  GAUGES
 };
