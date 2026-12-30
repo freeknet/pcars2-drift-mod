@@ -3,8 +3,8 @@
 'use strict';
 const { SIZE: N, AREA, pixel } = require('./sheet');
 const B = require('./body');
-// Colour and shine. The renderer's sun makes the green about a sixth lighter than it stands here.
-const GREEN = [[104, 133, 61], [62, 63, 60, 200]], BLACK = [[11, 11, 12], [58, 58, 62, 235]];
+// Colour and shine. The renderer's sun makes the green about a third lighter than it stands here.
+const GREEN = [[86, 111, 50], [62, 63, 60, 200]], BLACK = [[11, 11, 12], [58, 58, 62, 235]];
 
 function texture() {
   const diff = { w: N, h: N, px: Buffer.alloc(N * N * 4) }, spec = { w: N, h: N, px: Buffer.alloc(N * N * 4) };

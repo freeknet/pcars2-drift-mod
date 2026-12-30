@@ -1,7 +1,7 @@
 // Compares the car with the pictures of the real one, seen by the same cameras (camera.json):
 //   node --no-warnings kit/boss/match.js [--view photo,front34,rear34] [--full] [--out <folder>]    render, picture and both laid over each other
 //   ... --lines     only the curves of body.js drawn over the picture (1 s, good while a shape is being looked for)
-//   ... --edge      in numbers: how far the outline of the car is from the outline traced in the picture (outline.json), in pixels
+//   ... --edge      our outline drawn on the picture, and in numbers how far the outline of the car is from the points traced in it (outline.json)
 // Pictures lie in build/boss-ref and never go into git. ffmpeg must be there, it opens them.
 'use strict';
 const fs = require('node:fs');
@@ -69,7 +69,7 @@ function mask(parts, see, w, h) {
   }
   return m;
 }
-function compare(name, c, m, see) { // traced points of the real outline against the border of ours
+function compare(name, c, m) { // traced points of the real outline against the border of ours
   const file = path.join(__dirname, 'outline.json'); if (!fs.existsSync(file)) return;
   const all = JSON.parse(fs.readFileSync(file, 'utf8'))[name]; if (!all) return;
   const { width: w, height: h } = c, border = []; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) if (m[y * w + x] && !(m[y * w + x - 1] && m[y * w + x + 1] && m[(y - 1) * w + x] && m[(y + 1) * w + x])) border.push([x, y]);
@@ -90,7 +90,11 @@ if (require.main === module) {
     }
     const K = require('./build'), car = steered(K.car(), c.steer || 0);
     const parts = car.builder.pieces(car.builder.modules(false), 'mid').filter(p => !p.blur).map(p => ({ ...p, offset: /^wheel_/.test(p.parent) ? car.builder.centre(p.parent.slice(6)) : [0, 0, 0] })), m = mask(parts, see, c.width, c.height);
-    compare(name, c, m, see); if (has('--edge')) continue;
+    compare(name, c, m);
+    if (has('--edge')) { // our outline in red on the picture
+      const { w, h } = pic, im = { w, h, rgb: Buffer.from(pic.rgb) }; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) if (m[y * w + x] && !(m[y * w + x - 1] && m[y * w + x + 1] && m[(y - 1) * w + x] && m[(y + 1) * w + x])) im.rgb.set([255, 30, 30], 3 * (y * w + x));
+      fs.writeFileSync(path.join(out, name + '-edge.png'), png(w, h, im.rgb)); console.log(path.relative(root, path.join(out, name + '-edge.png'))); continue;
+    }
     K.preview(car, [name], { quick: !has('--full'), out, detail: get('--detail', 'near'), clay: has('--clay') });
     const ours = path.join(out, name + '.png'), real = path.join(REF, c.picture), over = path.join(out, name + '-over.png');
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', ours, '-i', real, '-filter_complex', `[1]scale=${c.width}:${c.height},format=rgb24,split[p][q];[0]scale=${c.width}:${c.height},format=rgb24,split[r][s];[p][r]blend=all_mode=average[m];[q][s][m]${c.width > 1.6 * c.height ? 'v' : 'h'}stack=3`, over]);

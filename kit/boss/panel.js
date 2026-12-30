@@ -47,25 +47,29 @@ function even(points, n, closed = false) {
   return out;
 }
 
-// What is left of an outline on one side of the line "coordinate k = v". The rest can fall into several pieces.
-function half(poly, k, v, above) {
-  const side = p => { const d = p[k] - v; return (Math.abs(d) < 1e-9 ? 1e-9 : d) * (above ? 1 : -1); };
-  const n = poly.length, chains = []; let now = null, first = null, any = false, all = true;
-  for (let i = 0; i < n; i++) {
-    const a = poly[i], b = poly[(i + 1) % n], da = side(a), db = side(b);
-    if (da > 0) { any = true; if (!now) { now = { pts: [], open: true }; first = first || now; chains.push(now); } now.pts.push(a); } else all = false;
-    if (da > 0 !== db > 0) {
-      const t = da / (da - db), q = a.map((x, j) => x + (b[j] - x) * t); q[k] = v;
-      if (da > 0) { now.pts.push(q); now.end = q; now = null; } else { now = { pts: [q], start: q }; chains.push(now); }
+// What is left of closed lines (outlines one way round, holes the other way) on one side of the line "coordinate k = v".
+function half(loops, k, v, above) {
+  const side = p => { const d = p[k] - v; return (Math.abs(d) < 1e-9 ? 1e-9 : d) * (above ? 1 : -1); }, out = [], chains = [];
+  for (const poly of loops) {
+    const n = poly.length, mine = []; let now = null, any = false, all = true;
+    for (let i = 0; i < n; i++) {
+      const a = poly[i], b = poly[(i + 1) % n], da = side(a), db = side(b);
+      if (da > 0) { any = true; if (!now) { now = { pts: [] }; mine.push(now); } now.pts.push(a); } else all = false;
+      if (da > 0 !== db > 0) {
+        const t = da / (da - db), q = a.map((x, j) => x + (b[j] - x) * t); q[k] = v;
+        if (da > 0) { now.pts.push(q); now.end = q; now = null; } else { now = { pts: [q], start: q }; mine.push(now); }
+      }
     }
+    if (all) { out.push(poly); continue; }
+    if (!any) continue;
+    // The walk began inside a piece: its first and last part belong together.
+    if (now && !now.end && mine[0] !== now) { const f = mine.shift(); now.pts.push(...f.pts); now.end = f.end; }
+    chains.push(...mine);
   }
-  if (!any) return [];
-  if (all) return [poly];
-  // The walk began inside a piece: its first and last part belong together.
-  if (now && !now.end && chains[0] !== now) { const f = chains.shift(); now.pts.push(...f.pts); now.end = f.end; }
+  // Along the cut the pieces lie between the first and second crossing, the third and fourth, and so on.
   const j = 1 - k, ends = chains.flatMap(c => [{ c, at: c.start[j], start: true }, { c, at: c.end[j] }]).sort((p, q) => p.at - q.at), mate = new Map();
   for (let i = 0; i + 1 < ends.length; i += 2) { mate.set(ends[i], ends[i + 1]); mate.set(ends[i + 1], ends[i]); }
-  const out = [], used = new Set();
+  const used = new Set();
   for (const c of chains) {
     if (used.has(c)) continue;
     const loop = []; let q = c;
@@ -73,6 +77,14 @@ function half(poly, k, v, above) {
     if (loop.length > 2) out.push(loop);
   }
   return out;
+}
+const area = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+const within = (q, p) => { let c = false; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if (a[1] > q[1] !== b[1] > q[1] && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }); return c; };
+// A hole that lies whole inside one cell is joined to the line round it.
+function whole(loops) {
+  const outer = loops.filter(p => area(p) > 0);
+  for (const h of loops) if (area(h) < 0) { const i = outer.findIndex(p => within(h[0], p)); if (i >= 0) outer[i] = bridge(outer[i], h); }
+  return outer;
 }
 const tidy = poly => poly.filter((p, i) => { const q = poly[(i + poly.length - 1) % poly.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 2e-6; });
 
@@ -91,16 +103,15 @@ function fill(outline, us, vs, at, { out, off = 0, holes = [], e = 1e-4 } = {}) 
     }
     return p;
   };
-  let poly = outline;
-  for (const h of holes) poly = bridge(poly, h);
+  const loops = [S.ccw(outline), ...holes.map(h => S.ccw(h).slice().reverse())];
   const cutBy = (list, k, lines) => { // pieces between neighbouring lines
     const res = []; let rest = list;
-    for (const v of lines) { const low = rest.flatMap(p => half(p, k, v, false)); res.push(low); rest = rest.flatMap(p => half(p, k, v, true)); }
+    for (const v of lines) { res.push(half(rest, k, v, false)); rest = half(rest, k, v, true); }
     res.push(rest); return res;
   };
-  for (const strip of cutBy([poly], 0, us)) {
+  for (const strip of cutBy(loops, 0, us)) {
     if (!strip.length) continue;
-    for (const cell of cutBy(strip, 1, vs)) for (const piece of cell) {
+    for (const cell of cutBy(strip, 1, vs)) for (const piece of whole(cell)) {
       const p = tidy(piece); if (p.length < 3) continue;
       const q = p.map(lit);
       for (const [a, b, c] of p.length === 4 && convex(p) ? short(q) : triangles(p)) {
@@ -134,6 +145,8 @@ function net(rows, out, { closed = false } = {}) {
   }
   return s;
 }
+// The same skin seen from its other side.
+const turned = shape => { const o = new Shape(), n = p => p.length > 3 ? [p[0], p[1], p[2], -p[3], -p[4], -p[5]] : p; o.t = shape.t.map(([a, b, c, p, q, r]) => [n(a), n(c), n(b), p, r, q]); return o; };
 // The strip of an edge: between a line and the same line moved. Hard edges, so no normals of the skin.
 function strip(a, b, out, closed = false) {
   const s = new Shape(), n = a.length, P = p => p.slice(0, 3);
@@ -166,4 +179,4 @@ function part(name, material, shape, { crease = 48, uv = p => [p[0], p[2]], pare
   }
   return out;
 }
-module.exports = { spline, even, half, fill, net, strip, bridge, flat, mirrorPoint, mirrored, part };
+module.exports = { spline, even, half, fill, net, strip, bridge, flat, turned, mirrorPoint, mirrored, part };

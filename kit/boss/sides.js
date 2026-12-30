@@ -25,8 +25,8 @@ module.exports = body => {
     const creaseAt = (f, side) => { let z = f(.70); for (let k = 0; k < 9; k++) z = f(cy(z)) + side * half; return z; };
     const seamC = (() => { let z = -1.985; for (let k = 0; k < 9; k++) z = seamZ(cy(z)) + half; return z; })();
     const df0 = creaseAt(doorFrontZ, -1), df1 = creaseAt(doorFrontZ, 1), dr0 = creaseAt(doorRearZ, -1), dr1 = creaseAt(doorRearZ, 1);
-    const seamOver = x => { const p = L.seamTop(x); return p[2] + half; }, seamTop = along(x => { const z = seamOver(x); return [z, highX(z, x)]; }, L.bonnetGap(seamOver(.546))[0] + .0005, .842, step); // from the bonnet out to the crease
-    seamTop[0][1] = 4; const crooked = seamTop.at(-1); if (crooked[1] < .06) seamTop.pop();
+    const seamOver = x => L.seamTop(x)[2] + half, xs0 = L.bonnetGap(seamOver(.546))[0] + .0005, seamTop = [...along(x => { const z = seamOver(x); return [z, highX(z, x)]; }, xs0, .832, step), [seamC, 0]]; // from the bonnet out to the crease
+    seamTop[0][1] = 4;
 
     // ---- fender ----
     const paint = 'paint', skin = (name, shape) => add(name, pair(shape), paint, uv.side);
@@ -38,7 +38,7 @@ module.exports = body => {
     const doorHole = side => [...lowGap(doorRearZ, cy(dr1), doorLowY + corner, side), ...bow(zr + side * half, doorLowY - side * half, -corner, corner).slice(1), ...bow(zf - side * half, doorLowY - side * half, corner, corner).reverse().slice(0, -1), ...lowGap(doorFrontZ, doorLowY + corner, cy(df0), -side)];
     const lowerSide = [...along(z => [z, sillLow(z)], H.front.at(-1).z, H.rear[0].z, step), ...R.before.slice(1).map(zy), ...creaseLow(c3, dr1).slice(1, -1), ...doorHole(1), ...creaseLow(df0, c2).slice(1, -1), ...under].filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-6);
     skin('FENDER_FRONT', lowSkin(frontPiece, g)); skin('SIDE_LOW', lowSkin(lowerSide, g));
-    const fenderTop = [...seamTop, ...creaseHigh(seamC, c1).slice(0, -1), ...F.over.map(zt).slice(0, -1), ...creaseHigh(c2, df0), ...highGap(doorFrontZ, -1).slice(1), ...innerEdge(highGap(doorFrontZ, -1).at(-1)[0], seamTop[0][0]).slice(1, -1)];
+    const fenderTop = [...seamTop, ...creaseHigh(seamC, c1).slice(1, -1), ...F.over.map(zt).slice(0, -1), ...creaseHigh(c2, df0), ...highGap(doorFrontZ, -1).slice(1), ...innerEdge(highGap(doorFrontZ, -1).at(-1)[0], seamTop[0][0]).slice(1, -1)];
     skin('FENDER_TOP', highSkin(fenderTop, g));
 
     // ---- quarter, with the hole of the side scoop ----
@@ -74,12 +74,15 @@ module.exports = body => {
       const hs = HUMP[end].filter((_, i) => i % every === 0), n = g.across, vs = S.range(n + 1, j => { const v = j / n; return v * (1.25 - .25 * v); });
       const rows = hs.map(h => vs.map(v => rib(h, v))), sheet = net(S, rows, hs, onSkin, ventRise);
       skin(end === 'front' ? 'HUMP_FRONT' : 'HUMP_REAR', sheet);
-      const roll = [[0, 0], [-.003, -.0035], [-.009, -.0055], [-.016, -.0045], [-.0205, .001], [-.021, .008], [-.021, .030]].filter((_, i) => !g.far || i % 3 === 0);
+      const roll = [[0, 0], [-.0015, -.003], [-.005, -.005], [-.009, -.005], [-.0125, -.002], [-.0135, .003], [-.0135, .030]].filter((_, i) => !g.far || i % 3 === 0);
       const at = (h, [dx, dr]) => [h.L[0] + dx, h.L[1] + h.r[1] * dr, h.L[2] + h.r[0] * dr];
       const edge = hs.map(h => roll.map(q => at(h, q)));
       skin(end === 'front' ? 'LIP_FRONT' : 'LIP_REAR', S.sheet(edge, { out: p => { const h = near(hs, p); return S.sub([h.L[0] - .010, h.L[1] + h.r[1] * .012, h.L[2] + h.r[0] * .012], p).map(v => -v); } }));
+      // The foot of a hump is closed: a small floor from its lower edge to the underside of the sill.
+      const feet = new S.Shape(); for (const [h, on] of [[hs[0], end === 'rear'], [hs.at(-1), true]]) if (on) { const e = S.range(n + 1, j => rib(h, j / n)), low = h.skinB[1] - .012; feet.add(S.sheet(e.map(p => [p, [p[0] - .012, low, p[2]], [Math.min(.70, p[0] - .1), low - .01, p[2]]]), { out: [0, -1, 0] })); }
+      add(end === 'front' ? 'FOOT_FRONT' : 'FOOT_REAR', pair(feet), 'black_paint');
       // Wheel house: from the turned lip up behind the hump, then across to the inside.
-      const inside = hs.map(h => { const m = rib(h, .5); return [at(h, [-.021, .030]), [m[0] - .030, m[1], m[2]], [h.skinB[0] - .060, h.skinB[1] - .004, h.skinB[2]], [.62, h.skinB[1] - .012, h.skinB[2]], [.49, h.skinB[1] - .03, h.skinB[2]]]; });
+      const inside = hs.map(h => { const m = rib(h, .5); return [at(h, [-.0135, .030]), [m[0] - .016, m[1], m[2]], [h.skinB[0] - .060, h.skinB[1] - .004, h.skinB[2]], [.62, h.skinB[1] - .012, h.skinB[2]], [.49, h.skinB[1] - .03, h.skinB[2]]]; });
       const centre = end === 'front' ? [.6, .33, -1.379] : [.6, .33, 1.379];
       add(end === 'front' ? 'WHEELHOUSE_FRONT' : 'WHEELHOUSE_REAR', pair(new S.Shape().add(S.sheet(inside, { out: p => S.sub([p[0], centre[1], centre[2]], p) }), flat(inside.map(r => r.at(-1)), [1, 0, 0]))), 'black');
     }
@@ -96,13 +99,13 @@ module.exports = body => {
     add('MARKER', pair(S.lathe([[0, .013], [.006, .012], [.010, .006], [.011, 0]], round8).map(([a, b, c]) => [mk[0] + a, mk[1] + b, mk[2] + c]).facing([1, 0, 0])), 'amber', null, { lamp: 'side' });
     const hx = z => high(z, highT(z, .792))[0];
     add('HANDLE', pair(new S.Shape().add(round(.022, .020, .125, hx(.60) + .020, .794, .608, .006), round(.030, .018, .022, hx(.555) + .006, .794, .556, .005), round(.030, .018, .022, hx(.66) + .006, .794, .662, .005))), 'glossBlack');
-    const head = S.lathe([[-.052, 0], [-.048, .030], [-.030, .052], [0, .062], [.012, .062], [.012, .055], [.006, .052], [.006, 0]], g.far ? 10 : 28).map(([a, b, c]) => [.905 + c * 1.55, .935 + b * .92, -.274 + a]);
-    add('MIRROR', pair(head.solid()), 'glossBlack');
-    add('MIRROR_GLASS', pair(flat(S.range(g.far ? 10 : 28, i => { const a = i / (g.far ? 10 : 28) * S.TAU; return [.905 + Math.cos(a) * .080, .935 + Math.sin(a) * .047, -.267]; }), [0, 0, 1])), 'mirrorGlass');
+    const mn = g.far ? 8 : g.near ? 32 : 16, egg = (w, h, z) => S.range(mn, i => { const a = i / mn * S.TAU, c = Math.cos(a), q = Math.sin(a), k = (Math.abs(c) ** 3.4 + Math.abs(q) ** 3.4) ** (-1 / 3.4); return [.905 + w * c * k, .936 + h * q * k, z]; });
+    add('MIRROR', pair(S.loft([egg(.020, .010, -.338), egg(.044, .022, -.328), egg(.057, .031, -.308), egg(.063, .034, -.280), egg(.063, .034, -.258), egg(.058, .030, -.256), egg(.056, .028, -.264)], { closed: true, caps: [true, true] })), 'glossBlack');
+    add('MIRROR_GLASS', pair(flat(egg(.0555, .0275, -.2632), [0, 0, 1])), 'mirrorGlass');
     add('MIRROR_ARM', pair(S.tube([[.80, .876, -.36], [.83, .895, -.335], [.855, .915, -.31]], .009, { seg: g.far ? 5 : 10 })), 'glossBlack');
     for (const [i, x, y] of [[1, .838, .172], [2, .742, .176]]) {
-      const out = .050, wall = .0025, n = g.far ? 10 : 32, z0 = [.18, .30, .52, .60], tip = (a, r) => S.range(n, k => { const q = k / n * S.TAU; return [x + a[0] + r * Math.cos(q), y + a[1] + r * Math.sin(q), a[2] + (a[3] || 0) * Math.cos(q)]; });
-      add('EXHAUST' + i, pair(S.loft([tip([-.10, .02, z0[0]], .032), tip([-.05, .008, z0[1]], .040), tip([-.012, 0, z0[2] - .08], out), tip([0, 0, .585, -.022], out), tip([0, 0, .587, -.022], out - wall), tip([-.012, 0, z0[2] - .08], out - wall), tip([-.012, 0, .40], .040)], { closed: true, caps: [true, true] })), 'polish');
+      const out = .050, wall = .0025, n = g.far ? 10 : 32, z0 = [.05, .18, .41, .49], tip = (a, r) => S.range(n, k => { const q = k / n * S.TAU; return [x + a[0] + r * Math.cos(q), y + a[1] + r * Math.sin(q), a[2] + (a[3] || 0) * Math.cos(q)]; });
+      add('EXHAUST' + i, pair(S.loft([tip([-.10, .02, z0[0]], .032), tip([-.05, .008, z0[1]], .040), tip([-.012, 0, z0[2] - .08], out), tip([0, 0, .475, -.022], out), tip([0, 0, .477, -.022], out - wall), tip([-.012, 0, z0[2] - .08], out - wall), tip([-.012, 0, .29], .040)], { closed: true, caps: [true, true] })), 'polish');
     }
   };
 };

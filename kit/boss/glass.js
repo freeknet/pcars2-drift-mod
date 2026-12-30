@@ -5,7 +5,7 @@
 'use strict';
 const { spot } = require('../delorean/textures/sheet');
 module.exports = body => {
-  const { S, GAP, TAIL, add, pair, round, uv, grid, along, houseSkin, house, houseT, houseX, high, hood, roof, screen, lines: L, fill, strip, doorRearZ, doorFrontZ } = body;
+  const { S, GAP, TAIL, add, pair, round, uv, grid, along, houseSkin, house, houseT, houseX, high, hood, roof, screen, lines: L, fill, strip, turned, doorRearZ, doorFrontZ } = body;
   return detail => {
     const g = grid(detail), step = g.far ? .12 : g.near ? .02 : .05, coarse = (a, b, c) => g.far ? c : g.near ? a : b;
     // ---- side window: its outline on the house ----
@@ -20,7 +20,7 @@ module.exports = body => {
     add('ROOF', pair(houseSkin(sail, g)), 'paint', uv.top);
     // The inside of the roof, seen from the seats.
     const lined = [...along(x => { const z = L.roofFront(x) + .02; return [z, x < 1e-6 ? 5 : houseX(z, x)]; }, 0, .62, step), ...upper.filter(p => p[0] > .03 && p[1] > 1.15).map(([z, y]) => [z, houseT(z, y + .004)]), ...along(y => [.86 + (1.12 - y) * .1, houseT(.86 + (1.12 - y) * .1, y)], 1.12, .93, .04), ...along(z => [z, .1], .90, 1.78, .1), ...along(z => [z, houseX(z, rg.half + .01)], 1.78, rg.top(rg.half), step), ...glassTop.map(([z, t]) => [z - .01, t]), ...along(z => [z, 5], rg.top(0) - .01, L.roofFront(0) + .02, .1).slice(1, -1)];
-    if (!g.far) add('ROOF_LINING', pair(houseSkin(lined, { ...g, zs: along(z => z, -.2, 2, .12), house: 2 }, { off: -.022 }).flip()), 'cream');
+    if (!g.far) add('ROOF_LINING', pair(turned(houseSkin(lined, { ...g, zs: along(z => z, -.2, 2, .12), house: 2 }, { off: -.022 }))), 'cream');
 
     // ---- windscreen, front pillars, clips ----
     const us = along(u => u, -1, 1, coarse(.05, .12, .34)), vs = along(v => v, 0, 1, coarse(.08, .2, .5));

@@ -51,9 +51,9 @@ const sideRows = [
   [.71, .776, .820, .850, .874, .888, .893, .886],
   [1.10, .770, .812, .845, .870, .885, .892, .886],
   [1.70, .760, .805, .840, .866, .880, .886, .883],
-  [2.00, .745, .790, .822, .845, .860, .866, .860],
-  [2.16, .722, .766, .797, .819, .834, .840, .834],
-  [2.32, .680, .725, .757, .780, .795, .801, .796]
+  [2.00, .742, .788, .822, .848, .864, .871, .866],
+  [2.16, .722, .772, .808, .836, .855, .863, .860],
+  [2.32, .690, .742, .780, .810, .832, .842, .842]
 ];
 const creaseRows = [[-2.30, .676], [-2.15, .667], [-1.95, .663], [-1.72, .676], [-1.30, .690], [-.62, .701], [0, .706], [.71, .703], [1.4, .702], [2.32, .700]];
 const sideAt = spline(sideRows), creaseY = spline(creaseRows);
@@ -62,7 +62,7 @@ const browRows = [[0, .680, -2.372], [.10, .680, -2.364], [.20, .679, -2.349], [
 const edgeAt = spline([[-.10, .680, -2.364], ...browRows]);
 const cornerX = spline([[-2.300, .45], [-2.258, .60], [-2.192, .70], [-2.095, .80], [-2.012, .845], [-1.95, .860], [-1.90, .866]]);
 // How much the crease stands out: a narrow shelf that catches the sky, with a small shadow under it. It fades towards nose and tail.
-const shelf = z => soft(clamp((z + 2.0) / .5, 0, 1)) * (1 - .6 * soft(clamp((z - 1.8) / .4, 0, 1)));
+const shelf = z => soft((z + 1.30) / .30) * (1 - .6 * soft(clamp((z - 1.8) / .4, 0, 1)));
 const creaseX = z => z < -1.95 ? cornerX(z)[0] : sideAt(z)[6] + .007 * shelf(z);
 const crease = z => [creaseX(z), creaseY(z)[0], z];
 function low(z, y) {
@@ -99,7 +99,10 @@ function section(K, P, first, last) {
 
 // ---- bonnet: how high the skin is behind the brow, and a light crown ----
 const behind = spline([[-.02, .664], [0, .679], [.02, .698], [.045, .714], [.08, .727], [.165, .751], [.265, .770], [.465, .798], [.765, .826], [1.065, .846], [1.365, .861], [1.64, .876], [1.80, .884]]);
-const hood = (z, x) => { const d = z - edgeAt(Math.min(.6, Math.abs(x)))[1]; return behind(d)[0] + .015 * soft(clamp(d / .3, 0, 1)) * (1 - (x / .58) ** 2); };
+// The middle of the bonnet stands up a little between two low walls. They begin behind the brow and move apart towards the windscreen.
+const RAISED = { from: -2.13, high: .028, wall: .020, half: z => lerp(.276, .345, clamp((z + 2.13) / 1.25, 0, 1)) };
+const raised = (z, x) => RAISED.high * soft((z - RAISED.from) / .75) * soft((RAISED.half(z) - Math.abs(x)) / RAISED.wall + .5);
+const hood = (z, x) => { const d = z - edgeAt(Math.min(.6, Math.abs(x)))[1]; return behind(d)[0] + .015 * soft(d / .3) * (1 - (x / .58) ** 2) + raised(z, x); };
 const gapX = spline([[-2.30, .536], [-2.25, .539], [-2.05, .553], [-1.85, .568], [-1.65, .584], [-1.40, .603], [-1.10, .624], [-.624, .650], [-.40, .662]]);
 const bonnetGap = z => [gapX(z)[0], hood(z, gapX(z)[0]), z];
 
@@ -125,8 +128,8 @@ const shoulderRows = [
   [1.10, .884, .763, .880, .828, .858, .882, .808, .918],
   [1.50, .884, .765, .878, .831, .852, .885, .790, .921],
   [1.80, .876, .762, .867, .824, .836, .874, .768, .908],
-  [2.05, .853, .757, .842, .812, .808, .860, .738, .893],
-  [2.32, .794, .748, .783, .800, .750, .848, .685, .880]
+  [2.05, .862, .757, .851, .812, .815, .860, .742, .893],
+  [2.32, .839, .748, .826, .800, .780, .848, .700, .880]
 ];
 const innerAt = spline(shoulderRows.map(r => r[7] == null ? [r[0], ...bonnetGap(r[0]).slice(0, 2)] : [r[0], r[7], r[8]]));
 const upperAt = spline(shoulderRows.map(r => r.slice(0, 7)));
@@ -136,13 +139,13 @@ const inner = z => { const k = soft(clamp((z + .70) / .076, 0, 1)); if (k <= 0) 
 const houseRows = [
   [-.45, .708, 1.000, .610, 1.150, .520, 1.180, .280, 1.205, 1.215],
   [-.25, .732, 1.028, .645, 1.180, .560, 1.205, .300, 1.226, 1.233],
-  [-.10, .744, 1.042, .660, 1.195, .585, 1.221, .310, 1.248, 1.2595],
-  [.10, .755, 1.046, .674, 1.202, .597, 1.235, .315, 1.265, 1.2745],
-  [.30, .762, 1.044, .685, 1.197, .605, 1.234, .320, 1.267, 1.2765],
-  [.50, .764, 1.036, .692, 1.180, .610, 1.223, .320, 1.260, 1.2700],
-  [.70, .760, 1.026, .688, 1.157, .604, 1.208, .318, 1.248, 1.2580],
-  [.90, .758, 1.013, .678, 1.122, .592, 1.184, .312, 1.233, 1.2425],
-  [1.20, .757, .994, .667, 1.070, .580, 1.120, .306, 1.151, 1.1594],
+  [-.10, .744, 1.042, .660, 1.196, .585, 1.226, .310, 1.254, 1.2640],
+  [.10, .755, 1.046, .674, 1.204, .597, 1.242, .315, 1.273, 1.2825],
+  [.30, .762, 1.044, .685, 1.199, .605, 1.242, .320, 1.275, 1.2850],
+  [.50, .764, 1.036, .692, 1.183, .610, 1.232, .320, 1.268, 1.2780],
+  [.70, .761, 1.027, .690, 1.161, .606, 1.216, .318, 1.2545, 1.2645],
+  [.90, .760, 1.016, .681, 1.128, .594, 1.187, .312, 1.2315, 1.2410],
+  [1.20, .759, .997, .670, 1.075, .581, 1.124, .306, 1.152, 1.1600],
   [1.50, .737, .967, .652, 1.011, .568, 1.046, .300, 1.069, 1.0756],
   [1.80, .713, .933, .635, .949, .556, .966, .295, .986, .9918],
   [1.95, .698, .916, .622, .927, .545, .940, .290, .957, .9620],
@@ -183,15 +186,21 @@ const screenEdge = (f, u) => { const p = f(Math.abs(u)); return [u < 0 ? -p[0] :
 const screen = (u, v) => mix(screenEdge(footAt, u), screenEdge(headAt, u), v).map((q, k) => q + (k ? [0, .010, -.012][k] * 4 * v * (1 - v) : 0));
 
 // ---- nose ----
-const capRows = [[[.848, .664, -1.985], [.869, .570, -1.925], [.868, .450, -1.892]], [[.800, .666, -2.095], [.845, .570, -2.000], [.842, .455, -1.957]], [[.742, .668, -2.152], [.778, .570, -2.083], [.770, .455, -2.022]],
+const capRows = [[[.848, .664, -1.985], [.869, .570, -1.925], [.866, .413, -1.884]], [[.800, .666, -2.095], [.845, .570, -2.000], [.840, .425, -1.944]], [[.742, .668, -2.152], [.778, .570, -2.083], [.768, .444, -2.015]],
   [[.660, .671, -2.222], [.700, .570, -2.140], [.680, .455, -2.070]], [[.580, .675, -2.265], [.600, .570, -2.182], [.580, .455, -2.105]], [[.490, .676, -2.288], [.500, .570, -2.205], [.490, .455, -2.122]]];
 const capAt = [0, 1, 2].map(k => spline(capRows.map((r, i) => [i, ...r[k]])));
-const cap = (u, v) => section([0, .45, 1], capAt.map(f => f(u)))(v);
+const capRaw = (u, v) => section([0, .45, 1], capAt.map(f => f(u)))(v);
+// Its upper edge is pulled onto the brow and its outer edge onto the seam, so the pieces meet to the hair.
+const cap = (u, v) => {
+  const p = capRaw(u, v), q = capRaw(u, 0), e = q[2] < -2.262 ? edgeAt(q[0]) : null, up = e ? [q[0], e[0], e[1]] : crease(q[2]), a = (1 - clamp(v / .45, 0, 1)) ** 2;
+  const r = p.map((x, k) => x + (up[k] - q[k]) * a), g = clamp(1 - u / 1.2, 0, 1) ** 2; if (!g) return r;
+  const o = capRaw(0, v), o0 = capRaw(0, 0), c = crease(o0[2]), side = o.map((x, k) => x + (c[k] - o0[k]) * a), line = seam(Math.min(side[1], .664)); return r.map((x, k) => x + (line[k] - side[k]) * g);
+};
 const seamAt = spline([[.41, -1.884], [.46, -1.893], [.50, -1.903], [.54, -1.916], [.58, -1.931], [.62, -1.951], [.65, -1.973], [.664, -1.985]]);
 const seam = y => { const z = seamAt(y)[0]; return [low(z, y), y, z]; };
 const seamOver = spline([[.541, -2.170], [.60, -2.158], [.65, -2.143], [.70, -2.112], [.75, -2.079], [.80, -2.032], [.848, -1.985]]); // x -> z on top
 
-const rail = spline([[0, 0, .408, -2.294], [1, .20, .409, -2.283], [2, .40, .410, -2.246], [3, .50, .411, -2.224], [4, .60, .412, -2.188], [5, .70, .413, -2.128], [6, .775, .413, -2.058], [7, .825, .413, -1.988], [8, .862, .413, -1.930], [9, .880, .413, -1.892]]);
+const rail = spline([[0, 0, .408, -2.294], [1, .20, .409, -2.283], [2, .40, .410, -2.246], [3, .50, .411, -2.224], [4, .60, .412, -2.188], [5, .70, .413, -2.128], [6, .768, .413, -2.056], [7, .808, .413, -1.990], [8, .836, .413, -1.936], [9, .851, .413, -1.899]]);
 // Chrome bumper, s 0 in the middle, 9 at the arch: a point of the blade's middle, the outward direction, half height.
 const railOf = (f, high, n) => s => { const u = Math.abs(s), p = f(u), a = f(Math.max(0, u - .02)), b = f(u + .02), d = S.unit([b[2] - a[2], 0, a[0] - b[0]]), o = d[2] * (n) < 0 ? d.map(v => -v) : d, side = s < 0 ? -1 : 1; if (u < 1e-6) { o[0] = 0; o[2] = n; } return { at: [p[0] * side, p[1], p[2]], out: [o[0] * side, 0, o[2]], half: high(u) }; };
 const bumper = railOf(rail, u => .039 - .020 * soft(clamp((u - 7.5) / 1.5, 0, 1)), -1);
@@ -199,21 +208,21 @@ const bumper = railOf(rail, u => .039 - .020 * soft(clamp((u - 7.5) / 1.5, 0, 1)
 const chinRows = [
   [0, 0, .302, -2.262, 0, .215, -2.095, 0, .119, -2.180], [1, .1, .304, -2.257, .1, .215, -2.093, .1, .119, -2.174], [2, .2, .307, -2.243, .2, .215, -2.085, .2, .119, -2.152],
   [3, .3, .307, -2.220, .3, .217, -2.062, .3, .119, -2.128], [4, .4, .309, -2.192, .4, .221, -2.036, .4, .120, -2.107], [5, .5, .322, -2.172, .5, .231, -2.014, .5, .123, -2.092],
-  [6, .6, .358, -2.140, .6, .251, -1.992, .6, .127, -2.076], [7, .7, .376, -2.078, .7, .279, -1.964, .7, .138, -2.052], [8, .77, .383, -2.010, .775, .303, -1.945, .778, .163, -2.040],
-  [9, .815, .389, -1.955, .815, .322, -1.929, .826, .205, -2.026], [10, .843, .396, -1.918, .838, .343, -1.910, .848, .262, -1.980], [11, .858, .403, -1.897, .850, .368, -1.891, .845, .320, -1.916], [12, .864, .408, -1.884, .856, .392, -1.878, .846, .366, -1.876]];
+  [6, .6, .358, -2.140, .6, .251, -1.992, .6, .127, -2.076], [7, .7, .376, -2.078, .7, .279, -1.964, .7, .138, -2.052], [8, .77, .383, -2.010, .775, .303, -1.945, .768, .163, -2.034],
+  [9, .803, .389, -1.955, .800, .322, -1.932, .805, .200, -2.012], [10, .826, .396, -1.918, .816, .343, -1.912, .822, .256, -1.955], [11, .838, .403, -1.897, .826, .368, -1.892, .824, .312, -1.910], [12, .862, .4115, -1.878, .846, .384, -1.868, .835, .352, -1.868], [13, .905, .4118, -1.832, .894, .388, -1.832, .884, .364, -1.836], [14, .943, .412, -1.790, .940, .400, -1.792, .936, .388, -1.796]];
 const chinAt = spline(chinRows);
-const chin = (s, v) => { const r = chinAt(12 * Math.abs(s)), p = section([0, 1, 2], [r.slice(0, 3), r.slice(3, 6), r.slice(6, 9)])(v); return [s < 0 ? -p[0] : p[0], p[1], p[2]]; };
+const chin = (s, v) => { const r = chinAt(14 * Math.abs(s)), p = section([0, 1, 2], [r.slice(0, 3), r.slice(3, 6), r.slice(6, 9)])(v); return [s < 0 ? -p[0] : p[0], p[1], p[2]]; };
 
 // ---- tail ----
-const tailZ = (x, y) => 2.334 - .030 * Math.abs(x / .80) ** 5 - .012 * (1 - (x / .84) ** 4) * (1 - ((y - .665) / .125) ** 2);
-const rearRail = spline([[0, 0, .484, 2.418], [1, .30, .484, 2.415], [2, .55, .484, 2.404], [3, .70, .484, 2.386], [4, .785, .485, 2.352], [5, .832, .486, 2.300], [6, .856, .488, 2.232], [7, .866, .490, 2.165]]);
+const tailZ = (x, y) => 2.334 - .030 * Math.abs(x / .80) ** 5 - .012 * (1 - (x / .84) ** 4) * Math.max(0, 1 - ((y - .665) / .125) ** 2) ** 1.5;
+const rearRail = spline([[0, 0, .484, 2.418], [1, .30, .484, 2.415], [2, .55, .484, 2.404], [3, .68, .484, 2.388], [4, .745, .485, 2.364], [5, .787, .486, 2.330], [6, .809, .488, 2.308], [7, .822, .490, 2.284]]);
 const rearBumper = railOf(rearRail, u => .062 - .022 * soft(clamp((u - 4.5) / 2.5, 0, 1)), 1);
 
 // ---- humps ----
 // Lip: x, y, z round the wheel from the front foot to the rear foot.
 const lipPoints = {
-  front: [[.943, .412, -1.790], [.951, .445, -1.755], [.962, .480, -1.727], [.975, .520, -1.692], [.986, .560, -1.648], [.996, .609, -1.582], [1.004, .646, -1.505], [1.008, .667, -1.420], [1.007, .668, -1.335], [1.002, .646, -1.240], [.995, .602, -1.138], [.988, .560, -1.075], [.980, .520, -1.040], [.971, .480, -1.018], [.962, .440, -1.004], [.952, .400, -.996], [.940, .360, -.989], [.922, .320, -.983], [.903, .280, -.977], [.880, .245, -.966], [.862, .226, -.952]],
-  rear: [[.905, .226, .895], [.920, .245, .918], [.934, .280, .938], [.945, .320, .955], [.955, .360, .972], [.965, .440, 1.008], [.976, .520, 1.055], [.986, .590, 1.115], [.994, .645, 1.190], [1.000, .678, 1.285], [1.001, .689, 1.375], [.995, .686, 1.440], [.985, .664, 1.520], [.975, .637, 1.585], [.966, .600, 1.647], [.957, .560, 1.700], [.949, .520, 1.743], [.939, .480, 1.778], [.928, .440, 1.810], [.916, .400, 1.843], [.905, .365, 1.875], [.898, .340, 1.900]]
+  front: [[.943, .412, -1.790], [.951, .445, -1.755], [.962, .480, -1.727], [.975, .520, -1.692], [.988, .561, -1.648], [1.000, .612, -1.582], [1.009, .651, -1.505], [1.013, .673, -1.420], [1.012, .674, -1.335], [1.007, .651, -1.240], [.999, .605, -1.138], [.988, .560, -1.075], [.980, .520, -1.040], [.971, .480, -1.018], [.962, .440, -1.004], [.952, .400, -.996], [.940, .360, -.989], [.922, .320, -.983], [.903, .280, -.977], [.880, .245, -.966], [.862, .226, -.952]],
+  rear: [[.905, .226, .895], [.920, .245, .918], [.934, .280, .938], [.945, .320, .955], [.955, .360, .972], [.965, .440, 1.008], [.978, .520, 1.055], [.989, .590, 1.115], [.997, .645, 1.190], [1.002, .678, 1.285], [1.003, .690, 1.375], [1.000, .686, 1.440], [.994, .665, 1.520], [.992, .639, 1.585], [.986, .602, 1.647], [.974, .560, 1.700], [.956, .520, 1.743], [.939, .480, 1.778], [.928, .440, 1.810], [.916, .400, 1.843], [.905, .365, 1.875], [.898, .340, 1.900]]
 };
 // Where the hump leaves the body: z, y on the skin, and how it leaves: 1 as a sharp edge, 0 as one soft surface with it.
 const humpPoints = {
@@ -230,19 +239,23 @@ function makeHump(end) {
   const round = evenly(lipPoints[end], 1201), A = round.map(p => turn([p[2], p[1]])), B0 = turn(H[0]), B1 = turn(H[N - 1]);
   const L = H.map(h => { const a = A[0] + (turn(h) - B0) * (A[1200] - A[0]) / (B1 - B0); let i = A.findIndex(v => v >= a); if (i < 0) i = 1200; if (!i) return round[0]; return mix(round[i - 1], round[i], clamp((a - A[i - 1]) / (A[i] - A[i - 1] || 1), 0, 1)); });
   const free = end === 'front' ? ventRise : () => 0;
-  return L.map((l, i) => {
+  const made = L.map((l, i) => {
     const [z, y, sharp] = H[i], B = onSkin(z, y), d = [B[2] - l[2], B[1] - l[1]], chord = Math.hypot(...d), r = [d[0] / chord, d[1] / chord], w = [z, y];
     const skin = slopeIn(z, y)(-r[0], -r[1]); // how the skin itself runs towards the wheel
     const lift = free(i / (N - 1));
-    return { sharp, B: [B[0] + lift, B[1], B[2]], skinB: B, L: l, r, chord, take: Math.atan(skin) + clamp(sharp, 0, 1) * (end === 'front' ? .62 : .60) + (lift > 0 ? 0 : 0) };
+    return { sharp, B: [B[0] + lift, B[1], B[2]], skinB: B, L: l, r, chord, take: Math.atan(skin) + clamp(sharp, 0, 1) * (end === 'front' ? .62 : .60) };
   });
+  // The direction in which the ribs leave changes slowly along the hump, whatever the skin does under it: no lumps.
+  const calm = [], R = 22; made.forEach((_, i) => { let a = 0, b = 0; for (let k = -R; k <= R; k++) { const j = clamp(i + k, 0, N - 1), w = 1 - (k / (R + 1)) ** 2; a += w * made[j].take; b += w; } calm.push(a / b); });
+  made.forEach((h, i) => { h.take = calm[i]; });
+  return made;
 }
 // The rear edge of the front hump stands off the fender: air from the wheel house leaves there (the vent).
 const ventRise = s => { const k = clamp((s - .755) / .045, 0, 1) * clamp((.925 - s) / .05, 0, 1); return .042 * soft(clamp(k, 0, 1)); };
 const HUMP = { front: makeHump('front'), rear: makeHump('rear') };
 // One rib of a hump from the body (v 0) to the lip (v 1), a curve that leaves the skin, swells over the lip and turns down to it.
 function rib(h, v) {
-  const reach = h.chord, a = Math.cos(h.take), b = Math.sin(h.take), run = .42 * reach, over = Math.min(.62 * reach, .16), lean = .27;
+  const reach = h.chord, a = Math.cos(h.take), b = Math.sin(h.take), run = .36 * reach, over = Math.min(.60 * reach, .15), lean = .27;
   const P = [[reach, h.B[0]], [reach - run * a, h.B[0] + run * b], [over * Math.cos(lean), h.L[0] + over * Math.sin(lean)], [0, h.L[0]]], w = 1 - v;
   const q = [0, 1].map(k => w ** 3 * P[0][k] + 3 * w * w * v * P[1][k] + 3 * w * v * v * P[2][k] + v ** 3 * P[3][k]);
   return [q[1], h.L[1] + h.r[1] * q[0], h.L[2] + h.r[0] * q[0]];
@@ -265,7 +278,7 @@ const line = {
   window: windowOutline, post: [[.632, 1.163], [.645, .888]], glassFoot: u => screen(u, 0), glassTop: u => screen(u, 1), glassSide: v => screen(1, v),
   rearGlass: { half: .556, top: x => 1.012 + .020 * (x / .556) ** 2, low: 1.800 }, bootGap: .556, lidEnd: 2.325,
   bonnetPanel: [[0, .726, -2.287], [.10, .725, -2.280], [.20, .722, -2.264], [.30, .720, -2.246], [.40, .718, -2.228], [.488, .716, -2.212], [.512, .722, -2.194], [.522, .754, -2.10], [.531, .771, -2.0], [.547, .799, -1.8], [.565, .820, -1.6], [.582, .832, -1.4], [.598, .845, -1.2], [.611, .856, -1.0], [.623, .867, -.8], [.633, .876, -.645], [.42, .88, -.685], [.2, .88, -.705], [0, .88, -.71]],
-  bonnetRear: x => -.712 + .088 * (Math.abs(x) / .65) ** 2, scoop: { mouth: -1.56, end: -.74, half: z => lerp(.285, .255, clamp((z + 1.56) / .82, 0, 1)), high: z => .083 * (1 - .72 * soft(clamp((z + 1.45) / .75, 0, 1))) },
+  bonnetRear: x => -.712 + .088 * (Math.abs(x) / .65) ** 2, scoop: { mouth: -1.56, end: -.76, half: z => lerp(.264, .250, clamp((z + 1.56) / .82, 0, 1)), high: z => .072 * (1 - .72 * soft(clamp((z + 1.45) / .75, 0, 1))) },
   bumper, rearBumper, chinTop: s => chin(s, 0), chinCrease: s => chin(s, 1), chinLow: s => chin(s, 2),
   lip: { front: lipLine('front'), rear: lipLine('rear') }, hump: { front: humpLine('front'), rear: humpLine('rear') }, ventEdge: HUMP.front.filter(h => h.B[0] - h.skinB[0] > 1e-4).map(h => h.B),
   roofFront: x => { const u = Math.abs(x) / .643; return -.1865 + .1105 * Math.min(1.1, u) ** 2.35; }, spoiler: { low: .872, high: .995, gap: .557, half: .815, z: 2.335 }
@@ -273,7 +286,7 @@ const line = {
 
 // ---- panels ----
 // Net lines and point counts for a level. Panels of different files that touch use the same z lines, so their edges agree.
-const LEVELS = { near: { dz: .024, low: [.004, .009, .015, .024, .036, .052, .072, .095, .12, .145, .17, .195, .22, .245, .27, .295, .32, .345, .37, .395, .42, .445, .47], t: [.05, .1, .15, .2, .25, .32, .42, .56, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75], house: 5, ribs: 121, across: 15 },
+const LEVELS = { near: { dz: .024, low: [.004, .009, .015, .024, .036, .052, .072, .095, .12, .145, .17, .195, .22, .245, .27, .295, .32, .345, .37, .395, .42, .445, .47], t: [.05, .1, .15, .2, .25, .32, .42, .56, .75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75], house: 6, ribs: 241, across: 18 },
   mid: { dz: .06, low: [.008, .02, .04, .09, .16, .23, .30, .37, .44], t: [.1, .25, .5, 1, 1.5, 2, 2.5, 3, 3.5], house: 3, ribs: 49, across: 8 },
   far: { dz: .16, low: [.02, .16, .34], t: [.25, 1, 2, 3], house: 1, ribs: 17, across: 4 } };
 const grid = detail => { const g = LEVELS[detail] || LEVELS.near, zs = []; for (let z = -2.4; z < 2.4; z += g.dz) zs.push(+z.toFixed(4)); return { ...g, zs, detail, near: detail === 'near', far: detail === 'far' }; };
@@ -283,7 +296,8 @@ const lowSkin = (outline, g, o = {}) => M.fill(outline.map(([z, y]) => [z, y - c
 const highSkin = (outline, g, o = {}) => M.fill(outline, g.zs, g.t, high, { out: [1, .6, 0], ...o });
 const houseSkin = (outline, g, o = {}) => { const ts = []; for (let i = 1; i < 5 * g.house; i++) ts.push(i / g.house); return M.fill(outline, g.zs, ts, house, { out: [.5, 1, 0], ...o }); };
 // The bonnet is drawn whole, both halves in one: x runs from right to left.
-const hoodSkin = (outline, g, o = {}) => M.fill(outline, along(x => x, -.65, .65, g.far ? .2 : g.near ? .03 : .08), g.zs, (x, z) => [x, hood(z, x), z], { out: [0, 1, 0], ...o });
+const hoodLines = g => { const fine = g.far ? [.27, .34] : along(x => x, .262, .358, g.near ? .006 : .024), rest = along(x => x, 0, .65, g.far ? .22 : g.near ? .03 : .08).filter(x => x < .25 || x > .37); const r = [...rest, ...fine].sort((a, b) => a - b); return [...r.slice(1).reverse().map(x => -x), ...r]; };
+const hoodSkin = (outline, g, o = {}) => M.fill(outline, hoodLines(g), g.zs, (x, z) => [x, hood(z, x), z], { out: [0, 1, 0], ...o });
 const capSkin = (outline, g, o = {}) => M.fill(outline, along(u => u, 0, 5, g.far ? 1 : g.near ? .1 : .33), along(v => v, 0, 1, g.far ? .5 : g.near ? .05 : .14), cap, { out: [.4, 0, -1], ...o });
 // The turned-in edge of a panel: a strip along part of its outline, `depth` into the car along the skin's normal.
 function hem(points, surface, depth, out, closed = false) {
@@ -314,7 +328,7 @@ const top = (z, x) => { const u = Math.abs(x), i = inner(z); if (u <= i[0]) retu
 const body = { GAP, TAIL, stance, out, uv, S, ...M, section, low, high, house, hood, roof, screen, cap, chin, tailZ, arch, rib, HUMP, inner, onSkin, creaseY: z => creaseY(z)[0], doorFrontZ: y => doorFrontZ(y)[0], doorRearZ: y => doorRearZ(y)[0], seamZ: y => seamAt(y)[0], sillLow: z => sillLow(z)[0], ventRise, grid, along, lowSkin, highSkin, houseSkin, hoodSkin, capSkin, hem, lowAt, highT, highX, houseT, houseX, lines: line,
   add, pair, round, line: wire, ring, face, at, flank, shoulder, top, edge: line.edge, crease, bumper, rearBumper };
 module.exports = Object.assign(body, {
-  EXHAUSTS: [[.812, .172, .60], [-.812, .172, .60]],
+  EXHAUSTS: [[.832, .172, .49], [-.832, .172, .49]],
   build({ detail = 'near' } = {}) {
     out.length = 0;
     for (const file of ['sides', 'nose', 'tail', 'glass']) require('./' + file)(body)(detail);

@@ -41,7 +41,7 @@ module.exports = body => {
 
     // ---- spoiler: three pieces, standing on the edge of the lid ----
     const sp = L.spoiler, blade = (x0, x1, name) => {
-      const n = coarse(24, 8, 2), xs = S.range(n + 1, i => S.lerp(x0, x1, i / n)), sec = x => { const u = Math.abs(x) / sp.half, drop = .050 * S.smooth(.72, 1, u) ** 1.5, z = sp.z - .020 * u ** 6, top = sp.high - .006 * u - drop * .55, low = sp.low - drop; return [[low, 0], [S.lerp(low, top, .35), .006], [S.lerp(low, top, .7), .018], [top, .034], [top - .001, .030], [S.lerp(low, top, .7), .012], [S.lerp(low, top, .35), 0], [low, -.006]].map(([y, d]) => [x, y, z + d]); };
+      const n = coarse(40, 14, 3), xs = S.range(n + 1, i => S.lerp(x0, x1, i / n)), sec = x => { const u = Math.abs(x) / sp.half, end = Math.max(0, (Math.abs(x) - sp.half + .055) / .055), z = sp.z - .020 * u ** 6, top = sp.high - .008 * u ** 2 - .034 * (1 - Math.sqrt(1 - end ** 3)), low = sp.low - .048 * S.smooth(.88, 1.0, u); return [[low, 0], [S.lerp(low, top, .35), .006], [S.lerp(low, top, .7), .018], [top, .034], [top - .001, .030], [S.lerp(low, top, .7), .012], [S.lerp(low, top, .35), 0], [low, -.006]].map(([y, d]) => [x, y, z + d]); };
       add(name, S.loft(xs.map(sec), { closed: true, caps: [true, true] }), 'black_paint');
     };
     blade(-sp.gap + .003, sp.gap - .003, 'SPOILER'); blade(sp.gap + .003, sp.half, 'SPOILER_LEFT'); blade(-sp.half, -sp.gap - .003, 'SPOILER_RIGHT');
@@ -62,7 +62,7 @@ module.exports = body => {
     add('TOW_RING_REAR', S.tube(S.range(coarse(28, 14, 8), i => { const a = i / coarse(28, 14, 8) * S.TAU; return [-.50 + .034 * Math.cos(a), .362 + .034 * Math.sin(a), 2.352]; }), .0065, { seg: coarse(8, 6, 4), closed: true }), 'red');
     add('PLATE', round(.305, .153, .006, 0, .393, 2.448, .002), 'glossBlack');
     add('PLATE_HOLDER', round(.20, .10, .10, 0, .393, 2.385, .004), 'black');
-    add('REAR_BAR', round(.72, .012, .014, .10, .292, 2.33, .003), 'polish');
-    add('REAR_BAR_STAYS', new S.Shape().add(...[.40, -.20].map(x => round(.014, .055, .014, x, .318, 2.318, .002))), 'black');
+    add('REAR_BAR', round(.75, .012, .014, .08, .318, 2.352, .003), 'polish');
+    add('REAR_BAR_STAYS', new S.Shape().add(...[.40, -.20].map(x => round(.014, .040, .030, x, .335, 2.335, .002))), 'black');
   };
 };
