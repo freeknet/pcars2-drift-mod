@@ -11,7 +11,7 @@ const { clamp, range, curve } = require('../delorean/textures/shapes');
 const L = B.lines;
 // Colour and shine. The renderer's sun makes the green about a third lighter than it stands here.
 const GREEN = [[80, 108, 48], [62, 63, 60, 200]], BLACK = [[11, 11, 12], [58, 58, 62, 235]];
-const STRIPE = [[13, 13, 14], [54, 54, 57, 206]], RED = [[176, 22, 26], [60, 58, 60, 204]], INK = [[12, 12, 13], [50, 50, 53, 200]];
+const STRIPE = [[13, 13, 14], [54, 54, 57, 206]], RED = [[160, 17, 20], [60, 58, 60, 204]], INK = [[12, 12, 13], [50, 50, 53, 200]];
 
 // ---- drawing: outlines with exact edges ----
 let diff, spec, near;
@@ -98,9 +98,11 @@ function stripes() {
   // the upper piece: along the crease, down the edge of the hump, back at the cut, up the post
   const start = ahead[0][0], upper = [...range(20, i => { const z = start + (FRONT.post - start) * i / 20; return [z, creaseY(z) - TOP]; }), ...zs.map(z => [z, creaseY(z) - TOP]), ...zs.slice(1).reverse().map(z => [z, under(z)]), ...bends([[zs[2], under(zs[2])], [FRONT.post, under(FRONT.post), .013], [FRONT.post, FRONT.cut]]).slice(1), ...ahead.slice().reverse().slice(0, -1)];
   const thin = .0062, off = LOW.gap + thin / 2, post = FRONT.post + off;
-  const upperLine = band([[post, FRONT.cut], ...bends([[post, FRONT.cut], [post, under(post, off), .017], [zs[4], under(zs[4], off)]]).slice(1), ...zs.slice(5).map(z => [z, under(z, off * (1 - .25 * ease((z + .4) / 1.1)))])], t => thin * (1 - .35 * t));
+  // Towards the rear edge of the door the thin line closes up to the stripe, and both end as one line (photos).
+  const upperLine = band([[post, FRONT.cut], ...bends([[post, FRONT.cut], [post, under(post, off), .017], [zs[4], under(zs[4], off)]]).slice(1), ...zs.slice(5).map(z => [z, under(z, off * (1 - .80 * ease((z + .45) / .85)))])], t => thin * (1 - .35 * t));
   // the lower piece: the block under the letters runs into the lower band, which ends at the rear hump
-  const hump = y => footAt('rear', false, y) - .0015;
+  // The rear arch grows softly out of the side, its edge shows only a little behind its foot line.
+  const hump = y => footAt('rear', false, y) + .0075;
   const R = FRONT.rear, along = [[R(FRONT.block), FRONT.block], [R(LOW.top), LOW.top, .016], [hump(LOW.top), LOW.top]], lower = [...bends(along), [hump(LOW.foot), LOW.foot], ...range(14, i => { const y = LOW.foot + (FRONT.block - LOW.foot) * i / 13; return [foot(y), y]; })];
   const up = LOW.top + off, lineTop = FRONT.block - thin / 2, lowerLine = band(bends([[foot(lineTop), lineTop], [R(lineTop) + off, lineTop, .004], [R(up) + off, up, .021], [hump(up), up]]), thin);
   const footLine = band([[foot(LOW.foot - off), LOW.foot - off], [hump(LOW.foot - off), LOW.foot - off]], thin * .92);
@@ -138,7 +140,7 @@ function sides() {
     write(T.text('427', { height: .0325, bold: .92, wide: 1.02, gap: .10 }), letters.number, RED);
     // the jack place, on the sill just ahead of the rear wheel
     const [jx, jy] = at([.690, .262]), tri = [[-.021, .024], [.021, .024], [0, -.030]].map(([a, b]) => [jx + a * k, jy - b * k]); draw([tri], RED);
-    write(T.text('JACK', { height: .0068, bold: .8 }), [.690, .2785], GREEN);
+    write(T.text('JACK', { height: .0085, bold: .9 }), [.690, .2785], GREEN);
   }
 }
 
@@ -160,11 +162,11 @@ function bonnet() {
   // The red stripe on the car's left narrows with the panel towards the nose. A fine dark line runs just inside each of its edges.
   const mid = z => .4425 + (z + .6) * .0415, wide = z => .0600 + (z + .6) * .0028, from = -2.200, to = -.60, zs = range(24, i => from + (to - from) * i / 23), side = (s, k2) => zs.map(z => [mid(z) + s * (wide(z) - k2), z]);
   draw([[...side(-1, 0), ...side(1, 0).reverse()].map(at)], RED);
-  for (const s of [-1, 1]) draw([band(side(s, .0075), .0018).map(at)], [[96, 14, 17], RED[1]], { strength: .85 });
+  for (const s of [-1, 1]) draw([band(side(s, .0075), .0018).map(at)], [[84, 12, 14], RED[1]], { strength: .85 });
   // The name lies across the front end of the stripe: red on black, with a dark rim that keeps it readable on the red.
   const box = .0335, [x0, y0] = at([.268, -2.1965]), pen = ([a, b]) => [x0 + (a + b * .20) * box * k * .94, y0 - (b - a * .035) * box * k];
   const strokes = SCRIPT.map(f => more => f(more).map(p => p.map(pen)).map(p => area2(p) < 0 ? p.reverse() : p));
-  for (const f of strokes) draw(f(.085), INK); for (const f of strokes) draw(f(.012), [[196, 26, 30], RED[1]]);
+  for (const f of strokes) draw(f(.085), INK); for (const f of strokes) draw(f(.012), [[184, 20, 24], RED[1]]);
 }
 
 // ---- nose and tail: the marks for the tow rings ----

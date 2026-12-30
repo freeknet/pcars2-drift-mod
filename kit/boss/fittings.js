@@ -75,10 +75,12 @@ const screw = (o, n, r, seg = 12) => turnedPart(o, n, seg < 8 ? [[0, r], [.55 * 
 // A hexagon nut or bolt head.
 const hex = (o, n, r, h) => { const c = S.circle(r, 6); return S.plate(c, h, { bevel: h * .2, steps: 1, place: stand(o, n) }); };
 // A flat bead along a line of points: an oval of rubber or metal, `wide` across and `high` off the skin. n(i) is the normal of the skin there.
+// `high` may be a function of the way along (0 to 1), so that a bead can run out flat.
 function bead(points, normals, wide, high, { seg = 6, closed = false, sink = .3 } = {}) {
   const n = points.length, rows = points.map((p, i) => {
     const a = points[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = points[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], t = unit(sub(b, a)), N = normals[i], W = unit(cross(N, t));
-    return S.range(seg, k => { const w = k / seg * S.TAU, c = Math.cos(w), q = Math.sin(w), x = c * wide / 2, y = q * high; return lit(p.map((v, j) => v + W[j] * x + N[j] * (y < 0 ? y * sink : y)), unit(W.map((v, j) => v * c / wide * 2 + N[j] * q / high))); });
+    const tall = typeof high === 'function' ? high(i / (n - 1)) : high;
+    return S.range(seg, k => { const w = k / seg * S.TAU, c = Math.cos(w), q = Math.sin(w), x = c * wide / 2, y = q * tall; return lit(p.map((v, j) => v + W[j] * x + N[j] * (y < 0 ? y * sink : y)), unit(W.map((v, j) => v * c / wide * 2 + N[j] * q / tall))); });
   });
   if (closed) rows.push(rows[0]);
   return weave(rows, { closed: true });
