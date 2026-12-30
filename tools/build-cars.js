@@ -339,10 +339,10 @@ function swapNodes(buf, { ours, keep, at = {}, folder, tail, needed }, has, log)
   };
   const missing = [...needed.filter(s => !ours.some(n => n.slot === s) && !(keep.includes(s) && slots.includes(s))), ...ours.map(n => n.slot).filter(s => s && !slots.includes(s))];
   if (missing.length) bodyFail(`the donor or our parts have no ${missing.join(', ')}`);
-  const nodes = vdfm.nodesOf(scene), body = nodes[slots.indexOf('BODY')], place = offset => ({ Offset: f6(offset || [0, 0, 0]), Orientation: f6([0, 0, 0, 1]) });
+  const nodes = vdfm.nodesOf(scene), body = nodes[slots.indexOf('BODY')], place = (offset, orientation) => ({ Offset: f6(offset || [0, 0, 0]), Orientation: f6(orientation || [0, 0, 0, 1]) }); // a needle leans with its dial
   nodes.forEach((node, i) => {
     const m = structuredClone(scene.kids[scene.kids.indexOf(node) - 1]), n = ours.find(n => n.slot === slots[i]), by = at[(slots[i].match(/^(?:DISC|CALIPER)_(..)$/) || [])[1]];
-    if (n) { if (n.slot !== 'STEERINGWHEEL') Object.assign(m.at, place(n.offset)); log('model ' + node.at.Name, 'stock', n.part); out.push([m, make(n, node)]); }
+    if (n) { if (n.slot !== 'STEERINGWHEEL') Object.assign(m.at, place(n.offset, n.orientation)); log('model ' + node.at.Name, 'stock', n.part); out.push([m, make(n, node)]); }
     else if (keep.includes(slots[i])) { if (by) { const was = m.at.Offset; m.at.Offset = f6(by); log('model ' + node.at.Name, was, m.at.Offset); } out.push([m, node]); }
     else log('model ' + node.at.Name, 'stock', 'left out');
   });
@@ -371,6 +371,12 @@ function bodyFiles(body, s, donor, dir, has, log) {
   if (all.indexOf('.vhf', at + name.length) >= 0 || to.length >= name.length) bodyFail(`cannot write ${to} into ${settings}: there is room for ${name.length - 1} letters`);
   d.fill(0, at, at + name.length); d.write(to, at, 'latin1'); log('cockpit model', name.slice(0, -1), to);
   const stockModel = dir + name.slice(0, -1), made = swapNodes(renameCar(read(stockModel), name.slice(0, -5), s.id + '_Cockpit'), { ours: body.cockpit.nodes, keep: body.cockpit.keep, folder: body.folder, tail: /_CPIT$/, needed: body.cockpit.needed || ['BODY', 'STEERINGWHEEL', 'INTERIOR'] }, has, log);
+  // The file may name the node of the gear lever in its first field (64 stock cars do, and all of them have that node). Our own lever has another name. Cars without one stay as they are: they run in the game this way.
+  const texts = h.sections.find(x => x.type === 0x10), at0 = texts ? Array.from({ length: texts.data.length / 8 }, (_, i) => texts.data.readBigUInt64LE(8 * i)) : [], lever = body.cockpit.nodes.find(n => n.slot === 'GEARSHIFT');
+  if (lever && at0.includes(0n)) {
+    d.writeBigUInt64LE(BigInt(d.length), 0); h.sections[0].data = Buffer.concat([d, Buffer.from(lever.part + '\0', 'latin1')]);
+    log('cockpit gear lever', 'stock', lever.part);
+  }
   return { files: [...files, [dir + lc(to), made.vhf], ...made.meshes], from: dir + settings, settings: vdfm.buildHrdf(h) };
 }
 

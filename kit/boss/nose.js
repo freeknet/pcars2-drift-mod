@@ -204,10 +204,11 @@ module.exports = body => {
     function scoop() {
       const topY = spline([[-1.62, .930], [-1.535, .934], [-1.39, .942], [-1.23, .945], [-1.06, .938], [-.97, .9265], [-.89, .9135], [-.84, .9075]]), end = -.845, W = .2375;
       const foot = z => lerp(.270, .255, clamp((z + 1.58) / .66, 0, 1)), rise = z => Math.max(0, topY(z)[0] - hood(z, .235)) * (1 - smooth(-.93, end, z));
-      const nTop = coarse(9, 6, 3), nBend = coarse(5, 4, 2), nSide = coarse(4, 3, 2), zs = [...along(z => z, -1.545, end, coarse(.024, .044, .10))];
+      const nTop = coarse(9, 6, 3), nBend = coarse(5, 4, 2), nSide = coarse(4, 3, 2), zs = [...along(z => z, -1.545, end, coarse(.024, .044, .10)), end + .008]; // the last row dives under the bonnet, so the tail ends in a clean line
       // Half a cross section at z: from the middle over the bend to the foot. h 0..1 is the height, used for the lean of the mouth.
       const sect = (z, off) => {
-        const H = Math.max(.0011, rise(z) - off), F = foot(z) - off * 1.05, T = lerp(F - .004, W - off * .9, clamp(H / .05, 0, 1)), r = Math.min(.016, H * .42), base = hood(z, T), out = [];
+        const H = z > end ? -.0025 : Math.max(.0028, rise(z) - off), // 3 mm at least: closer to the bonnet the two would flicker in the game
+           F = foot(z) - off * 1.05, T = lerp(F - .004, W - off * .9, clamp(H / .05, 0, 1)), r = Math.max(.0002, Math.min(.016, H * .42)), base = hood(z, T), out = [];
         const lid = x => base + H + .0055 * (1 - (x / W) ** 2) * clamp(H / .05, 0, 1), a = [T, lid(T)], b = [F, hood(z, F) - .0015], d = unit([b[0] - a[0], b[1] - a[1], 0]);
         const P = [T - r, lid(T - r)], Q = [a[0] + d[0] * r, a[1] + d[1] * r];
         for (let i = 0; i < nTop; i++) { const x = (T - r) * i / nTop; out.push([x, lid(x)]); }
