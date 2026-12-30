@@ -64,11 +64,11 @@ module.exports = body => {
   const steps = (rows, v) => { if (v <= rows[0][0]) return rows[0][1]; for (let i = 1; i < rows.length; i++) if (v <= rows[i][0]) return lerp(rows[i - 1][1], rows[i][1], (v - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0])); return rows.at(-1)[1]; };
   // How far the rear edge of the front arch stands off the skin, over the height: air leaves the wheel house there.
   const STAND = [[.355, 0], [.385, .011], [.41, .021], [.45, .027], [.50, .033], [.58, .039], [.62, .044], [.652, .046], [.674, .036], [.690, .014], [.704, 0]], RETURN = .013;
-  const ROLL = .0065; // radius of the rolled lip
+  const ROLL = .0065, FLANGE = .005, FIRST = 28; // radius of the rolled lip and the flange behind it, short so the tyre passes; FIRST: see `at`
   function shape(end) {
     const src = HUMP[end], n = src.length, front = end === 'front';
     // The line on the body, a little rounder than in body.js: in the pictures it runs over the wheel in one bow. The front foot stays.
-    const path = src.map(h => [h.skinB[2], h.skinB[1]]), bow = calm(path, 9), S0 = path.map((p, i) => { const k = front ? soft((i - 20) / 40) : 1; return onSkin(lerp(p[0], bow[i][0], k), lerp(p[1], bow[i][1], k)); });
+    const path = src.map(h => [h.skinB[2], h.skinB[1]]), bow = calm(path, front ? 13 : 9), S0 = path.map((p, i) => { const k = front ? soft((i - 2) / 20) : 1; return onSkin(lerp(p[0], bow[i][0], k), lerp(p[1], bow[i][1], k)); });
     const lip = calm(src.map(h => h.L), 5).map(p => [p[0] - (front ? .007 * soft((p[1] - .50) / .12) : 0), p[1], p[2]]);
     const hard = calm(src.map(h => front && h.skinB[2] > -1.35 ? soft((h.skinB[2] + 1.33) / .17) : !front && h.skinB[2] > 1.35 ? soft((h.skinB[2] - 1.36) / .24) : soft((h.sharp - .05) / .45) * (front ? 1 : 1 - .55 * soft((.62 - h.skinB[1]) / .22) * (h.skinB[2] < 1.3))), 9);
     const stand = calm(src.map(h => front && h.skinB[2] > -1.1 ? steps(STAND, h.skinB[1]) : 0), 2);
@@ -83,15 +83,15 @@ module.exports = body => {
     const turn = S0.map((p, i) => lerp(skinTurn[i], own[i], hard[i]));
     // Each rib is a curve with four guide points. The two in the middle are calmed along the arch: where its line on the body turns a corner,
     // the surface must not get a ridge that runs down to the lip.
-    const step = edge.map((x, i) => x - S0[i][0] < .0006 ? 0 : x - S0[i][0]), radius = step.map((h, i) => Math.min(.005, .6 * h) * (front && i < 16 ? soft(i / 16) : 1));
-    const spot = (i, x, q) => [x, lip[i][1] + r[i][1] * q, lip[i][2] + r[i][0] * q], leanOf = h => .27 * (h.full / .60) ** 2;
+    const step = edge.map((x, i) => x - S0[i][0] < .0006 ? 0 : x - S0[i][0]), radius = step.map((h, i) => Math.min(.005, .6 * h) * (front && i < FIRST ? soft(i / FIRST) : 1));
+    const spot = (i, x, q) => [x, lip[i][1] + r[i][1] * q, lip[i][2] + r[i][0] * q], leanOf = h => (front ? .10 : .25) * (h.full / .60) ** 2;
     const reach = r.map((k, i) => k[2] - radius[i] * (1 - Math.sin(turn[i]))), G0 = S0.map((p, i) => spot(i, p[0] + step[i], reach[i]));
     const G1 = calm(S0.map((p, i) => { const run = src[i].full * .60 * reach[i]; return spot(i, G0[i][0] + run * Math.sin(turn[i]), reach[i] - run * Math.cos(turn[i])); }), 11);
     const G2 = calm(S0.map((p, i) => { const far = Math.min(src[i].full * reach[i], .15), k = leanOf(src[i]); return spot(i, lip[i][0] + far * Math.sin(k), far * Math.cos(k)); }), 13);
-    const at = (i, v) => { // a point of rib i between body (v 0) and lip (v 1)
-      const w = 1 - v, c = [w ** 3, 3 * w * w * v, 3 * w * v * v, v ** 3], p = [0, 1, 2].map(k => c[0] * G0[i][k] + c[1] * G1[i][k] + c[2] * G2[i][k] + c[3] * lip[i][k]);
-      return front && i < 16 ? mix(rib(src[i], v), p, soft(i / 16)) : p; // the cheek of nose.js begins with exactly the first rib
-    };
+    const bow4 = (i, v) => { const w = 1 - v, c = [w ** 3, 3 * w * w * v, 3 * w * v * v, v ** 3]; return [0, 1, 2].map(k => c[0] * G0[i][k] + c[1] * G1[i][k] + c[2] * G2[i][k] + c[3] * lip[i][k]); };
+    // A point of rib i between body (v 0) and lip (v 1). The cheek of nose.js begins with exactly the first rib of body.js, so the front arch
+    // starts there and loses the small difference to its own shape over the next FIRST ribs.
+    const at = (i, v) => { const p = bow4(i, v); if (!front || i >= FIRST) return p; const w = 1 - soft(i / FIRST), a = rib(src[0], v), b = bow4(0, v); return p.map((q, k) => q + w * (a[k] - b[k])); };
     const leave = S0.map((_, i) => { const d = sub(at(i, .02), at(i, 0)); return clamp(Math.atan2(d[0], -(d[1] * r[i][1] + d[2] * r[i][0])), -.2, 1.45); }), arrive = S0.map((_, i) => { const d = sub(at(i, 1), at(i, .98)); return clamp(Math.atan2(-d[0], -(d[1] * r[i][1] + d[2] * r[i][0])), -.3, .9); });
     // The light comes from the finest ribs at every level, so the coarse ones shine like the fine one.
     const light = (i, v) => {
@@ -104,7 +104,7 @@ module.exports = body => {
       const put = (q, x) => [l[0] + x, l[1] + R[1] * q, l[2] + R[2] * q], straight = k => { const d = dot(k, along0); return unit(k.map((c, j) => c - along0[j] * d)); };
       const sheet = vs.map(v => [...at(i, v), ...light(i, v)]);
       for (let k = 1; k <= curl; k++) { const a = lerp(lean, Math.PI / 2, k / curl); sheet.push([...put(ROLL * (Math.sin(lean) - Math.sin(a)), ROLL * (Math.cos(a) - Math.cos(lean))), ...straight([Math.cos(a), -Math.sin(a) * R[1], -Math.sin(a) * R[2]])]); }
-      const q0 = ROLL * (Math.sin(lean) - 1), x0 = -ROLL * Math.cos(lean); sheet.push([...put(q0, x0 - .016), ...straight([0, -R[1], -R[2]])]);
+      const q0 = ROLL * (Math.sin(lean) - 1), x0 = -ROLL * Math.cos(lean); sheet.push([...put(q0, x0 - FLANGE), ...straight([0, -R[1], -R[2]])]);
       const foot = [], N0 = light(i, 0), e0 = at(i, 0), flatLight = unit([.05, R[1], R[2]]), t = leave[i], rad = radius[i];
       for (let k = 0; k <= bend; k++) { const a = lerp(t, Math.PI / 2, k / bend), q = rad * (Math.sin(a) - Math.sin(t)); foot.push([e0[0] + rad * (Math.cos(a) - Math.cos(t)), e0[1] + R[1] * q, e0[2] + R[2] * q, ...unit(mix(N0, flatLight, k / bend))]); }
       const e1 = foot.at(-1), low = Math.max(S0[i][0] - Math.min(.004, step[i]), e1[0] - RETURN); foot.push([Math.min(low, e1[0]), e1[1], e1[2], ...flatLight]);
@@ -226,6 +226,7 @@ module.exports = body => {
       const rows = few.map(l => {
         const f = l.sheet.at(-1).slice(0, 3), m = l.sheet[Math.round(l.sheet.length * .45)], e = l.foot.at(-1), d = unit([0, f[1] - hub[0], f[2] - hub[1]]), out = q => [0, d[1] * q, d[2] * q];
         const p1 = [f[0] - .004, ...[1, 2].map(k => f[k] + out(.016)[k])], p2 = [m[0] - .022, m[1], m[2]], p3 = [Math.min(e[0], .90) - .070, e[1] - .004, e[2]], p4 = [.66, e[1] - .010, e[2]], p5 = [wall + .03, e[1] - .028, e[2]], p6 = [wall, ...[1, 2].map(k => e[k] - out(.055)[k])];
+        for (const p of [p5, p6]) if (p[2] > -.95 && p[2] < .90) p[1] = Math.max(p[1], PAN + .004); // above the floor, not through it
         return pick([f, p1, p2, p3, p4, p5, p6], [f, p1, p2, p3, p5, p6], [f, p2, p3, p6]);
       });
       const inner = rows.map(r => r.at(-1)), mid = [wall, hub[0] + .02, hub[1]], ring = k => inner.map(p => [wall + (k < .75 ? .014 : 0), lerp(mid[1], p[1], k), lerp(mid[2], p[2], k)]);
@@ -295,13 +296,15 @@ module.exports = body => {
       const down = new S.Shape().add(S.sheet(zs.map((z, i) => pan.map(([x, y]) => [x, y === f && x > .29 && x < .65 ? y + bead(i) : y, z])), { out: [0, -1, 0] }));
       // Between the wheel houses: in front the engine's tray, behind the space of the axle.
       down.add(S.sheet([-1.86, -1.45, -.95].map((z, i) => [[0, .175, z], [.30, .175, z], [.42, .20 + .06 * (i === 1), z]]), { out: [0, -1, 0] }));
+      // The tray hangs lower than the floor: a small wall closes the step, or daylight shows through it. The pipes run into it.
+      down.add(S.sheet([[0, .176, .33], [.30, .176, .33], [.42, .201, .25], [.52, .204, .25]].map(([x, a, b]) => [[x, a, -.9515], [x, b, -.9515]]), { out: [0, 0, 1] }));
       down.add(S.sheet([[.90, PAN], [.98, .30], [1.20, .44], [1.60, .44], [1.84, .34], [TAIL, .315]].map(([z, y]) => [[0, y, z], [.30, y, z], [.50, y, z]]), { out: [0, -1, 0] }));
       add('FLOOR', pair(down), 'underbody');
       if (g.far) return;
       const seg = pick(14, 8, 4), iron = new S.Shape();
       iron.add(S.tube([[0, .345, 1.379], [.30, .345, 1.379], [.60, .345, 1.379]], .038, { seg, caps: [false, true] }));
       iron.add(S.lathe([[0, .115], [.05, .110], [.085, .085], [.10, .05], [.13, .040]], seg).map(([a, b, c]) => [a, .345 + b, 1.379 + c * 1.15]).facing(p => sub(p, [0, .345, 1.379])));
-            iron.add(S.box(.050, .012, 1.30, { place: S.move(.545, .262, 1.40) }));
+      iron.add(S.box(.050, .012, 1.30, { place: S.move(.545, .262, 1.40) }));
       add('AXLE', [...pair(iron), ...[-.70, .55].map(z => S.box(.54, .024, .070, { place: S.move(0, .196, z) }))], 'iron');
       const shaft = S.tube([[0, .245, -.60], [0, .255, .20], [0, .315, 1.18]], .036, { seg }); add('DRIVESHAFT', shaft, 'steel');
     }
@@ -330,7 +333,7 @@ module.exports = body => {
       const m = pick(28, 16, 8), MX = .420, oval = (z, w, h) => range(m, i => { const a = i / m * S.TAU, c = Math.cos(a), q = Math.sin(a), k = (Math.abs(c) ** 3 + Math.abs(q) ** 3) ** (-1 / 3); return [MX + w * c * k, .152 + h * q * k, z]; });
       const can = S.loft(pick([oval(.030, .075, .030), oval(.022, .093, .036), oval(.015, .103, .0415), oval(.007, .103, .0415), oval(.005, .099, .0385), oval(-.385, .099, .0385), oval(-.387, .103, .0415), oval(-.395, .103, .0415), oval(-.402, .093, .036), oval(-.410, .075, .030)], [oval(.030, .075, .030), oval(.015, .102, .041), oval(-.395, .102, .041), oval(-.410, .075, .030)], [oval(.020, .098, .040), oval(-.40, .098, .040)]), { caps: [true, true] });
       add('MUFFLER', pair(can), 'alu');
-      for (const [x, inn] of [[.475, .385], [.365, .315]]) tubes.add(S.tube(S.curve([[x, RUN - .004, -.40], [x, RUN - .004, -.50], [lerp(x, inn, .3), RUN + .002, -.62], [lerp(x, inn, .85), .172, -.78], [inn, .20, -.93]], pick(5, 2, 1)), .031, { seg, caps: [false, false] }));
+      for (const [x, inn] of [[.475, .385], [.365, .315]]) tubes.add(S.tube(S.curve([[x, RUN - .004, -.40], [x, RUN - .004, -.50], [lerp(x, inn, .3), RUN + .002, -.62], [lerp(x, inn, .85), .172, -.78], [inn, .20, -.955]], pick(5, 2, 1)), .031, { seg, caps: [false, false] }));
       if (!g.far) {
         for (const x of [.475, .365]) bands.add(S.tube([[x, RUN - .004, -.452], [x, RUN - .004, -.418]], .0345, { seg }));
         // Hangers: a strap round the muffler on two rubber blocks under the floor.
@@ -360,7 +363,7 @@ module.exports = body => {
       if (!g.far) add('MIRROR_COLLAR', pair(lathed([[.0050, .0118], [.0062, .0126], [.0095, .0126], [.0107, .0110]], seg, base.map((v, k) => v - up0[k] * .003), up0).facing(p => sub(p, base))), 'polish');
       // Marker lamp: a small red-orange lens in a bright ring, and the button screw below it.
       const o = onSkin(-1.862, .505), n = skinOut(-1.862, .505);
-      add('MARKER', pair(lathed(pick([[.002, .0112], [.0055, .0108], [.0085, .0090], [.0105, .0055], [.0112, 0]], [[.002, .0112], [.008, .0095], [.0112, 0]], [[0, .0125], [.010, 0]]), seg, o, n).facing(n)), 'amber', null, { lamp: 'side' });
+      add('MARKER', pair(lathed(pick([[.002, .0112], [.0055, .0108], [.0085, .0090], [.0105, .0055], [.0112, 0]], [[.002, .0112], [.008, .0095], [.0112, 0]], [[0, .0125], [.010, 0]]), seg, o, n).facing(n)), 'red', null, { lamp: 'side' });
       if (!g.far) {
         const screw = onSkin(-1.868, .438), sn = skinOut(-1.868, .438);
         add('MARKER_RING', pair(new S.Shape().add(lathed([[-.001, .0140], [.0025, .0138], [.0038, .0126], [.0030, .0113], [.0010, .0112]], seg, o, n).facing(p => sub(p, o.map((v, k) => v - n[k] * .01))), lathed([[0, .0042], [.0012, .0040], [.0022, .0026], [.0024, 0]], pick(10, 6, 4), screw, sn).facing(sn))), 'steel');

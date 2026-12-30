@@ -9,8 +9,8 @@ const LID_FRONT = 1.862, EDGE = .002;
 
 const plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const slerp = (a, b, t) => { const w = Math.acos(clamp(dot(a, b), -1, 1)); if (w < 1e-6) return a; const s = Math.sin(w), p = Math.sin((1 - t) * w) / s, q = Math.sin(t * w) / s; return a.map((v, i) => v * p + b[i] * q); };
-// Slivers without an area carry no light and only cost triangles.
-const clean = s => { s.t = s.t.filter(([a, b, c]) => { const g = S.len(cross(sub(b, a), sub(c, a))), e = Math.max(S.len(sub(b, a)), S.len(sub(c, b)), S.len(sub(a, c))); return g > 2e-6 * e && g > 1e-10; }); return s; };
+// Slivers without an area carry no light and only cost triangles. The same goes for those that stand on edge to the skin they belong to.
+const clean = s => { s.t = s.t.filter(([a, b, c]) => { const G = cross(sub(b, a), sub(c, a)), g = S.len(G); if ([a, b, c].every(p => p.length > 3) && Math.abs(dot(G, [a[3] + b[3] + c[3], a[4] + b[4] + c[4], a[5] + b[5] + c[5]])) < .02 * g) return false; const e = Math.max(S.len(sub(b, a)), S.len(sub(c, b)), S.len(sub(a, c))); return g > 2e-6 * e && g > 1e-10; }); return s; };
 // The normal of a surface. `out`: a direction or a function of the point, on the outer side.
 function normal(f, u, v, out, e = 1e-4) {
   const n = unit(cross(sub(f(u + e, v), f(u - e, v)), sub(f(u, v + e), f(u, v - e))));

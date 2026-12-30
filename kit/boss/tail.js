@@ -149,22 +149,27 @@ module.exports = body => {
       const flaC = [[.5610, .8810], [.630, .8800], [.690, .8780], [.735, .8730], [.760, .8640], [.775, .8530], [.786, .8400], [.795, .8290], [.8045, .8215]];
       const n = coarse(44, 14, 4), smooth = p => even(S.curve(p, 8), n + 1), T = smooth(topC), K = smooth(lowC);
       const nearest = a => p => { let b = [9]; for (let i = 0; i + 1 < a.length; i++) { const u = [a[i + 1][0] - a[i][0], a[i + 1][1] - a[i][1]], t = clamp(((p[0] - a[i][0]) * u[0] + (p[1] - a[i][1]) * u[1]) / (u[0] ** 2 + u[1] ** 2), 0, 1), q = mix(a[i], a[i + 1], t), d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < b[0]) b = [d, q]; } return b[1]; };
-      const atSkin = nearest(S.range(201, i => contour(1 + i / 100, 2.262))), atEnd = nearest(ends.slice(kink).map(r => r.at(-1))), bendy = coarse(5, 3, 2);
+      const atSkin = nearest(S.range(201, i => contour(1 + i / 100, 2.262))), atEnd = nearest(ends.slice(kink).map(r => r.at(-1))), bendy = coarse(5, 3, 2), turns = bendy;
       // Where the blade stands on the skin: 5 cm before its rear edge, at the tip only a finger's breadth.
       const footOf = (p, r, fold) => { const a = atSkin(p), b = atEnd(p), z = r - lerp(.050, .012, S.smooth(.45, 1, fold)), q = mix(a, b, clamp((z - 2.262) / (b[2] - 2.262), 0, 1) ** 2); return [q[0] - .0015, q[1] - .0015, z]; };
       // One section: foot on the deck, front face hollow like a ski jump, upper edge, rear face, lower edge, and back under to the flange.
       const section = (t, k, a, fold) => {
         const r = R(...k), zt = r + .052 - .028 * fold, zk = r + .046 - .028 * fold, inner = d => mix(t, k, d / .075), front = S.range(bendy, i => { const u = (i + 1) / (bendy + 1), s = Math.sin(Math.PI * u) / .075; return [lerp(a[0], t[0], u) + (k[0] - t[0]) * .013 * s, lerp(a[1], t[1], u) + (k[1] - t[1]) * .013 * s, lerp(a[2], zt - .005, u) + .012 * s * Math.hypot(k[0] - t[0], k[1] - t[1])]; });
         const u0 = mix(k, t, .10), k0 = mix(k, t, -.04);
-        return [a, ...front, [...inner(.0012), zt - .0052], [...t, zt - .0035], [...t, zt - .0012], [...inner(.0016), zt], [...mix(t, k, .35), lerp(zt, zk, .35) - .0012], [...mix(t, k, .70), lerp(zt, zk, .70) - .0014], [...mix(t, k, .975), zk], [...k, zk - .0014], [...k, zk - .0034], [...u0, r + .0085], [...k0, r + .0085], [...k0, r + .0010]];
+        // Underneath it goes back to the foot, always a sheet's thickness behind the hollow of the front face.
+        const m = Math.hypot(k[0] - t[0], k[1] - t[1]), way = [(k[0] - t[0]) / m, (k[1] - t[1]) / m], drop = p => (p[0] - t[0]) * way[0] + (p[1] - t[1]) * way[1], face = [a, ...front, [...t, zt]], last = [...k0, r + .0010];
+        const behind = (p, w) => { const j = Math.max(0, face.findIndex((q, h) => h && q[2] >= p[2]) - 1), f = mix(face[j], face[j + 1], clamp((p[2] - face[j][2]) / (face[j + 1][2] - face[j][2]), 0, 1)), d = Math.max(0, drop(f) + w - drop(p)); return [p[0] + way[0] * d, p[1] + way[1] * d, p[2]]; };
+        const under = S.range(turns, i => { const z = Math.min(face[turns - i][2], last[2] - .0015 * (i + 1)), p = mix(last, a, (last[2] - z) / (last[2] - a[2])); return behind(p, .0040 + .0050 * fold); });
+        return [a, ...front, [...inner(.0012), zt - .0052], [...t, zt - .0035], [...t, zt - .0012], [...inner(.0016), zt], [...mix(t, k, .35), lerp(zt, zk, .35) - .0012], [...mix(t, k, .70), lerp(zt, zk, .70) - .0014], [...mix(t, k, .975), zk], [...k, zk - .0014], [...k, zk - .0034], behind([...u0, r + .0085], .0030 + .0050 * fold), [...k0, r + .0085], last, ...under];
       };
       // The faces of a blade are smoothed one by one and meet in clear edges; its two ends are closed.
-      const J = bendy + 1, faces = [[0, J], [J, J + 3], [J + 3, J + 6], [J + 6, J + 8], [J + 8, J + 10], [J + 10, J + 11], [J + 11, J + 12]];
+      const J = bendy + 1, faces = [[0, J], [J, J + 3], [J + 3, J + 6], [J + 6, J + 8], [J + 8, J + 10], [J + 10, J + 11], [J + 11, J + 12 + turns]];
       const wing = (name, rows) => {
         const mid = rows.map(r => r.reduce((a, p) => a.map((v, k) => v + p[k] / r.length), [0, 0, 0])), s = shape(), m = rows.length;
-        // All sections run the same way round, so one sign holds for the whole blade; its upper edge tells which.
+        // All sections run the same way round, so one sign holds for the whole blade. The volume it closes in tells which.
         const loops = rows.map(r => [...r, r[0]]), light = (a, b, i, j) => { const u = sub(loops[Math.min(m - 1, i + 1)][j], loops[Math.max(0, i - 1)][j]), v = sub(loops[i][Math.min(b, j + 1)], loops[i][Math.max(a, j - 1)]); return unit(S.cross(u, v)); };
-        const sign = dot(light(J, J + 3, 0, J + 1), sub(rows[0][J + 1], mid[0])) < 0 ? -1 : 1;
+        let volume = 0; for (let i = 0; i + 1 < m; i++) for (let j = 0; j + 1 < loops[i].length; j++) { const [a, b, c, d] = [loops[i][j], loops[i + 1][j], loops[i + 1][j + 1], loops[i][j + 1]].map(p => sub(p, mid[m >> 1])); volume += dot(a, S.cross(b, c)) + dot(a, S.cross(c, d)); }
+        const sign = Math.sign(volume);
         for (const [a, b] of faces) s.add(weave(loops.map((r, i) => S.range(b - a + 1, j => lit(r[a + j], light(a, b, i, a + j).map(q => q * sign))))));
         for (const [i, k] of [[0, 1], [m - 1, m - 2]]) { const c = new Shape(); for (const [a, b, d] of S.flatCut(rows[i])) c.tri(rows[i][a], rows[i][b], rows[i][d]); s.add(c.facing(sub(mid[i], mid[k]))); }
         add(name, s, 'black_paint');
@@ -183,10 +188,10 @@ module.exports = body => {
       for (const t of tabs) { line.push(...rest.filter(x => x > t + .038).map(x => [x, flaY(x)]), ...tab(t)); rest = rest.filter(x => x < t - .038); }
       line.push(...rest.map(x => [x, flaY(x)]));
       const turnC = (x, k) => S.range(coarse(4, 2, 1), i => { const a = Math.PI / 2 * (i + (k > 0 ? 0 : 1)) / coarse(4, 2, 1); return k > 0 ? [HF - r0 + r0 * Math.cos(a), flaY(HF) + r0 - r0 * Math.sin(a)] : [-HF + r0 - r0 * Math.sin(a), flaY(HF) + r0 - r0 * Math.cos(a)]; });
-      const upper = along(x => [x, lowY(x) + .0045], -HF, HF, coarse(.05, .15, .6)), flange = [...upper, ...turnC(HF, 1), ...line, ...turnC(HF, -1)];
-      const nf = coarse(26, 10, 4), lowF = even(S.curve(flaC, 8), nf + 1), vx = along(x => x, -HF, HF, coarse(.04, .14, .6)), vy = [.878, .905], plate = (name, o0, gx, k = 1) => { const o = onNet(o0, gx, vy); const f = k > 0 ? on : (x, y) => { const p = on(-x, y); return [x, p[1], p[2]]; }; add(name, shape(fill(o, gx, vy, f, { out: back }), rolled(f, o, { out: back, r: .0012, depth: .009, steps: coarse(2, 1, 1), keep: (p, q) => Math.abs(p[0]) < .5505 ? Math.max(p[1], q[1]) < lowY(p[0]) : Math.abs(p[0]) + Math.abs(q[0]) < 1.1225 || [p, q].every(a => lowF.some((b, i) => i < nf && Math.abs(Math.hypot(Math.abs(a[0]) - b[0], a[1] - b[1]) + Math.hypot(lowF[i + 1][0] - Math.abs(a[0]), lowF[i + 1][1] - a[1]) - Math.hypot(lowF[i + 1][0] - b[0], lowF[i + 1][1] - b[1])) < 1e-6)) })), 'black_paint'); };
+      const upper = along(x => [x, lowY(x) - .0068], -HF, HF, coarse(.05, .15, .6)), flange = [...upper, ...turnC(HF, 1), ...line, ...turnC(HF, -1)];
+      const nf = coarse(26, 10, 4), lowF = even(S.curve(flaC, 8), nf + 1), vx = along(x => x, -HF, HF, coarse(.04, .14, .6)), vy = [.878, .905], plate = (name, o0, gx, k = 1) => { const o = onNet(o0, gx, vy); const f = k > 0 ? on : (x, y) => { const p = on(-x, y); return [x, p[1], p[2]]; }; add(name, shape(fill(o, gx, vy, f, { out: back }), ...(g.near ? [fill(o, gx, [], (x, y) => { const p = f(x, y); return [p[0], p[1], p[2] - .0030]; }, { out: [0, 0, -1] })] : []), rolled(f, o, { out: back, r: .0012, depth: .009, steps: coarse(2, 1, 1), keep: (p, q) => Math.abs(p[0]) < .5505 ? Math.max(p[1], q[1]) < lowY(p[0]) - .0080 : Math.abs(p[0]) + Math.abs(q[0]) < 1.1225 || [p, q].every(a => lowF.some((b, i) => i < nf && Math.abs(Math.hypot(Math.abs(a[0]) - b[0], a[1] - b[1]) + Math.hypot(lowF[i + 1][0] - Math.abs(a[0]), lowF[i + 1][1] - a[1]) - Math.hypot(lowF[i + 1][0] - b[0], lowF[i + 1][1] - b[1])) < 1e-6)) })), 'black_paint'); };
       plate('SPOILER_FLANGE', flange, vx);
-      const upF = even(S.curve(lowC, 8), nf + 1).map((p, i) => mix(p, lowF[i], .02)), side = [...lowF, ...upF.slice(0, -1).reverse()], sideR = side.map(([x, y]) => [-x, y]);
+      const upF = even(S.curve(lowC, 8), nf + 1).map((p, i) => mix(p, lowF[i], .17)), side = [...lowF, ...upF.slice(0, -1).reverse()], sideR = side.map(([x, y]) => [-x, y]);
       const gx = along(x => x, .56, .81, coarse(.03, .09, .3));
       plate('SPOILER_FLANGE_LEFT', side, gx); plate('SPOILER_FLANGE_RIGHT', sideR, gx.map(x => -x).reverse());
       if (g.far) return;
@@ -240,12 +245,11 @@ module.exports = body => {
       const roll = bottom.map((p, i) => [0, .5, 1].slice(0, g.far ? 2 : 3).map(k => k * Math.PI / 2 * (g.far ? 2 : 1)).map(a => { const c = Math.cos(a), q = Math.sin(a), r = .005; return lit([p[0] - N[i][0] * r * (1 - c), p[1] - r * q, p[2] - N[i][2] * r * (1 - c)], [N[i][0] * c, -q, N[i][2] * c]); }));
       add('VALANCE_LIP', pair(weave(roll)), 'paint', uv.rear);
       add('VALANCE_UNDER', pair(weave(roll.map((r, i) => { const p = r.at(-1), n = N[i]; return [p, [p[0] - n[0] * .020, p[1], p[2] - n[2] * .020], [p[0] - n[0] * .021, p[1] + .030, p[2] - n[2] * .021]].map((q, k) => lit(q, k < 2 ? [0, -1, 0] : [-n[0], 0, -n[2]])); }))), 'black_paint');
-      // Floor behind the axle: a black pan with a tank in it, so nobody looks up into the empty boot.
-      const pan = [[1.70, .80], [1.95, .80], [2.20, .78], [2.285, .74], [2.318, .60], [2.328, .30]], fy = z => lerp(.400, .352, S.smooth(1.7, 2.1, z));
-      add('REAR_FLOOR', pair(S.sheet(pan.map(([z, x]) => [0, .25, .5, .75, 1].map(k => [x * k, fy(z), z])), { out: [0, -1, 0] })), 'black');
+      // The floor of sides.js ends at TAIL. From there a black plate goes up to the lip, so nobody looks into the empty boot.
+      add('REAR_FLOOR', pair(S.sheet(roll.map((r, i) => { const p = r.at(-1), n = N[i], x = p[0] - n[0] * .018; return [[x, p[1] + .003, p[2] - n[2] * .018], [x, lerp(.3172, .3335, S.smooth(.47, .50, x)), TAIL - .012]]; }), { out: [0, -1, 0] })), 'black');
       if (!g.far) {
         add('TANK', S.box(.86, .115, .43, { bevel: .028, steps: coarse(4, 2, 1), place: S.move(0, .322, 2.010) }), 'black');
-        add('TANK_STRAPS', shape(...[-.22, .22].map(x => S.box(.030, .121, .436, { bevel: .029, steps: coarse(3, 2, 1), place: S.move(x, .322, 2.010) }))), 'steel');
+        add('TANK_STRAPS', shape(...[-.22, .22].map(x => { const ring = d => S.roundRect(.430 + 2 * d, .115 + 2 * d, .028 + d, coarse(3, 2, 1)); return S.loft([[-.015, -.002], [-.015, .003], [.015, .003], [.015, -.002]].map(([dx, d]) => ring(d).map(([z, y]) => [x + dx, .322 + y, 2.010 + z])), { closed: true, caps: [false, false] }).facing(p => [0, p[1] - .322, p[2] - 2.010]); })), 'steel');
         for (const [n, k] of [['LEFT', 1], ['RIGHT', -1]]) add('FRAME_RAIL_' + n, round(.055, .060, .62, k * .545, .355, 1.99, .006), 'black');
       }
       // Reversing lamps: a bright bucket that hangs from the valance, a bezel, and a clear lens with rings.

@@ -30,9 +30,16 @@ const stripTop = spline([[-.12, -2.208], [0, -2.227], [.124, -2.207], [.289, -2.
 const stripLow = spline([[-.12, -2.214], [0, -2.234], [.124, -2.213], [.289, -2.176], [.472, -2.132], [.60, -2.0905]]);
 
 module.exports = body => {
-  const { GAP, add, pair, uv, grid, along, capSkin, highSkin, hoodSkin, high, highX, hood, cap, chin, cheek, seamZ, creaseY, lines: L, strip, net, turned, shifted } = body;
+  const { GAP, add, pair, uv, grid, along, hoodSkin, highX, hood, chin, cheek, seamZ, creaseY, lines: L, strip, net, turned, shifted } = body;
   const ROLL = .0014, half = GAP / 2 + ROLL, // a rolled edge stands out by its radius, so the panels end that much earlier
     mirrorOne = k => p => [k * p[0], p[1], p[2]];
+  // In front of the bonnet's corner the line of the cap's crest passes into the line of the brow, 1 mm higher. Both skins, the front and the top
+  // of the cap, are pulled to one common line there, or a step would show.
+  const zOf = x => { let a = -2.279, b = -1.95; for (let k = 0; k < 44; k++) { const m = (a + b) / 2; if (body.crease(m)[0] < x) a = m; else b = m; } return (a + b) / 2; };
+  const crestAt = x => { const c = body.crease(zOf(x)), k = 1 - smooth(.555, .68, x); if (!k) return c; const e = L.edge(x); return [x, lerp(c[1], e[1], k), lerp(c[2], e[2], k)]; }, pull = q => q[0] > .69 ? null : sub(crestAt(q[0]), q);
+  const cap = (u, v) => { const p = body.cap(u, v), a = (1 - clamp(v / .45, 0, 1)) ** 2, d = a && pull(body.cap(u, 0)); return d ? p.map((x, k) => x + d[k] * a) : p; };
+  const high = (z, t) => { const p = body.high(z, t), q = body.high(z, 0), d = z < -2.15 && pull(q); if (!d) return p; const a = 1 - smooth(0, .05, len(sub(p, q))); return p.map((x, k) => x + d[k] * a); };
+  const onCrest = p => p[2] < -1.95 && len(sub(p.slice(0, 3), p[0] > .69 ? body.crease(p[2]) : crestAt(p[0]))) < 4e-6;
   // The coordinates of a surface for a place seen from the front.
   const inverse = (f, u0, v0, wide) => (x, y) => {
     let u = u0, v = v0;
@@ -61,25 +68,25 @@ module.exports = body => {
     // ======== nose cap ========
     const openPath = S.curve(OPENING, coarse(4, 2, 1)), dense = l => l.flatMap((p, i) => { const q = l[(i + 1) % l.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / coarse(.012, .036, .2))); return range(n, k => mix(p, q, k / n)); }), slots = SLOTS.map(o => dense(S.rounded(o.edge, coarse(5, 2, 1))).map(([x, y]) => onCap(x, y)));
     const seamC = (() => { let z = -1.985; for (let k = 0; k < 9; k++) z = seamZ(creaseY(z)) - half; return z; })(), tip = -2.2768;
-    const uAt = z => { let a = -.2, b = 5; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (cap(m, 0)[2] > z) a = m; else b = m; } return (a + b) / 2; };
+    const uAt = z => { const x = body.crease(z)[0]; let a = -.2, b = 5; for (let k = 0; k < 44; k++) { const m = (a + b) / 2; if (cap(m, 0)[0] > x) a = m; else b = m; } return (a + b) / 2; };
     const sorted = list => [...new Set(list.map(v => +v.toFixed(7)))].sort((a, b) => b - a), crest0 = sorted([...along(z => z, seamC, tip, step), ...g.zs.filter(z => z < seamC && z > tip)]), foot = .656, inX = .5395;
     const crest = crest0.map(z => [uAt(z), 0]), seamSide = along(v => { const e = Math.hypot(...sub(cap(.05, v), cap(0, v))) / .05; return [half / e, v]; }, 1, 0, coarse(.06, .2, .5));
     const low = [...along(x => onCap(x, .428), .60, .76, coarse(.02, .05, .16)), ...along(k => { const a = onCap(.76, .428); return [lerp(a[0], seamSide[0][0], k), lerp(a[1], 1, k)]; }, 0, 1, coarse(.1, .25, .5)).slice(1, -1)];
     const corner = S.rounded([[inX - .004, .700], [inX, foot, .0085], [.58, foot]], coarse(5, 2, 1)).slice(1, -1), innerEnd = [cap(...crest.at(-1)).slice(0, 2), ...corner].map(([x, y], i) => i ? onCap(x, y) : crest.at(-1)), lipLine = along(x => onCap(x, foot), corner.at(-1)[0], .600, coarse(.012, .03, .07)), openUV = openPath.map(([x, y]) => onCap(x, y)), on3 = list => list.map(p => cap(p[0], p[1]));
     const capLine = [...crest.slice(1), ...innerEnd.slice(1), ...lipLine.slice(1), ...openUV.slice(1), ...low, ...seamSide];
-    const capShape = capSkin(capLine, g, { holes: slots }), capRim = border(capShape);
+    const capShape = fill(capLine, along(u => u, 0, 5, coarse(.1, .33, 1)), along(v => v, 0, 1, coarse(.05, .14, .5)), cap, { out: capOut, holes: slots }), capRim = border(capShape);
     add('CAP', pair(capShape), 'paint', uv.front);
     if (!g.far) {
       add('CAP_EDGE', pair(roll(capShape, on(on3(seamSide)), { r: .0014, steps: coarse(3, 2, 1), depth: .014 })), 'paint', uv.green);
-      add('LAMP_EDGE', pair(roll(capShape, on(on3([...innerEnd, ...lipLine, ...openUV]), .003), { r: .0035, steps: coarse(4, 2, 1), depth: .010 })), 'paint', uv.green);
+      add('LAMP_EDGE', pair(roll(capShape, (l => (p, q) => l(p, q) && !(onCrest(p) && onCrest(q)))(on(on3([...innerEnd, ...lipLine, ...openUV]), .003)), { r: .0035, steps: coarse(4, 2, 1), depth: 0, more: e => [[e[0], e[1], e[2] + .010]] })), 'paint', uv.green);
     }
     // The top of the cap, from the crest back to the seam and in to the bonnet. Along the crest it takes every corner that the cap has there.
-    const crestZ = sorted([seamC, tip, ...capRim.map(e => e[0]).filter(p => p[2] > tip && p[2] < seamC && Math.abs(p[1] - creaseY(p[2])) < 2e-6).map(p => p[2])]);
+    const crestZ = sorted([seamC, tip, ...capRim.map(e => e[0]).filter(onCrest).map(p => p[0] > .69 ? p[2] : zOf(p[0])).filter(z => z > tip && z < seamC)]);
     const back = along(x => { const z = L.seamTop(x)[2] - half; return [z, highX(z, x)]; }, L.bonnetGap(L.seamTop(.546)[2])[0], .832, step); back[0][1] = 4;
     const inner4 = along(z => [z, 4], tip, back[0][0], step), topLine = [...back, ...crestZ.map(z => [z, 0]), ...along(t => [tip, t], 0, 4, coarse(.5, 1, 4)).slice(1), ...inner4.slice(1, -1)];
-    const topShape = highSkin(topLine, g), onTop = list => list.map(([z, t]) => high(z, t));
+    const topShape = fill(topLine, g.zs, g.t, high, { out: [1, .6, 0] }), onTop = list => list.map(([z, t]) => high(z, t));
     add('CAP_TOP', pair(topShape), 'paint', uv.top);
-    if (!g.far) add('CAP_TOP_EDGE', pair(roll(topShape, on(onTop([...back, [seamC, 0]]), onTop(inner4), onTop([[tip, 0], [tip, 2], [tip, 4]])), { r: .0014, steps: coarse(3, 2, 1), depth: .014 })), 'paint', uv.green);
+    if (!g.far) add('CAP_TOP_EDGE', pair(roll(topShape, ((side, front) => (p, q) => side(p, q) || front(p) && front(q))(on(onTop([...back, [seamC, 0]]), onTop(inner4)), p => Math.abs(p[2] - high(tip, 0)[2]) < 2e-4 && p[0] < high(tip, 0)[0] + 1e-5), { r: .0014, steps: coarse(3, 2, 1), depth: .014 })), 'paint', uv.green);
     // Dark strips under the gaps, or one would look through them at the road.
     add('SEAM_SHADE', pair(new Shape().add(
       S.sheet(along(v => { const a = cap(.10, v), b = L.seam(Math.max(.41, Math.min(.664, a[1]))); return [[a[0] - .018, a[1], a[2] + .012], [b[0] - .022, a[1], b[2] + .022]]; }, 0, 1, coarse(.1, .25, .5)), { out: [1, 0, -.5] }),
@@ -123,7 +130,7 @@ module.exports = body => {
     // ======== bonnet, its front edge is the brow: folded down and back ========
     const gx = z => L.bonnetGap(z)[0] - .0046, rear = x => L.bonnetRear(x) - ROLL, crown = (x, z) => [x, hood(z, x), z], browEnd = g.near ? [.5235, .5265, .5290, .5308] : [], brow = [...browEnd.map(x => -x).reverse(), ...along(x => x, -.520, .520, step), ...browEnd]; brow.push(.532); brow.unshift(-.532);
     const side = along(z => [gx(z), z], -2.268, rear(.648), step), bonnet = [...brow.map(x => [x, L.edge(x)[2]]), ...side, ...along(x => [x, rear(x)], .645, -.645, step), ...side.map(([x, z]) => [-x, z]).reverse()];
-    const hoodShape = hoodSkin(bonnet, g), browLine = on(brow.map(x => crown(x, L.edge(x)[2])));
+    const hoodShape = hoodSkin(bonnet, g); hoodShape.t = hoodShape.t.filter(([a, b, c]) => len(cross(sub(b, a), sub(c, a))) > 1e-9); const browLine = on(brow.map(x => crown(x, L.edge(x)[2])));
     add('BONNET', hoodShape, 'paint', uv.hood);
     if (!g.far) add('BONNET_EDGE', roll(hoodShape, (p, q) => !browLine(p, q), { r: .0014, steps: coarse(3, 2, 1), depth: .016 }), 'paint', uv.green);
     const fold = coarse([[0, 0], [.0035, -.0014], [.0100, -.0010], [.0145, .0006], [.0168, .0042], [.0172, .0090], [.0172, .034]], [[0, 0], [.010, -.001], [.0168, .0042], [.0172, .034]], [[0, 0], [.0165, .004], [.0165, .034]]);
@@ -131,7 +138,7 @@ module.exports = body => {
     const short = x => 1 - .5 * (1 - Math.sqrt(1 - clamp((Math.abs(x) - .5215) / .0106, 0, 1) ** 2)); // the lower corners are round
     const browRows = litRows(browXs.map(([x, y, z]) => fold.map(([d, b]) => [x, y - d * short(x), z + b])), [0, -.6, -1]).map((r, i) => [browXs[i], ...r.slice(1)]), brow3 = weave(browRows);
     add('BROW', brow3, 'paint', uv.front);
-    if (!g.far) { const walls = [], end = roll(brow3, (p, q) => p[0] > .5319 && q[0] > .5319, { r: ROLL, steps: coarse(3, 2), depth: 0, walls }), rim = end.t.flat().filter(p => p && p[0] > .532 + ROLL * .75); const ring = [...new Map(rim.map(p => [p.slice(0, 3).map(v => v.toFixed(5)).join(), p.slice(0, 3)])).values()].sort((a, b) => (b[1] - .02 * b[2]) - (a[1] - .02 * a[2])); add('BROW_END', pair(end.add(flat([...ring, [ring[0][0], ring[0][1] - .001, ring.at(-1)[2]]], [1, 0, 0]))), 'paint', uv.green); }
+    if (!g.far) { const walls = [], end = roll(brow3, (p, q) => p[0] > .5319 && q[0] > .5319 && Math.max(p[2], q[2]) < browXs.at(-1)[2] + .012, { r: ROLL, steps: coarse(3, 2), depth: 0, walls }), ring = walls.map(r => r.at(-1).slice(0, 3)); if (ring[0][1] < ring.at(-1)[1]) ring.reverse(); add('BROW_END', pair(end.add(flat([...ring, [ring[0][0], ring[0][1] - .001, ring.at(-1)[2]]], [1, 0, 0]))), 'paint', uv.green); }
     add('BONNET_SHADE', pair(new Shape().add(S.sheet([.6600, .6735].map(y => [[.520, y, -2.2610], [.5345, y, -2.2610], [.556, y, -2.2420]]), { out: FRONT }), S.sheet(along(z => [[gx(z) + .022, hood(z, gx(z)) - .022, z], [gx(z) - .018, hood(z, gx(z)) - .022, z]], -2.255, -.63, step), { out: UP }))), 'black');
     // Two flat round locks. They read the paint sheet of the bonnet, so the left one is red where the stripe runs over it.
     for (const [n, k] of [['LEFT', 1], ['RIGHT', -1]]) {
@@ -155,7 +162,7 @@ module.exports = body => {
     // The frame round the bars: a lath on top and one below, and an upright piece where the bars end above the bowl.
     const lath = (y, h, d) => S.loft([-.5475, 0, .5475].map(x => [[x, y - h, grille(x, y - h) + .002], [x, y + h, grille(x, y + h) + .002], [x, y + h, grille(x, y + h) + d], [x, y - h, grille(x, y - h) + d]]));
     add('GRILLE_FRAME', new Shape().add(lath(.6545, .0065, .020), S.loft([-.553, 0, .553].map(x => [[x, .4685, grille(x, .4685) + .002], [x, .4735, grille(x, .4735) + .002], [x, .4735, grille(x, .4735) + .030], [x, .4685, grille(x, .4685) + .034]]))), 'black_paint');
-    if (g.near) add('GRILLE_SCREWS', new Shape().add(...pair(new Shape().add(...[.079, .5150].map(x => screw([x, .6525, grille(x, .6525) + .0055], [0, .39, -.92], .0042, 12))))), 'steel');
+    if (g.near) add('GRILLE_SCREWS', new Shape().add(...pair(new Shape().add(...[.079, .5150].map(x => screw([x, .6545, grille(x, .6545) + .0021], [0, -.39, -.92], .0042, 12))))), 'steel');
     behindGrille();
     badge();
 
@@ -187,8 +194,8 @@ module.exports = body => {
       add('LAMP_MIRROR', pair(new Shape().add(facing(dish(0, .0400, .0265, .0105, n)), ...tiles.flatMap(t => [t.walls.facing(p => FRONT), t.floor]), facing(dish(-.0165, -.0445, .0125, .006, coarse(18, 10))), facing(dish(.0165, -.0445, .0125, .006, coarse(18, 10))))), 'chrome', chrome);
       add('LAMP_COLLAR', pair(new Shape().add(collar(0, .0400, .0265, n), ...[-1, 1].map(k => collar(k * .0165, -.0445, .0125, coarse(18, 10))), ...tiles.map(t => S.loft(t.collar, { caps: [false, false] })))), 'polish');
       add('LAMP_LED', pair(new Shape().add(chip(0, .0400, .0150, floor + .003), ...[-1, 1].flatMap(k => [chip(k * .0455, .0075, .0088, floor + .0022), chip(k * .0455, -.0115, .0088, floor + .0022), chip(k * .0165, -.0445, .0085, floor + .0068)]))), 'lens', null, { lamp: 'head' });
-      // Dark ribs with bright edges hold the mirrors: the cross that one sees in the unlit lamp.
-      add('LAMP_RIBS', pair(new Shape().add(box(0, -.004, .012, .050, floor + .006, .012), box(0, -.022, .058, .0050, floor + .005, .010), box(0, .0095, .040, .0035, floor + .005, .010), ...(g.near ? [-1, 1].flatMap(k => [box(k * .046, .0315, .024, .0030, floor + .004, .008), box(k * .049, -.0365, .020, .0030, floor + .004, .008), box(k * .0285, .060, .0030, .014, floor + .004, .008)]) : []))), 'polish');
+      // Ribs between the mirrors and a ring round all of them: the cross that one sees in the unlit lamp.
+      add('LAMP_RIBS', pair(new Shape().add(box(0, -.0085, .012, .040, floor + .006, .012), box(0, -.024, .060, .0050, floor + .005, .010), box(0, .0065, .050, .0035, floor + .005, .010), S.lathe([[floor, .0775], [floor + .0050, .0765], [floor + .0062, .0750], [floor + .0058, .0735], [floor, .0725]], coarse(56, 24)).map(([a, b, c]) => put([a, b, c])))), 'polish');
     }
 
     // Scoop: low and wide, sides leaning in, open in front with a rolled lip. The mouth leans back, its top stands 4 cm behind its foot.
@@ -210,20 +217,23 @@ module.exports = body => {
       const lean = z => -.040 * (1 - smooth(-1.545, -1.25, z)), outer = zs.map(z => whole(z, 0, lean(z))), T = .0095; // sheet and lip together are a finger thick
       const away = p => [p[0] * 2.4, p[1] - .82, 0], inside = p => [-p[0] * 2.4, .82 - p[1], 0];
       add('SCOOP', net(outer, p => [p[0] * .3, 1, 0]), 'paint', uv.black);
-      const front = lerp(-1.545, 0, 0), bulge = coarse([[0, 0], [.0012, -.0030], [.0040, -.0046], [.0070, -.0036], [.0095, -.0004]], [[0, 0], [.0045, -.0045], [.0095, 0]], [[0, 0], [.0095, 0]]);
+      const front = lerp(-1.545, 0, 0), bulge = coarse([[0, 0], [.0012, -.0030], [.0040, -.0046], [.0070, -.0036], [.0095, 0]], [[0, 0], [.0045, -.0045], [.0095, 0]], [[0, 0], [.0095, 0]]);
       add('SCOOP_LIP', net(bulge.map(([off, dz]) => whole(front, off, lean(front)).map(([x, y, z]) => [x, y, z + dz])), p => [0, 0, -1]), 'paint', uv.black);
       if (g.near) add('SCOOP_LIP_BACK', net([whole(front, T, lean(front)), whole(front + .012, T + .0045, lean(front + .012))], p => inside(p)), 'black_paint');
       const deep = zs.filter(z => z < -1.30), s0 = g.near ? .012 : 0, t0 = g.near ? T + .0045 : T, inner = [front + s0, ...deep.slice(1)].map(z => whole(z, t0, lean(z)));
       add('SCOOP_INSIDE', net(inner, inside), 'black');
-      // Its floor is the bonnet itself, up to the hole for the air: a frame with a coarse honeycomb across the throat, darkness behind.
+      // In front its floor is the bonnet itself, further in a dull black plate, so that no sky shines up from the bottom of a dark hole.
       const zb = deep.at(-1), last = inner.at(-1), mid = last.length >> 1, base = last.map(([x]) => [x, hood(zb, x) - .001, zb]);
       add('SCOOP_BACK', S.sheet([last, base], { out: FRONT }), 'dark');
+      const fx = z => sect(z, t0).at(-1)[0] - .0006, floorZ = [front + .006, ...deep.slice(1)];
+      add('SCOOP_FLOOR', S.sheet(floorZ.map(z => [-1, -.5, 0, .5, 1].map(k => [k * fx(z), hood(z, k * fx(z)) + .0015, z])), { out: UP }), 'black');
       if (!g.far) {
-        const zm = -1.345, H = rise(zm) - .016, mesh = honeycomb(.205, H / 2, coarse(.0145, .028), coarse(.0020, .004), g.near).map(S.frame([0, hood(zm, 0) + H / 2 + .002, zm], [1, 0, 0], UP, FRONT));
-        add('SCOOP_MESH', mesh, 'dark');
-        // Two flat ram wedges stand on the bonnet in front of the lower corners of the mouth.
-        const y = (x, z, h) => [x, hood(z, x) + h, z], A = y(.035, -1.710, .0004), B = y(.178, -1.713, .0004), C = y(.262, -1.706, .0004), D = y(.134, -1.636, .0125), E = y(.264, -1.622, .0150), d = y(.130, -1.622, .0135), F = y(.264, -1.604, .0150), G = y(.122, -1.600, .0135), low = (x, z) => y(x, z, -.002);
-        const wedge = new Shape().add(new Shape().tri(A, B, D).facing(UP), new Shape().quad(B, C, E, D).facing(UP), new Shape().quad(D, E, F, G).facing(UP), new Shape().quad(A, D, G, low(.122, -1.600)).facing([-1, .2, .4]), new Shape().quad(G, F, low(.264, -1.604), low(.122, -1.600)).facing([0, 0, 1]), new Shape().quad(C, E, F, low(.264, -1.604)).facing([1, 0, 0]));
+        // In the lower corners of the mouth stand two flat rams with an upright front, and from the inner end of each a small wedge runs out
+        // forward to the middle.
+        const y = (x, z, h) => [x, hood(z, x) + h, z], a = (h, d = 0) => y(.1280, -1.6470 + d, h), b = (h, d = 0) => y(.2620, -1.6260 + d, h * .85), A = y(.1240, -1.5980, .0150), A0 = y(.1240, -1.5980, -.002), B2 = y(.2620, -1.5880, .0120), B0 = y(.2620, -1.5880, -.002), T = y(.0320, -1.7050, .0003), M = y(.1600, -1.7050, .0003);
+        const bend = [[0, .0135], [.0006, .0152], [.0022, .0160]].map(([d, h]) => [a(h, d), b(h, d)]), K = mix(bend[1][0], bend[1][1], .10), K0 = mix(a(-.002), b(-.002), .22);
+        const wedge = new Shape().add(S.sheet([[a(-.002), b(-.002)], ...bend, [A, B2]], { out: [0, 1, -1] }), new Shape().quad(b(-.002), bend[2][1], B2, B0).facing([1, 0, 0]), new Shape().quad(A, B2, B0, A0).facing([0, 0, 1]),
+          new Shape().tri(T, M, K).facing([0, 1, -.3]), new Shape().tri(M, K0, K).facing([1, .2, -.3]), new Shape().tri(T, K, A).facing([-.3, 1, .2]), new Shape().tri(T, A, A0).facing([-1, .2, 1]));
         add('SCOOP_RAM', pair(wedge), 'paint', uv.black);
       }
     }
@@ -231,7 +241,7 @@ module.exports = body => {
     // Radiator, oil cooler hoses, latch and the dark box round them. One sees them only dimly between the bars.
     function behindGrille() {
       const zr = -2.036, R = .372, y0 = .474, y1 = .652, box = (w, h, d, x, y, z, r = .003) => S.box(w, h, d, { bevel: g.near ? r : 0, place: S.move(x, y, z) });
-      const roofRow = x => [[x, .661, grille(x, .661) + .020], [x, .668, -2.20 + .10 * Math.abs(x)], [x, .672, -2.02]], floorRow = x => [[x, .4690, grille(x, .469) + .030], [x, .4635, Math.max(-2.12, grille(x, .469) + .05)], [x, .4600, -2.02]];
+      const roofRow = x => [((e, k) => [x, e[1] - .0166 * k, e[2] + (x === 0 ? .026 : .030)])(L.edge(Math.min(.528, Math.abs(x))), 1), [x, .663, grille(x, .661) + .022], [x, .668, -2.20 + .10 * Math.abs(x)], [x, .672, -2.02]], floorRow = x => [[x, .4690, grille(x, .469) + .030], [x, .4635, Math.max(-2.12, grille(x, .469) + .05)], [x, .4600, -2.02]];
       const xs = along(x => x, -.560, .560, coarse(.08, .14, .28));
       add('GRILLE_BOX', new Shape().add(S.sheet(xs.map(roofRow), { out: [0, -1, 0] }), S.sheet(xs.map(floorRow), { out: UP }), ...pair(S.sheet([.455, .56, .675].map(y => [[.5215, y, -2.17], [.505, y, -2.09], [.46, y, -2.022]]), { out: [-1, 0, -.3] })), S.sheet([.455, .675].map(y => [-.47, 0, .47].map(x => [x, y, -2.024])), { out: FRONT }), ...pair(S.sheet([.453, .52].map(y => [[.455, y, -2.040], [.598, y, -2.046]]), { out: FRONT }))), 'black');
       if (g.far) return;
@@ -240,7 +250,7 @@ module.exports = body => {
       for (let i = 0; i < n; i++) { const x = -R + (i + .5) * wx, w = wx * .28; core.add(S.sheet([y0, y1].map(y => [[x - w, y, zr + .006], [x - w * .5, y, zr], [x + w * .5, y, zr], [x + w, y, zr + .006]]), { out: FRONT })); }
       add('RADIATOR_TUBES', core, 'dash');
       add('RADIATOR_FINS', S.sheet(range(coarse(45, 9), i => { const y = lerp(y0, y1, i / coarse(44, 8)); return [[-R, y, zr + (i % 2 ? .009 : .005)], [R, y, zr + (i % 2 ? .009 : .005)]]; }), { out: FRONT }), 'black');
-      add('RADIATOR_FRAME', new Shape().add(...pair(box(.034, .186, .050, R + .018, .563, zr + .010, .006)), box(2 * R, .014, .034, 0, y1 + .006, zr + .006), box(2 * R, .012, .034, 0, y0 - .005, zr + .006)), 'iron');
+      add('RADIATOR_FRAME', new Shape().add(...pair(box(.034, .186, .050, R + .018, .563, zr + .010, .006)), box(2 * R, .014, .034, 0, y1 + .006, zr + .006), box(2 * R, .012, .034, 0, y0 - .005, zr + .006)), 'dash');
       // Two braided hoses with their unions: a long one hangs in a bow from side to side, a short one runs beside it.
       const hose = (points, r) => { // near: two sets of threads wind round it against each other
         if (!g.near) return S.tube(S.curve(points, 4), r, { seg: 6 });
@@ -283,10 +293,10 @@ module.exports = body => {
       const rows = list.map(s => {
         const b = L.bumper(s), u = Math.abs(s), k = u > 8.3 ? Math.sqrt(Math.max(.003, 1 - ((u - 8.3) / .7) ** 2)) : 1, h = .030 * (1 - .30 * smooth(7.4, 9, u)) * lerp(.12, 1, k), y = b.at[1] - lerp(.008, .003, smooth(6, 9, u)), P = (d, e) => [b.at[0] + b.out[0] * d, y + e * h, b.at[2] + b.out[2] * d];
         const D = gapAt(b, u);
-        const f = face.map(([d, e]) => [Math.max(d * k + (1 - k) * -D, -D - .002), e]), a = -D - .004; // tucked a little behind the paint
-        return [P(a, .955), ...(g.far ? [] : [P(lerp(a, f[0][0], .4), .985), P(lerp(a, f[0][0], .75), 1)]), ...f.map(([d, e]) => P(d, e)), P(Math.max(a, -.010), -.90), P(Math.max(a, -.012), -.35)];
+        const f = face.map(([d, e], i) => [Math.max(d * k + (1 - k) * -D, -D - .002 + (i < 5 ? i * .0004 : 0)), e]), a = -D - .004; // tucked a little behind the paint
+        return [P(a, .955), ...(g.far ? [] : [P(lerp(a, f[0][0], .4), .985), P(lerp(a, f[0][0], .75), 1)]), ...f.map(([d, e]) => P(d, e)), P(Math.max(a, -.010), -.90)];
       });
-      add('BUMPER', net(rows, p => [p[0] * .4, p[1] > .426 ? 3 : p[1] < .3725 ? -3 : 0, -1]), 'chrome', chrome);
+      add('BUMPER', net(rows, (m => p => sub(p, m.get(p[0].toFixed(6) + p[1].toFixed(6) + p[2].toFixed(6))))(new Map(rows.flatMap((r, i) => { const b = L.bumper(list[i]), ds = r.map(p => (p[0] - b.at[0]) * b.out[0] + (p[2] - b.at[2]) * b.out[2]), ys = r.map(p => p[1]), d = (Math.min(...ds) + Math.max(...ds)) / 2, c = [b.at[0] + b.out[0] * d, (Math.min(...ys) + Math.max(...ys)) / 2, b.at[2] + b.out[2] * d]; return r.map(p => [p[0].toFixed(6) + p[1].toFixed(6) + p[2].toFixed(6), c]); })))), 'chrome', chrome);
       add('BUMPER_END', pair(flat(rows.at(-1), [1, 0, .3])), 'chrome', chrome);
       // Round bolt heads on the lower half, two on each side of the middle and one at the corner.
       if (!g.far) add('BUMPER_BOLTS', pair(new Shape().add(...[[2.4, -.52], [4.72, -.52], [6.55, -.50]].map(([s, e]) => { const b = L.bumper(s), y = b.at[1] - .008 + e * .030, d = .0316, n = unit([b.out[0], -.42, b.out[2]]); return turnedPart([b.at[0] + b.out[0] * (d - .0014), y, b.at[2] + b.out[2] * (d - .0014)], n, coarse([[0, .0085], [.0016, .0084], [.0034, .0074], [.0046, .0052], [.0051, .0025], [.0052, 0]], [[0, .0085], [.0032, .0074], [.0052, 0]]), coarse(16, 8)); }))), 'polish');
@@ -319,10 +329,10 @@ module.exports = body => {
       // Spoiler: starts behind the valance and runs down to the edge near the road.
       const ws = coarse([0, .02, .07, .15, .25, .36, .48, .6, .72, .84, .94, 1], [0, .06, .22, .45, .7, .9, 1], [0, .5, 1]), from = s => foldAt(s) - .06 * lap(s), sv = (s, w) => { const a = from(s); return a + (2 - a) * w; };
       const spoiler = cs.map(s => ws.map(w => chin(s, sv(s, w)))), faceOut = p => [p[0] * 1.8, .1, -1];
-      add('CHIN', net(spoiler, faceOut), 'paint', uv.front);
+      add('CHIN', skinOf(spoiler, faceOut), 'paint', uv.front);
       // The back of the sheet can be seen past the wheel.
       const vb = coarse([.2, .4, .55, .7, .85, 1, 1.15, 1.3, 1.5, 1.7, 1.85, 2], [.3, .6, 1, 1.4, 2], [1, 2]), backs = cs.map(s => vb.map(v => chin(s, v)));
-      add('CHIN_BACK', turned(net(shifted(backs, faceOut, (i, j) => -.0066 * Math.min(1, (2 - vb[j]) / .15) - .0006), faceOut)), 'black_paint');
+      add('CHIN_BACK', skinOf(shifted(backs, faceOut, (i, j) => -.0066 * Math.min(1, (2 - vb[j]) / .15) - .0006).map(r => r.map(p => p.slice(0, 3))), p => faceOut(p).map(v => -v)), 'black_paint');
       const edge = cs.map(s => chin(s, 2)), inn = edge.map(([x, y, z], i) => { const k = 1 - smooth(.49, .70, Math.abs(cs[i])); const c = unit([-x * .9, 0, 1]); return [[x, y, z], [x + c[0] * .0012, y - .0032, z + c[2] * .0012], [x + c[0] * .005, y - .0052, z + c[2] * .005], [x + c[0] * .010, y - .0045, z + c[2] * .010], [x + c[0] * (.012 + .09 * k), y + .012 * k, z + c[2] * (.012 + .09 * k)], [x + c[0] * (.014 + .09 * k), y + .012 * k + lerp(-.003, .02, k), z + c[2] * (.014 + .26 * k)]]; });
       add('CHIN_UNDER', S.sheet(inn.filter((_, i) => Math.abs(cs[i]) < .74), { out: p => [-p[0] * .9, -1.2, .9], thick: .002 }), 'black_paint');
       // Flat plate from the spoiler back to the floor that sides.js draws (it begins at z -1.86). It gets narrow there, because the tyres turn.
@@ -337,11 +347,11 @@ module.exports = body => {
       add('CHEEK_BACK', pair(new Shape().add(turned(net(cheekBack, outwards)), strip(cheeks.map(r => r.at(-1)), cheekBack.map(r => r.at(-1)), () => [-.4, -.4, 1]))), 'black_paint');
 
       // ---- amber lamps: round, looking straight ahead, in an oval hole of the slanting skin ----
-      const depth = -1.952, C = [.6895, .3375, -2.0210], walls = [], rim = [...hole(1), hole(1)[0]].map(p => skin(...p));
+      const depth = -1.952, C = [.6800, .3375, -2.0260], walls = [], rim = [...hole(1), hole(1)[0]].map(p => skin(...p));
       const bowl = roll(valanceShape, on(rim, .003), { r: g.far ? .0002 : .0030, steps: coarse(3, 2, 1), depth: 0, walls, more: e => [[e[0], e[1], Math.max(depth, e[2] + .004)]] });
       add('AMBER_BOWL', pair(bowl.add(flat(walls.map(r => r.at(-1).slice(0, 3)), FRONT))), 'black_paint');
       const amber = at(C), na = coarse(32, 16, 8);
-      add('AMBER', pair(lathe(coarse([[-.060, .0230], [-.004, .0228], [.0024, .0219], [.0078, .0196], [.0122, .0156], [.0154, .0100], [.0168, .0045], [.0170, 0]], [[-.060, .0230], [-.002, .0228], [.0095, .0185], [.0170, 0]], [[-.05, .0230], [0, .0225], [.015, 0]]), na, amber)), 'amber', null, { lamp: 'side' });
+      add('AMBER', pair(lathe(coarse([[-.050, .0230], [-.004, .0228], [.0024, .0219], [.0078, .0196], [.0122, .0156], [.0154, .0100], [.0168, .0045], [.0170, 0]], [[-.060, .0230], [-.002, .0228], [.0095, .0185], [.0170, 0]], [[-.05, .0230], [0, .0225], [.015, 0]]), na, amber)), 'amber', null, { lamp: 'side' });
 
       // ---- rods between valance and spoiler ----
       const end = (f, ball, s, v) => { // the stud stands on the spot of the skin that is nearest to the ball
@@ -401,14 +411,16 @@ function roll(shape, keep, { r = .0014, turn = 90, steps = 3, depth = .012, more
     rows.set(k, out); return out;
   };
   for (const [a, b] of edges) s.add(weave([row(a), row(b)]));
-  if (walls && edges.length) { let e = edges[0]; for (let i = 0; i < edges.length && e; i++) { walls.push(row(e[0])); e = from.get(key(e[1])); } }
+  if (walls && edges.length) { let e = edges.find(q => !to.has(key(q[0]))) || edges[0]; for (let i = 0; i < edges.length && e; i++) { walls.push(row(e[0])); const q = from.get(key(e[1])); if (!q && i + 1 < edges.length + 1) walls.push(row(e[1])); e = q; } }
   return s;
 }
-// The points of a net of rows with their normals. `out` says which side is outside.
+// The points of a net of rows with their normals. The whole net has one outer side; `out`, a direction or a function of the point, says which.
 function litRows(rows, out) {
-  const m = rows.length, n = rows[0].length, at = (i, j) => rows[clamp(i, 0, m - 1)][clamp(j, 0, n - 1)];
-  return rows.map((r, i) => r.map((p, j) => { const N = unit(cross(sub(at(i + 1, j), at(i - 1, j)), sub(at(i, j + 1), at(i, j - 1)))); return lit(p, dot(N, out) < 0 ? N.map(v => -v) : N); }));
+  const m = rows.length, n = rows[0].length, at = (i, j) => rows[clamp(i, 0, m - 1)][clamp(j, 0, n - 1)]; let vote = 0;
+  const N = rows.map((r, i) => r.map((p, j) => { const v = cross(sub(at(i + 1, j), at(i - 1, j)), sub(at(i, j + 1), at(i, j - 1))); vote += dot(v, typeof out === 'function' ? out(p) : out); return unit(v); }));
+  return rows.map((r, i) => r.map((p, j) => lit(p, vote < 0 ? N[i][j].map(v => -v) : N[i][j])));
 }
+const skinOf = (rows, out) => weave(litRows(rows, out));
 // Six-sided cells side by side in a plane, w and h are half the size. thick: the walls get a depth.
 function honeycomb(w, h, pitch, wall, thick) {
   const s = new Shape(), R = pitch / Math.sqrt(3), r = R - wall / Math.sqrt(3), rows = Math.ceil(h / (1.5 * R)) + 1, cols = Math.ceil(w / pitch) + 1;
