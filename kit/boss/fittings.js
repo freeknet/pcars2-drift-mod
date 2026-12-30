@@ -51,6 +51,18 @@ function rolled(f, outline, { out, r = EDGE, turn = 90, steps = 3, depth = .012,
   return s;
 }
 
+// Adds the points where an outline crosses the net lines us and vs. fill() cuts there anyway; with these points the edge that is laid along
+// the outline has the very same corners, and no light falls through between the two.
+function onNet(outline, us, vs) {
+  const out = [], n = outline.length;
+  for (let i = 0; i < n; i++) {
+    const a = outline[i], b = outline[(i + 1) % n], ts = [];
+    for (const [k, list] of [[0, us], [1, vs]]) for (const v of list) { const t = (v - a[k]) / (b[k] - a[k]); if (t > 1e-6 && t < 1 - 1e-6) ts.push([t, k, v]); }
+    out.push(a); for (const [t, k, v] of ts.sort((p, q) => p[0] - q[0])) { const q = a.map((x, j) => x + (b[j] - x) * t); q[k] = v; out.push(q); }
+  }
+  return out;
+}
+
 // Turns a shape drawn round the origin (x across, y up, z out) so that it stands on a point and looks along n.
 function stand(o, n, up = [0, 1, 0]) {
   const W = unit(n), U0 = cross(up, W), U = unit(S.len(U0) < .05 ? cross([0, 0, 1], W) : U0), V = cross(W, U);
@@ -72,4 +84,4 @@ function bead(points, normals, wide, high, { seg = 6, closed = false, sink = .3 
   return weave(rows, { closed: true });
 }
 
-module.exports = { LID_FRONT, EDGE, plus, slerp, normal, lit, weave, rolled, stand, turnedPart, screw, hex, bead };
+module.exports = { LID_FRONT, EDGE, plus, slerp, normal, lit, weave, rolled, onNet, stand, turnedPart, screw, hex, bead };

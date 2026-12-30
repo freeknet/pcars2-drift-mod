@@ -32,5 +32,16 @@ function point(area, column, row) {
 }
 const on = area => p => pixel(area, p).map(v => v / SIZE);
 const uv = { left: on('left'), right: on('right'), hood: on('hood'), top: on('top'), front: on('front'), rear: on('rear'), green: on('green'), black: on('black') };
-uv.side = p => p[0] < 0 ? uv.right(p) : uv.left(p);
+// Behind the front wheel the fender runs on under the free edge of the arch (the vent). Seen from the side both lie on the same pixels, so the
+// skin below keeps the paint of its last visible strip: the stripe runs on into the vent, and the arch above it stays green.
+let vent;
+function underArch(p) {
+  const [x, y, z] = p; if (z > -.85 || z < -1.06 || y < .30 || y > .71) return p;
+  const B = require('./body'); vent ||= B.lines.hump.front.slice(-120); // only now, because body.js loads this file itself
+  if (Math.abs(Math.abs(x) - B.low(z, y)) > 6e-4) return p;
+  let i = 1; while (i < vent.length - 1 && vent[i][1] > y) i++;
+  const [a, b] = [vent[i - 1], vent[i]], edge = a[2] + (b[2] - a[2]) * Math.min(1, Math.max(0, (y - a[1]) / (b[1] - a[1] || 1))) + .0045;
+  return z < edge ? [x, y, edge] : p;
+}
+uv.side = p => { const q = underArch(p); return q[0] < 0 ? uv.right(q) : uv.left(q); };
 module.exports = { SIZE, AREA, pixel, point, uv };

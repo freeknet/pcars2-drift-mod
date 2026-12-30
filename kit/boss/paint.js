@@ -10,7 +10,7 @@ const T = require('./letters');
 const { clamp, range, curve } = require('../delorean/textures/shapes');
 const L = B.lines;
 // Colour and shine. The renderer's sun makes the green about a third lighter than it stands here.
-const GREEN = [[84, 111, 51], [62, 63, 60, 200]], BLACK = [[11, 11, 12], [58, 58, 62, 235]];
+const GREEN = [[80, 108, 48], [62, 63, 60, 200]], BLACK = [[11, 11, 12], [58, 58, 62, 235]];
 const STRIPE = [[13, 13, 14], [54, 54, 57, 206]], RED = [[176, 22, 26], [60, 58, 60, 204]], INK = [[12, 12, 13], [50, 50, 53, 200]];
 
 // ---- drawing: outlines with exact edges ----
@@ -90,22 +90,26 @@ const drop = z => { const K = [[-1.2, .0365], [-.80, .0335], [-.65, .0305], [-.5
 const creaseY = z => L.crease(z)[1], TOP = .0052;
 const LOW = { top: .4295, foot: .3845, gap: .0070, line: .0062 }; // the lower band, and the thin line beside it
 const FRONT = { post: -.8065, cut: .6080, block: .5480, rear: y => -.7745 + (.5480 - y) * .152 }; // front end: the upper piece, the block with the 427, its slanted rear edge
+// z of an arch's foot line at the height y: `rear` its rear end, otherwise its front end.
+function footAt(end, rear, y) { const h = L.hump[end], n = h.length, list = rear ? h.slice(n >> 1) : h.slice(0, n >> 1).reverse(); let i = 1; while (i < list.length - 1 && list[i][1] > y) i++; const [a, b] = [list[i - 1], list[i]]; return a[2] + (b[2] - a[2]) * clamp((y - a[1]) / (b[1] - a[1] || 1), 0, 1); }
 function stripes() {
-  const doorEnd = z => z - .0035, end = doorEnd(L.doorRear(.698)[2]), foot = y => { const h = L.hump.front.slice(-120); let b = h[0], d = 9; for (const p of h) if (Math.abs(p[1] - y) < d) { d = Math.abs(p[1] - y); b = p; } return b[2] + .0015; };
-  const zs = range(60, i => FRONT.post + (end - FRONT.post) * i / 59), under = (z, more = 0) => creaseY(z) - drop(z) - more, ahead = range(12, i => { const y = .6975 - (.6975 - FRONT.cut) * i / 11; return [foot(y), y]; });
+  const doorEnd = z => z - .0035, end = doorEnd(L.doorRear(.698)[2]), foot = y => footAt('front', true, y) + .0022;
+  const zs = range(60, i => FRONT.post + (end - FRONT.post) * i / 59), under = (z, more = 0) => creaseY(z) - drop(z) - more, high = creaseY(foot(.695)) - TOP, ahead = range(16, i => { const y = high - (high - FRONT.cut) * i / 15; return [foot(y), y]; });
   // the upper piece: along the crease, down the edge of the hump, back at the cut, up the post
   const start = ahead[0][0], upper = [...range(20, i => { const z = start + (FRONT.post - start) * i / 20; return [z, creaseY(z) - TOP]; }), ...zs.map(z => [z, creaseY(z) - TOP]), ...zs.slice(1).reverse().map(z => [z, under(z)]), ...bends([[zs[2], under(zs[2])], [FRONT.post, under(FRONT.post), .013], [FRONT.post, FRONT.cut]]).slice(1), ...ahead.slice().reverse().slice(0, -1)];
   const thin = .0062, off = LOW.gap + thin / 2, post = FRONT.post + off;
   const upperLine = band([[post, FRONT.cut], ...bends([[post, FRONT.cut], [post, under(post, off), .017], [zs[4], under(zs[4], off)]]).slice(1), ...zs.slice(5).map(z => [z, under(z, off * (1 - .25 * ease((z + .4) / 1.1)))])], t => thin * (1 - .35 * t));
   // the lower piece: the block under the letters runs into the lower band, which ends at the rear hump
-  const hump = y => { const h = L.hump.rear.slice(0, 120); let b = h[0], d = 9; for (const p of h) if (Math.abs(p[1] - y) < d) { d = Math.abs(p[1] - y); b = p; } return b[2] - .0015; };
+  const hump = y => footAt('rear', false, y) - .0015;
   const R = FRONT.rear, along = [[R(FRONT.block), FRONT.block], [R(LOW.top), LOW.top, .016], [hump(LOW.top), LOW.top]], lower = [...bends(along), [hump(LOW.foot), LOW.foot], ...range(14, i => { const y = LOW.foot + (FRONT.block - LOW.foot) * i / 13; return [foot(y), y]; })];
   const up = LOW.top + off, lineTop = FRONT.block - thin / 2, lowerLine = band(bends([[foot(lineTop), lineTop], [R(lineTop) + off, lineTop, .004], [R(up) + off, up, .021], [hump(up), up]]), thin);
   const footLine = band([[foot(LOW.foot - off), LOW.foot - off], [hump(LOW.foot - off), LOW.foot - off]], thin * .92);
   // the rear corner, between the hump and the bumper: it climbs a little towards the tail
-  const rise = z => .4995 + (z - 1.975) * .078, edge = y => { const h = L.hump.rear.slice(120); let b = h[0], d = 9; for (const p of h) if (Math.abs(p[1] - y) < d) { d = Math.abs(p[1] - y); b = p; } return b[2] + .0015; };
+  const rise = z => .4995 + (z - 1.975) * .078, edge = y => footAt('rear', true, y) + .0015;
   const piece = (a, b) => { const A = edge(a + .4995), B2 = edge(b + .4995); return [[A, rise(A) + a], [2.36, rise(2.36) + a], [2.36, rise(2.36) + b], [B2, rise(B2) + b]]; };
-  return { black: [upper, upperLine, lower, lowerLine, footLine], corner: [piece(-.0125, -.0575), piece(0, -thin), piece(-.0575 - LOW.gap, -.0575 - LOW.gap - thin)], letters: { boss: [-.8255, .5735], number: [-.8235, .5215] } };
+  // The last piece of it runs round the corner and ends behind the bumper. There the sheet looks from behind.
+  const last = rise(2.312), tail = [[0, -thin], [-.0125, -.0575], [-.0575 - LOW.gap, -.0575 - LOW.gap - thin]].map(([a, b]) => [[.800, last + a], [.92, last + a], [.92, last + b], [.800, last + b]]);
+  return { tail, black: [upper, upperLine, lower, lowerLine, footLine], corner: [piece(-.0125, -.0575), piece(0, -thin), piece(-.0575 - LOW.gap, -.0575 - LOW.gap - thin)], letters: { boss: [-.8255, .5735], number: [-.8235, .5215] } };
 }
 
 // ---- the handwritten name: strokes in a box of its own, letters about 1 high ----
@@ -123,7 +127,8 @@ const SCRIPT = [
 ].map(stroke);
 
 function sides() {
-  const { black, corner, letters } = stripes();
+  const { black, corner, tail, letters } = stripes();
+  for (const p of tail) for (const k of [1, -1]) fill([p.map(([x, y]) => pixel('rear', [x * k, y, 0]))], STRIPE, { within: 'rear' });
   for (const area of ['left', 'right']) {
     const k = AREA[area].s, at = ([z, y]) => pixel(area, [0, y, z]), draw = (list, look) => fill(list, look, { within: area });
     for (const p of [...black, ...corner]) draw([p.map(at)], STRIPE);
@@ -145,7 +150,7 @@ const weave = (x, y) => {
 };
 function bonnet() {
   // Front edge, corner, long side: each a smooth line, the points of the body are only its marks.
-  const marks = L.bonnetPanel, k0 = marks.findIndex(p => p[0] > .48), k1 = marks.findIndex((p, i) => i > k0 + 1 && p[0] < marks[i - 1][0]), flat = curve(marks.slice(0, k0 + 1), 6), long = curve(marks.slice(k0 + 1, k1), 4), half = [...flat, ...long, ...curve(marks.slice(k1 - 1), 6).slice(1)];
+  const marks = L.bonnetPanel, k0 = marks.findIndex(p => p[0] > .48), k1 = marks.findIndex((p, i) => i > k0 + 1 && p[0] < marks[i - 1][0]), flat = curve([...marks.slice(1, k0 + 1).reverse().map(([x, y, z]) => [-x, y, z]), ...marks.slice(0, k0 + 1)], 6).slice(6 * k0), long = curve(marks.slice(k0 + 1, k1), 4), half = [...flat, ...long, ...curve(marks.slice(k1 - 1), 6).slice(1)];
   const whole = [...half, ...half.slice(1, -1).reverse().map(([x, y, z]) => [-x, y, z])].map(([x, , z]) => [x, z]), at = ([x, z]) => pixel('hood', [x, 0, z]), k = AREA.hood.s, draw = (list, look, o) => fill(list, look, { within: 'hood', ...o });
   draw([whole.map(at)], weave);
   // A thin black line runs round the panel, a finger's width of green between them.
@@ -157,7 +162,7 @@ function bonnet() {
   draw([[...side(-1, 0), ...side(1, 0).reverse()].map(at)], RED);
   for (const s of [-1, 1]) draw([band(side(s, .0075), .0018).map(at)], [[96, 14, 17], RED[1]], { strength: .85 });
   // The name lies across the front end of the stripe: red on black, with a dark rim that keeps it readable on the red.
-  const box = .0335, [x0, y0] = at([.268, -2.2045]), pen = ([a, b]) => [x0 + (a + b * .20) * box * k * .94, y0 - (b - a * .035) * box * k];
+  const box = .0335, [x0, y0] = at([.268, -2.1965]), pen = ([a, b]) => [x0 + (a + b * .20) * box * k * .94, y0 - (b - a * .035) * box * k];
   const strokes = SCRIPT.map(f => more => f(more).map(p => p.map(pen)).map(p => area2(p) < 0 ? p.reverse() : p));
   for (const f of strokes) draw(f(.085), INK); for (const f of strokes) draw(f(.012), [[196, 26, 30], RED[1]]);
 }
@@ -168,7 +173,7 @@ function marks() {
     const at = ([x, y]) => pixel(area, [x, y, 0]), k = AREA[area].s; fill([tri.map(at)], RED, { within: area });
     for (const [word, x, y, height, wide] of words) { const [c, r] = at([x, y]); for (const g of T.text(word, { height, wide, bold: .8 })) fill([g.outer, ...g.holes].map(p => p.map(([a, b]) => [c + a * k, r - b * k])), GREEN, { within: area }); }
   };
-  put('front', [[.4055, .200], [.4125, .1300], [.3640, .1300]], [['T', .4000, .1730, .0100, 1], ['O', .3975, .1570, .0105, 1.05], ['W', .3945, .1405, .0110, 1.05]]);
+  put('front', [[.3935, .197], [.4150, .1300], [.3665, .1300]], [['T', .3935, .1715, .0098, 1], ['O', .3930, .1563, .0104, 1.05], ['W', .3920, .1405, .0108, 1.05]]);
   put('rear', [[-.405, .3660], [-.327, .3820], [-.334, .3665], [-.327, .3510]], [['TOW', -.3575, .3665, .0105, 1]]);
 }
 
@@ -178,13 +183,15 @@ function gaps() {
   const s = AREA.left.s, both = f => { for (const area of ['left', 'right']) f(p => pixel(area, p)); };
   const r = (n, a, b, f) => range(n, i => f(a + (b - a) * i / (n - 1))), low = L.doorLow, c = .035, zf = L.doorFront(low + c)[2], zr = L.doorRear(low + c)[2];
   const door = [...r(60, .885, low + c, y => L.doorFront(y)), ...bends([[zf, low + c], [zf, low, .0352], [zr, low, .0352], [zr, low + c]]).slice(1, -1).map(([z, y]) => [0, y, z]), ...r(60, low + c, .885, y => L.doorRear(y))];
-  both(at => { measure(door.map(at), 6); measure(r(40, .412, .664, L.seam).map(at), 6); measure(r(40, .545, .845, x => { const z = L.seamTop(x)[2]; return [x, B.high(z, B.highX(z, x))[1], z]; }).map(at), 6); });
+  both(at => { measure(door.map(at), 6); measure(r(40, .412, .664, L.seam).map(at), 6); });
   for (const k of [1, -1]) {
-    measure(r(90, -2.25, -.63, z => { const p = L.bonnetGap(z); return [p[0] * k, p[1], p[2]]; }).map(p => pixel('hood', p)), 6);
-    measure(r(40, .412, .664, L.seam).map(p => pixel('front', [p[0] * k, p[1], p[2]])), 6);
+    measure(r(90, -2.30, -.63, z => { const p = L.bonnetGap(z); return [p[0] * k, p[1], p[2]]; }).map(p => pixel('hood', p)), 6);
     measure(r(30, 1.80, 2.32, z => [L.bootGap * k, 0, z]).map(p => pixel('top', p)), 5);
   }
   shade(d => .42 + .58 * ease((d - .9) / 3.4));
+  // On top the fender lies nearly flat, and one pixel of the side view is a long way there: only a hair.
+  both(at => measure(r(40, .545, .845, x => { const z = L.seamTop(x)[2]; return [x, B.high(z, B.highX(z, x))[1], z]; }).map(at), 3));
+  shade(d => .60 + .40 * ease((d - .3) / 1.1));
   // Where a hump leaves the body with a sharp edge, and at the turned lips, a faint shadow.
   both(at => { for (const end of ['front', 'rear']) { const h = L.hump[end], w = B.HUMP[end]; let run = []; h.forEach((p, i) => { if (w[i].sharp > .6) run.push(at(p)); else { if (run.length > 1) measure(run, 9); run = []; } }); if (run.length > 1) measure(run, 9); } });
   shade(d => .80 + .20 * ease(d / (.0095 * s)));
