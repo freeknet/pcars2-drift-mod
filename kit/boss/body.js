@@ -66,7 +66,7 @@ const browRows = [[0, .680, -2.372], [.10, .680, -2.364], [.20, .679, -2.349], [
 const edgeAt = spline([[-.10, .680, -2.364], ...browRows]);
 const cornerX = spline([[-2.300, .45], [-2.258, .60], [-2.192, .70], [-2.095, .80], [-2.012, .845], [-1.95, .860], [-1.90, .866]]);
 // How much the crease stands out: a narrow shelf that catches the sky, with a small shadow under it. It fades towards nose and tail.
-const shelf = z => soft((z + 1.30) / .30) * (1 - .6 * soft(clamp((z - 1.8) / .4, 0, 1)));
+const shelf = z => soft((z + 1.30) / .30) * (1 - soft(clamp((z - 1.8) / .4, 0, 1)));
 const creaseX = z => z < -1.95 ? cornerX(z)[0] : sideAt(z)[6] + .007 * shelf(z);
 const crease = z => [creaseX(z), creaseY(z)[0], z];
 function low(z, y) {
@@ -348,7 +348,7 @@ const top = (z, x) => { const u = Math.abs(x), i = inner(z); if (u <= i[0]) retu
 const body = { GAP, TAIL, stance, out, uv, S, ...M, section, low, high, house, hood, roof, screen, cap, chin, cheek, tailZ, arch, rib, HUMP, inner, onSkin, creaseY: z => creaseY(z)[0], doorFrontZ: y => doorFrontZ(y)[0], doorRearZ: y => doorRearZ(y)[0], seamZ: y => seamAt(y)[0], sillLow: z => sillLow(z)[0], ventRise, grid, along, lowSkin, highSkin, houseSkin, hoodSkin, capSkin, hem, lowAt, highT, highX, houseT, houseX, lines: line,
   add, pair, round, line: wire, ring, face, at, flank, shoulder, top, edge: line.edge, crease, bumper, rearBumper };
 module.exports = Object.assign(body, {
-  EXHAUSTS: [[.832, .172, .49], [-.832, .172, .49]],
+  EXHAUSTS: [[.84, .183, .373], [-.84, .183, .373]],
   build({ detail = 'near' } = {}) {
     out.length = 0;
     for (const file of ['sides', 'nose', 'tail', 'glass']) require('./' + file)(body)(detail);

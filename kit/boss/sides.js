@@ -34,11 +34,11 @@ module.exports = body => {
   const plainUp = (z, t) => { const c = across(z), a = high(z, t); if (!c.f) return a; const b = c.f(t); return [lerp(a[0], b[0], c.own), lerp(a[1], b[1], c.own), z]; };
   // The rear edge of the scoop stands 2 cm proud, so it catches air and hides the opening from behind; the shoulder of the quarter swells with it.
   const swell = (z, y) => z < .69 || z > 1.32 || y < .706 ? 0 : .020 * soft((z - .69) / .22) * (1 - soft((z - .95) / .37)) * soft((y - .706) / .115) * (1 - soft((y - .85) / (high(z, 4)[1] - .85)));
-  // Behind the rear arch the car has no crease: the photo shows one even panel from the shoulder down. It comes back just before TAIL, where
-  // tail.js goes on with the crease of body.js.
+  // Behind the rear arch the car has no crease: the photo shows one even panel from the shoulder down. tail.js goes on
+  // with the same smooth curve (IRON there).
   const UNDER = .10, ABOVE = .12, ironed = new Map();
   function iron(z, y, x) {
-    const w = soft((z - 1.60) / .20) * (1 - soft((z - 2.16) / .10)), c = creaseY(z); if (w <= 0 || y <= c - UNDER || y >= c + ABOVE) return x;
+    const w = soft((z - 1.60) / .20), c = creaseY(z); if (w <= 0 || y <= c - UNDER || y >= c + ABOVE) return x;
     const key = Math.round(z * 1e7); let q = ironed.get(key);
     if (!q) {
       const topAt = v => { let a = 0, b = 4; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (plainUp(z, m)[1] < v) a = m; else b = m; } return plainUp(z, a)[0]; }, e = .004, y0 = c - UNDER, y1 = c + ABOVE;
@@ -177,7 +177,7 @@ module.exports = body => {
     const drTop = highGap(doorRearZ, 1), mouthT = mouth.map(([z, y]) => [z, upT(z, y)]);
     skin('QUARTER', upSkin([...creaseHigh(dr1, c3).slice(0, -1), ...R.over.map(zt).slice(0, -1), ...creaseHigh(c4, TAIL), ...along(t => [TAIL, t], 0, 4, pick(.25, .25, 1)).slice(1, -1), ...innerEdge(TAIL, drTop.at(-1)[0]), ...drTop.slice().reverse().slice(1, -1)], g, { holes: [mouthT] }));
     const lowEnd = .338;
-    skin('QUARTER_TAIL', fill([...R.after.map(zy), ...along(y => [TAIL, y], lowEnd, cy(TAIL), step), ...creaseLow(TAIL, c4).slice(1, -1)], g.zs, g.low, down, { out: X }));
+    skin('QUARTER_TAIL', fill([...R.after.map(zy), ...along(y => [TAIL, y], lowEnd, cy(TAIL), step), ...creaseLow(TAIL, c4).slice(1, -1)], g.zs, along(y => y, lowEnd, cy(TAIL), g.far ? .18 : g.near ? .025 : .07).slice(1, -1), down, { out: X }));
     scoop();
 
     // ---- doors ----

@@ -135,16 +135,15 @@ module.exports = body => {
       const at = off => (x, z) => [x, roof(z, x) + off, z + off * .27], out = [0, 1, .3], xs = along(x => x, -H, H, coarse(.05, .14, .56)).slice(1, -1), zs = along(z => z, .94, 1.82, coarse(.05, .16, .45)).slice(1, -1);
       const whole = half => [...half, ...half.slice(1, -1).reverse().map(([x, z]) => [-x, z])], grow = (half, dx, dl, dt) => half.map(([x, z]) => { const k = clamp((z - glassZ(x)) / (LOWZ - glassZ(x)), 0, 1); return [x * (1 + dx / H), z + lerp(-dt, dl, k)]; });
       const rim = whole(grow(open, .003, .003, .003)), sight = whole(grow(open, -.030, -.046, -.024));
-      if (g.far) { add('GLASS_REAR', fill(rim, xs, zs, at(-.004), { out }), 'glass'); return; }
       add('GLASS_REAR', fill(sight, xs, zs, at(-.004), { out }), 'glass');
       add('GLASS_REAR_BORDER', fill(rim, xs, zs, at(-.004), { out, holes: [sight] }), 'glass_black');
       const path = whole(grow(open, -.003, -.003, -.003));
-      add('GLASS_REAR_SEAL', bead(path.map(p => at(-.0036)(...p)), path.map(p => F.normal((u, v) => [u, roof(v, u), v], p[0], p[1], UP)), .0095, .0030, { seg: coarse(8, 5, 3), closed: true, sink: 1 }), 'rubber');
+      if (!g.far) add('GLASS_REAR_SEAL', bead(path.map(p => at(-.0036)(...p)), path.map(p => F.normal((u, v) => [u, roof(v, u), v], p[0], p[1], UP)), .0095, .0030, { seg: coarse(8, 5, 3), closed: true, sink: 1 }), 'rubber');
       for (const [n, k] of [['LEFT', 1], ['RIGHT', -1]]) {
-        const x = k * .275, z0 = glassZ(x) - .024, z1 = LOWZ + .026, w = .0115, zr = along(z => z, z0, z1, coarse(.035, .12, .4)), tip = coarse([[.0002, .30], [.002, .60], [.006, .88], [.0115, 1]], [[.0002, .4], [.008, 1]], [[0, 1]]);
+        const x = k * .275, z0 = glassZ(x) - .024, z1 = LOWZ + .026, w = .0115, zr = along(z => z, z0, z1, coarse(.035, .12, .15)), tip = coarse([[.0002, .30], [.002, .60], [.006, .88], [.0115, 1]], [[.0002, .4], [.008, 1]], [[0, 1]]);
         const stops = [...tip.map(([d, s]) => [z0 + d, s]), ...zr.slice(1, -1).map(z => [z, 1]), ...tip.slice().reverse().map(([d, s]) => [z1 - d, s])];
         add('STRAP_' + n, S.loft(stops.map(([z, s]) => [[-w * s, .0006], [-w * s, .0038], [-w * s * .82, .0050], [w * s * .82, .0050], [w * s, .0038], [w * s, .0006]].map(([d, h]) => [x + d, roof(z, x) + h, z + h * .27])), { closed: true, caps: [true, true] }), 'polish');
-        add('STRAP_SCREWS_' + n, shape(...[z0 + .0115, z1 - .0115].map(z => screw([x, roof(z, x) + .0050, z + .0013], F.normal((u, v) => [u, roof(v, u), v], x, z, UP), .0042, coarse(12, 7, 5)))), 'steel');
+        if (!g.far) add('STRAP_SCREWS_' + n, shape(...[z0 + .0115, z1 - .0115].map(z => screw([x, roof(z, x) + .0050, z + .0013], F.normal((u, v) => [u, roof(v, u), v], x, z, UP), .0042, coarse(12, 7, 5)))), 'steel');
       }
     }
 

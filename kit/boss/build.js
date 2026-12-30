@@ -112,7 +112,7 @@ function drawn() {
 }
 // Drawing takes seconds, so the finished sheets are kept until one of their sources changes.
 function sheets() {
-  const files = [...fs.readdirSync(__dirname).filter(f => /\.js$/.test(f) && f !== 'build.js' && !/^(body|interior)\.js$/.test(f)).map(own), ...['make-textures.js', 'sheet.js', 'prop-art.js'].map(f => path.join(root, 'kit/delorean/textures', f)), __filename];
+  const files = [...fs.readdirSync(__dirname).filter(f => /\.js$/.test(f) && f !== 'build.js' && f !== 'interior.js').map(own), ...['make-textures.js', 'sheet.js', 'prop-art.js'].map(f => path.join(root, 'kit/delorean/textures', f)), __filename];
   const key = files.map(f => Math.round(fs.statSync(f).mtimeMs) % 1e9).reduce((h, v) => (h * 31 + v) % 4294967291, 7).toString(36), folder = path.join(HOME, 'cache'), file = path.join(folder, key + '.bin');
   if (fs.existsSync(file)) {
     const b = fs.readFileSync(file), size = b.readUInt32LE(0), index = JSON.parse(b.toString('utf8', 4, 4 + size)), out = {};

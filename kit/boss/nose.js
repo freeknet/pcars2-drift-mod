@@ -189,7 +189,7 @@ module.exports = body => {
       const box = (x, y, w, h, a, d) => S.box(w, h, d, { place: ([p, q, r]) => put([a + r, x + p, y + q]) }), chip = (x, y, r, a) => S.lathe([[a, r], [a + r * .55, r * .82], [a + r * .85, r * .4], [a + r * .9, 0]], coarse(20, 8, 5)).map(([c, p, q]) => put([c, x + p, y + q]));
       const facing = s => s.facing(p => FRONT), n = coarse(28, 14, 7);
       if (g.far) { // one bright cross and a ring say enough from there
-        add('LAMP_MIRROR', pair(facing(new Shape().add(dish(0, .038, .026, .009, 8), ...[-1, 1].map(k => square(k * .044, -.002, .034, .040, .006).floor)))), 'lens', null, { lamp: 'head' });
+        add('LAMP_LED', pair(facing(new Shape().add(dish(0, .038, .026, .009, 8), ...[-1, 1].map(k => square(k * .044, -.002, .034, .040, .006).floor)))), 'lens', null, { lamp: 'head' });
         return;
       }
       const tiles = [-1, 1].map(k => square(k * .0455, -.002, .036, .043, .007));
@@ -207,7 +207,7 @@ module.exports = body => {
       const nTop = coarse(9, 6, 3), nBend = coarse(5, 4, 2), nSide = coarse(4, 3, 2), zs = [...along(z => z, -1.545, end, coarse(.024, .044, .10))];
       // Half a cross section at z: from the middle over the bend to the foot. h 0..1 is the height, used for the lean of the mouth.
       const sect = (z, off) => {
-        const H = Math.max(.0004, rise(z) - off), F = foot(z) - off * 1.05, T = lerp(F - .004, W - off * .9, clamp(H / .05, 0, 1)), r = Math.min(.016, H * .42), base = hood(z, T), out = [];
+        const H = Math.max(.0011, rise(z) - off), F = foot(z) - off * 1.05, T = lerp(F - .004, W - off * .9, clamp(H / .05, 0, 1)), r = Math.min(.016, H * .42), base = hood(z, T), out = [];
         const lid = x => base + H + .0055 * (1 - (x / W) ** 2) * clamp(H / .05, 0, 1), a = [T, lid(T)], b = [F, hood(z, F) - .0015], d = unit([b[0] - a[0], b[1] - a[1], 0]);
         const P = [T - r, lid(T - r)], Q = [a[0] + d[0] * r, a[1] + d[1] * r];
         for (let i = 0; i < nTop; i++) { const x = (T - r) * i / nTop; out.push([x, lid(x)]); }
@@ -298,7 +298,7 @@ module.exports = body => {
         const f = face.map(([d, e], i) => [Math.max(d * k + (1 - k) * -D, -D - .002 + (i < 5 ? i * .0004 : 0)), e]), a = -D - .004; // tucked a little behind the paint
         return [P(a, .955), ...(g.far ? [] : [P(lerp(a, f[0][0], .4), .985), P(lerp(a, f[0][0], .75), 1)]), ...f.map(([d, e]) => P(d, e)), P(Math.max(a, -.010), -.90)];
       });
-      add('BUMPER', net(rows, (m => p => sub(p, m.get(p[0].toFixed(6) + p[1].toFixed(6) + p[2].toFixed(6))))(new Map(rows.flatMap((r, i) => { const b = L.bumper(list[i]), ds = r.map(p => (p[0] - b.at[0]) * b.out[0] + (p[2] - b.at[2]) * b.out[2]), ys = r.map(p => p[1]), d = (Math.min(...ds) + Math.max(...ds)) / 2, c = [b.at[0] + b.out[0] * d, (Math.min(...ys) + Math.max(...ys)) / 2, b.at[2] + b.out[2] * d]; return r.map(p => [p[0].toFixed(6) + p[1].toFixed(6) + p[2].toFixed(6), c]); })))), 'chrome', chrome);
+      add('BUMPER', outward(net(rows, (m => p => sub(p, m.get(p[0].toFixed(6) + p[1].toFixed(6) + p[2].toFixed(6))))(new Map(rows.flatMap((r, i) => { const b = L.bumper(list[i]), ds = r.map(p => (p[0] - b.at[0]) * b.out[0] + (p[2] - b.at[2]) * b.out[2]), ys = r.map(p => p[1]), d = (Math.min(...ds) + Math.max(...ds)) / 2, c = [b.at[0] + b.out[0] * d, (Math.min(...ys) + Math.max(...ys)) / 2, b.at[2] + b.out[2] * d]; return r.map(p => [p[0].toFixed(6) + p[1].toFixed(6) + p[2].toFixed(6), c]); }))))), 'chrome', chrome);
       add('BUMPER_END', pair(flat(rows.at(-1), [1, 0, .3])), 'chrome', chrome);
       // Round bolt heads on the lower half, two on each side of the middle and one at the corner.
       if (!g.far) add('BUMPER_BOLTS', pair(new Shape().add(...[[2.4, -.52], [4.72, -.52], [6.55, -.50]].map(([s, e]) => { const b = L.bumper(s), y = b.at[1] - .008 + e * .030, d = .0316, n = unit([b.out[0], -.42, b.out[2]]); return turnedPart([b.at[0] + b.out[0] * (d - .0014), y, b.at[2] + b.out[2] * (d - .0014)], n, coarse([[0, .0085], [.0016, .0084], [.0034, .0074], [.0046, .0052], [.0051, .0025], [.0052, 0]], [[0, .0085], [.0032, .0074], [.0052, 0]]), coarse(16, 8)); }))), 'polish');
@@ -325,7 +325,7 @@ module.exports = body => {
       });
       add('VALANCE_SHELF', net(shelfRows.map(r => r.green), p => [0, 1, -.4]), 'paint', uv.green);
       // The dark duct behind the slot, closed above by the bumper's top. Thin upright plates stand in it.
-      add('CHIN_SLOT', new Shape().add(net(shelfRows.map(r => r.back), p => [0, .7, -.6]), net(shelfRows.map(r => { const q = r.back.at(-1); return [q, [q[0], .4260, Math.min(q[2] - .01, q[2] - .05)], [r.x * 1.005, .4240, r.green[0][2] - .012]]; }), p => [0, -1, 0])), 'black');
+      add('CHIN_SLOT', outward(new Shape().add(net(shelfRows.map(r => r.back), p => [0, .7, -.6]), net(shelfRows.map(r => { const q = r.back.at(-1); return [q, [q[0], .4260, Math.min(q[2] - .01, q[2] - .05)], [r.x * 1.005, .4240, r.green[0][2] - .012]]; }), p => [0, -1, 0]))), 'black');
       if (!g.far) add('CHIN_RIBS', pair(new Shape().add(...[.118, .468].map(x => { const [s] = onChin(x, chin(x / 1.2, 0)[1]), p = chin(s, 0); return S.loft([.006, .030].map(b => [[x - .0013, p[1] + .001, p[2] + b], [x + .0013, p[1] + .001, p[2] + b], [x + .0013, .418, p[2] + b - .012], [x - .0013, .418, p[2] + b - .012]])); }))), 'black_paint');
 
       // Spoiler: starts behind the valance and runs down to the edge near the road.
@@ -393,6 +393,8 @@ module.exports = body => {
 
 // fill() leaves needles along curved outlines, thinner than a hair and some of them folded back. They would confuse the search for free edges.
 function clean(shape, least = 1e-5) { shape.t = shape.t.filter(([a, b, c]) => len(cross(sub(b, a), sub(c, a))) > least * Math.max(len(sub(a, b)), len(sub(b, c)), len(sub(c, a)))); return shape; }
+// Where rows of a net run together at an end, a few tiny faces fold over. Without them nothing is missing, with them there are dark specks.
+function outward(shape) { shape.t = shape.t.filter(([a, b, c]) => { const g = cross(sub(b, a), sub(c, a)); return [a, b, c].reduce((s, p) => s + dot(g, p.slice(3, 6)), 0) > -.05 * len(g); }); return shape; }
 // The free edges of a skin, each in the direction of its triangle: the skin lies to its left. Points keep their normals.
 function border(shape) {
   const key = p => p[0].toFixed(6) + ',' + p[1].toFixed(6) + ',' + p[2].toFixed(6), seen = new Map();

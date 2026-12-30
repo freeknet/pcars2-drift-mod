@@ -20,9 +20,9 @@ module.exports = body => {
   // ---- how the skin turns round the end of the car ----
   // The whole section of the car at z: q 0..1 from the lower edge to the crease, 1..2 over the shoulder, 2..3 over the sail to the gap of the lid.
   const plain = (q, z) => q <= 1 ? [low(z, lerp(LOW, creaseY(z), q)), lerp(LOW, creaseY(z), q), z] : high(z, 4 * (q - 1));
-  // sides.js smooths the crease away behind the rear arch, as in the photo, and lets it come back before TAIL. When it leaves it out up to
-  // TAIL, set IRON to 1: then the same smooth curve goes on here. The two must change together, or the skins part at TAIL.
-  const IRON = 0, UNDER = .10, ABOVE = .12, ironed = new Map();
+  // sides.js smooths the crease away behind the rear arch, as in the photo. With IRON 1 the same smooth curve goes on here; 0 would bring the
+  // crease back. sides.js must follow a change, or the skins part at TAIL.
+  const IRON = 1, UNDER = .10, ABOVE = .12, ironed = new Map();
   function iron([x, y, z]) {
     const c = creaseY(z), u = (y - c + UNDER) / (UNDER + ABOVE), v = 1 - u; if (!IRON || u <= 0 || v <= 0) return [x, y, z];
     let q = ironed.get(z);
@@ -146,8 +146,8 @@ module.exports = body => {
     // ---- cap with the horse, lock ----
     const disc = (name, x, y, profile, look, seg = coarse(48, 20, 8)) => add(name, turnedPart([x, y, panelZ(x, y)], back, profile, seg), look);
     disc('CAP_ROUND', 0, .657, g.far ? [[0, .054], [.013, .052], [.013, 0]] : [[-.002, .054], [.0085, .054], [.0115, .0530], [.0130, .0505], [.0130, .0455], [.0118, .0445], [.0118, .0435], [.0132, .0425], [.0136, .0400], [.0126, .0380], [.0126, 0]], 'glossBlack');
+    add('CAP_HORSE', letters.solid(letters.horse({ width: .083, detail }), .0020, { bevel: .0004, place: S.frame([0, .657, panelZ(0, .657) + (g.far ? .0131 : .0126)], [-1, 0, 0], [0, 1, 0], [0, 0, 1]) }), 'vermilion');
     if (!g.far) {
-      add('CAP_HORSE', letters.solid(letters.horse({ width: .083, detail }), .0020, { bevel: .0004, place: S.frame([0, .657, panelZ(0, .657) + .0126], [-1, 0, 0], [0, 1, 0], [0, 0, 1]) }), 'vermilion');
       add('CAP_RING', S.lathe([[.0131, .0492], [.0137, .0488], [.0137, .0472], [.0131, .0468]], coarse(48, 20, 8)).map(([a, b, c]) => [b, .657 + c, panelZ(0, .657) + a]).facing(back), 'steel');
       if (g.near) add('BOOT_LOCK_SLOT', round(.0030, .0095, .0012, 0, .749, panelZ(0, .749) + .0078, .0004), 'dark');
     }
@@ -286,14 +286,14 @@ module.exports = body => {
       const py = .4085, pz = 2.3425, w = .305, h = .152;
       if (!g.far) add('PLATE_HOLDER', round(.250, .110, .014, 0, py, pz - .010, .003), 'black');
       add('PLATE', shape(S.plate(S.roundRect(w, h, .010, coarse(5, 3, 1)), .0022, { place: S.move(0, py, pz - .0011) })), 'glossBlack');
-      if (!g.far) {
+      {
         const on = S.frame([0, py, pz + .0011], [-1, 0, 0], [0, 1, 0], [0, 0, 1]), rim = S.roundRect(w - .009, h - .009, .008, coarse(5, 3, 1)), rin = S.roundRect(w - .014, h - .014, .006, coarse(5, 3, 1));
-        add('PLATE_RIM', letters.solid([{ outer: S.ccw(rim), holes: [S.ccw(rin).slice().reverse()] }], .0010, { place: on }), 'yellow');
+        if (!g.far) add('PLATE_RIM', letters.solid([{ outer: S.ccw(rim), holes: [S.ccw(rin).slice().reverse()] }], .0010, { place: on }), 'yellow');
         const words = (text, height, y, o) => letters.solid(letters.text(text, { height, detail, ...o }), .0014, { bevel: g.near ? .0004 : 0, place: p => on([p[0], p[1] + y, p[2]]) });
         add('PLATE_TEXT', words('BOSS 427', .066, -.006, { wide: .56, bold: .84, gap: .12, space: .26 }), 'yellow');
         if (g.near) add('PLATE_SCREWS', shape(...[[-.115, .061], [.115, .061], [-.115, -.061], [.115, -.061]].map(([x, y]) => screw([x, py + y, pz + .0011], back, .0042, 10))), 'steel');
         // Two small lamps under the edge of the bumper shine down on it.
-        for (const [n, k] of [['LEFT', 1], ['RIGHT', -1]]) { add('PLATE_LAMP_' + n, round(.036, .014, .024, k * .082, .4865, 2.3680, .003), 'polish'); add('PLATE_LIGHT_' + n, round(.026, .004, .014, k * .082, .4785, 2.3690, .0015), 'lens', null, { lamp: 'tail' }); }
+        if (!g.far) for (const [n, k] of [['LEFT', 1], ['RIGHT', -1]]) { add('PLATE_LAMP_' + n, round(.036, .014, .024, k * .082, .4865, 2.3680, .003), 'polish'); add('PLATE_LIGHT_' + n, round(.026, .004, .014, k * .082, .4785, 2.3690, .0015), 'lens', null, { lamp: 'tail' }); }
       }
       // The bright tray: its rear edge is the thin line under the plate. On the real car it does not lie in the middle.
       const tray = [[.470, .3225, 2.352], [-.280, .3225, 2.352], [-.420, .286, 2.120], [.640, .286, 2.120]];

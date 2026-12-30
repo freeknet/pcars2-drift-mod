@@ -188,7 +188,7 @@ function gaps() {
   both(at => { measure(door.map(at), 6); measure(r(40, .412, .664, L.seam).map(at), 6); });
   for (const k of [1, -1]) {
     measure(r(90, -2.30, -.63, z => { const p = L.bonnetGap(z); return [p[0] * k, p[1], p[2]]; }).map(p => pixel('hood', p)), 6);
-    measure(r(30, 1.80, 2.32, z => [L.bootGap * k, 0, z]).map(p => pixel('top', p)), 5);
+    measure(r(30, 1.862, 2.32, z => [L.bootGap * k, 0, z]).map(p => pixel('top', p)), 5);
   }
   shade(d => .42 + .58 * ease((d - .9) / 3.4));
   // On top the fender lies nearly flat, and one pixel of the side view is a long way there: only a hair.
