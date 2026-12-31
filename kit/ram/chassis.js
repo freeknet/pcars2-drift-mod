@@ -115,6 +115,8 @@ module.exports = truck => ({
     liner(R, true);
 
     assembly = 'STEPS';
+    if (truck.front === 'hd2026') require('./chassis-hd2026').steps(d, detail, put);
+    else {
     const start = f + .612, end = r - .596, length = end - start, middle = (start + end) / 2;
     put('glossBlack', block(.952, .363, middle, .229, .07, length, .018), true);
     put('iron', block(1.061, .368, middle, .016, .047, length - .035, .006), true);
@@ -126,7 +128,7 @@ module.exports = truck => ({
       if (near) put('iron', mounts.flatMap(z => range(14, i =>
         block(.95, .409, z + (i - 6.5) * .021, .154, .006, .009))), true);
     }
-
+    }
     function axle(w, rear) {
       const z = w.z, y = w.y, span = w.centreX - (rear && d.dual ? .268 : .081);
       const prefix = rear ? 'REAR_' : 'FRONT_';
@@ -163,16 +165,17 @@ module.exports = truck => ({
       const pivot = wheel + offset;
       const brakes = [[-.061, .152], [-.047, .14], [.047, .14], [.061, .152],
         [.066, .181], [.054, .209], [.033, .216], [-.033, .216], [-.054, .209], [-.066, .181]];
+      const scale = truck.wheels?.style === 'forged17' ? .86 : 1;
       const jaw = S.plate(brakes, .083, { bevel: far ? 0 : .007, steps: near ? 2 : 1,
-        place: ([a, b, c]) => [pivot - .043 + c, y + b, z + a] });
-      put('red', jaw, true);
+        place: ([a, b, c]) => [pivot - .043 + c, y + b * scale, z + a] });
+      put(truck.wheels?.style === 'forged17' ? 'iron' : 'red', jaw, true);
       if (near) {
         const saddle = block(pivot - .052, y + .098, z, .045, .111, .073, .008);
         put('iron', saddle, true);
         put('alu', [-.019, .019].map(a =>
           bolt(pivot - .034, y + .105, z + a, [1, 0, 0], .008)), true);
       }
-      if (!far) {
+      if (!far && scale === 1) {
         const pistons = [-.035, 0, .035].map(a => rod([pivot + .036, y + .174, z + a],
           [pivot + .049, y + .174, z + a], .016));
         put('rimRed', pistons, true);
@@ -292,6 +295,8 @@ module.exports = truck => ({
     }
 
     assembly = 'TANK';
+    if (truck.front === 'hd2026') require('./chassis-hd2026').tank(d, detail, put);
+    else {
     const tankStart = f + 1.58, tankEnd = r - .735, tankZ = (tankStart + tankEnd) / 2;
     put('dark', block(.674, .414, tankZ, .387, .288, tankEnd - tankStart, .05));
     put('steel', [.16, .53, .87].map(t => {
@@ -305,6 +310,7 @@ module.exports = truck => ({
         bolt(.88, .49, lerp(tankStart, tankEnd, t), [1, 0, 0], .013)));
       put('rubber', pipe([[.75, .52, tankStart + .05], [.69, .545, tankStart - .015],
         [.5, .54, tankStart - .055], [.46, .527, tankStart - .235]], .014, 8));
+    }
     }
     if (near) {
       assembly = 'DRIVELINE';
@@ -323,6 +329,10 @@ module.exports = truck => ({
         [[0, 0], [0, .094], [.016, .094], [.02, .065], [.05, .065], [.05, 0]]));
     }
     assembly = 'EXHAUST';
+    if (truck.exhaust === 'side') {
+      require('./chassis-hd2026').exhaust(d, detail, put);
+      return [...assemblies.values()];
+    }
     const split = d.bedFront + .22;
     const exhaust = [[-.44, .605, f + .70], [-.50, .52, f + .82], [-.58, .401, f + .98],
       [-.61, .395, split - .5], [-.54, .48, split - .203], [-.42, .61, split - .07],

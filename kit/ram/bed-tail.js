@@ -12,7 +12,7 @@ module.exports = kit => {
 
 function gate({ truck, d, pick, detail, panel, add, pair, rounded }) {
   const { tail: t } = d;
-  const profile = P.spline([
+  const profile = P.spline(truck.front === 'hd2026' ? require('./tail-hd2026').profile : [
     [.865, -.054], [.88, -.021], [.91, -.009], [.95, -.006], [.972, -.008],
     [.992, -.022], [1.011, -.027], [1.06, -.028], [1.235, -.028],
     [1.263, -.024], [1.291, -.006], [1.306, -.003], [1.37, -.004], [1.415, -.016]
@@ -39,6 +39,7 @@ function gate({ truck, d, pick, detail, panel, add, pair, rounded }) {
   const letters = (words, h, x, y, z, colour, opts = {}) => L.solid(
     L.text(words, { height: h, detail, ...opts }), colour === 'black' ? .005 : .012,
     { bevel: pick(colour === 'black' ? .001 : .003, colour === 'black' ? .001 : .003, 0), back: false, place: ([u, v, w]) => [x - u, y + v, z + w] });
+  if (truck.front === 'hd2026') return require('./tail-hd2026').badges({t,detail,add,rounded,pick});
   const ram = { bold: 1.12, wide: 1.35, gap: .19, round: .65 };
   add('RAM_EDGE', 'steel', letters('RAM', .24, 0, 1.14, t - .023, 'steel', ram));
   add('RAM_FACE', 'black', letters('RAM', .228, 0, 1.14, t - .014, 'black', { ...ram, wide: 1.405 }));
@@ -74,7 +75,8 @@ function lamps({ truck, d, pick, panel, pair, add, rounded }) {
   const us = range(pick(28, 12, 5), (i, n) => .345 * (i + 1) / (n + 1));
   const ys = [.55, .67, .78, .89, .96, 1.03, 1.14, 1.21, 1.25, 1.32, 1.36, 1.39];
   const frame = [[0, .50], [.345, .50], [.345, 1.415], [0, 1.415]];
-  const hole = roundRect(.322, .36, .034, 4).map(([u, y]) => [u + .1725, y + 1.14]);
+  const modern = truck.front === 'hd2026';
+  const hole = roundRect(.322, modern ? .42 : .36, .034, 4).map(([u, y]) => [u + .1725, y + 1.14]);
   const skin = P.fill(frame, us, ys, corner, { out: [1, 0, 1], holes: [hole] });
   const edge = [.5, ...ys, 1.415].map(y => corner(.345, y));
   const bottom = [0, ...us, .345].map(u => corner(u, .5));
@@ -84,6 +86,7 @@ function lamps({ truck, d, pick, panel, pair, add, rounded }) {
   panel('CORNER', pair([skin, P.strip(edge, edge.map(([, y]) => [.765, y, t - .075]), [-1, 0, 0]),
     P.strip(bottom, ledge(bottom), [0, -1, 0]), P.strip(top, ledge(top), [0, 1, 0])]), tailgate);
   add('CORNER_POST', 'black', pair(box(.067, .87, .15, { place: move(.806, .96, t - .109) })));
+  if (modern) return require('./tail-hd2026').lamps({ at, us, pick, add, pair, rounded });
   const loop = (width, height, radius, w) => roundRect(width, height, radius, pick(6, 3, 1))
     .map(([u, y]) => at(u + .1725, y + 1.14, w));
   const frameSeal = loft([
@@ -158,7 +161,8 @@ function bumper({ truck, d, pick, detail, add, panel, pair, rounded, bolt }) {
   panel('BUMPER', pair(bumper));
   const top = S.chain(S.turn('x', -90), move(.627, .837, t + .021));
   add('STEP', 'black', pair(rounded(.663, .172, .018, .04, top)), 'plastic');
-  const ribs = range(pick(32, 16, 6), i => box(.008, .004, .128, {
+  const modern = truck.front === 'hd2026';
+  const ribs = modern ? require('./tail-hd2026').pads(t, pick) : range(pick(32, 16, 6), i => box(.008, .004, .128, {
     place: move(.335 + i * .584 / (pick(32, 16, 6) - 1), .855, t + .021)
   }));
   add('GRIP_TREAD', 'rubber', pair(ribs));
@@ -166,7 +170,8 @@ function bumper({ truck, d, pick, detail, add, panel, pair, rounded, bolt }) {
     const link = box(.555, .005, .008, { place: move(.627, .855, t + .087) });
     add('STEP_EDGE', 'rubber', pair(link));
   }
-  add('CENTRE', 'black', rounded(.55, .28, .095, .032, move(0, .698, t - .031)), 'plastic');
+  if (modern) require('./tail-hd2026').centre({t, panel, rounded, add, pair});
+  else add('CENTRE', 'black', rounded(.55, .28, .095, .032, move(0, .698, t - .031)), 'plastic');
   add('PLATE_FRAME', 'glossBlack', rounded(.348, .181, .017, .014, move(0, .709, t + .058)));
   add('PLATE', 'number', rounded(.308, .152, .007, .009, move(0, .709, t + .072)));
   const letters = L.text(truck.plate || '3500', { height: .062, detail, wide: .76, gap: .075, bold: .81 });
@@ -181,7 +186,7 @@ function bumper({ truck, d, pick, detail, add, panel, pair, rounded, bolt }) {
   add('PLATE_HOODS', 'black', pair(rounded(.054, .019, .04, .007, move(.099, .813, t + .058))));
   add('PLATE_LIGHTS', 'ledCream', pair(rounded(.04, .009, .009, .003, move(.099, .812, t + .095), .001)), 'lamp_white', 'tail');
   const sensors = [], bezels = [];
-  for (const x of [.394, .786]) {
+  for (const x of modern ? [.6] : [.394, .786]) {
     bezels.push(plate(S.circle(.017, pick(20, 12, 8)), .012, { place: move(x, .722, rear - .009) }));
     sensors.push(plate(S.circle(.012, pick(20, 12, 8)), .007, { place: move(x, .722, rear), bevel: .002 }));
   }
@@ -196,9 +201,9 @@ function bumper({ truck, d, pick, detail, add, panel, pair, rounded, bolt }) {
   ]);
   add('RECEIVER_SHADE', 'dark', box(.066, .066, .012, { place: move(0, .50, t + .017) }));
   const receiver = roundRect(.098, .092, .009, pick(4, 2, 1)), inside = roundRect(.063, .063, .005, pick(4, 2, 1));
-  add('RECEIVER', 'rimRed', L.solid([{ outer: receiver, holes: [inside.reverse()] }], .141,
+  add('RECEIVER', modern ? 'iron' : 'rimRed', L.solid([{ outer: receiver, holes: [inside.reverse()] }], .141,
     { place: move(0, .5, t + .012), back: true, bevel: .003 }));
-  add('TOW_LOOPS', 'rimRed', pair(tube([[.084, .53, t + .009], [.09, .461, t + .064],
+  add('TOW_LOOPS', modern ? 'iron' : 'rimRed', pair(tube([[.084, .53, t + .009], [.09, .461, t + .064],
     [.118, .451, t + .081], [.141, .47, t + .065], [.147, .53, t + .01]], .012, { seg: pick(14, 8, 5) })));
   add('TOW_BRACKET', 'iron', pair(box(.085, .038, .102, { place: move(.121, .533, t - .015) })));
   add('PIN', 'chrome', pair(bolt(.047, .5, t + .059, 'x', .012)));

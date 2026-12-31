@@ -15,6 +15,8 @@ module.exports = truck => ({
     const { front, bedFront, tail } = truck.dims;
     const make = rgba => ({ w: SIZE, h: SIZE, px: Buffer.alloc(SIZE * SIZE * 4, Buffer.from(rgba)) });
     const diff = make([...body, 255]), spec = make([68, 69, 72, 249]);
+    if (truck.colours.metallic) require('./paint-hd2026').flake(diff, spec);
+    if (truck.colours.stripes === false) return { diff, spec };
     const satin = body.map(v => Math.min(255, v + 9));
 
     // A pixel straddling a pin line gets just the fraction covered by the ink.
@@ -73,5 +75,6 @@ module.exports = truck => ({
       }
     }
     return { diff, spec };
-  }
+  },
+  parts: truck.cabin === 'hd2026' ? require('./paint-hd2026').parts : undefined
 });

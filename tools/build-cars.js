@@ -431,6 +431,8 @@ function checkSound(s) {
     // rebuild.js finds the files of a car by its name, and the installer never replaces a stock file.
     if (!lc(o.bank).startsWith(lc(s.id))) bad(`"bank" must start with ${s.id}`);
     if (Object.keys(soundPaths()).some(p => lc(p) === 'bank:/' + lc(o.bank))) bad(`"${o.bank}" is a stock bank`);
+    // Two banks under one event name, and FMOD plays only one of them: next to that stock car one of the two would be silent.
+    if (fs.existsSync(path.join(AUDIO, 'Cars', 'engine', o.eventNames + '.bank'))) bad(`"eventNames" ${o.eventNames} belongs to a car of the game that has its own bank. Free names: docs/sound.md`);
     if (o.testTones !== undefined && typeof o.testTones !== 'boolean') bad('"testTones" must be true or false');
   }
   if (o.loudness) numbers('loudness', Object.keys(vdfm.LOUDNESS), () => 3);

@@ -22,7 +22,7 @@ New here? The [player README](../README.md) shows the cars and tracks and how to
 | [own-body.md](own-body.md) | A car with a complete body of our own: the RX-7, and the DeLorean made the same way ([its parts](../kit/delorean/PARTS.md)) |
 | [Supra and Eclipse](../kit/street/README.md) | Tidebreaker and Static, two street cars of our own: their bodies, cabins, paint and drift setups |
 | [Orange Supra and green Eclipse](../kit/film/README.md) | The two street cars Codex began, next to their sister cars |
-| [RAM trucks](../kit/ram/NOTES.md) | The black 2019 RAM 3500: how the kit is put together, and how to make the next truck. What it should look like: [build sheet](../kit/ram/SPEC.md) |
+| [RAM trucks](../kit/ram/NOTES.md) | The black 2019 RAM 3500 and the grey 2026: how the kit is put together, and how to make the next truck. What it should look like: [build sheet](../kit/ram/SPEC.md) |
 | [Boss 427](../kit/boss/NOTES.md) | The green widebody 1970 Mustang: how it is put together. What it should look like: [build sheet](../kit/boss/SPEC.md) |
 | [handling.md](handling.md) | Why the cars drive as they do: power, handbrake, traction control, steering |
 | [f40-handling.md](f40-handling.md) | The same for the F40 |

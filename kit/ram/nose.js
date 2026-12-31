@@ -309,7 +309,7 @@ function hd2019(truck, detail) {
   return list;
 }
 
-const fronts = { hd2019 };
+const fronts = { hd2019, hd2026: require('./nose-hd2026') };
 module.exports = truck => ({
   build({ detail }) {
     const make = fronts[truck.front];

@@ -9,7 +9,8 @@ module.exports = truck => {
   const d = truck.dims, z = d.bedFront + .22;
   // The sloping lip crosses the centre at 2.28 m. Start the smallest
   // smoke puffs above it so the pipe cannot hide the whole first puff.
-  const EXHAUSTS = [1, -1].slice(0, truck.stacks).map(s => [s * .42, 2.32, z]);
+  const EXHAUSTS = truck.exhaust === 'side' ? [require('./chassis-hd2026').tip(d)] :
+    [1, -1].slice(0, truck.stacks).map(s => [s * .42, 2.32, z]);
   return {
     EXHAUSTS,
     build({ detail }) {
@@ -33,7 +34,7 @@ module.exports = truck => {
       sides(kit);
       liner(kit);
       require('./bed-tail')(kit);
-      require('./bed-load')(kit);
+      if (truck.front !== 'hd2026') require('./bed-load')(kit);
       return parts;
     }
   };

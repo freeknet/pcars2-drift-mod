@@ -180,6 +180,7 @@ const KNOBS = {
 // Limits that hold for one car only. The F40's body kit leaves no room for more lock (docs/f40-handling.md).
 const HEAVY = [300, 600, 'three tonnes press softer tyres flat, and the wheels sink into the road'];
 const OWN_LIMITS = { Drift_F40: { lock: [40, 57, 'the body kit leaves no room for more'] }, Drift_Ram3500: { 'front-pressure': HEAVY, 'rear-pressure': HEAVY } };
+OWN_LIMITS.Drift_Ram2026 = OWN_LIMITS.Drift_Ram3500;
 
 const limitsOf = (id, name, car, f) => OWN_LIMITS[id]?.[name] || ['min', 'max'].map(k => { const v = KNOBS[name][k]; return typeof v === 'function' ? v(car, f) : v; });
 const show = v => String(+(Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 20 ? v.toFixed(1) : v.toFixed(2)));

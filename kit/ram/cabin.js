@@ -87,7 +87,7 @@ module.exports = truck => ({
         }
         next-=length;
       }
-      put('red',shape);
+      put(truck.cabin === 'hd2026' ? 'cream' : 'red',shape);
     };
     const seam = (at,w,h,r) => stitch(close(roundRect(w,h,r,6)).map(p=>at([...p,0])),
       sub(at([0,0,1]),at([0,0,0])));
@@ -756,6 +756,7 @@ module.exports = truck => ({
           block('black',local(visor,0,0,.023),.178,.093,.006,.011);
         }
       }
+      if (truck.cabin === 'hd2026') return;
       const pod=chain(turn('x',-6),turn('y',-12),move(.684,1.52,d.cowl+.548));
       start('POD');
       put('black',plate(roundRect(.09,.232,.041,pick(4,2,1)),.067,
@@ -775,6 +776,10 @@ module.exports = truck => ({
       }
     }
 
+    if (truck.cabin === 'hd2026') return require('./cabin-hd2026')({
+      truck, d, detail, pick, near, far, angles, tilt, panel, start, finish, parts, put, block, box, pipe,
+      spin, disc, face, mark, label, stitch, seam, wheel, footwell, doors, lining, top, local, axle
+    });
     dashboard();
     instruments();
     centreStack();

@@ -26,7 +26,7 @@ const DEFAULT = { year: 2019, front: 'hd2019', cab: 'crew', bed: 'standard', rea
 function make(options) {
   const o = { ...DEFAULT, ...options }, cab = CABS[o.cab], bed = BEDS[o.bed], inch = o.wheelbase || WHEELBASE[o.cab + ' ' + o.bed];
   if (!cab || !bed || !inch) throw new Error(`${o.id}: no measures for the cab "${o.cab}" with the bed "${o.bed}"`);
-  const base = inch * IN, front = -base / 2, rear = base / 2, dual = o.rear === 'dual';
+  const base = inch * IN, front = o.frontAxle ?? -base / 2, rear = front + base, dual = o.rear === 'dual';
   const w = { front: { centreX: .885, width: .285, radius: .42, rimRadius: .3048, ...o.wheels?.front }, rear: { centreX: dual ? .925 : .885, width: dual ? .56 : .305, radius: .42, rimRadius: .3048, ...o.wheels?.rear } };
   const stance = { front: { ...w.front, y: w.front.radius, z: front }, rear: { ...w.rear, y: w.rear.radius, z: rear } };
   const hub = { front: [w.front.centreX, w.front.radius + o.drop, front], rear: [w.rear.centreX, w.rear.radius + o.drop, rear] };
@@ -68,7 +68,8 @@ function make(options) {
   const hoodEdge = x => at.hoodFront + back(x);
   const hood = (x, z) => {
     const e = fender(z, gap(z))[1] + .002, m = middleLine(z - front)[0], y = e + (m - e) * across(Math.min(1, Math.abs(x) / HOOD))[0], f = clamp(1 - (z - hoodEdge(x)) / .085, 0, 1.2);
-    return y - .06 * f * f;
+    const rise = o.bonnet === 'vented' ? require('./trim-hd2026').dome(x, z - front) : 0;
+    return y + rise - .06 * f * f;
   };
   // Cab: windscreen, roof and rear wall. t runs from the foot (0) to the top (1), x across.
   const footX = .905, topX = .745;

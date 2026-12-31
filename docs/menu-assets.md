@@ -21,7 +21,7 @@ How the game searches archives and loose files is in `docs/loader-notes.md`.
 - A new track needs its own `.trd`, a logo and a tilted map, both named after the `ScenegraphFile` in the `.trd`. The photo comes from the `Track Group` and can be borrowed. [code]
 - `Drift` is a stock class. A car joins it through one field in its `.crd`; no member list has to be edited. [code]
 - No text database has to be edited: a name without an entry is shown as it is written. [code]
-- `build/menu/` holds 160 images for the fifteen cars and four tracks, and the installer picks them up. [ran]
+- `build/menu/` holds 162 images for the sixteen cars and four tracks, and the installer picks them up. [ran]
 - New tracks have no map on screen while driving. `build/patch/` fixes that with one extra file. It is optional and not part of the main install. [code, test 4]
 - One command makes the car pictures use a render of the new body: save it as `cars/<id>/menu.png` and run the tool. [ran]
 

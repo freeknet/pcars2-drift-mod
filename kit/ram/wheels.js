@@ -215,7 +215,8 @@ module.exports = truck => {
         for (const field of ['positions', 'normals', 'uvs']) base[field].push(...part[field]);
         for (const index of part.indices) base.indices.push(index + offset);
       };
-      if (mode === 'disc') brake(dual, detail, put);
+      if (mode === 'disc' && truck.wheels?.style === 'forged17') require('./forged17').brake(dual, detail, put, finish);
+      else if (mode === 'disc') brake(dual, detail, put);
       else {
         const half = dual ? (w.width - .03) / 4 : w.width / 2;
         for (const offset of dual ? [w.width / 2 - half, half - w.width / 2] : [0]) {
@@ -223,7 +224,8 @@ module.exports = truck => {
           barrel(w, offset, half, detail, add);
           if (!blur) tyre(w, offset, half, detail, offset >= 0, add);
         }
-        centre(w, dual, detail, blur, put);
+        if (truck.wheels?.style === 'forged17') require('./forged17')(w, dual, detail, blur, put, finish, ring);
+        else centre(w, dual, detail, blur, put);
       }
       for (const part of out.values()) {
         if (part.material === 'wheel') {
@@ -239,7 +241,7 @@ module.exports = truck => {
     });
   }
   return { build: o => make(o, 'wheel'), buildBlur: o => make(o, 'blur'),
-    buildBrakes: o => make(o, 'disc'), textures, tyreSkin };
+    buildBrakes: o => make(o, 'disc'), textures: () => textures(truck.wheels?.style === 'forged17'), tyreSkin };
 };
 
 const blank = n => ({ w: n, h: n, px: Buffer.alloc(n * n * 4) });
@@ -258,9 +260,9 @@ function normal(im, i, dx, dy) {
   im.px[k + 2] = im.px[k + 3] = 255;
 }
 
-function wheelSheet() {
+function wheelSheet(plain) {
   const n = 2048, diff = blank(n), spec = blank(n), nmp = blank(n), blurDiff = blank(n), blurSpec = blank(n);
-  const tones = [[48, 222, 245], [9, 48, 215], [61, 142, 164], [44, 101, 136], [38, 183, 221], [18, 33, 64]];
+  const tones = [plain ? [76, 173, 195] : [48, 222, 245], [9, 48, 215], [61, 142, 164], [44, 101, 136], [38, 183, 221], [18, 33, 64]];
   for (let y = 0; y < n; y++) {
     const b = clamp(Math.floor((y - 1536) / 84), 0, 5);
     for (let x = 0; x < n; x++) {
@@ -283,7 +285,7 @@ function wheelSheet() {
 
 // Lay the type on a strip first so the same letter outlines can follow the
 // bead without stretching the ends of the word.
-function tyreSheet() {
+function tyreSheet(plain) {
   const n = 2048, diff = blank(n), spec = blank(n), nmp = blank(n);
   const ink = new Uint8Array(n * n), height = new Float32Array(n * n);
   function word(text, angle, size, radius, white) {
@@ -306,8 +308,11 @@ function tyreSheet() {
       }
     }
   }
-  word('DRAGLINE HD', .27, 102, 878, true);
-  word('DRAGLINE HD', Math.PI + .27, 102, 878, true);
+  if (plain) word('LT235/80R17', .27, 40, 878, false);
+  else {
+    word('DRAGLINE HD', .27, 102, 878, true);
+    word('DRAGLINE HD', Math.PI + .27, 102, 878, true);
+  }
   word('RADIAL TUBELESS', 1.83, 28, 864, false);
   word('LOAD RANGE E', 4.97, 28, 864, false);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -322,7 +327,7 @@ function tyreSheet() {
   for (let i = n; i < n * (n - 1); i++) normal(nmp, i, 58 * (height[i + 1] - height[i - 1]), 58 * (height[i + n] - height[i - n]));
   return { diff, spec, nmp };
 }
-function textures() {
-  return { wheel: wheelSheet(), tyre: tyreSheet() };
+function textures(plain) {
+  return { wheel: wheelSheet(plain), tyre: tyreSheet(plain) };
 }
 

@@ -5,7 +5,7 @@ Installed? If not: [README](../README.md#install). Start the game with the deskt
 ## Before you drive
 
 - **Quick Play → Private Testing**, no other cars. Clear weather, a fixed time of day.
-- Car class **Drift**. It holds our fifteen cars and the two drift cars of the game itself.
+- Car class **Drift**. It holds our sixteen cars and the two drift cars of the game itself.
 - For the start: **MX-5 Drift Easy** or **RX-7 Drift**, on **Drift Yard**.
 - Use the car's own garage setup. A setup you saved earlier can bring old values back.
 - Know where your handbrake is. On a keyboard with the game's own layout it is the right Shift key, and you drive with the arrow keys. On a pad look it up in the control options.

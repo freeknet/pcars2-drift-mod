@@ -716,6 +716,7 @@ module.exports = truck => {
       bolt([.093, 1.36, .355], Y);
     }
 
+    if (truck.bonnet !== 'open') return require('./chassis-hd2026').engine(truck, detail);
     block();
     const big = turbo(true), small = turbo(false);
     airBox();

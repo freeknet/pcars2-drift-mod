@@ -161,7 +161,8 @@ module.exports = truck => ({
     put('HANDLE_WELLS', pair(sockets), 'glossBlack');
     put('LOCKS', pair(locks), 'steel', 'metal');
 
-    for (const sign of [1, -1]) {
+    if (truck.front === 'hd2026') require('./trim-hd2026')({ truck, detail, width, put });
+    else for (const sign of [1, -1]) {
       const badge = (words, z, y, h, wide) => {
         const glyphs = L.text(words, { height: h, wide, detail: fine ? 'mid' : 'far', bold: .88, round: fine ? 1 : 0 });
         const place = ([u, v, w]) => [sign * (width(y + v, z + sign * u) + w + .0035), y + v, z + sign * u];
@@ -189,7 +190,8 @@ module.exports = truck => ({
     const open = truck.bonnet === 'open';
     const top = (x, z) => [x, hood(x, z), z];
     const half = truck.HOOD - .0025, rear = d.cowl - .055;
-    const xs = line(-half, half, pick(64, 36, 18));
+    const xs = truck.bonnet === 'vented' ? require('./trim-hd2026').bonnetRows(half, detail) :
+      line(-half, half, pick(64, 36, 18));
     const nose = xs.map(x => [x, hoodEdge(x)]);
     const vs = [...grid(f - .828, f - .69, pick(12, 6, 3)), ...grid(f - .69, rear, pick(44, 20, 9))];
     const cut = [...nose, [half, rear], [-half, rear]];
@@ -223,6 +225,7 @@ module.exports = truck => ({
       }
     }
     paint('BONNET', bonnet, sheet.top);
+    if (truck.bonnet === 'vented') require('./trim-hd2026').vent(truck, detail, put);
     put('BONNET_RETURN', [roll, under], 'underbody');
     put('CUTOUT_RING', trim, 'glossBlack');
     put('RING_BOLTS', screws, 'steel', 'metal');

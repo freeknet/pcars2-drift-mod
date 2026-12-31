@@ -13,6 +13,7 @@ module.exports = truck => ({ build({ detail }) {
   const z = d.front + .88, at = chain(turn('y', -7), move(1.215, 1.515, z)), rim = ([w, h, r], q) => roundRect(w, h, r, n).map(p => at([p[0], p[1], q]));
   const head = [[[.120, .270, .040], -.078], [[.165, .325, .042], -.062], [[.192, .356, .040], -.036], [[.204, .370, .036], .004], [[.206, .372, .035], .040], [[.198, .364, .032], .046], [[.190, .356, .028], .040], [[.188, .354, .027], .026]];
   put('MIRROR_HEADS', both(loft(head.map(([o, q]) => rim(o, q))).solid()), 'glossBlack');
+  if (truck.mirrorCaps === 'chrome') put('CAPS', both(loft(head.slice(0, 4).map(([o, q]) => rim(o.map(v => v + .008), q - .004)))), 'chrome', 'metal');
   const pane = (w, h, y, bulge) => loft([[1, 0], [.985, .003], ...(bulge ? [[.7, .006], [.35, .008]] : [])].map(([k, q]) => roundRect(w * k, h * k, .018 * k, n).map(p => at([p[0], p[1] + y, .029 + q])))).solid();
   put('MIRROR_GLASS', both(add(pane(.176, .216, .058, false), pane(.176, .104, -.112, true))), 'mirrorGlass', 'metal');
   if (near) put('MIRROR_BAR', both(box(.180, .008, .006, { bevel: .001, place: chain(move(0, -.055, .031), at) })), 'dark');

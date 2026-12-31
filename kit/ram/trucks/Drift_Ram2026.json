@@ -1,0 +1,23 @@
+{
+  "prefix": "drift_ram2026_",
+  "year": 2026,
+  "front": "hd2026",
+  "frontAxle": -2.0385,
+  "cab": "crew",
+  "bed": "long",
+  "rear": "dual",
+  "drop": 0.13,
+  "engine": "cummins67",
+  "bonnet": "vented",
+  "stacks": 0,
+  "exhaust": "side",
+  "cabin": "hd2026",
+  "mirrorCaps": "chrome",
+  "wheels": {
+    "style": "forged17",
+    "front": { "width": 0.235, "radius": 0.405, "rimRadius": 0.2159 },
+    "rear": { "width": 0.5, "radius": 0.405, "rimRadius": 0.2159 }
+  },
+  "colours": { "body": [29, 32, 37], "name": "Granite Crystal", "stripes": false, "metallic": true },
+  "plate": "HO 1075"
+}
