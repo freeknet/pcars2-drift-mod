@@ -74,10 +74,10 @@ const turned = a => `${Math.sin(a / 2).toFixed(6)};0;${Math.cos(a / 2).toFixed(6
 function cameras(xml, [w, l], films) {
   const eol = xml.includes('\r\n') ? '\r\n' : '\n', block = k => { const a = xml.indexOf(`<data class="${k}"`), b = xml.indexOf('</data>', a) + 7; return xml.slice(a, b); }, cam = block('CTrackingCamData'), area = block('COBBArea'), put = (s, k, v) => s.replace(new RegExp(`(name="${k}" data=")[^"]*`), (_, a) => a + v), list = [], areas = [], id = (k, i) => `id="0x${(0x20000000 + k * 0x1000 + i * 0x100).toString(16).toUpperCase()}"`, n4 = v => +v.toFixed(4);
   for (const [i, c] of (films || []).entries()) {
-    const a = c.look, set = { Name: `TrackingCam${String(i + 1).padStart(3, '0')}`, Pos: c.pos.map(n4).join(';'), QuatOri: turned(a), FOV: n4(c.fov), FOVMin: n4(c.zoom ? c.zoom[0] : c.fov), FOVMax: n4(c.zoom ? c.zoom[1] : c.fov), ZoomSpeed: 0.6, FOVDelay: 0, NearZ: c.near || 0.5, FarZ: 2500, ShakeMagnitude: c.shake ?? 0.1,
-      bAutoZoom: !!c.zoom, bStaticDirection: false }; // static: true is for fixed cameras (all VR cameras of the game), false for those that turn with the car (880 of about 1000)
+    const a = c.look, set = { Name: `TrackingCam${String(i + 1).padStart(3, '0')}`, Pos: c.pos.map(n4).join(';'), QuatOri: c.quat ?? turned(a), FOV: c.quat ? c.fov : n4(c.fov), FOVMin: c.quat ? c.fov : n4(c.zoom ? c.zoom[0] : c.fov), FOVMax: c.quat ? c.fov : n4(c.zoom ? c.zoom[1] : c.fov), ZoomSpeed: 0.6, FOVDelay: 0, NearZ: c.near || 0.5, FarZ: 2500, ShakeMagnitude: c.shake ?? 0.1,
+      bAutoZoom: !!c.zoom, bStaticDirection: c.still ?? false }; // static: true is for fixed cameras (all VR cameras of the game), false for those that turn with the car (880 of about 1000)
     let x = cam.replace(/id="[^"]*"/, id(1, i)); for (const [k, v] of Object.entries(set)) x = put(x, k, v);
-    const numbers = c.zones.map((z, k) => { const s = Math.sin(z.h), q = Math.cos(z.h); areas.push(put(put(put(area.replace(/id="[^"]*"/, id(4, areas.length)), 'Name', `CamZone${String(i + 1).padStart(3, '0')}${'abcdefghi'[k]}`), 'XForm', [n4(q), 0, n4(-s), 0, 0, 1, 0, 0, n4(s), 0, n4(q), 0, ...z.pos.map(n4), 1].join(';')), 'Dimensions', z.half.map(n4).join(';'))); return `areaIndex${k + 1}="${areas.length - 1}"`; });
+    const numbers = c.zones.map((z, k) => { const s = Math.sin(z.h), q = Math.cos(z.h); areas.push(put(put(put(area.replace(/id="[^"]*"/, id(films.length > 48 ? 64 : 4, areas.length)), 'Name', `CamZone${String(i + 1).padStart(3, '0')}${'abcdefghi'[k]}`), 'XForm', [n4(q), 0, n4(-s), 0, 0, 1, 0, 0, n4(s), 0, n4(q), 0, ...z.pos.map(n4), 1].join(';')), 'Dimensions', z.half.map(n4).join(';'))); return `areaIndex${k + 1}="${areas.length - 1}"`; });
     list.push(x.replace(/<prop name="ActiveAreas"[^]*?<\/prop>/, s => s.replace(/elements="\d+"/, `elements="${numbers.length}"`).replace(/<funcpropdata[^>]*>/, `<funcpropdata ${numbers.join(' ')} />`)));
   }
   for (let i = 0; i < 9 && !films; i++) {
@@ -162,5 +162,5 @@ function main() {
   if (stage !== '0') console.log(`lot ${map.size.join(' x ')} m, lap ${Math.round(plan.lap)} m, ${plan.props.length} props, ${plan.cones.length} cones, ${[...out.keys()].filter(f => f.endsWith('.meb')).length} meshes of our own`);
   if (base.toLowerCase() === path.join(MOD, 'build/maps').toLowerCase()) console.log(fs.existsSync(list) ? 'in the track list' : 'not in the track list yet: add --list');
 }
-module.exports = { readMap, build, looks };
+module.exports = { readMap, build, looks, cameras };
 if (require.main === module) try { main(); } catch (e) { console.error('map-build: ' + e.message); process.exitCode = 1; }

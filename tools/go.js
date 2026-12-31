@@ -16,11 +16,12 @@
 //   --front                   brings the game to the front when it is ready (tools/front.ps1). For test series: after key tests Windows starts it behind other windows
 //   --probe                   first test, no car or track: our script waits 10 s in the main menu and then makes the game close itself
 //   --build-only              writes build/go/patch.bff and touches nothing in the game folder
+//   --with <folder>           add the files below this folder to the patch, except the film's topdown.json
 //   --keys                    the other way: works the menus of a running game with mouse and keys, only while the game is in front
 // Tests named at the end are handed to tools/test-driver.js, which works the driving keys.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto'), { execFileSync, spawn, spawnSync } = require('node:child_process');
-const T = require('./telemetry.js'), { open: openArchive, GAME } = require('./bff.js'), { pack, writeArchive } = require('./bff-pack.js');
+const T = require('./telemetry.js'), { open: openArchive, GAME } = require('./bff.js'), { pack, writeArchive, fromFolder, stockName } = require('./bff-pack.js');
 const MOD = path.join(__dirname, '..'), OUT = path.join(MOD, 'build', 'go'), STATE = path.join(OUT, 'state.json');
 const EXE = 'pCARS2AVX.exe', SLOT = 'Pakfiles/0009', PATCH = SLOT + '/patch.bff', SCRIPTS = 'Pakfiles/Scripts/INTERNALSCRIPT.bff';
 const TARGET = 'scribe_internal\\scripts\\tests\\customrace.script.object', DONOR = 'scribe_internal\\scripts\\autotest\\core\\autocustomrace.script.object';
@@ -175,8 +176,25 @@ function stockScript(name) { const a = openArchive(SCRIPTS); try { const e = a.e
 function makePatch(list, o) {
   const donor = stockScript(DONOR), again = buildScript(parseScript(donor)); if (!again.equals(donor)) throw new Error('the stock script does not come out the same when built again, so ours cannot be trusted');
   const script = makeScript(parseScript(donor), list, o); if (!buildScript(parseScript(script)).equals(script)) throw new Error('our script does not read back the same');
-  const data = pack([{ name: TARGET, data: script, time: new Date() }], { name: 'patch' }), file = path.join(OUT, 'patch.bff'); writeArchive(file, data); writeArchive(path.join(OUT, 'customrace.script.object'), script);
-  const a = openArchive(file); try { if (a.entries.length !== 1 || low(a.entries[0].name) !== TARGET || !Buffer.from(a.read(a.entries[0])).equals(script)) throw new Error('the patch archive does not read back the same'); } finally { a.close(); }
+  const files = [{ name: TARGET, data: script, time: new Date() }];
+  const file = path.join(OUT, 'patch.bff');
+  if (o.with) {
+    const root = fs.realpathSync(o.with);
+    if (file.toLowerCase().startsWith(root.toLowerCase() + path.sep)) throw new Error('put --with outside the patch output');
+    files.push(...fromFolder(root).filter(f => stockName(f.name) !== 'topdown.json'));
+  }
+  const data = pack(files, { name: 'patch' });
+  writeArchive(file, data);
+  writeArchive(path.join(OUT, 'customrace.script.object'), script);
+  const expected = new Map(files.map(f => [stockName(f.name), f.data]));
+  const a = openArchive(file);
+  try {
+    for (const e of a.entries) {
+      if (!expected.has(e.name) || !a.read(e).equals(expected.get(e.name))) throw new Error('the patch does not read back the same: ' + e.name);
+      expected.delete(e.name);
+    }
+    if (expected.size) throw new Error('missing in patch: ' + [...expected.keys()].join(', '));
+  } finally { a.close(); }
   return data;
 }
 
@@ -311,7 +329,8 @@ async function menuWay(car, track, o, watch, hands, log = console.log) {
 // ---------- command ----------
 function readArgs(argv) {
   const o = { session: 'race', laps: 50, minutes: 60, settle: 3, weather: 'lightcloud', time: 18, season: 'summer', stay: 45 }, words = [], flags = { 'dry-run': 'dry', 'build-only': 'buildOnly', 'short-intro': 'shortIntro', close: 'close', clean: 'clean', keys: 'keys', 'send-input': 'keys', group: 'group', probe: 'probe', front: 'front' };
-  for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (!a.startsWith('--')) { words.push(a); continue; } const k = a.slice(2); if (flags[k]) { o[flags[k]] = true; continue; } if (!['session', 'laps', 'minutes', 'settle', 'weather', 'time', 'date', 'season', 'livery', 'rules', 'list', 'stay', 'from', 'limit', 'runs', 'speed', 'side'].includes(k) || argv[i + 1] === undefined) throw new Error('unknown or empty option ' + a); const v = argv[++i]; o[k] = ['session', 'from', 'side', 'weather', 'date', 'season', 'livery', 'rules', 'list', 'time'].includes(k) ? v : +v; if (Number.isNaN(o[k])) throw new Error(a + ' needs a number'); }
+  for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (!a.startsWith('--')) { words.push(a); continue; } const k = a.slice(2); if (flags[k]) { o[flags[k]] = true; continue; } if (!['session', 'laps', 'minutes', 'settle', 'weather', 'time', 'date', 'season', 'livery', 'rules', 'list', 'stay', 'from', 'limit', 'runs', 'speed', 'side', 'with'].includes(k) || argv[i + 1] === undefined) throw new Error('unknown or empty option ' + a); const v = argv[++i]; o[k] = ['session', 'from', 'side', 'weather', 'date', 'season', 'livery', 'rules', 'list', 'time', 'with'].includes(k) ? v : +v; if (k === 'with' && (!v || v.startsWith('--'))) throw new Error('--with needs a folder'); if (Number.isNaN(o[k])) throw new Error(a + ' needs a number'); }
+  if (o.with && o.keys) throw new Error('--with needs the patch, so leave --keys away');
   if (!['race', 'practice'].includes(o.session)) throw new Error('--session is race or practice'); const num = low(String(o.weather)).replace(/[^a-z0-9]/g, ''); o.weather = WEATHER[num] ?? (/^\d+$/.test(num) && Object.values(WEATHER).includes(+num) ? +num : NaN); if (Number.isNaN(o.weather)) throw new Error('--weather is one of ' + Object.keys(WEATHER).join(', '));
   if (!/^\d{1,2}(:00)?$/.test(o.time) || parseInt(o.time, 10) > 23) throw new Error('--time is a whole hour from 0 to 23. The game ignores minutes here'); o.time = parseInt(o.time, 10);
   if (o.date) { const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(o.date), d = m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); if (!m || d.getUTCMonth() !== m[2] - 1 || d.getUTCDate() !== +m[3] || +m[1] < 1970 || +m[1] > 2099) throw new Error('--date is a day like 2017-08-15, from 1970 to 2099'); o.date = m.slice(1).map(Number); } else if (!(o.date = SEASON[o.season])) throw new Error('--season is one of ' + Object.keys(SEASON).join(', '));
