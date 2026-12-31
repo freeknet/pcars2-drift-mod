@@ -26,9 +26,24 @@ function free(x) {
 function swell(x, rpm, main) { const w = FS / 5, v = []; for (let a = 0; a + w <= x.length; a += w / 4) { let re = 0, im = 0; for (let i = 0; i < w; i++) { const h = 1 - Math.cos(TAU * i / w), p = TAU * main * rpm / 60 * i / FS; re += h * x[a + i] * Math.cos(p); im += h * x[a + i] * Math.sin(p); } v.push(dB(Math.hypot(re, im))); } v.sort((a, b) => a - b); return v[Math.floor(v.length * .95)] - v[Math.floor(v.length * .05)]; }
 if (require.main === module) {
   const a = process.argv.slice(2), take = f => { const i = a.indexOf(f); return i < 0 ? null : a.splice(i, 2)[1]; }, root = take('--in') || path.join(__dirname, '..', '..', 'build', 'sound'), table = a.includes('--table'), some = a.includes('--some'), bad = []; let seenAll = 0;
-  for (const id of a.filter(x => !x.startsWith('--')).length ? a.filter(x => !x.startsWith('--')) : ['supra', 'eclipse']) {
-    const dir = path.join(root, id), { layers } = JSON.parse(fs.readFileSync(path.join(dir, 'layers.json'), 'utf8')), main = id === 'eclipse' ? 2 : 3, halves = main === 3 ? [1.5, 4.5, 7.5] : [1, 1.5, 2.5, 3, 5], seen = new Set();
+  for (const id of a.filter(x => !x.startsWith('--')).length ? a.filter(x => !x.startsWith('--')) : ['supra', 'eclipse', 'cummins']) {
+    const dir = path.join(root, id), { layers, notes } = JSON.parse(fs.readFileSync(path.join(dir, 'layers.json'), 'utf8')), main = id === 'eclipse' ? 2 : 3, halves = main === 3 ? [1.5, 4.5, 7.5] : [1, 1.5, 2.5, 3, 5], seen = new Set();
     console.log(`\n${id.padEnd(20)} rms  crest alike sway seam | half order ${table ? '| ' + (main === 3 ? '.5 1 1.5 2 2.5 3 4.5 6 7.5 9 12 15 18' : '.5 1 1.5 2 2.5 3 4 5 6 8 10 12 16') + ' ' : ''}| swell | octaves 31 to 16k`);
+    if (id === 'cummins' && !some) {
+      const rate = notes.ex_limiter.cuts.length / layers.find(l => l.name === 'ex_limiter').s;
+      if (rate < 10 || rate > 12) bad.push(`cummins: ${rate} fuel cuts a second`);
+      for (const side of ['ex', 'in']) for (const track of ['on', 'off']) {
+        const steps = layers.filter(l => l.side === side && l.track === track);
+        if (steps.length !== 6 || steps.some((l, i) => i && l.at <= steps[i - 1].at))
+          bad.push(`cummins ${side} ${track}: missing or crossed layers`);
+        for (let rpm = 700; rpm <= 4100; rpm++) {
+          if (!steps.some(l => rpm >= l.from && rpm < l.to && (!l.rise || rpm > l.rise[0]) && (!l.fall || rpm < l.fall[1]))) {
+            bad.push(`cummins ${side} ${track}: gap at ${rpm} rpm`);
+            break;
+          }
+        }
+      }
+    }
     for (const l of layers) {
       if (seen.has(l.nr)) continue; seen.add(l.nr); const file = fs.readdirSync(dir).find(f => f.startsWith(String(l.nr).padStart(2, '0') + '-')); if (!file) { if (!some) bad.push(`${id} ${l.name}: the sample is missing`); continue; } seenAll++; const all = readWav(path.join(dir, file)).channels, x = all[0], say = (ok, text) => { if (!ok) bad.push(`${id} ${l.name}: ${text}`); }, r = dB(rms(x)), crest = dB(peak(x)) - r, s = Math.max(...all.map(seam)), o = octaves(x).map(v => v.toFixed(0).padStart(4)).join('');
       if (x.length % 256) say(false, 'length is not a multiple of 256'); say(s < 1.5, `step at the seam (${s.toFixed(1)} times the sharpest steps inside)`);

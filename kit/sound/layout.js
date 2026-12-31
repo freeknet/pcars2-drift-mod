@@ -11,6 +11,13 @@ function layout(car) {
   // Places where one layer hands over to the next: [starts to fade, is gone].
   const on = [[r(idle * 1.45), r(idle * 1.45) + 550], [2750, 3350], [4050, 4750], [r(L * .765), r(L * .765) + 650], [a, b]], off = [[r(idle * 1.3), r(idle * 1.3) + 500], [2650, 3350], [3950, 4750], [r(L * .755), r(L * .755) + 700], [a, b]];
   const steps = ['idle', 'verylow', 'low', 'mid', 'high'], onAt = [car.limiter.onIdle || 1650, 2700, 3900, r(L * .74), r(L * .93)], offAt = [idle, 2500, 3700, r(L * .71), r(L * .90)];
+  if (car.engine.diesel) {
+    // The diesel reaches its limit before the petrol cars even fade into their middle layer.
+    on.splice(0, 4, [1030, 1270], [1570, 1880], [2310, 2660], [3070, 3390]);
+    off.splice(0, 4, [940, 1200], [1500, 1850], [2260, 2630], [3030, 3380]);
+    onAt.splice(0, 5, 920, 1380, 2070, 2820, 3530);
+    offAt.splice(0, 5, idle, 1320, 2010, 2790, 3500);
+  }
   const nr = { ex: { on: [24, 6, 12, 2, 20], off: [22, 10, 8, 3, 13], limiter: 15 }, in: { on: [14, 5, 11, 23, 16], off: [19, 17, 21, 18, 0], limiter: 25 } };
   const stock = { on: ['onidle', 'onverylow', 'onlow', 'onmid', 'onhigh'], off: ['idle', 'offverylow', 'offlow', 'offmid', 'offhigh'] };
   const seconds = { on: [4.6, 4.2, 4.4, 5, 5.4], off: [5.2, 4.6, 4.6, 5, 5.2] };
@@ -42,6 +49,11 @@ function layout(car) {
     'in shake': { db: car.play.shake, load: [[0, -22], [.5, SILENT], [.65, 0]], rpm: close([[0, SILENT], [1000, -22], [1600, -6], [3000, -9], [5000, -3], [L - 400, 0]]) },
     'in sub': { db: car.play.sub, load: [[0, -6], [.2, -8], [.5, -18], [.7, 0]], rpm: close([[750, SILENT], [1200, -5], [4300, -2], [L - 300, 0]]) },
   };
+  if (car.engine.diesel) {
+    tracks['ex burble'].rpm = close([[1600, SILENT], [2100, -6], [2800, 0]]);
+    tracks['ex drone'].rpm = close([[0, SILENT], [985, -22], [1400, -8], [3000, -3]]);
+    tracks['in sub'].rpm = close([[750, SILENT], [1200, -5], [3000, -2]]);
+  }
   return { layers, tracks };
 }
 module.exports = { layout, SILENT };

@@ -7,7 +7,7 @@
 // The recordings give the dirt and the life, the synthesis gives clean low notes, exact revs, and the character we want.
 const fs = require('fs'), path = require('path');
 const { FS, TAU, random, gain, clamp, mix, rms, peak, low, high, band, shelf, pole, run, runLoop, fft, meanPower, read, readLoop, toInt16, writeWav } = require('./dsp.js');
-const { exhaust, bay, blast, wander, noise } = require('./synth.js');
+const { exhaust, bay, blast, wander, noise, clatter, compound } = require('./synth.js');
 const real = require('./real.js');
 const { layout } = require('./layout.js');
 
@@ -63,7 +63,23 @@ const turns = ({ at, s }) => { const cycles = Math.round(s * at / 120); return {
 // One running engine at steady revs, from the exhaust ('ex') or from the engine bay ('in'). Gives one or two channels, loudness 0.1 RMS, before the tone is set.
 function note(car, material, { side, at, load, s, seed }) {
   const { cycles, length } = turns({ at, s }), rpm = cycles * 120 * FS / length, on = load > .15, drift = wander(`${car.id} ${at} ${on}`, cycles, at < 1500 ? .006 : .0025), e = car.engine; // the same drift for exhaust and engine bay, or their low notes would push together and against each other in turn
-  const s1 = exhaust(e, { rpm, load, cycles, length, seed, drift }), rec = car.recorded, name = on ? at < 2350 ? rec.low : rec.on : rec.off;
+  const s1 = exhaust(e, { rpm, load, cycles, length, seed, drift });
+  if (e.diesel) {
+    const timing = { rpm, load, cycles, length, drift, seed };
+    const knock = scale(clatter(e, timing, material), 0);
+    const inside = side === 'in';
+    const sources = inside ? bay(e, { ...timing, flow: s1.flow }) : [s1.out];
+    const channels = sources.map((x, k) => {
+      const pipe = inside ? join(x, s1.out, .4, cycles) : x;
+      const rough = rasp(pipe, cycles, drift, e.cylinders, on ? car.rasp : .7, seed);
+      const orders = car.hold[on ? 'on' : 'off'];
+      const steady = hold(rough, cycles, drift, orders, k ? .015 : 0);
+      const weight = (inside ? .77 : .38) * (1 - .72 * load) * Math.min(1, 1250 / rpm);
+      return scale(steady, 0).map((v, i) => v + weight * knock[(i + length - k * 7) % length]);
+    });
+    return { cycles, length, rpm, channels };
+  }
+  const rec = car.recorded, name = on ? at < 2350 ? rec.low : rec.on : rec.off;
   const recorded = k => { if (!material) return null; const p = material.pulls[name], near = p.rpm.filter(r => Math.abs(Math.log(r / rpm)) < .3).length; if (near < 10) return null; return real.weave(p, { rpm, cycles, length, seed: seed + k, drift, balance: rec.balance, n: e.cylinders, even: on ? .6 : .4, reach: on ? .07 : .12, calm: on ? 0 : .5, piece: on ? [5, 13] : [4, 9] }).y; };
   const steady = (x, turn) => at < 1500 ? x : hold(on ? rasp(x, cycles, drift, e.cylinders, car.rasp * (side === 'ex' ? 1 : .6), seed) : x, cycles, drift, car.hold[on ? 'on' : 'off'], turn);
   if (side === 'ex') { const r = recorded(''); return { cycles, length, rpm, channels: [steady(r ? join(r, s1.out, rec.share[on ? 'on' : 'off'], cycles) : s1.out, 0)] }; }
@@ -117,6 +133,24 @@ function limiter(car, material, slot, seed) {
 // Foot off the throttle: pops and crackle over a low rumble. The game plays it at its own pitch, whatever the revs are, and it runs all the time in silence, so each lift hits another place in it.
 function burble(car, material, { s }, seed) {
   const N = Math.round(s * FS / 256) * 256, R = random('burble ' + seed), y = new Float32Array(N), l = car.limiter; let t = 0, i = 0;
+  if (car.engine.diesel) {
+    // The big compressor stalls in short, falling bursts when the throttle closes.
+    const air = runLoop(noise(seed, N), band(2350, 1.3));
+    while (t < N) {
+      const count = R.between(4, 8);
+      for (let k = 0; k < count; k++) {
+        const hz = 2900 - k * 180, force = 1 - k / count;
+        for (let j = 0; j < .06 * FS; j++) {
+          const w = j / FS, q = (Math.round(t) + j) % N;
+          const beat = Math.sin(TAU * hz * w * (1 - 4 * w));
+          y[q] += force * (air[q] + .22 * beat) * (1 - Math.exp(-w / .002)) * Math.exp(-w / .014);
+        }
+        t += FS * R.between(.036, .059);
+      }
+      t += FS * R.between(.12, .36);
+    }
+    return [soft(scale(y, -21))];
+  }
   // Pops come in small groups with a rest between them.
   while (t < N) { const group = 1 + Math.floor(R() * 5); for (let k = 0; k < group; k++) { const big = R() < .16; mixIn(y, makeBang(car, material, { big, thin: !big && R() < .55 }, `${car.id} burble ${i++}`), t, gain(big ? R.between(-1, 2.5) : R.between(-13, -1))); t += R.between(.018, .075) * FS; } t += R.between(.05, .26) * FS; }
   const rumble = runLoop(noise('rumble ' + seed, N), band(car.engine.cylinders === 6 ? 85 : 120, 1.1)), swell = runLoop(noise('swell ' + seed, N), low(9), low(9)), k = .9 / (rms(swell) + 1e-9), g = .045 / (rms(rumble) + 1e-9);
@@ -137,7 +171,18 @@ function render(id, { synthetic = false, only = null, log = () => {} } = {}) {
   const car = typeof id === 'string' ? carOf(id) : id, material = synthetic ? null : real.load(), { layers, tracks } = layout(car), samples = [], notes = {}, short = car.id.replace('Drift_', '').toLowerCase();
   for (const l of layers) {
     if (samples[l.nr] || only && !l.name.includes(only)) continue; const seed = `${car.id} ${l.name}`, t0 = Date.now(); let channels;
-    if (l.kind === 'engine') channels = note(car, material, { ...l, seed }).channels.map(x => finish(car, l.side, l.track === 'on', l.at, x));
+    if (l.kind === 'engine') {
+      channels = note(car, material, { ...l, seed }).channels.map(x => finish(car, l.side, l.track === 'on', l.at, x));
+      if (car.engine.diesel && l.track === 'on') {
+        // The whistle is continuous between firings and would be lost in the pipe's distortion.
+        const step = ['idle', 'verylow', 'low', 'mid', 'high'].indexOf(l.step);
+        const boost = compound(car.engine.diesel, step, l.load, channels[0].length, seed);
+        channels = channels.map(x => {
+          const g = rms(x) * (l.side === 'in' ? 1.35 : .8);
+          return x.map((v, i) => v + g * boost[i]);
+        });
+      }
+    }
     else if (l.kind === 'limiter') { const m = limiter(car, material, l, seed); channels = m.channels; notes[l.name] = { cuts: m.cuts, bangs: m.bangs }; }
     else if (l.kind === 'burble') channels = burble(car, material, l, seed); else if (l.kind === 'drone') channels = hum(car, l, car.drone, seed, .35); else if (l.kind === 'sub') channels = hum(car, l, car.sub, seed, .1); else channels = shake(l, seed);
     // One factor for both channels, so that the sides keep their difference. The limiter already has its loudness: its peaks belong to the bangs.
@@ -151,7 +196,7 @@ function render(id, { synthetic = false, only = null, log = () => {} } = {}) {
 
 if (require.main === module) {
   const a = process.argv.slice(2), take = f => { const i = a.indexOf(f); return i < 0 ? null : a.splice(i, 2)[1]; }, out = take('--out') || path.join(__dirname, '..', '..', 'build', 'sound'), only = take('--only'), synthetic = a.includes('--synthetic'), cars = a.filter(x => !x.startsWith('--'));
-  for (const id of cars.length ? cars : ['supra', 'eclipse']) {
+  for (const id of cars.length ? cars : ['supra', 'eclipse', 'cummins']) {
     const r = render(id, { synthetic, only, log: console.log }), dir = path.join(out, id); fs.mkdirSync(dir, { recursive: true });
     const table = path.join(dir, 'layers.json'), before = only && fs.existsSync(table) ? JSON.parse(fs.readFileSync(table, 'utf8')).notes : {};
     r.samples.forEach((s, i) => writeWav(path.join(dir, `${String(i).padStart(2, '0')}-${s.name}.wav`), s.channels)); fs.writeFileSync(table, JSON.stringify({ car: r.car.id, layers: r.layers, tracks: r.tracks, notes: { ...before, ...r.notes } }, null, 1)); console.log(`${id}: ${r.samples.filter(Boolean).length} samples in ${dir}`);

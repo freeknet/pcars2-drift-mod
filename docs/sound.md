@@ -1,6 +1,6 @@
 # A car with its own engine sound
 
-The Supra and the Eclipse do not borrow the sound of a stock car. Each has two sound banks of our own, made by script, and its own choice of turbo, pops and bangs. This page is about the way of that sound into the game. How the samples are made is in [kit/sound](../kit/sound/README.md).
+The Supras, the Eclipses and the RAM 3500 do not borrow the sound of a stock car. Each engine has two sound banks of our own, made by script, and its own choice of turbo, pops and bangs. This page is about the way of that sound into the game. How the samples are made is in [kit/sound](../kit/sound/README.md).
 
 Marks: **[code]** read from the game's exe or its files, **[tested]** checked on files by our tests, **[measured]** from recorded drives, **[calc]** worked out, **[guess]** not proven. Both banks play in the game, recorded and measured there on 28 December 2026 ([results](game-results.md)). Whether they please the ear is for a person to say.
 
@@ -33,7 +33,7 @@ The builder stops if a name is not in the game, so a typing slip does not end in
 3. An event is found by a number. The stock file `MasterBank.strings.bank` turns the event name into that number. We do not change stock files, so we cannot add names. But the list still has the names of cars that were cut from the game, and no bank uses them. Our banks answer to those. [tested]
 4. If two banks hold the same number, FMOD refuses the second one and that car is silent. So the builder gives every part of our banks a new number, and stops when two cars use the same `eventNames`. [code, tested]
 
-Free names with all seven events: `BMW_M3_GT` (Supra), `Audi_S1_EKS_RX` (Eclipse), `Ferrari_458` (orange Supra), `Ferrari_250GT` (green Eclipse), `Toyota_TS050`, `Ferrari_512S`, `Audi_Sport_Quattro_S1`, `Porsche_919_Hybrid`, `Ferrari_FXX_K`, `Ferrari_F12`, `Ferrari_BB_512LM`, `Ford_Bronco_Ultra4`, `Porsche_961_GroupB`, `Porsche_959`, `Audi_R18`, `Porsche_908`.
+Free names with all seven events: `BMW_M3_GT` (Supra), `Audi_S1_EKS_RX` (Eclipse), `Ferrari_458` (orange Supra), `Ferrari_250GT` (green Eclipse), `Porsche_961_GroupB` (RAM 3500), `Toyota_TS050`, `Ferrari_512S`, `Audi_Sport_Quattro_S1`, `Porsche_919_Hybrid`, `Ferrari_FXX_K`, `Ferrari_F12`, `Ferrari_BB_512LM`, `Ford_Bronco_Ultra4`, `Porsche_959`, `Audi_R18`, `Porsche_908`.
 
 ## What is in the bank
 

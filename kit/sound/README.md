@@ -1,9 +1,10 @@
-# Engine sounds of the Supra and the Eclipse
+# Engine sounds of the Supra, Eclipse and Ram 3500
 
-These scripts make all engine samples of the two street cars, Tidebreaker (Supra) and Static (Eclipse): 26 pieces per car, in the places of the stock sound bank `Mitsubishi_Evo_IX`. `tools/build-cars.js` puts them into a bank of our own. No sound of the game is in the result.
+These scripts make 26 samples per car, in the places of the stock sound bank `Mitsubishi_Evo_IX`. `tools/build-cars.js` puts them into a bank of our own. No sound of the game is in the result.
 
 - **Supra**: straight six, one big turbo, open pipe. Deep, with a growl between the firings, and it howls at the top.
 - **Eclipse**: four cylinders and a cheap big can. Flatter, brighter, buzzing, with a drone.
+- **Cummins** (`cummins.json`): the Ram 3500's 6.7 litre straight six, with a knock at every firing, two open stacks and a pair of turbos in series.
 
 ```
 node kit/sound/engine.js              make all samples        -> build/sound/<car>/*.wav and layers.json

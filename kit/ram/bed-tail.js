@@ -10,7 +10,7 @@ module.exports = kit => {
   bumper(kit);
 };
 
-function gate({ d, pick, detail, panel, add, pair, rounded }) {
+function gate({ truck, d, pick, detail, panel, add, pair, rounded }) {
   const { tail: t } = d;
   const profile = P.spline([
     [.865, -.054], [.88, -.021], [.91, -.009], [.95, -.006], [.972, -.008],
@@ -26,7 +26,9 @@ function gate({ d, pick, detail, panel, add, pair, rounded }) {
   const ys = pick([.876, .89, .91, .95, .97, .98, .99, 1.003, 1.016, 1.027, 1.04, 1.14, 1.225, 1.245, 1.257, 1.27, 1.284, 1.3, 1.33, 1.37, 1.40], [.89, .95, .985, 1.01, 1.04, 1.24, 1.28, 1.31, 1.38], [.91, .98, 1.03, 1.25, 1.30]);
   const skin = P.fill(outline, xs, ys, face, { out: [0, 0, 1] });
   const back = outline.map(([x, y]) => [x, y, t - .075]);
-  panel('GATE', [skin, P.strip(outline.map(q => face(...q)), back, p => [p[0], p[1] - 1.14, 0], true)]);
+  const { tailgate } = require('./paint')(truck);
+  const rim = P.strip(outline.map(q => face(...q)), back, p => [p[0], p[1] - 1.14, 0], true);
+  panel('GATE', [skin, rim], tailgate);
   add('GATE_LINER', 'underbody', rounded(1.51, .54, .015, .024, move(0, 1.14, t - .082)));
   add('GATE_SEALS', 'rubber', pair(box(.039, .53, .035, { place: move(.769, 1.14, t - .068) })));
   add('HINGES', 'iron', pair(rounded(.08, .056, .06, .012, move(.71, .896, t - .114))));

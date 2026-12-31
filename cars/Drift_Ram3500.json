@@ -103,6 +103,27 @@
     }
   },
   "torqueScale": 1,
+  "wheels": {
+    "front": {
+      "centreX": 0.885,
+      "y": 0.42,
+      "z": -2.0383,
+      "width": 0.285,
+      "radius": 0.42
+    },
+    "rear": {
+      "centreX": 0.925,
+      "y": 0.42,
+      "z": 2.0383,
+      "width": 0.42,
+      "radius": 0.42
+    }
+  },
+  "kit": {
+    "parts": "build/kit/drift_ram3500/parts.json",
+    "optional": true,
+    "bonnetCamera": [0, 1.72, -1.75]
+  },
   "engine": {
     "EngineSize": 6.7,
     "EngineInertia": 0.4,
@@ -169,38 +190,46 @@
       [5500, 1, 1.1, 1.3, 1.4, 1.5]
     ]
   },
-  "turbo": {
-    "": {
-      "Turbo1 Inertia": 9000,
-      "Turbo2 Inertia": 16000
-    }
-  },
   "gearbox": {
     "[FINAL_DRIVE]": {
       "bevel": [3, 2]
     }
   },
-  "wheels": {
-    "front": {
-      "centreX": 0.885,
-      "y": 0.42,
-      "z": -2.0383,
-      "width": 0.285,
-      "radius": 0.42
+  "notes": "Black 2019 RAM 3500 dually with extended cab and long bed on the Ford F-150 RTR Ultimate Funhaver: chassis, sequential gearbox and steering place are the donor's, the engine data is our own.",
+  "soundFrom": "Mitsubishi_Lancer_Evo_IX_FQ360",
+  "sound": {
+    "samples": "kit/sound/cummins.json",
+    "bank": "Drift_Ram3500",
+    "donorBank": "Mitsubishi_Evo_IX",
+    "eventNames": "Porsche_961_GroupB",
+    "turbo": "Turbo10",
+    "backfire": "Loud_Generic",
+    "splutter": "GT",
+    "shiftPop": false,
+    "loudness": {
+      "turbo": 0.7,
+      "splutter": 0.25,
+      "backfire": 0.65,
+      "exhaustOnStab": 0.6
     },
-    "rear": {
-      "centreX": 0.925,
-      "y": 0.42,
-      "z": 2.0383,
-      "width": 0.42,
-      "radius": 0.42
+    "bangs": {
+      "threshold": 0.08,
+      "downshiftFactor": 0.4,
+      "liftSpeed": 2,
+      "wait": [0.18, 0.4],
+      "downshift": 0.1,
+      "fullThrottle": 0.05,
+      "lift": 0.12,
+      "turboDump": 0.35,
+      "loudDownshift": 0.25,
+      "loudLift": 0.2
     }
   },
-  "kit": {
-    "parts": "build/kit/drift_ram3500/parts.json",
-    "optional": true,
-    "bonnetCamera": [0, 1.72, -1.75]
-  },
   "menuPower": 1000,
-  "notes": "Black 2019 RAM 3500 dually with extended cab and long bed on the Ford F-150 RTR Ultimate Funhaver: chassis, sequential gearbox and steering place are the donor's, the engine data is our own."
+  "turbo": {
+    "": {
+      "Turbo1 Inertia": 9000,
+      "Turbo2 Inertia": 16000
+    }
+  }
 }

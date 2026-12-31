@@ -31,8 +31,8 @@ module.exports = truck => ({
     const face = (z, y) => [width(y, z), y, z];
     const sideGrid = (a, b) => grid(a, b, Math.ceil((b - a) / pick(.032, .061, .14)));
     const heights = [
-      ...grid(sill, .82, pick(15, 8, 4)), .82, .96, 1.07, 1.113, 1.134, 1.145, 1.16,
-      1.173, 1.192, 1.22, 1.27, 1.32, 1.36, 1.39
+      ...grid(sill, .82, pick(15, 8, 4)), .82, .96, 1.07, 1.113, 1.134, 1.145,
+      ...line(1.151, 1.169, pick(6, 3, 1)), 1.173, 1.192, 1.22, 1.27, 1.32, 1.36, 1.39
     ];
     const arch = line(0, Math.PI, pick(80, 48, 24)).map(a => [f - .52 * Math.cos(a), .57 + .53 * Math.sin(a)]);
     const archLine = [...arch, [f + .52, sill]];
@@ -80,7 +80,20 @@ module.exports = truck => ({
         return p;
       });
     });
-    both('WING_CROWN', panel(P.net(crown, () => [1, 1, 0]), .012));
+    const shoulderSkin = P.net(crown, [1, 1, 0]);
+    // The first row shares the door's slope. The short arc alone would
+    // give it a much flatter normal and leave a bright step at the seam.
+    const blended = new Set();
+    for (const tri of shoulderSkin.t) for (const p of tri.slice(0, 3)) {
+      if (blended.has(p)) continue;
+      blended.add(p);
+      const [x, y, z] = p;
+      const t = smooth(0, .045, y - shoulder(z));
+      if (t === 1) continue;
+      const slope = S.unit([.002, width(y-.001,z)-width(y+.001,z), width(y,z-.001)-width(y,z+.001)]);
+      p.splice(3, 3, ...S.unit(S.mix(slope, p.slice(3), t)));
+    }
+    both('WING_CROWN', panel(shoulderSkin, .012));
     const frontEdge = crown[0];
     const brow = frontEdge.map(([x, y, z]) => [x, y - .009, z - .006]);
     const browEnd = brow.map(([x, y, z]) => [x, y - .024, z - .01]);
@@ -273,9 +286,15 @@ module.exports = truck => ({
         [v, edgeY - .031, rear - .007]];
     });
     inner.add(S.sheet(support, { out: up }));
-    const corner = [[door - .0025, 1.407], [door - .0025, 1.45], [foot[2] + .035, foot[1]],
-      [foot[2] + .012, 1.398]];
-    put('COWL_ENDS', pair(P.fill(corner, [], [], face, { out: left })), 'black');
+    // The rubber foot sits on the rolled top, inside the outer edge.
+    const corner = line(foot[2] + .012, end, pick(8, 4, 2)).map(z => {
+      const t = (z - foot[2] - .012) / (end - foot[2] - .012);
+      const x = lerp(foot[0], width(1.407, end), t);
+      const base = fender(z, gap(z, x));
+      const top = [lerp(foot[0], width(1.45, end), t), lerp(foot[1], 1.45, t), z];
+      return [S.add(base, [0, -.004, 0]), S.add(base, [0, .003, 0]), top];
+    });
+    put('COWL_ENDS', pair(S.sheet(corner, { out: left, thick: .006 })), 'black');
     const post = [[door + .003, belt], [door + .003, 1.45], ...startLine.slice(1),
       [edge.at(-1)[2], 1.85], ...rearRows.slice().reverse().map(y => [rearEdge(y), y])];
     const windowGrid = sideGrid(door, cabEdge), windowRows = grid(belt, 1.85, pick(15, 8, 5));
@@ -319,15 +338,34 @@ module.exports = truck => ({
       const rail = line(1.43, 1.83, pick(14, 8, 4)).map(y => [x, y, wall(y) + .003]);
       black.add(S.tube(rail, .014, { seg: pick(12, 8, 6), up: [1, 0, 0], flat: [.6, 1] }));
     }
-    const cornerRows = [...line(sill, belt, pick(28, 16, 8)).slice(0, -1), ...rearRows];
+    const cornerRows = [...line(sill, 1.27, pick(24, 14, 7)).slice(0, -1),
+      ...line(1.27, 1.345, pick(9, 5, 2)).slice(0, -1),
+      ...line(1.345, belt, pick(8, 4, 2)).slice(0, -1), ...rearRows];
     const arc = line(0, Math.PI / 2, pick(10, 5, 3));
+    const radiusAt = y => Math.min(width(y, rearEdge(y)) - .75, wall(y) - rearEdge(y), .063) * .94;
     const rearCorner = cornerRows.map(y => {
       const z = rearEdge(y), x = width(y, z), back = wall(y);
-      const radius = Math.min(x - .75, back - z, .063) * .94;
+      const radius = radiusAt(y);
       const turn = arc.map(a => [x - radius * (1 - Math.cos(a)), y, back - radius * (1 - Math.sin(a))]);
       return [[x, y, z], ...turn, [.75, y, back]];
     });
-    both('CAB_CORNERS', panel(P.net(rearCorner, [1, 0, 1]), .015, true));
+    // The rows either side of the belt are different widths. Use the
+    // tangent of the round itself so the light follows the same curve.
+    const cornerSkin = P.net(rearCorner, [1, 0, 1]);
+    const normals = new Map();
+    for (const row of rearCorner) {
+      const y = row[0][1];
+      const slope = fn => (fn(y + .001) - fn(y - .001)) / .002;
+      const dx = slope(h => width(h, rearEdge(h))), dz = slope(wall), dr = slope(radiusAt);
+      for (const [i, p] of row.entries()) {
+        const a = arc[S.clamp(i - 1, 0, arc.length - 1)], c = Math.cos(a), s = Math.sin(a);
+        const dy = -dx * c - dz * s + dr * (c + s - 1);
+        normals.set(p.join(), S.unit([c, dy, s]));
+      }
+    }
+    for (const tri of cornerSkin.t) for (const p of tri.slice(0, 3))
+      p.splice(3, 3, ...normals.get(point(p).join()));
+    both('CAB_CORNERS', panel(cornerSkin, .015, true));
     const cap = roofNet.at(-1).map(([x, y, z]) => {
       const h = y - topY;
       return [[x, y, z], [x, topY + h * .95, z + .014],
@@ -342,9 +380,9 @@ module.exports = truck => ({
       return S.add(S.mix(p, b, u), S.mul(bend, t));
     }));
     const close = topCorner.at(-1).map((p, i) => [p, last[i]]);
-    const cornerSkin = new Shape().add(S.sheet(topCorner, { out: [1, 1, 1] }),
+    const roofCorner = new Shape().add(S.sheet(topCorner, { out: [1, 1, 1] }),
       S.sheet(close, { out: [1, 0, 1] }));
-    both('ROOF_CORNERS', cornerSkin);
+    both('ROOF_CORNERS', roofCorner);
     paint('REAR_HEADER', panel(P.net(cap, [0, 1, 1])));
     put('WINDOWS', glass, 'black', 'glass');
     put('GLASS_PRINT', print, 'black', 'glass_black');

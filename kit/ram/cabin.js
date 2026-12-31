@@ -62,10 +62,10 @@ module.exports = truck => ({
       put(colour,shape);
     };
     const mark = (colour,at,w,h) => face(colour,at,rect(w,h,0));
-    const label = (colour,at,words,height) => {
+    const label = (colour,at,words,height,wide=1) => {
       if (far) return;
       const shape = new Shape();
-      for (const g of letters.text(words,{height,detail:'far',bold:.86})) {
+      for (const g of letters.text(words,{height,detail:'far',bold:.86,wide})) {
         const {points,triangles} = letters.cutFlat(g.outer,g.holes);
         for (const ids of triangles) shape.tri(...ids.map(i => at([-points[i][0],points[i][1],0])));
       }
@@ -149,9 +149,13 @@ module.exports = truck => ({
       const scale = r*.89;
       const rim = far ? [[0,r],[.012,r],[.012,scale]] :
         [[0,r],[.011,r],[.015,r*.96],[.015,r*.91],[.011,scale]];
-      spin('polish',at,rim,n);
+      spin('steel',at,rim,n);
       spin(pod?'enamel':'glossBlack',at,[[.011,scale],[.004,scale],[.004,0]],n);
       if (!far) {
+        if (!small) {
+          spin('chrome',at,[[.015,r*.948],[.016,r*.94],[.016,r*.92],[.015,r*.912]],n);
+          spin('iron',at,[[.011,scale],[.007,scale*.985],[.006,scale*.968]],n);
+        }
         const tick = (a,lo,hi,width,colour) => {
           const pt = (l,x) => chain(move(x,l,.005),turn('z',a),at)([0,0,0]);
           put(colour,new Shape().quad(pt(lo,-width),pt(hi,-width),pt(hi,width),pt(lo,width)).facing(sub(at([0,0,1]),at([0,0,0]))));
@@ -159,27 +163,32 @@ module.exports = truck => ({
         const count = Math.round(max/minor);
         for (let i=0;i<=count;i++) {
           const v=i*minor, big=i%Math.round(major/minor)===0;
-          if (!big && !near && !small) continue;
+          if (!big && !near && !small && i%2) continue;
           const a=angle(v), red=id==='TACH' && v>=4;
-          tick(a,scale*(big?.81:.9),scale*.986,scale*(big?.014:.007),red?'ledRed':ink);
+          tick(a,scale*(big?.82:.91),scale*.966,scale*(big?.012:.006),red?'ledRed':ink);
           if (big && (near || !pod && !small)) {
             const word=ends ? ends[i?1:0] : String(v);
-            const [x,y]=polar(a,scale*(small?.6:.676));
-            label(ink,local(at,x,y,.005),word,scale*(small?.17:pod?.119:id==='SPEED'?.145:.18));
+            const [x,y]=polar(a,scale*(small?.6:.694));
+            const size = small ? .17 : pod ? .126 : id==='SPEED' ? .129 : .17;
+            label(ink,local(at,x,y,.005),word,scale*size,word.length>2?.8:.94);
           }
         }
         if (id==='TACH') {
-          const rows=range(21,i=>[.95,1].map(k=>at(polar(angle(4+i*3/20),scale*k,.0055))));
+          const rows=range(25,i=>[.965,.996].map(k=>at(polar(angle(4+i*3/24),scale*k,.007))));
           put('ledRed',sheet(rows,{out:forward}));
         }
         if (!small) {
-          label(ink,local(at,0,-scale*.4,.005),title,scale*.14);
+          label(ink,local(at,0,-scale*.4,.005),title,scale*(pod?.12:.14));
           if (id==='TACH') label('white',local(at,0,-scale*.60,.005),'X1000',.006);
-          if (id==='SPEED') label('ledBlue',local(at,0,-scale*.6,.005),'0 - 140',.0045);
-          if (!pod) spin('blueGrey',at,[[.005,scale*.79],[.005,scale*.775]],n);
+          if (id==='EGT') label('black',local(at,0,-scale*.59,.005),'X100 F',.003);
+          if (!pod) {
+            spin('blueGrey',at,[[.005,scale*.575],[.005,scale*.562]],n);
+            if (near) for (let i=0;i<max/minor;i++)
+              tick(angle((i+.5)*minor),scale*.935,scale*.962,scale*.0035,'blueGrey');
+          }
         } else if (near) label(ink,local(at,0,scale*.46,.005),title,.0038);
       }
-      const point = r*.83, base = r*.19, w = r*.033;
+      const point = r*.83, base = r*.19, w = r*.024;
       const pointer = plate([[-w,-base],[w,-base],[w,0],[w*.34,point],[-w*.34,point],[-w,0]],.002,
         {place:turn('z',angle(reading||0))});
       const pivot = local(at,0,0,.009);
@@ -187,8 +196,10 @@ module.exports = truck => ({
       const place = pod ? pivot : p=>p;
       put('ledRed',pointer.map(place));
       disc('black',place,r*.115,.005,pick(16,8,5));
-      if (near) disc('chrome',local(place,0,0,.005),r*.065,.001,12);
-      
+      if (near) {
+        spin('steel',place,[[.004,r*.1],[.006,r*.09],[.006,r*.066]],16);
+        disc('glossBlack',local(place,0,0,.005),r*.065,.001,16);
+      }
     }
 
     function dashboard() {
@@ -200,25 +211,28 @@ module.exports = truck => ({
       ];
       // The ends sweep back with the glass. The front edge rounds over the
       // trim strip, leaving the instrument hood above the rest of the pad.
-      const xs = [-.87,-.74,-.48,-.2,0,.2,.48,.74,.87];
+      const half = far ? [0,.2,.48,.57,.74,.87] : [0,.2,.48,.57,.62,.66,.7,.74,.78,.82,.87];
+      const xs = [...half.slice(1).reverse().map(x=>-x),...half];
       const sweep = x => .245*S.smooth(.57,.87,Math.abs(x));
-      const rows = xs.map(x=>curve(pad,pick(3,1,1),true).map(([z,y])=>{
+      const profile = curve(pad,pick(3,1,1),true);
+      const rows = xs.map(x=>profile.map(([z,y])=>{
         const k = Math.abs(x)/.87;
         return [x,y-.024*k**4,front+z+sweep(x)];
       }));
       put('dash',loft(rows));
       const line = (y,z) => xs.map(x=>[x,y-.024*(x/.87)**4,front+z+sweep(x)]);
       if (!far) {
-        for (const y of [1.328,1.336]) stitch(line(y,-.498),forward);
+        for (const y of [1.328,1.336]) stitch(line(y,-.502),forward);
         for (const s of sides) {
-          const trim = [.196,.325,.48,.57,.65,.74,.85].map(x=>[1.24,1.264].map(y=>[s*x,y-.024*(x/.87)**4,front-.486+sweep(x)]));
-          put('alloy',sheet(trim,{out:forward,thick:.006}));
-          if (near) put('black',sheet(trim.map(([p])=>[add(p,[0,-.01,-.003]),add(p,[0,0,-.003])]),{out:forward}));
+          const strip = (low,high,z) => xs.filter(x=>x>=.2 && x<=.82).map(x=>
+            [low,high].map(y=>[s*x,y-.024*(x/.87)**4,front+z+sweep(x)]));
+          put('glossBlack',sheet(strip(1.238,1.264,-.509),{out:forward,thick:.007}));
+          put('chrome',sheet(strip(1.25,1.255,-.505),{out:forward,thick:.004}));
         }
       }
       for (const s of sides) {
-        const at = dash(s*.766,1.23,-.339);
-        vent(at,.105,.168);
+        const at = chain(turn('y',-s*46),dash(s*.766,1.23,-.516+sweep(.766)));
+        vent(at,.105,.168,true);
         if (near) {
           const defrost=top(s*.46,1.392,front-.73);
           block('grille',defrost,.45,.044,.004,.017);
@@ -247,19 +261,21 @@ module.exports = truck => ({
       }
     }
 
-    function vent(at,w,h) {
-      block('alloy',at,w,h,.024,.018);
-      block('glossBlack',local(at,0,0,.025),w-.012,h-.012,.006,.015);
-      block('dark',local(at,0,0,.032),w-.024,h-.024,.004,.01);
+    function vent(at,w,h,outer=false) {
+      const depth=outer?.012:.019;
+      block('black',local(at,0,0,-.012),w+.008,h+.008,depth+.012,.018);
+      block('chrome',local(at,0,0,depth),w,h,.004,.016);
+      block('glossBlack',local(at,0,0,depth+.004),w-.006,h-.006,.004,.014);
+      block('dark',local(at,0,0,depth+.008),w-.019,h-.019,.003,.01);
       if (far) return;
-      const n=near?10:5;
+      const n=near?10:4;
       for (let i=0;i<n;i++) {
         const y=(i-(n-1)/2)*(h-.041)/n;
-        const slat=chain(turn('x',-20),move(0,y,.037),at);
+        const slat=chain(turn('x',-20),move(0,y,depth+.014),at);
         put('lead',S.box(w-.028,.003,.012,{place:slat}));
       }
-      block('polish',local(at,0,0,.045),.035,.014,.006,.004);
-      if (near) block('black',local(at,0,0,.052),.024,.009,.003,.003);
+      block('steel',local(at,0,0,depth+.02),.035,.014,.006,.004);
+      if (near) block('black',local(at,0,0,depth+.027),.024,.009,.003,.003);
     }
 
     function centreStack() {
@@ -269,8 +285,13 @@ module.exports = truck => ({
       const shell = (colour,scale,z,depth) => put(colour,plate(shield.map(([x,y])=>[x*scale,y*scale]),depth,
         {place:local(centre,0,0,z),bevel:far?0:.004}));
       shell('dash',1.03,-.025,.093);
-      shell('polish',1,.07,.01);
-      shell('glossBlack',.974,.083,.01);
+      shell('black',1.015,.068,.01);
+      shell('chrome',1,.078,.005);
+      shell('glossBlack',.983,.083,.01);
+      if (!far) {
+        const border = (k,z) => close(shield).map(([x,y])=>centre([x*k,y*k,z]));
+        put('black',sheet([border(.985,.084),border(.966,.095),border(.936,.096)],{out:forward}));
+      }
       for (const s of sides) {
         vent(local(centre,s*.141,.037,.095),.066,.231);
         block('black',local(centre,s*.102,-.103,.095),.028,.102,.008,.006);
@@ -283,7 +304,7 @@ module.exports = truck => ({
         if (near) for (let i=0;i<40;i++)
           mark('black',chain(move(0,.025,.01),turn('z',i*9),knob),.001,.003);
       }
-      block('dark',local(centre,0,.012,.096),.201,.279,.006,.01);
+      block('black',local(centre,0,.012,.096),.201,.279,.006,.01);
       const display = local(centre,0,.012,.104);
       block('screen',display,.183,.245,.004,.004);
       if (!far) screen(local(display,0,0,.005));
@@ -362,18 +383,22 @@ module.exports = truck => ({
         for (const outline of [spoke,lower]) {
           const edge = S.ccw(outline);
           put('black',plate(edge,.039,{place:faceAt,bevel:far?0:.005}));
-          if (!far) put('alloy',plate(S.inset(edge,.006),.006,
-            {place:local(faceAt,0,0,.04),bevel:near?.002:0}));
+          if (!far) {
+            put('steel',plate(S.inset(edge,.006),.004,
+              {place:local(faceAt,0,0,.04),bevel:near?.001:0}));
+            put('glossBlack',plate(S.inset(edge,.009),.004,
+              {place:local(faceAt,0,0,.044),bevel:near?.001:0}));
+          }
         }
         const key=chain(S.scale(s,1,1),move(0,0,.025));
-        block('glossBlack',local(key,.111,.008,0),.072,.056,.006,.009);
+        block('black',local(key,.111,.008,0),.066,.053,.004,.012);
         if (!far) {
           for (let i=-1;i<=1;i++) {
-            const b=move(s*.11,.008+i*.016,.032);
-            block('lead',b,.05,.014,.004,.003);
+            const b=move(s*.11,.008+i*.016,.029);
+            block('rubber',b,.051,.014,.003,.005);
             if (near) label('white',local(b,0,0,.005),s>0?['BACK','OK','MENU'][i+1]:['SET','CANCEL','RES'][i+1],.006);
           }
-          mark('chrome',chain(turn('z',42),local(key,.071,-.089,-.001)),.009,.049);
+          mark('steel',chain(turn('z',42),local(key,.071,-.089,-.001)),.003,.049);
         }
       }
       const hub = rounded([[-.091,.042,.036],[-.069,-.048,.024],[0,-.082,.044],
@@ -495,6 +520,20 @@ module.exports = truck => ({
     function seats() {
       start('SEATS');
       const rail=front+.29, rear=d.cabRear-.06;
+      const bolster = (at,w,h,depth) => {
+        // The side pads rise towards the middle and roll over at the ends.
+        const rows = [[0,1],[.34,1],[.68,.96],[.89,.84],[.98,.65],[1,.48]];
+        const layers = near ? rows : [rows[0],rows[3],rows[5]];
+        const form = layers.map(([z,k])=>roundRect(w*k,h-.042*(1-k),w*k*.44,near?5:1)
+          .map(p=>at([...p,z*depth])));
+        put('dash',loft(form));
+        const edge = close(form.at(-2));
+        stitch(edge,sub(at([0,0,1]),at([0,0,0])));
+        if (near) {
+          const binding = close(form[2]);
+          pipe('black',binding.slice(0,-1),.002,6,true);
+        }
+      };
       for (const s of sides) {
         const x=s*.489;
         box('black',x,.737,rail,.443,.19,.474);
@@ -508,9 +547,12 @@ module.exports = truck => ({
         if (!far) {
           for (const k of sides) {
             pipe('chrome',[[k*.086,-.1,.059],[k*.086,-.168,.059]].map(head),.009);
-            block('lead',local(bottom,k*.193,0,.1),.117,.491,.076,.057);
-            block('lead',local(back,k*.191,-.008,.121),.122,.472,.091,.058);
-            seam(local(back,k*.19,-.008,.213),.089,.441,.042);
+            bolster(local(bottom,k*.193,0,.1),.117,.491,.076);
+            bolster(local(back,k*.191,-.008,.121),.122,.472,.091);
+            if (near) {
+              const collar=local(head,k*.086,-.149,.06);
+              pipe('black',[collar([0,-.005,0]),collar([0,.011,0])],.016);
+            }
           }
           for (const [at,h] of [[bottom,.147],[back,.159]]) {
             block('black',local(at,0,0,h),.272,.466,.013,.041);
@@ -520,7 +562,16 @@ module.exports = truck => ({
               stitch([[-.09,i*.06,h+.024],[.09,i*.06,h+.024]].map(at),sub(at([0,0,1]),at([0,0,0])));
             }
           }
-          seam(local(head,0,0,.137),.26,.168,.053);
+          seam(local(head,0,0,.136),.258,.165,.053);
+          if (near) {
+            const border = roundRect(.276,.187,.057,7).map(p=>head([...p,.117]));
+            pipe('black',border,.0024,6,true);
+            label('trim',local(head,0,.01,.136),'3500',.019);
+            for (const k of sides) {
+              const row=local(head,0,.01+k*.018,.136);
+              mark('red',row,.073,.0014);
+            }
+          }
           block('black',side(s*.723,.81,rail),.259,.055,.014,.018);
           if (near) {
             block('alloy',side(s*.739,.81,rail),.086,.015,.007,.006);
@@ -528,26 +579,53 @@ module.exports = truck => ({
           }
         }
         for (const k of sides) {
-          const h=local(back,k*.073,.169,.16);
+          const h=local(back,k*.073,.169,.184);
           if (!far) {
             block('glossBlack',h,.081,.041,.01,.017);
             block('dark',local(h,0,0,.011),.067,.028,.005,.013);
+            if (near) {
+              const frame = roundRect(.075,.035,.014,5).map(p=>h([...p,.01]));
+              pipe('steel',frame,.0016,6,true);
+            }
           }
           const path=[
-            [x-k*.073,1.386,rail+.415],h([0,0,.026]),back([k*.073,.119,.194]),
-            back([k*.062,-.178,.195]),[x-k*.05,1.024,rail-.074],[x-k*.044,1.009,rail-.131]
+            [x-k*.073,1.386,rail+.415],h([0,0,.017]),back([k*.073,.119,.205]),
+            back([k*.062,-.148,.201]),back([k*.056,-.188,.215]),
+            [x-k*.05,1.024,rail-.074],[x-k*.044,1.009,rail-.131]
           ];
           put('red',tube(path,1,{section:[[-.002,-.026],[.002,-.026],[.002,.026],[-.002,.026]],up:[1,0,0]}));
           if (!far) {
-            const buckle=local(back,k*.067,-.039,.2);
+            const buckle=local(back,k*.067,-.039,.208);
             block('iron',buckle,.064,.05,.008,.006);
             for (const y of [-.012,.012]) mark('alloy',local(buckle,0,y,.009),.059,.006);
-            const lap=top(x+k*.118,1.001,rail-.113);
+            const lap=top(x+k*.118,1.001,rail-.119);
             block('red',lap,.146,.052,.005,.011);
-            block('chrome',local(lap,-k*.07,0,.005),.035,.043,.005,.006);
+            block('steel',local(lap,-k*.07,0,.005),.035,.043,.005,.006);
+            if (near) {
+              for (const offset of [-.021,.021]) {
+                const line=path.slice(1).map(p=>add(p,[offset,0,-.003]));
+                pipe('rimRed',line,.0012,5);
+                mark('rimRed',local(lap,0,offset,.006),.126,.0015);
+              }
+              const tag=local(back,k*.072,.076,.208);
+              block('black',tag,.042,.064,.003,.004);
+              label('white',local(tag,0,.009,.004),'3500',.008);
+              mark('red',local(tag,0,-.004,.004),.033,.002);
+              label('white',local(tag,0,-.014,.004),'DIESEL',.005);
+            }
           }
         }
-        if (!far) disc('glossBlack',top(x,1.002,rail-.122),.03,.019);
+        if (!far) {
+          const latch=top(x,1.002,rail-.122);
+          disc('glossBlack',latch,.03,.019);
+          spin('steel',latch,[[.015,.031],[.02,.03],[.022,.027],[.022,.022]]);
+          disc('black',local(latch,0,0,.019),.022,.003);
+          if (near) {
+            disc('red',local(latch,0,0,.023),.012,.003);
+            for (const a of [45,135,225,315])
+              bolt(chain(move(0,.025,.022),turn('z',a),latch),.002);
+          }
+        }
       }
       if (d.doors.length>1) {
         const depth = Math.min(.52,rear-rail-.464);
@@ -645,41 +723,50 @@ module.exports = truck => ({
         const pillar = range(pick(10,5,3),i=>{
           const t=i/(pick(10,5,3)-1);
           const [x,y,z]=truck.screen(s*S.lerp(truck.footX,truck.topX,t),t);
-          return [s*(Math.abs(x)-.036),y,z+.042];
+          return [s*(Math.abs(x)-.056),y-.016,z+.075];
         });
         const post = (path,r) => pipe('lead',path,r,pick(10,6,4));
-        post(pillar,.037);
-        const [a,b]=[mix(pillar[0],pillar.at(-1),s>0?.64:.29),mix(pillar[0],pillar.at(-1),s>0?.95:.78)];
-        const handle=[a,add(a,[-s*.047,.005,.061]),add(b,[-s*.047,.005,.061]),b];
+        post(pillar,.032);
+        const [a,b]=[mix(pillar[0],pillar.at(-1),s>0?.62:.29),mix(pillar[0],pillar.at(-1),s>0?.95:.78)];
+        const handle=[a,add(a,[-s*.022,.005,.066]),add(b,[-s*.022,.005,.066]),b];
         pipe('dash',curve(handle,pick(5,2,1)),.016);
+        if (near) for (const end of [a,b]) {
+          const mount=add(end,[-s*.012,.003,.036]);
+          pipe('black',[end,mount],.021);
+          pipe('steel',[mount,add(mount,[-s*.003,0,.006])],.018);
+        }
         const B=d.doors[0];
         const upright=(a,b)=> {
-          const rows=[1.4,1.6,1.83,1.875].map(y=>[a,b].map(z=>[s*(truck.side(y,z)-.025),y,z]));
+          const rows=[1.4,1.6,1.83,1.865].map(y=>[a,b].map(z=>[s*(truck.side(y,z)-.041),y,z]));
           put('lead',sheet(rows,{out:[-s,0,0],thick:.014}));
         };
         upright(B-.057,B+.057);
         const end = d.doors.at(-1);
         upright(end-.056,Math.min(end+.12,truck.wall(1.875)-.03));
         const edge=[d.header+.095,B,end,truck.wall(1.88)-.03];
-        post(edge.map(z=>[s*.745,1.861,z]),.029);
+        post(edge.map(z=>[s*.72,1.848,z]),.025);
         if (near) {
           const visor=chain(turn('x',90),move(s*.404,1.886,d.header+.242));
           block('lead',visor,.49,.185,.023,.028);
           block('black',local(visor,0,0,.023),.178,.093,.006,.011);
         }
       }
-      const pod=chain(turn('x',-10),turn('y',-28),move(.723,1.59,d.cowl+.62));
+      const pod=chain(turn('x',-6),turn('y',-12),move(.603,1.52,d.cowl+.548));
       start('POD');
-      block('black',local(pod,0,0,-.068),.092,.246,.067,.041);
-      for (const y of [-.079,.079]) {
+      put('black',plate(roundRect(.09,.232,.041,pick(4,2,1)),.067,
+        {place:local(pod,0,0,-.068),bevel:near?.01:0}));
+      for (const y of [-.075,.075]) {
         const a=pod([0,y,-.06]);
-        const b=[truck.side(a[1],a[2])-.085,a[1],a[2]-.082];
-        pipe('black',[a,b],.027);
+        const t = y>0 ? .36 : .09;
+        const [x,h,z]=truck.screen(S.lerp(truck.footX,truck.topX,t),t);
+        const b=[x-.06,h-.016,z+.083];
+        pipe('black',[a,b],.018);
+        if (near) pipe('iron',[mix(a,b,.85),b],.022);
       }
       for (const [i,id,title,max,reading] of [[0,'BOOST','BOOST',80,24],[1,'EGT','EGT',16,7],[2,'DRIVE','DRIVE PSI',100,37]]) {
-        const at=local(pod,0,.079-i*.079,0);
-        disc('shell',local(at,0,0,-.04),.039,.04);
-        dial(id,at,.036,title,max,max/4,max/20,null,reading);
+        const at=local(pod,0,.075-i*.075,0);
+        disc('shell',local(at,0,0,-.04),.037,.04);
+        dial(id,at,.034,title,max,max/4,max/20,null,reading);
       }
     }
 

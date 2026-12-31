@@ -14,13 +14,13 @@ module.exports = truck => {
       const parts = [], level = ['near', 'mid', 'far'].indexOf(detail);
       const pick = (...values) => values[level];
       const pair = shape => [shape, P.mirrored(shape)];
-      const add = (name, colour, shape, material = 'metal', lamp) => {
+      const add = (name, colour, shape, material = 'metal', lamp, mapping = paint.auto) => {
         // The small lamp swatches have hardly any space around the centre.
         const swatch = material === 'paint' ? null : spot(colour)([0, 0, 0]);
-        const uv = material === 'paint' ? paint.auto : () => swatch;
+        const uv = material === 'paint' ? mapping : () => swatch;
         parts.push(P.part('BED_' + name, material, [shape].flat(Infinity), { uv, lamp, crease: 42 }));
       };
-      const panel = (name, shape) => add(name, null, shape, 'paint');
+      const panel = (name, shape, mapping) => add(name, null, shape, 'paint', undefined, mapping);
       const rounded = (w, h, depth, r, place, bevel = .003) =>
         plate(roundRect(w, h, r, pick(4, 2, 1)), depth, { bevel: level === 2 ? 0 : bevel, place });
       const bolt = (x, y, z, axis = 'y', r = .009) => {
