@@ -95,7 +95,7 @@ async function restart(car) {
 // Keeps the car on the line it had at the start: heading first, then the distance to the line.
 function keepLine(s, m) {
   const ex = s.x - m.x0, ez = s.z - m.z0, off = ex * Math.cos(m.h0) - ez * Math.sin(m.h0); // + = left of the line
-  const want = clamp(off * 0.035, -0.12, 0.12), err = wrap(s.heading - m.h0) + want;          // heading grows to the left
+  const want = clamp(off * 0.035, -0.12, 0.12), err = want - wrap(s.heading - m.h0);          // heading grows to the right, like steer. With the sign the other way round a car that left the line was steered into a spin
   return clamp(err * 2.2 + s.yawRate * 0.12, -0.6, 0.6);
 }
 const rear = s => (Math.abs(s.rpsRL) + Math.abs(s.rpsRR)) / 2 * 0.335, turned = (s, m) => Math.abs(wrap(s.heading - m.h1)) * DEG;

@@ -30,7 +30,7 @@
     "[GENERAL]": {
       "Mass": 3000,
       "inertia": [7000, 7600, 1500],
-      "CGHeight": 0.5,
+      "CGHeight": 0.38,
       "CGRearRange": [0.45, 0.005, 0],
       "CGRearSetting": 0,
       "GraphicalOffset": [0, -0.15, 0],
@@ -56,9 +56,9 @@
       "TractionControlFallOffSpeed": 56
     },
     "[Suspension]": {
-      "FrontAntiSwayRange": [40000, 10000, 4],
+      "FrontAntiSwayRange": [180000, 10000, 4],
       "FrontAntiSwaySetting": 1,
-      "RearAntiSwayRange": [12000, 5000, 4],
+      "RearAntiSwayRange": [90000, 5000, 4],
       "RearAntiSwaySetting": 1
     },
     "[driveline]": {
@@ -76,29 +76,29 @@
       "DiffRearRatchetingSetting": 0
     },
     "[FrontLeft]": {
-      "SpringRange": [171000, 17510, 6],
+      "SpringRange": [258000, 17510, 1],
       "SpringSetting": 0,
-      "SlowBumpRange": [4000, 3300, 20],
-      "SlowReboundRange": [4000, 2700, 20]
+      "SlowBumpRange": [20500, 3300, 20],
+      "SlowReboundRange": [19000, 2700, 20]
     },
     "[FrontRight]": {
-      "SpringRange": [171000, 17510, 6],
+      "SpringRange": [258000, 17510, 1],
       "SpringSetting": 0,
-      "SlowBumpRange": [4000, 3300, 20],
-      "SlowReboundRange": [4000, 2700, 20]
+      "SlowBumpRange": [20500, 3300, 20],
+      "SlowReboundRange": [19000, 2700, 20]
     },
     "[RearLeft]": {
-      "SpringRange": [92000, 8755, 6],
+      "SpringRange": [250000, 8755, 2],
       "SpringSetting": 0,
-      "SlowBumpRange": [1600, 1050, 20],
-      "SlowReboundRange": [1600, 950, 20],
+      "SlowBumpRange": [8000, 1050, 20],
+      "SlowReboundRange": [7300, 950, 20],
       "BrakeTorque": 6500
     },
     "[RearRight]": {
-      "SpringRange": [92000, 8755, 6],
+      "SpringRange": [250000, 8755, 2],
       "SpringSetting": 0,
-      "SlowBumpRange": [1600, 1050, 20],
-      "SlowReboundRange": [1600, 950, 20],
+      "SlowBumpRange": [8000, 1050, 20],
+      "SlowReboundRange": [7300, 950, 20],
       "BrakeTorque": 6500
     }
   },
@@ -191,6 +191,16 @@
     ]
   },
   "gearbox": {
+    "[GEAR_RATIOS]": {
+      "ratio": [
+        [35, 105],
+        [32, 67],
+        [48, 73],
+        [7, 8],
+        [15, 13],
+        [55, 38]
+      ]
+    },
     "[FINAL_DRIVE]": {
       "bevel": [3, 2]
     }
@@ -228,8 +238,8 @@
   "menuPower": 1000,
   "turbo": {
     "": {
-      "Turbo1 Inertia": 9000,
-      "Turbo2 Inertia": 16000
+      "Turbo1 Inertia": 6000,
+      "Turbo2 Inertia": 10000
     }
   }
 }
