@@ -34,6 +34,7 @@ Took something over, or finished? Change this table in the same commit.
 | **Better picture** | ReShade with a look for driving and one for photos. 144 frames per second with and without the driving look |
 | **Traction control switch** (`traction-control.cmd`) | Double-click, on or off for all cars. Seen in the game with the F40: on, the rear wheels hardly spin, off, it goes sideways. It is off |
 | **Direct start** (`tools/go.js`) | Any car on any track in about 25 seconds, without clicking through menus |
+| **Film from straight above** ([how](../film/README.md#from-straight-above)) | The green Mustang's lap of Drift Yard on 31 December, seen from right above the car: one lap in 45.70 s, no cone. Made from 40 still cameras that are only borrowed for the take, nothing is installed. Checked by measuring, nobody has listened to the sound yet |
 
 ## Fixed and tested again today
 

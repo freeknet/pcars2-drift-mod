@@ -23,6 +23,28 @@ What is real: every car you see driving was filmed in the game. The cars that fl
 
 The edit is one file: [timeline.js](timeline.js). Which piece comes from which take is in [shots.json](shots.json), by the metre of the lap, so a new take of the same lap fits without counting seconds. How the parts fit together, all layers and all fields: [CONTRACT.md](CONTRACT.md).
 
+## From straight above
+
+One lap, seen from right above the car, north up. The first one is the green Mustang on Drift Yard, 30 to 31 December 2026: `build/film/boss-top.mp4`, 45.7 seconds.
+
+The game has no camera that flies above the car. So 40 still cameras hang 140 m over the lap, each sees a tile of 84 m, and the replay changes from one to the next. The cutter then moves a window of 48 m with the car, so the changes do not show.
+
+| Step | Command | Takes |
+|---|---|---|
+| 1. Cameras along a lap that was driven before | `node --no-warnings film/topdown.js --mode tiles --csv runs/<recording>.csv --out build/film/top-tiles` (`--csv` more than once is safer) | 1 s |
+| 2. Does the window always stay inside a tile? | `node --no-warnings film/topdown-check.js build/film/top-tiles --csv runs/<recording>.csv` | 5 s |
+| 3. Film, with the settings and the look of steps 1 and 2 above, and the game's motion blur off | `N film/take.js boss-top --car Boss427 --track yard --time 18 --seconds 50 --with build/film/top-tiles` | 3 min |
+| 4. One picture, then the film | `node --no-warnings film/topdown-cut.js boss-top --still 13`, then without `--still` | 35 s, 2 min |
+| 5. Look for jumps and smeared pictures | `node --no-warnings film/topdown-watch.js boss-top` | 1 min |
+
+- **The cameras are only borrowed.** `--with` puts them into the start patch of `go.js`, nothing is installed. `go.js --clean` takes them out.
+- **Height.** Tyre smoke is drawn from 80 and 150 m, not from 300 m. Above 600 m the ground turns blue.
+- **Motion blur** (`motionblurLevel` in the game's `graphicsconfigdx11.xml`) smears one picture at each camera change. With 0 it still happens at most changes, and the cutter leaves those pictures out.
+- **Time.** The game draws 144 pictures a second and the take keeps 120, so each picture is a few milliseconds early or late. The cutter measures that from the way of the car. The ground then runs evenly, and only the outline of the car is put where it belongs, by up to 3 pixels. Its shadow and the smoke are not moved.
+- **The car looks 0.6 % further from the middle than it is**, because it is higher than the ground. That is put right in the same way.
+- **Look at the movement, not only at single pictures.** The first versions looked right as pictures, but one jumped by 12 pixels at the camera changes and one stood still after 13 seconds. `topdown-watch.js` finds both.
+- Long shadows of far cones can change a little when the camera changes.
+
 ## Good to know
 
 - **Another car or time of day:** `N film/take.js my-take --car R34 --time 19 --seconds 49`. Whole hours only. 19 is the best light on Drift Yard, 22 is black with good lamps.

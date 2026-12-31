@@ -254,7 +254,9 @@ A map with `cameras` gets its own film cameras; without, nine plain ones over th
 
 `bStaticDirection` must be false or the camera does not follow the car: it is false on about 880 of the 1000 tracking cameras of the game and true on all VR cameras, which stand still. [data] Ours follow the car. [game]
 
-**The upper side of a camera is its negative y axis**, as in 4,209 of the 4,269 stock cameras. [data] Ours were first turned the plain way, and the whole replay stood on its head. [game] `map-check.js` now tests it.
+**`QuatOri` is written w;x;y;z.** The camera looks along its z axis and its y axis points up. Read this way, 327 still stock cameras look at the stretch they film, read as x;y;z;w none do. [data] A view from straight above, turned like this, came out right. [game] This page used to say x;y;z;w with the upper side at negative y. That reading gave our tracking cameras a first direction that is mirrored north to south. It does not show, because they turn to the car at once. [game] The rule in `map-check.js`, that a camera must not stand on its head, comes out the same in both readings.
+
+**A still camera loses its roll**, and one that looks exactly down has no upper side. So the cameras of the [film from above](../film/README.md#from-straight-above) look 89.5 degrees down. [game]
 
 **To watch or film a lap:** after `lap.js` press Esc, twice down, Enter ("View replay"). `Y` hides the bar, Enter plays from the start again. With `test-driver.js keys` use 200 ms for each key and half a second between them. No photo mode is needed. [game]
 

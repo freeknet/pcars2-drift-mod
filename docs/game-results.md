@@ -21,6 +21,8 @@ Drift Yard, driven by the test scripts with the driving keys, 2560x1440. It load
 
 That is the largest share sideways of the street cars so far. In the donut test it turned 115 degrees a second on the spot.
 
+On 31 December it drove one more lap for the [film from straight above](../film/README.md#from-straight-above): 45.70 s, no cone. Tyre smoke is drawn when the camera is 80 or 150 m up, but not at 300 m.
+
 Works: name and menu picture, all lamps by day and at night, the hands on the steering wheel, the red rings of the dials, the needles for speed and revs. The driver's helmet clears the roof.
 
 **Faults seen, all four repaired and looked at again**
