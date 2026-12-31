@@ -160,7 +160,10 @@ function scaleTorque(doc, k, log) {
 
 // Wheels: the .vdfm holds x y z for each wheel at 0x58, then width and diameter for each at 0x88, in the order front left,
 // front right, rear left, rear right. The hinges of the suspension file name the four wheel bodies in the same order.
-const AXLES = { front: [0, 1], rear: [2, 3] }, LIMITS = { z: [0.9, 2.3], centreX: [0.4, 1.2], y: [0.15, 0.6], width: [0.1, 0.6], radius: [0.2, 0.5] };
+const AXLES = { front: [0, 1], rear: [2, 3] }, LIMITS = { z: [0.9, 2.3], centreX: [0.4, 1.2], y: [0.15, 0.6], width: [0.1, 0.6], radius: [0.2, 0.5], squash: [0, 0.05] };
+// The game presses the tyre flat in the physics, but draws it round, so a heavy car stands with its tyres in the road. `squash` makes the tyre
+// of the physics larger than the drawn one by that much. Measured with mTyreHeightAboveGround.
+const tyreRadius = w => w.radius + (w.squash || 0);
 function checkWheels(wheels) {
   for (const [axle, w] of Object.entries(wheels)) {
     if (!AXLES[axle] || !isObject(w)) fail(`wheels: unknown axle "${axle}"`);
@@ -181,7 +184,8 @@ function setWheels(data, suspension, wheels, log) {
     const side = i % 2 ? 'right' : 'left', sign = i % 2 ? -1 : 1, at = 0x58 + 12 * i, size = 0x88 + 8 * i;
     const setF = (o, v, what) => { log(`wheel ${axle} ${side} ${what}`, num(data.readFloatLE(o)), num(v)); data.writeFloatLE(v, o); };
     if (w.width) setF(size, w.width, 'width');
-    if (w.radius) setF(size + 4, 2 * w.radius, 'diameter');
+    if (w.squash && !w.radius) fail(`wheels ${axle}: squash needs a radius`);
+    if (w.radius) setF(size + 4, 2 * tyreRadius(w), 'diameter');
     if (w.y) setF(at + 4, w.y, 'height');
     if (w.z && !(i % 2)) moveAxle(all, of, axle, data.readFloatLE(at + 8), w.z, log);
     if (w.z) setF(at + 8, w.z, 'z');
@@ -286,9 +290,9 @@ function fitKit(kit, buf, has, log) {
 }
 
 // The wheels are placed twice: by the .vhf for the eye, by the .vdfm for the physics. Both must say the same, for every part of a new wheel.
-function checkStance(data, wheels) {
+function checkStance(data, wheels, spec = {}) {
   for (const [corner, parts] of Object.entries(wheels)) for (const w of parts) {
-    const i = vdfm.CORNERS.indexOf(corner), real = [0, 1, 2].map(k => data.readFloatLE(0x58 + 12 * i + 4 * k)), radius = data.readFloatLE(0x8C + 8 * i) / 2;
+    const i = vdfm.CORNERS.indexOf(corner), real = [0, 1, 2].map(k => data.readFloatLE(0x58 + 12 * i + 4 * k)), radius = data.readFloatLE(0x8C + 8 * i) / 2 - (spec[i < 2 ? 'front' : 'rear']?.squash || 0);
     if (real.some((v, k) => Math.abs(v - w.offset[k]) > 0.01) || Math.abs(radius - (w.radius ?? radius)) > 0.01) fail(`kit: ${w.name} sits at ${f6(w.offset)}${w.radius ? ` with radius ${w.radius.toFixed(3)}` : ''}, but the physics has ${f6(real)} and ${radius.toFixed(3)}. Set "wheels" to fit the kit, and swap rim, tyre and blur wheel together`);
   }
 }
@@ -706,7 +710,7 @@ function prepare(s, xlastId, packed) {
   if (s.kit) {
     const open = new Set(donor.archives.flatMap(a => a.names)), has = p => open.has(lc(p)) || alwaysOpen.has(lc(p));
     const kit = body || readKit(s.kit, gold), { vhf, meshes, wheels } = (body ? fitBody : fitKit)(kit, renameCar(read(`${dir}${model}.vhf`), model, id), has, log);
-    checkStance(doc.data, wheels);
+    checkStance(doc.data, wheels, s.wheels);
     const left = vdfm.CORNERS.filter((c, i) => s.wheels?.[i < 2 ? 'front' : 'rear'] && !wheels[c]);
     if (left.length) log.warn('the physics moves the wheels, but the kit has none to show there: ' + left.join(' '));
     const parts = [[`${dir}${id}.vhf`, vhf], ...meshes, ...(gold ? gold.files.map(([p, data]) => [lc(p), data]) : [])];

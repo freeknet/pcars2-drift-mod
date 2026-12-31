@@ -1,6 +1,6 @@
 # Project CARS 2 Drift
 
-Fourteen drift cars, four places to throw them around, and handling made for long slides, also on a gamepad.
+Fifteen drift cars, four places to throw them around, and handling made for long slides, also on a gamepad.
 A private mod for Project CARS 2 on Windows. Single player, offline, and one double-click takes it out again.
 
 ![Project CARS 2 Drift](docs/images/hero.jpg)
@@ -22,6 +22,7 @@ All of them are rear-wheel drive with a locked rear axle, a lot of steering angl
 | <img src="cars/Drift_Orange/menu.png" width="300" alt="An orange Toyota Supra with a silver figure on the side"> | **Orange Supra, Toyota Supra RZ**<br>540 hp, 1,510 kg | The orange street Supra, first built by Codex: silver figure and green flames on the sides, blue seats, a tall double wing. Drives and sounds like Tidebreaker. [How it is made](kit/film/README.md) |
 | <img src="cars/Drift_Green/menu.png" width="300" alt="A green Mitsubishi Eclipse with blue tears on the side"> | **Green Eclipse, Mitsubishi Eclipse GS**<br>342 hp, 1,290 kg | The green street Eclipse, also begun by Codex: blue tears, dark bonnet, roof scoop, a green cage inside. Drives and sounds like Static. [How it is made](kit/film/README.md) |
 | <img src="docs/images/car-boss427.jpg" width="300" alt="A green widebody 1970 Ford Mustang, sideways in tyre smoke"> | **Ford Mustang Boss 427**<br>626 hp, 1,480 kg | A 1970 fastback after a photo the owner sent: olive green, wide steel arches, black carbon bonnet, side pipes, deep black wheels. Everything you see is our own, from the grille to the wooden steering wheel. Big V8, four gears, and it loves to stay sideways. [How it is made](kit/boss/NOTES.md) |
+| <img src="docs/images/car-ram3500.jpg" width="300" alt="A black lowered RAM 3500 dually with two chrome stacks, sideways in tyre smoke"> | **RAM 3500 Compound Cummins**<br>1,036 hp, 3,000 kg | A black 2019 dually with extended cab and long bed, 15 cm lower than stock. Two turbos blow one into the other and look out of the bonnet, two stacks stand in the bed. All of it is our own, with a diesel sound of its own that ends at 4,000 rpm. Three tonnes, and it still holds a slide for a whole lap. [How it is made](kit/ram/NOTES.md) |
 | <img src="docs/images/car-bmw1m.jpg" width="300" alt="BMW 1M Drift"> | **BMW 1M**<br>644 hp, 1,555 kg | The heaviest car here, with a lot of turbo torque. It holds a long slide without fuss. |
 | <img src="docs/images/car-gt86.jpg" width="300" alt="Toyota GT-86 Rocket Bunny Drift"> | **Toyota GT-86 Rocket Bunny**<br>714 hp, 1,373 kg | The most power of them all, and most of it high up. It wants a careful right foot. |
 | <img src="docs/images/car-r34.jpg" width="300" alt="Nissan Skyline R34 Drift"> | **Nissan Skyline R34**<br>703 hp, 1,455 kg (estimate) | Four-wheel drive taken out. The strongest push of all in third gear. |

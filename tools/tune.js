@@ -66,7 +66,7 @@ function loadCar(spec, stockName) {
     for (const sec of Object.keys(d.rows)) for (const [n, val] of Object.entries(valuesFor(spec, p, sec))) { d[sec][n] = val; d.rows[sec][n.toLowerCase()] = Array.isArray(val[0]) ? val : [val]; }
   }
   const f = o => v.data.readFloatLE(o), rear = spec.wheels?.rear || {};
-  car.wheelbase = Math.abs(f(0x60) - f(0x78)); car.rearRadius = rear.radius || f(0x9C) / 2;
+  car.wheelbase = Math.abs(f(0x60) - f(0x78)); car.rearRadius = rear.radius ? rear.radius + (rear.squash || 0) : f(0x9C) / 2;
   car.tyreGrip = readFlat(path.join(PERS, 'tyres', partOf('tyre').toLowerCase() + '.hdtbin'))['REAR:'].DryLatLong[0];
   return car;
 }
@@ -178,7 +178,8 @@ const KNOBS = {
     write(spec, car, now, want) { for (const [n, v] of Object.entries(want < 0.5 ? TC_OFF : TC_ON)) put(spec, 'chassis', '[CONTROLS]', 'TractionControl' + n, v); } },
 };
 // Limits that hold for one car only. The F40's body kit leaves no room for more lock (docs/f40-handling.md).
-const OWN_LIMITS = { Drift_F40: { lock: [40, 57, 'the body kit leaves no room for more'] } };
+const HEAVY = [300, 600, 'three tonnes press softer tyres flat, and the wheels sink into the road'];
+const OWN_LIMITS = { Drift_F40: { lock: [40, 57, 'the body kit leaves no room for more'] }, Drift_Ram3500: { 'front-pressure': HEAVY, 'rear-pressure': HEAVY } };
 
 const limitsOf = (id, name, car, f) => OWN_LIMITS[id]?.[name] || ['min', 'max'].map(k => { const v = KNOBS[name][k]; return typeof v === 'function' ? v(car, f) : v; });
 const show = v => String(+(Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 20 ? v.toFixed(1) : v.toFixed(2)));

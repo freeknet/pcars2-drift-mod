@@ -35,8 +35,10 @@ One kit for all RAM trucks. A truck is a small file in `trucks/` with choices (y
 
 ## Things to know
 
-- **Lowered by the game.** The body is drawn at stock height. A truck with `drop` gets `GraphicalOffset` of the same size in its car file, and `build.js` lowers the wheels in `parts.json` by it, so that they stand on the road. **[guess]** The stock cars only use up to 5 cm of this, ours 15.
+- **Lowered by the game.** The body is drawn at stock height. A truck with `drop` gets `GraphicalOffset` of the same size in its car file, and `build.js` lowers the wheels in `parts.json` by it, so that they stand on the road. **[game]** The stock cars only use up to 5 cm of this, ours 15, and it works.
+- **Tyres need real truck pressure.** The game presses a tyre flat in the physics and draws it round. With the 200 to 250 kPa of the donor the wheels stood 6 cm deep in the road, 8 cm in a slide. Now 480 and 450 kPa, and `squash` 0.028 in the car file makes the tyre of the physics that much larger than the drawn one: about 1 cm at rest, 3 cm at worst. A heavier or lighter truck needs other numbers: read `mTyreHeightAboveGround` in the shared memory, at rest and in a slide. **[game]**
+- **Body roll.** The donor is a soft off-road truck: 8 degrees of lean per g. Springs, bars, dampers, a low centre of weight and the tyre pressure bring it to 2. **[game]**
 - **Smoke** comes out of the stacks. `parts.json` holds place and direction for each pipe, and the builder writes as many exhausts as the truck has, up to three.
 - **Clutch.** No clutch in the game's own list holds this engine, so the builder writes a record of our own (`driveline.clutchTorque`).
-- **Power** **[calc]**: 1,038 hp at 3,500 rpm, 2,394 Nm at 2,750 rpm, 3,000 kg. Push against rear grip 1.58 in second and 1.02 in third gear.
+- **Power** **[calc]**: 1,038 hp at 3,500 rpm, 2,394 Nm at 2,750 rpm, 3,000 kg. Push against rear grip 1.41 in second and 1.03 in third gear.
 - The game has no maker RAM or Dodge, so the truck stands under "RWD".

@@ -30,7 +30,7 @@ node --no-warnings --experimental-ffi tools/build-cars.js [--specs <dir>] [--out
 | `torqueScale` | Multiplies full-throttle torque (last column, where positive) and `TorqueAverage`. Engine braking stays |
 | `menuPower` | Horsepower shown in the menu, for a car whose torque curve changed shape. Without it: the donor's figure times `torqueScale` |
 | `menuTopSpeed`, `menuSixty` | Top speed in mph and seconds from 0 to 60 mph shown in the menu. Without them: an estimate, see "Menu figures" below |
-| `wheels` | `{ "front": { "centreX", "width", "radius", "y" }, "rear": {...} }` in metres. Sets the `.vdfm` wheels and moves the four wheel bodies in the suspension file |
+| `wheels` | `{ "front": { "centreX", "width", "radius", "y" }, "rear": {...} }` in metres. Sets the `.vdfm` wheels and moves the four wheel bodies in the suspension file. Optional `squash` (0 to 0.05): the tyre of the physics is this much larger than the drawn one. The game presses a tyre flat only in the physics and draws it round, so a heavy car stands with its wheels in the road **[game]** |
 | `kit` | `{ "parts": "kit/f40/parts.json" }`: our own body parts and wheels, see "Body kits". Optional: `exhausts` = a kit part file with an `EXHAUSTS` list, `only` = a list of part names (for tests), `packed` = `true` for the archive version, `gold` = `1` or `2` for our own gold wheels |
 | `liveries` | `false` leaves out our own liveries. Only `Drift_F40` has some, and they are in by default. They come from `build/livery`, so run `tools/livery.js` first |
 | `ownModel` | `true` gives the car its own unchanged copy of the render model `.vhf`, without a `.bml`. `kit` includes this |

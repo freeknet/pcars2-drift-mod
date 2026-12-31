@@ -9,6 +9,28 @@ Everything on this page was seen or measured in the real game, version 7.1.0.1.1
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
 
+## RAM 3500, 31 December 2026
+
+Drift Yard, driven by the test scripts with the driving keys, 2560x1440. It loaded at the first try, stands low on its wheels as planned, and the driver, lamps, badges and tyre smoke are right. Two faults the owner saw while watching, both measured and repaired:
+
+| Fault | Cause | Before | Now |
+|---|---|---|---|
+| Leans like a boat | Soft off-road springs of the donor truck | 8 degrees per g, 9.5 at most | 2.0 degrees per g, 3.9 at most |
+| Wheels dig into the road | Tyre pressure of a light truck under 3,000 kg. The game presses the tyre flat in the physics, but draws it round | 5.8 cm deep at rest, 8.1 in a slide | about 1.3 cm at rest, 2.8 in a slide |
+
+| Test | Result |
+|---|---|
+| Handbrake and full steering at 70 km/h | rear wheels locked after 0.11 s, 30 degrees after 0.88 s, 60 after 1.22 s |
+| Full throttle and full steering at 70 km/h | 15 degrees after 0.67 s, 45 after 1.17 s |
+| Holding a slide | 7.7 to 8.8 s until the test ended, no spin, about 60 km/h, 21 degrees |
+| Sliding lap of Seven Swings, filmed | 49.59 s, no cone |
+
+The first three tests ran between the repairs. The final state, with the larger tyre of the physics and a final drive of 7:5 instead of 3:2 to make up for it, was driven in the filmed lap only.
+
+**A fault in the test script** turned up as well: on the run-up `test-driver.js` steered away from its line instead of back to it. The other cars reached 70 km/h before it mattered. Repaired. Older results stay valid, because the tests begin after the run-up.
+
+The depth comes from `mTyreHeightAboveGround`. The Mustang Boss 427 shows 3.3 cm at rest, so the other cars stand a little in the road too. Not changed.
+
 ## Ford Mustang Boss 427, 30 December 2026
 
 Drift Yard, driven by the test scripts with the driving keys, 2560x1440. It loaded and drove at the first try. 144 pictures per second by day (15:00, 17:00) and at night (21:00).

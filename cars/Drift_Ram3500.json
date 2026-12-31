@@ -79,27 +79,35 @@
       "SpringRange": [258000, 17510, 1],
       "SpringSetting": 0,
       "SlowBumpRange": [20500, 3300, 20],
-      "SlowReboundRange": [19000, 2700, 20]
+      "SlowReboundRange": [19000, 2700, 20],
+      "PressureRange": [420, 1, 100],
+      "PressureSetting": 60
     },
     "[FrontRight]": {
       "SpringRange": [258000, 17510, 1],
       "SpringSetting": 0,
       "SlowBumpRange": [20500, 3300, 20],
-      "SlowReboundRange": [19000, 2700, 20]
+      "SlowReboundRange": [19000, 2700, 20],
+      "PressureRange": [420, 1, 100],
+      "PressureSetting": 60
     },
     "[RearLeft]": {
       "SpringRange": [250000, 8755, 2],
       "SpringSetting": 0,
       "SlowBumpRange": [8000, 1050, 20],
       "SlowReboundRange": [7300, 950, 20],
-      "BrakeTorque": 6500
+      "BrakeTorque": 6500,
+      "PressureRange": [410, 1, 100],
+      "PressureSetting": 40
     },
     "[RearRight]": {
       "SpringRange": [250000, 8755, 2],
       "SpringSetting": 0,
       "SlowBumpRange": [8000, 1050, 20],
       "SlowReboundRange": [7300, 950, 20],
-      "BrakeTorque": 6500
+      "BrakeTorque": 6500,
+      "PressureRange": [410, 1, 100],
+      "PressureSetting": 40
     }
   },
   "torqueScale": 1,
@@ -109,14 +117,16 @@
       "y": 0.42,
       "z": -2.0383,
       "width": 0.285,
-      "radius": 0.42
+      "radius": 0.42,
+      "squash": 0.028
     },
     "rear": {
       "centreX": 0.925,
       "y": 0.42,
       "z": 2.0383,
       "width": 0.42,
-      "radius": 0.42
+      "radius": 0.42,
+      "squash": 0.028
     }
   },
   "kit": {
@@ -202,7 +212,7 @@
       ]
     },
     "[FINAL_DRIVE]": {
-      "bevel": [3, 2]
+      "bevel": [7, 5]
     }
   },
   "notes": "Black 2019 RAM 3500 dually with extended cab and long bed on the Ford F-150 RTR Ultimate Funhaver: chassis, sequential gearbox and steering place are the donor's, the engine data is our own.",

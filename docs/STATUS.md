@@ -1,6 +1,6 @@
 # Status, 31 December 2026
 
-**The mod is installed with fourteen cars and four tracks**, and all of them have been driven in the game. Car 15, the black RAM 3500, is in the build, but not installed and not driven yet. [Game results](game-results.md)
+**The mod is installed with fifteen cars and four tracks**, and all of them have been driven in the game. [Game results](game-results.md)
 
 ## Who works on what right now
 
@@ -18,7 +18,7 @@ Took something over, or finished? Change this table in the same commit.
 | What | Now |
 |---|---|
 | **One-click setup for another PC** ([another-pc.md](another-pc.md)) | `setup.cmd` finds the game, gets Node.js and the free effects, builds everything from the game on that PC, installs and makes the icon. Tested in a clean copy of the game folder: the same files as here. Not yet run on a second PC |
-| **RAM 3500, car 15** ([kit/ram](../kit/ram/NOTES.md)) | A black 2019 dually with extended cab, long bed, two big turbos and two stacks, all of our own meshes, about 580,000 triangles close up. 1,036 hp and 3,000 kg by calculation. Built and tested offline. **Open:** the first run in the game (height over the wheels, smoke from the stacks, clutch, slides, needles, sound), menu picture. The Cummins has a sound of its own, made by script and not heard in the game yet. The kit is made for more trucks |
+| **RAM 3500, car 15** ([kit/ram](../kit/ram/NOTES.md)) | A black 2019 dually with extended cab, long bed, two big turbos and two stacks, all of our own meshes, about 580,000 triangles close up. 1,036 hp and 3,000 kg by calculation. Driven in the game: one sliding lap in 49.6 s without a cone, body roll and sinking wheels repaired ([results](game-results.md#ram-3500-31-december-2026)). **Open:** no dark smoke seen from the stacks, headlight glass a little milky from the front, dials partly behind the steering wheel, moving needles not looked at, the owner's verdict on the Cummins sound. The kit is made for more trucks |
 | **Ford Mustang Boss 427, car 14** ([kit/boss](../kit/boss/NOTES.md)) | The green widebody 1970 Mustang from the owner's photo, with a body, wheels and cabin of our own on the 1966 Mustang. About 568,000 triangles close up. Moving needles and gear lever, the first of our bodies that has them. Seen in the game by day and in the dark, one sliding lap in 45.5 s without a cone. The engine sound is a stock V8, not one of our own recordings |
 | **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
 | **Orange Supra and green Eclipse are back** ([kit/film](../kit/film/README.md)) | The two film cars Codex began, now cars 12 and 13 next to Tidebreaker and Static. Handling and sound of the sister cars. On 29 December both got a detail round outside and inside (about 586,000 and 551,000 triangles close up), an independent check and repairs. Installed and driven in the game by day and at night, one drift lap each without a cone, 143 to 144 pictures per second. [Results](game-results.md#orange-supra-and-green-eclipse-29-december-2026). Left on purpose: one skirt logo on the orange car reads backwards |
@@ -52,7 +52,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 | Part | Seen |
 |---|---|
-| Cars | All fourteen are in the class Drift with name, picture and livery, and drive |
+| Cars | All fifteen are in the class Drift with name, picture and livery, and drive |
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |
