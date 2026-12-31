@@ -39,7 +39,7 @@
       "SteerLockAtMaxSpeed": -1.2,
       "SpeedSensitiveSteeringStartSpeed": 5.5,
       "SteerRatioRange": [3.5, 0.5, 16],
-      "SteerRatioSetting": 4,
+      "SteerRatioSetting": 11,
       "HandbrakePressRange": [1.2, 0.05, 20],
       "HandbrakePressSetting": 10,
       "TCstandard": 0,

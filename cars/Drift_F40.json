@@ -23,7 +23,7 @@
       "YawDampening": 0.03
     },
     "[CONTROLS]": {
-      "SteerRatioRange": [6, 0.5, 16],
+      "SteerRatioRange": [5.75, 0.5, 16],
       "SteerRatioSetting": 4,
       "SteerLockRange": [57, 0, 0],
       "SteerLockSetting": 0,

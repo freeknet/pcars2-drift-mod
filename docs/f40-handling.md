@@ -32,7 +32,7 @@ So the F40 lets go easily now. It asks for a careful foot when it changes from f
 | Item | Stock F40 LM | Drift F40 | Reason |
 |---|---|---|---|
 | Steering lock | 20 | 57 | Room to catch slides. Limited by the body kit, see below |
-| Steer ratio | 11.5 | 8 | For a steering wheel: 456 degrees each way, close to a 900 degree wheel. The front wheels move 44 percent faster |
+| Steer ratio | 11.5 | 7.75 | For a steering wheel: 442 degrees each way, just inside a 900 degree wheel (8 needed 456). The front wheels move 48 percent faster |
 | Steering points | stock | rack 40 mm forward, tie rod ends 10 mm outward | Stock points turn the inner wheel 12 degrees more than the outer at this lock; now 5. Toe change over bumps gets smaller too. It also keeps the front wheels farther from the steering dead point |
 | Steering start speed (new) | 6.6 | 5.5 m/s | A pad reaches 38 percent of the lock at 70 km/h, it was 20 with 2.5 |
 | Traction control (new) | on | off by default | The left end of the garage slider brings it back |

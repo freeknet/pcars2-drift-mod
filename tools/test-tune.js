@@ -45,6 +45,14 @@ console.log('Garage setups: in nearly every stock car one of the setups has the 
   }
 }
 
+// The game drives with the car's own setting, not with the garage setup (measured with a wheel on 31 December 2026: 5.0 where the setups said 8.5).
+// More than 900 degrees and a common wheel never reaches full lock, much less and the car is twitchy.
+console.log('Steering wheel: own setting and garage setups agree, full lock within 900 degrees');
+for (const id of ids) {
+  const car = T.loadCar(specOf(id)), own = T.valueOf({ ...car, setups: [] }, 'chassis', '[CONTROLS]', 'SteerRatio'), turn = 2 * own * T.valueOf({ ...car, setups: [] }, 'chassis', '[CONTROLS]', 'SteerLock');
+  ok(Math.abs(own - T.valueOf(car, 'chassis', '[CONTROLS]', 'SteerRatio')) < 0.01, `${id} steering ratio: own ${own}, first garage setup ${T.valueOf(car, 'chassis', '[CONTROLS]', 'SteerRatio')}`); ok(turn >= 800 && turn <= 900, `${id} needs ${turn.toFixed(0)} degrees of wheel from lock to lock`);
+}
+
 console.log('Roles');
 {
   const all = Object.fromEntries(ids.map(id => { const car = T.loadCar(specOf(id)); return [id, car.setups.map((_, i) => T.figures(car, i))]; })), grip = (f, g) => f.gears[g].push / f.tyreGrip;

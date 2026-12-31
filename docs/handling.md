@@ -44,7 +44,9 @@ What is not different: the tyre file's slip curve. DropoffFunction is 0.5 in all
 
 ## 2. Findings that decide how the specs are written
 
-**Presets.** Each car's `.cgp` (in HRDFPERSISTENT.bff) stores named setups as percentages of each Range's count. Matched against 209 cars, most fields agree in 90 to 100 percent of cases. So a changed `...Setting` can be overridden when a clone uses its donor's preset. The specs therefore put the wanted values in the **Range**, and every car was checked three ways: first preset, second preset, plain chassis settings. That the game applies presets this way is inferred from the files.
+**Presets.** Each car's `.cgp` (in HRDFPERSISTENT.bff) stores named setups as percentages of each Range's count. Matched against 209 cars, most fields agree in 90 to 100 percent of cases. So a changed `...Setting` can be overridden when a clone uses its donor's preset. The specs therefore put the wanted values in the **Range**, and every car was checked three ways: first preset, second preset, plain chassis settings. That the game applies presets this way was inferred from the files.
+
+**Corrected on 31 December 2026 [game]:** the game drove the Supra with its own settings, not with a garage setup. Steering: full lock at 0.585 of a 900 degree wheel, so a ratio of 5.0. That is the car's own setting, all three setups say 8.5. Tyres: 240 kPa in the shared memory, again the own setting, the first setup says 200. Only the Supra was measured. So give every value its `...Setting` as well, not only its range, and do not trust the column "Loose" of `tune.js show` until both agree. `tools/test-tune.js` checks that for the steering ratio.
 
 The handbrake pressure is in the presets too: in 45 of the 48 stock cars that have one, a preset repeats the file's value. File and presets agree in all our cars.
 
