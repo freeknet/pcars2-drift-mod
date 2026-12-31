@@ -1,0 +1,263 @@
+{
+  "note": "Which stock material of the Ford F-150 RTR each contract material of a RAM uses, and which of our pictures stand in for the stock ones. \"@\" is replaced by the prefix of the truck. How it works: docs/own-body.md.",
+  "folder": "vehicles\\Ford_F150_Funhaver\\",
+  "donor": {
+    "cabin": "INTERIOR",
+    "sheetInside": "FOR_FUNHA_16_COCKPIT_GLOW.mtx",
+    "paintInside": "FOR_FUNHA_16_PAINT_CPIT.mtx",
+    "glow": "GENERIC_LIGHTFLARES.mtx",
+    "short": "FOR_FUNHA_16_",
+    "calipers": [],
+    "mustHave": ["GEARSHIFT"],
+    "moving": ["NEEDLE_SPEED", "NEEDLE_TACH", "NEEDLE_FUEL", "NEEDLE_WATER", "NEEDLE_OILP", "NEEDLE_OILT", "GEARSHIFT"],
+    "why": "No nodes for calipers: rear and front ones are drawn on the axle (parent body). The needles and the lever move in the game."
+  },
+  "uvModes": {
+    "own": "the part's own UVs are final: they point at one of our sheets",
+    "patch, tread, sidewall": "as in kit/f40/materials.json"
+  },
+  "materials": {
+    "paint": {
+      "file": "FOR_FUNHA_16_PAINT.mtx",
+      "shader": "bodywork2.fx",
+      "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"],
+      "uv": {
+        "mode": "own"
+      },
+      "why": "Painted skin. Reads our paint sheet: colour in common_paint, shine in common_paint_spec."
+    },
+    "steel": {
+      "as": "paint"
+    },
+    "chrome": {
+      "as": "sheet",
+      "why": "This donor has no mirror material. Use spot(chrome) or spot(polish)."
+    },
+    "glass": {
+      "file": "FOR_FUNHA_16_WINDOWS.mtx",
+      "shader": "glass.fx",
+      "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"],
+      "uv": {
+        "mode": "patch",
+        "at": [0.25, 0.25],
+        "size": 0.2,
+        "perMetre": 0.05,
+        "restAsPatch": {
+          "at": [0.5, 0.5],
+          "size": 0.9,
+          "perMetre": 0.3
+        }
+      },
+      "light": {
+        "left": [0, 0],
+        "right": [0, 0]
+      },
+      "why": "The picture is swapped for the common glass sheet of the game: clear grey at 0.25 0.25, solid black at 0.75 0.25. WINDOWS and not WINDOWS_2: the second has the traces of the stock wipers."
+    },
+    "glass_black": {
+      "file": "FOR_FUNHA_16_WINDOWS.mtx",
+      "shader": "glass.fx",
+      "streams": ["alongV", "alongU", "uv0", "uv2", "body", "uv4"],
+      "uv": {
+        "mode": "patch",
+        "at": [0.75, 0.25],
+        "size": 0.2,
+        "perMetre": 0.05,
+        "restAsPatch": {
+          "at": [0.5, 0.5],
+          "size": 0.9,
+          "perMetre": 0.3
+        }
+      },
+      "light": {
+        "left": [0, 0],
+        "right": [0, 0]
+      },
+      "why": "The solid black field, for the black border of the windows."
+    },
+    "wheel": {
+      "file": "FOR_FUNHA_16_WHEEL.mtx",
+      "shader": "wheels.fx",
+      "streams": ["alongV", "alongU", "uvw0"],
+      "w": 0,
+      "uv": {
+        "mode": "own"
+      },
+      "why": "Our wheel sheet. The same material changes to the spinning picture between 10 and 40."
+    },
+    "wheel_alpha": {
+      "file": "FOR_FUNHA_16_RIM_ALPHA.mtx",
+      "shader": "wheels_translucent.fx",
+      "streams": ["alongV", "alongU", "uvw0"],
+      "w": 0,
+      "uv": {
+        "mode": "own"
+      },
+      "why": "See-through disc of the spinning wheel (parts with alpha: true)."
+    },
+    "tyre": {
+      "file": "GENERIC_TYRE.mtx",
+      "shader": "tyres.fx",
+      "skin": true,
+      "streams": ["alongV", "alongU", "uvw0", "bones", "weights"],
+      "uv": {
+        "mode": "sidewall",
+        "turn": 1,
+        "bead": 0.375,
+        "edge": 0.49
+      },
+      "why": "Our tyre sheet with the raised lettering: a circle, bead at radius 0.375, tread edge at 0.49. Both axles read the same circle."
+    },
+    "tread": {
+      "file": "GENERIC_TREAD.mtx",
+      "shader": "tyres.fx",
+      "skin": true,
+      "streams": ["alongV", "alongU", "uvw0", "bones", "weights"],
+      "w": 0,
+      "uv": {
+        "mode": "tread",
+        "turn": 1,
+        "repeat": 8
+      },
+      "why": "Stock tread. The tyre chosen in the game changes the pattern."
+    },
+    "copper": {
+      "as": "sheet"
+    },
+    "plastic": {
+      "as": "sheet"
+    },
+    "rubber": {
+      "as": "sheet"
+    },
+    "metal": {
+      "as": "sheet"
+    },
+    "carbon": {
+      "as": "sheet"
+    },
+    "interior": {
+      "as": "sheet"
+    },
+    "lamp_white": {
+      "as": "sheet",
+      "light": {
+        "left": [1, -1],
+        "right": [2, -1]
+      }
+    },
+    "lamp_red": {
+      "as": "sheet",
+      "light": {
+        "left": [7, -0.7],
+        "right": [8, -0.7]
+      }
+    },
+    "lamp_amber": {
+      "as": "sheet",
+      "light": {
+        "left": [1, -0.35],
+        "right": [2, -0.35]
+      }
+    }
+  },
+  "sheet": {
+    "file": "FOR_FUNHA_16_LIGHTS.mtx",
+    "shader": "vehicles_basic.fx",
+    "streams": ["alongV", "alongU", "uv0", "body", "uv4"],
+    "uv": {
+      "mode": "own"
+    },
+    "light": {
+      "left": [0, 1],
+      "right": [0, 1]
+    },
+    "why": "Everything that is neither skin, glass nor wheel is on one sheet of ours, shown by the donor's lamp material. From the seat the builder takes sheetInside."
+  },
+  "lights": {
+    "note": "First number of uv4: which lamp of the car lights this spot. Second: how strongly (stock -4 for a bulb, -1 for the reflector, -0.05 to -0.35 for glass next to it). 1 2 front left and right, 3 4 brake, 5 6 tail, 7 8 tail and brake in one, 9 10 reverse, 12 middle brake lamp, 17 18 front extra lamps. 0 with strength 1 is no lamp.",
+    "head": {
+      "left": [1, -4],
+      "right": [2, -4]
+    },
+    "side": {
+      "left": [1, -0.35],
+      "right": [2, -0.35]
+    },
+    "fog": {
+      "left": [17, -0.8],
+      "right": [18, -0.8]
+    },
+    "tail": {
+      "left": [7, -0.7],
+      "right": [8, -0.7]
+    },
+    "marker": {
+      "left": [7, -0.7],
+      "right": [8, -0.7]
+    },
+    "brake": {
+      "left": [3, -0.7],
+      "right": [4, -0.7]
+    },
+    "reverse": {
+      "left": [9, -0.5],
+      "right": [10, -0.5]
+    },
+    "glow": {
+      "left": [1, -0.8],
+      "right": [2, -0.8]
+    },
+    "none": {
+      "left": [0, 1],
+      "right": [0, 1]
+    }
+  },
+  "liveries": [
+    {
+      "name": "Diamond Black"
+    }
+  ],
+  "farSpots": {
+    "wheel": "iron",
+    "tyre": "rubber",
+    "tread": "rubber",
+    "chrome": "chrome"
+  },
+  "swaps": [
+    {
+      "stock": "vehicles\\ford_f150_funhaver\\for_funha_16_paint",
+      "ours": "vehicles\\_generic_materials\\livery_generic_effects.mtx"
+    },
+    {
+      "stock": "vehicles\\ford_f150_funhaver\\for_funha_16_paint_cpit",
+      "ours": "vehicles\\_generic_materials\\livery_generic_effects_autocpit.mtx"
+    }
+  ],
+  "textures": {
+    "note": "stock picture (folder vehicles/textures) : our picture. Ours are drawn by paint.js and wheels.js of kit/ram and the shared parts sheet; a name with 'stock:' in front is another stock picture. The builder writes these swaps, and the material swaps above, into the livery of the car.",
+    "common_paint": "@paint",
+    "common_paint_spec": "@paint_spec",
+    "for_funha_16_lights_diff": "@parts_diff",
+    "for_funha_16_lights_spec": "@parts_spec",
+    "for_funha_16_lights_glow": "@parts_glow",
+    "for_funha_16_lights_nmp8888": "stock:common_normal_dummy",
+    "for_funha_16_lights_dama": "@parts_diff",
+    "for_funha_16_cockpit_diff": "@parts_diff",
+    "for_funha_16_cockpit_spec": "@parts_spec",
+    "for_funha_16_cockpit_glow": "@parts_glow",
+    "for_funha_16_cockpit_nmp8888": "stock:common_normal_dummy",
+    "for_funha_16_windows_diff": "stock:common_glass_combi_diffuse",
+    "for_funha_16_windows_spec": "stock:common_glass_combi_specular",
+    "for_funha_16_wheel_diff": "@wheel_diff",
+    "for_funha_16_wheel_spec": "@wheel_spec",
+    "for_funha_16_wheel_nmp8888": "@wheel_nmp8888",
+    "for_funha_16_wheel_blur_diff": "@wheel_blur_diff",
+    "for_funha_16_wheel_blur_spec": "@wheel_blur_spec",
+    "tire_nitto_funha_diff": "@tyre_diff",
+    "tire_nitto_funha_blur_diff": "@tyre_diff",
+    "tire_nitto_funha_spec": "@tyre_spec",
+    "tire_nitto_funha_blur_spec": "@tyre_spec",
+    "tire_nitto_funha_nmp8888": "@tyre_nmp8888"
+  }
+}

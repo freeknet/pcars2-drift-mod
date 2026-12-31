@@ -1,0 +1,15 @@
+{
+  "note": "The owner's order: black 2019 RAM 3500 diesel, extended cab, long bed, two big turbos. Options: truck.js. The physics is in cars/Drift_Ram3500.json.",
+  "prefix": "drift_ram3500_",
+  "year": 2019,
+  "front": "hd2019",
+  "cab": "extended",
+  "bed": "long",
+  "rear": "dual",
+  "drop": 0.15,
+  "engine": "cummins67",
+  "bonnet": "open",
+  "stacks": 2,
+  "colours": { "body": [9, 9, 11], "accent": [150, 14, 16], "name": "Diamond Black" },
+  "plate": "CMPOUND"
+}
