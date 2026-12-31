@@ -1,0 +1,206 @@
+{
+  "id": "Drift_Ram3500",
+  "vehicleName": "RAM 3500 Compound Cummins Drift",
+  "shortName": "RAM 3500",
+  "model": "RAM 3500 Dually",
+  "manufacturer": "RWD",
+  "donor": "Ford_F150_Funhaver",
+  "vehicleClass": "Drift",
+  "vehicleGroup": "Drift",
+  "driveline": {
+    "contents": "RWD_FORD_F150",
+    "clutchTorque": 3600,
+    "dl:minhz": 3000
+  },
+  "crd": {
+    "Vehicle Year": "2019",
+    "Shadow Width": "5.4",
+    "Shadow Length": "9.9",
+    "Engine Heat Position 1": "-0.1;1.35;-2.2",
+    "Blown Engine Smoke Position": "-0.1;1.35;-2.2",
+    "Left Mirror Pos": "1.27;1.34;-1.1",
+    "Right Mirror Pos": "-1.27;1.34;-1.1",
+    "Exhaust Smoke Amount Multiplier": "1.0",
+    "Exhaust Backfire Mesh Cross-Section Scale": "2.6",
+    "Exhaust Backfire Mesh Length Scale": "2.6",
+    "AABBMin": "-1.36;0;-3.025",
+    "AABBMax": "1.36;2.16;3.297"
+  },
+  "chassis": {
+    "[GENERAL]": {
+      "Mass": 3000,
+      "inertia": [7000, 7600, 1500],
+      "CGHeight": 0.5,
+      "CGRearRange": [0.45, 0.005, 0],
+      "CGRearSetting": 0,
+      "GraphicalOffset": [0, -0.15, 0],
+      "Undertray00": [0.8, 0, -2.0383],
+      "Undertray01": [-0.8, 0, -2.0383],
+      "Undertray02": [0.8, 0, 2.0383],
+      "Undertray03": [-0.8, 0, 2.0383]
+    },
+    "[CONTROLS]": {
+      "SteerLockRange": [48, 0, 0],
+      "SteerLockSetting": 0,
+      "SteerLockAtMaxSpeed": -1.2,
+      "SpeedSensitiveSteeringStartSpeed": 5.5,
+      "SteerRatioRange": [6, 0.5, 8],
+      "SteerRatioSetting": 6,
+      "HandbrakePressRange": [1.7, 0.05, 20],
+      "HandbrakePressSetting": 10,
+      "TCstandard": 0,
+      "SCstandard": 0,
+      "TractionControlSlipRange": [0.1, 0.4, 40],
+      "TractionControlSlipSetting": 4,
+      "TractionControlSlipBase": 6,
+      "TractionControlFallOffSpeed": 56
+    },
+    "[Suspension]": {
+      "FrontAntiSwayRange": [40000, 10000, 4],
+      "FrontAntiSwaySetting": 1,
+      "RearAntiSwayRange": [12000, 5000, 4],
+      "RearAntiSwaySetting": 1
+    },
+    "[driveline]": {
+      "ClutchTorque": 3400,
+      "BaulkTorque": 3600,
+      "DiffRearSpoolRange": [1, 1, 1],
+      "DiffRearSpoolSetting": 0,
+      "DiffRearSalisburyRange": [0, 0, 0],
+      "DiffRearSalisburySetting": 0,
+      "DiffRearTorsenRange": [0, 0, 0],
+      "DiffRearTorsenSetting": 0,
+      "DiffRearViscousRange": [0, 0, 0],
+      "DiffRearViscousSetting": 0,
+      "DiffRearRatchetingRange": [0, 0, 0],
+      "DiffRearRatchetingSetting": 0
+    },
+    "[FrontLeft]": {
+      "SpringRange": [171000, 17510, 6],
+      "SpringSetting": 0,
+      "SlowBumpRange": [4000, 3300, 20],
+      "SlowReboundRange": [4000, 2700, 20]
+    },
+    "[FrontRight]": {
+      "SpringRange": [171000, 17510, 6],
+      "SpringSetting": 0,
+      "SlowBumpRange": [4000, 3300, 20],
+      "SlowReboundRange": [4000, 2700, 20]
+    },
+    "[RearLeft]": {
+      "SpringRange": [92000, 8755, 6],
+      "SpringSetting": 0,
+      "SlowBumpRange": [1600, 1050, 20],
+      "SlowReboundRange": [1600, 950, 20],
+      "BrakeTorque": 6500
+    },
+    "[RearRight]": {
+      "SpringRange": [92000, 8755, 6],
+      "SpringSetting": 0,
+      "SlowBumpRange": [1600, 1050, 20],
+      "SlowReboundRange": [1600, 950, 20],
+      "BrakeTorque": 6500
+    }
+  },
+  "torqueScale": 1,
+  "engine": {
+    "EngineSize": 6.7,
+    "EngineInertia": 0.4,
+    "RevLimitRange": [4000, 0, 0],
+    "RevLimitLogic": 200,
+    "LaunchRPMLogic": [2200, 3000],
+    "LifetimeEngineRPM": [4200, 175],
+    "RestrictorSize": [0.035, 0.001, 25],
+    "BoostTorque": 0.00001,
+    "TorqueAverage": 660,
+    "RPMTorque": [
+      [0, -420, -400],
+      [445, -420, -400],
+      [450, -300, 420],
+      [700, -291.667, 503.333],
+      [850, -288, 552],
+      [1000, -285, 600],
+      [1150, -285, 630],
+      [1300, -285.6, 656],
+      [1450, -287.4, 674],
+      [1600, -289.6, 688],
+      [1750, -292, 700],
+      [1900, -296.8, 707.2],
+      [2050, -301.6, 712.8],
+      [2200, -306.4, 715.2],
+      [2350, -311.2, 714.4],
+      [2500, -316, 712],
+      [2650, -322, 704.8],
+      [2800, -328, 696.4],
+      [2950, -334, 685.6],
+      [3100, -340.8, 672.4],
+      [3250, -348, 658],
+      [3400, -355.2, 638.2],
+      [3550, -362.8, 615],
+      [3700, -371.2, 585],
+      [3850, -379.6, 547],
+      [4000, -388, 505],
+      [4250, -402, 400],
+      [4500, -416, 280],
+      [5000, -440, 120],
+      [5500, -460, 60],
+      [5505, -460, -400]
+    ],
+    "RPMBoost": [
+      [0, 1, 1, 1, 1, 1],
+      [900, 1, 1.05, 1.1, 1.12, 1.15],
+      [1200, 1, 1.15, 1.25, 1.35, 1.45],
+      [1350, 1, 1.25, 1.425, 1.575, 1.725],
+      [1500, 1, 1.35, 1.6, 1.8, 2],
+      [1650, 1, 1.425, 1.775, 2.075, 2.3],
+      [1800, 1, 1.5, 1.95, 2.35, 2.6],
+      [1950, 1, 1.55, 2.075, 2.55, 2.85],
+      [2100, 1, 1.6, 2.2, 2.75, 3.1],
+      [2250, 1, 1.625, 2.25, 2.825, 3.225],
+      [2400, 1, 1.65, 2.3, 2.9, 3.35],
+      [2600, 1, 1.65, 2.3, 2.925, 3.4],
+      [2800, 1, 1.65, 2.3, 2.95, 3.45],
+      [3050, 1, 1.635, 2.29, 2.935, 3.45],
+      [3300, 1, 1.62, 2.28, 2.92, 3.45],
+      [3550, 1, 1.6, 2.24, 2.86, 3.4],
+      [3800, 1, 1.58, 2.2, 2.8, 3.35],
+      [4100, 1, 1.5, 2.05, 2.6, 3.1],
+      [4800, 1, 1.3, 1.675, 2, 2.3],
+      [5500, 1, 1.1, 1.3, 1.4, 1.5]
+    ]
+  },
+  "turbo": {
+    "": {
+      "Turbo1 Inertia": 9000,
+      "Turbo2 Inertia": 16000
+    }
+  },
+  "gearbox": {
+    "[FINAL_DRIVE]": {
+      "bevel": [3, 2]
+    }
+  },
+  "wheels": {
+    "front": {
+      "centreX": 0.885,
+      "y": 0.42,
+      "z": -2.0383,
+      "width": 0.285,
+      "radius": 0.42
+    },
+    "rear": {
+      "centreX": 0.925,
+      "y": 0.42,
+      "z": 2.0383,
+      "width": 0.42,
+      "radius": 0.42
+    }
+  },
+  "kit": {
+    "parts": "build/kit/drift_ram3500/parts.json",
+    "optional": true,
+    "bonnetCamera": [0, 1.72, -1.75]
+  },
+  "menuPower": 1000,
+  "notes": "Black 2019 RAM 3500 dually with extended cab and long bed on the Ford F-150 RTR Ultimate Funhaver: chassis, sequential gearbox and steering place are the donor's, the engine data is our own."
+}
