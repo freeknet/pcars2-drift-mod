@@ -21,7 +21,7 @@ const { turn, add } = S;
 const root = path.resolve(__dirname, '../..');
 const own = name => path.join(__dirname, name);
 
-const MODULES = ['skin', 'nose', 'bed', 'chassis', 'cummins', 'cabin', 'wheels'];
+const MODULES = ['skin', 'trim', 'nose', 'bed', 'chassis', 'cummins', 'cabin', 'wheels'];
 
 // Eye, target and opening angle across the picture. The body stands at stock height, so the road is at y = drop.
 const viewsOf = t => {
