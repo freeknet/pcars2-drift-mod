@@ -80,8 +80,9 @@ function lamps({ truck, d, pick, panel, pair, add, rounded }) {
   const bottom = [0, ...us, .345].map(u => corner(u, .5));
   const top = [0, ...us, .345].map(u => corner(u, 1.415));
   const ledge = line => line.map(([x, y, z]) => [x - .032, y, z - .045]);
+  const { tailgate } = require('./paint')(truck);
   panel('CORNER', pair([skin, P.strip(edge, edge.map(([, y]) => [.765, y, t - .075]), [-1, 0, 0]),
-    P.strip(bottom, ledge(bottom), [0, -1, 0]), P.strip(top, ledge(top), [0, 1, 0])]));
+    P.strip(bottom, ledge(bottom), [0, -1, 0]), P.strip(top, ledge(top), [0, 1, 0])]), tailgate);
   add('CORNER_POST', 'black', pair(box(.067, .87, .15, { place: move(.806, .96, t - .109) })));
   const loop = (width, height, radius, w) => roundRect(width, height, radius, pick(6, 3, 1))
     .map(([u, y]) => at(u + .1725, y + 1.14, w));

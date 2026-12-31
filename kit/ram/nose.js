@@ -100,6 +100,7 @@ function hd2019(truck, detail) {
   paint('LAMP_HEADER', pair(S.sheet(bridge, { out: [0, 1, -1] })));
   const housing = new Shape(), rings = new Shape(), bezels = new Shape(), optics = new Shape();
   const light = new Shape(), running = new Shape(), amber = new Shape(), cover = new Shape();
+  const fogGlass = new Shape();
   const reflector = new Shape(), baffles = new Shape(), lenses = new Shape();
   const lampFace = ([x, y, w]) => [x, y, f - .911 + back(x) - w];
   const head = rounded([[.56, .895, .024], [.589, 1.198, .02], [.836, 1.204, .024],
@@ -109,12 +110,10 @@ function hd2019(truck, detail) {
   housing.add(band(head, [[0, -.075], [0, .004], [.009, .011], [.019, .011],
     [.024, -.008], [.027, -.075]], lampFace));
   housing.add(panel(inset(head, .018), lampFace, -.075, pick(28, 15, 8)));
-  const clear = panel(inset(head, .011), lampFace, .007, pick(32, 18, 10));
-  cover.add(clear);
-  for (const [a, b] of edges(clear)) {
-    const back = p => S.add(p, [0, 0, .004]);
-    cover.quad(point(b), point(a), back(a), back(b));
-  }
+  // The window shader veils the lamps in daylight. Keep its reflection
+  // on the cut edge only, with the inner bevel clear of the light strip.
+  cover.add(band(head, [[.009, .004], [.011, .007], [.016, .007],
+    [.019, .004], [.019, -.001], [.009, -.001]], lampFace));
   const lightPath = [[.621, 1.156], [.796, 1.156], [.832, 1.146], [.864, 1.113], [.875, 1.066],
     [.875, .991], [.863, .952], [.832, .933], [.786, .928], [.618, .928]];
   const path = S.curve(lightPath, pick(5, 3, 1)).map(([x, y]) => lampFace([x, y, -.024]));
@@ -170,10 +169,14 @@ function hd2019(truck, detail) {
         }
       }
       const lens = [[.20, .86], [.29, .81], [.36, .73], [.42, .60], [.46, .38], [.48, 0]];
-      turn(optics, lens);
+      // Leave the centre open for the headlamp bulb. The fog lamp
+      // keeps its original glass and light signal.
+      if (fog) turn(fogGlass, lens);
+      else turn(optics, [[.20, .86], [.29, .81], [.36, .73], [.42, .60], [.34, .60]]);
     }
     if (far) {
-      turn(optics, [[.16, .92], [.32, .68], [.48, 0]]);
+      if (fog) turn(fogGlass, [[.16, .92], [.32, .68], [.48, 0]]);
+      else turn(optics, [[.16, .92], [.32, .68], [.42, .60], [.34, .60]]);
       turn(baffles, [[-.5, .87], [.10, .87]]);
       turn(reflector, [[.10, .87], [.17, .79]]);
       turn(lenses, [[.17, .79], [.24, .66]]);
@@ -188,7 +191,7 @@ function hd2019(truck, detail) {
     const uv = spot(colour);
     return p => uv(S.mul(p, .18));
   };
-  put('DRL', pair(running), diode('ledCream'), 'lamp_white', { lamp: 'side' });
+  put('DRL', pair(running), diode('white'), 'lamp_white', { lamp: 'fog' });
   put('AMBER_MARKERS', pair(amber), diode('ledAmber'), 'lamp_amber', { lamp: 'side' });
   put('PROJECTORS', pair(light), diode('ledCream'), 'lamp_white', { lamp: 'head' });
 
@@ -276,7 +279,8 @@ function hd2019(truck, detail) {
   put('LAMP_BAFFLES', pair(baffles), 'glossBlack');
   put('INNER_OPTICS', pair(lenses), 'screen', 'metal');
   put('LAMP_BEZELS', pair(bezels), 'shell');
-  put('LENSES', pair(optics), 'black', 'glass');
+  put('LENSES', pair(optics), 'mirrorGlass', 'metal');
+  put('FOG_GLASS', pair(fogGlass), 'black', 'glass');
 
   const hook = S.curve([[.362, .58, nose + .052], [.362, .58, nose - .035], [.368, .58, nose - .061],
     [.408, .58, nose - .067], [.443, .58, nose - .053], [.454, .58, nose - .015],

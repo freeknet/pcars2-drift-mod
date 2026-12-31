@@ -7,10 +7,10 @@ const { Shape, add, sub, mul, len, unit, cross, mix, range, circle, roundRect, r
   plate, loft, sheet, tube, curve, move, turn, chain, frame, mirror, RAD, TAU } = S;
 
 // Degrees clockwise from twelve, as seen from the seat. The donor's small
-// needles run backwards. The big scales use the full travel of this truck.
+// needles run backwards. The speed limit in the cockpit file is in km/h.
 const angles = {
-  SPEED: [-135, 193], TACH: [-143.5, 234],
-  WATER: [-155, -45], FUEL: [-155, -50], OILT: [-155, -45], OILP: [-155, -45],
+  SPEED: [-135, 232 * 120 * 1.609344 / 193], TACH: [-143.5, 234],
+  WATER: [-141, -78], FUEL: [-141, -78], OILT: [-141, -78], OILP: [-141, -78],
   BOOST: [-132, 264], EGT: [-132, 264], DRIVE: [-132, 264]
 };
 const tilt = -13;
@@ -99,44 +99,40 @@ module.exports = truck => ({
     const {dims:d} = truck;
     const front = d.front + 1.4;
     const dash = (x,y,z) => move(x,y,front+z);
-    const panel = chain(turn('x',tilt),dash(.462,1.266,-.402));
+    const panel = chain(turn('x',tilt),dash(.462,1.452,-.493));
     const centre = chain(turn('x',-9),dash(0,1.158,-.417));
 
     function instruments() {
       start('CLUSTER');
-      const outline = rounded([[-.205,-.085,.04],[-.212,.055,.035],[-.154,.128,.04],
-        [.154,.128,.04],[.212,.055,.035],[.205,-.085,.04]],pick(5,2,1));
+      // The wheel and the foreground cut off the old cluster. The two
+      // large faces now sit in the gap above the rim, below the bonnet.
+      const outline = roundRect(.337,.115,.038,pick(5,2,1));
       put('black',plate(outline,.045,{place:local(panel,0,0,-.047),bevel:.008}));
-      const brow = [[-.216,-.054],[-.217,.055],[-.189,.115],[-.139,.14],[0,.147],
-        [.139,.14],[.189,.115],[.217,.055],[.216,-.054]];
+      const brow = [[-.174,-.055],[-.176,.015],[-.155,.052],[-.125,.057],[0,.058],
+        [.125,.057],[.155,.052],[.176,.015],[.174,-.055]];
       const arch = (z,k) => curve(brow,pick(5,2,1)).map(([x,y])=>panel([x*k,y*k,z]));
-      put('dash',loft([arch(-.14,1.04),arch(.048,1),arch(.057,.98),arch(.057,.91),
-        arch(-.003,.90)],{closed:false}).facing(p=>[p[0]-.462,p[1]-1.26,0]));
+      put('dash',loft([arch(-.18,1.04),arch(.019,1),arch(.026,.99),arch(.026,.962),
+        arch(-.003,.96)],{closed:false}).facing(p=>[p[0]-.462,p[1]-1.26,0]));
       if (!far) {
-        put('trim',loft([arch(.058,.95),arch(.058,.92)],{closed:false}).facing(forward));
-        stitch(arch(.041,1.012),p=>[p[0]-.462,p[1]-1.26,0]);
+        put('trim',loft([arch(.027,.98),arch(.027,.968)],{closed:false}).facing(forward));
+        stitch(arch(.012,1.012),p=>[p[0]-.462,p[1]-1.26,0]);
       }
-      block('glossBlack',local(panel,0,0,0),.09,.148,.006,.009);
-      block('screen',local(panel,0,0,.007),.079,.135,.004,.004);
+      block('glossBlack',local(panel,0,-.011,0),.096,.029,.006,.005);
+      block('screen',local(panel,0,-.011,.007),.090,.024,.004,.004);
       if (!far) {
-        label('white',local(panel,0,.048,.012),'N  68 F',.008);
-        label('white',local(panel,0,.011,.012),'0',.034);
-        label('ledBlue',local(panel,0,-.013,.012),'MPH',.008);
-        label('white',local(panel,-.008,-.035,.012),'R N D',.009);
-        label('ledRed',local(panel,.023,-.035,.013),'P',.009);
-        mark('blueGrey',local(panel,0,.037,.012),.068,.001);
-        label('white',local(panel,0,-.053,.012),'000128 MI',.006);
+        label('white',local(panel,0,-.006,.012),'COMPOUND',.007);
+        label('ledRed',local(panel,0,-.016,.012),'CUMMINS',.008);
       }
       const main = [
-        ['SPEED',.116,'MPH',140,20,5],['TACH',-.116,'RPM',7,1,.2]
+        ['SPEED',.110,'MPH',120,20,5],['TACH',-.110,'RPM',7,1,.2]
       ];
       for (const [id,x,title,max,major,minor] of main) {
-        dial(id,local(panel,x,-.006,0),.071,title,max,major,minor);
+        dial(id,local(panel,x,0,0),.049,title,max,major,minor);
       }
-      for (const [id,x,title,ends] of [
-        ['WATER',.118,'TEMP',['C','H']],['FUEL',.073,'FUEL',['E','F']],
-        ['OILT',-.073,'OIL T',['30','120']],['OILP',-.118,'OIL P',['0','65']]
-      ]) dial(id,local(panel,x,.087,0),.021,title,4,4,1,ends);
+      for (const [id,x,y,title,ends] of [
+        ['WATER',.041,.019,'TEMP',['0','120']],['FUEL',.014,.019,'FUEL',['E','F']],
+        ['OILT',-.014,.019,'OIL T',['0','150']],['OILP',-.041,.019,'PSI',['0','80']]
+      ]) dial(id,local(panel,x,y,0),.0125,title,4,4,1,ends);
     }
 
     function dial(id,at,r,title,max,major,minor,ends,reading) {
@@ -179,14 +175,14 @@ module.exports = truck => ({
         }
         if (!small) {
           label(ink,local(at,0,-scale*.4,.005),title,scale*(pod?.12:.14));
-          if (id==='TACH') label('white',local(at,0,-scale*.60,.005),'X1000',.006);
+          if (id==='TACH') label('white',local(at,0,-scale*.60,.005),'X1000',.004);
           if (id==='EGT') label('black',local(at,0,-scale*.59,.005),'X100 F',.003);
           if (!pod) {
             spin('blueGrey',at,[[.005,scale*.575],[.005,scale*.562]],n);
             if (near) for (let i=0;i<max/minor;i++)
               tick(angle((i+.5)*minor),scale*.935,scale*.962,scale*.0035,'blueGrey');
           }
-        } else if (near) label(ink,local(at,0,scale*.46,.005),title,.0038);
+        } else if (near) label(ink,local(at,0,scale*.46,.005),title,.0027);
       }
       const point = r*.83, base = r*.19, w = r*.024;
       const pointer = plate([[-w,-base],[w,-base],[w,0],[w*.34,point],[-w*.34,point],[-w,0]],.002,
@@ -338,20 +334,29 @@ module.exports = truck => ({
       };
       mark('navy',local(at,0,.035,0),.177,.137);
       mark('black',local(at,0,.112,0),.177,.017);
-      label('white',local(at,0,.112,.001),'10:42     68 F',.008);
-      // A route through a bend sits above the local roads.
+      label('white',local(at,0,.112,.001),'6.7 L  CUMMINS',.008);
+      // A fixed drawing of the two stages of the intake.
       if (near) for (let i=-4;i<=4;i++) {
         line('blueGrey',[[i*.019,-.032],[i*.019+.005,.097]],.001,.001);
         line('blueGrey',[[-.086,.03+i*.014],[.086,.026+i*.014]],.001,.001);
       }
-      const road=[[-.028,-.03],[-.019,-.007],[-.011,.02],[-.011,.039],[.009,.054],[.024,.056],[.057,.098]];
-      line('alloy',road,.009,.002);
-      line('ledBlue',road,.005,.003);
-      face('white',local(at,-.011,.022,.004),[[0,.013],[-.008,-.009],[0,-.005],[.008,-.009]]);
-      label('white',local(at,.053,.077,.005),'N',.009);
+      const pipe = [[.06,.052],[.06,.083],[-.043,.083],[-.043,.046]];
+      line('ledRed',pipe,.007,.002);
+      for (const [x,r] of [[.04,.029],[-.043,.021]]) {
+        const turbo = local(at,x,.032,.003);
+        face('alloy',turbo,circle(r,32));
+        face('black',local(turbo,0,0,.001),circle(r*.76,32));
+        for (let i=0;i<9;i++) {
+          const blade = chain(turn('z',i*40),local(turbo,0,0,.002));
+          face('steel',blade,[[0,0],[r*.32,r*.61],[0,r*.69]]);
+        }
+        face('white',local(turbo,0,0,.003),circle(r*.17,12));
+      }
+      label('white',local(at,.04,-.012,.003),'S480',.008);
+      label('white',local(at,-.043,-.012,.003),'S363',.008);
       mark('black',local(at,0,-.062,0),.177,.049);
-      label('white',local(at,0,-.054,.001),'FM  98.7',.011);
-      label('blueGrey',local(at,0,-.073,.001),'STEREO',.006);
+      label('white',local(at,0,-.054,.001),'COMPOUND',.011);
+      label('blueGrey',local(at,0,-.073,.001),'TURBO DIESEL',.006);
       for (let i=-2;i<=2;i++) {
         const b=local(at,i*.035,-.104,0);
         mark(i===0?'teal':'navy',b,.033,.027);
@@ -751,7 +756,7 @@ module.exports = truck => ({
           block('black',local(visor,0,0,.023),.178,.093,.006,.011);
         }
       }
-      const pod=chain(turn('x',-6),turn('y',-12),move(.603,1.52,d.cowl+.548));
+      const pod=chain(turn('x',-6),turn('y',-12),move(.684,1.52,d.cowl+.548));
       start('POD');
       put('black',plate(roundRect(.09,.232,.041,pick(4,2,1)),.067,
         {place:local(pod,0,0,-.068),bevel:near?.01:0}));

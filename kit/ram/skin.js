@@ -276,7 +276,8 @@ module.exports = truck => ({
     const startLine = column.map(row => [row[2][2], row[2][1]]).filter(([, y]) => y < 1.85);
     const cabEdge = cabRear - .091;
     const rearEdge = y => lerp(cabEdge, roofBack, smooth(belt, 1.85, y));
-    const rearRows = line(belt, 1.85, pick(22, 12, 6));
+    const rearRows = [...line(belt, 1.45, pick(10, 5, 2)).slice(0, -1),
+      ...line(1.45, 1.85, pick(20, 11, 5))];
     const foot = edge[0];
     const support = span.map(u => {
       const [x, y, z] = screenAt(u, 0);
@@ -338,16 +339,22 @@ module.exports = truck => ({
       const rail = line(1.43, 1.83, pick(14, 8, 4)).map(y => [x, y, wall(y) + .003]);
       black.add(S.tube(rail, .014, { seg: pick(12, 8, 6), up: [1, 0, 0], flat: [.6, 1] }));
     }
+    // A narrow band of light crosses the turn at the belt. Keep short
+    // triangles on both sides of it, with a whole row on the join.
     const cornerRows = [...line(sill, 1.27, pick(24, 14, 7)).slice(0, -1),
-      ...line(1.27, 1.345, pick(9, 5, 2)).slice(0, -1),
-      ...line(1.345, belt, pick(8, 4, 2)).slice(0, -1), ...rearRows];
-    const arc = line(0, Math.PI / 2, pick(10, 5, 3));
+      ...line(1.27, 1.345, pick(16, 8, 3)).slice(0, -1),
+      ...line(1.345, belt, pick(16, 8, 3)).slice(0, -1),
+      ...rearRows];
+    const arc = line(0, Math.PI / 2, pick(24, 12, 5));
+    const sideSteps = pick(5, 3, 1);
     const radiusAt = y => Math.min(width(y, rearEdge(y)) - .75, wall(y) - rearEdge(y), .063) * .94;
     const rearCorner = cornerRows.map(y => {
       const z = rearEdge(y), x = width(y, z), back = wall(y);
       const radius = radiusAt(y);
       const turn = arc.map(a => [x - radius * (1 - Math.cos(a)), y, back - radius * (1 - Math.sin(a))]);
-      return [[x, y, z], ...turn, [.75, y, back]];
+      const sideRun = line(z, back - radius, sideSteps).slice(0, -1);
+      const rearRun = line(x - radius, .75, pick(6, 3, 1)).slice(1);
+      return [...sideRun.map(v => [x, y, v]), ...turn, ...rearRun.map(v => [v, y, back])];
     });
     // The rows either side of the belt are different widths. Use the
     // tangent of the round itself so the light follows the same curve.
@@ -358,7 +365,7 @@ module.exports = truck => ({
       const slope = fn => (fn(y + .001) - fn(y - .001)) / .002;
       const dx = slope(h => width(h, rearEdge(h))), dz = slope(wall), dr = slope(radiusAt);
       for (const [i, p] of row.entries()) {
-        const a = arc[S.clamp(i - 1, 0, arc.length - 1)], c = Math.cos(a), s = Math.sin(a);
+        const a = arc[S.clamp(i - sideSteps, 0, arc.length - 1)], c = Math.cos(a), s = Math.sin(a);
         const dy = -dx * c - dz * s + dr * (c + s - 1);
         normals.set(p.join(), S.unit([c, dy, s]));
       }

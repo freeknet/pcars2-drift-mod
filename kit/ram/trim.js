@@ -46,9 +46,9 @@ module.exports = truck => ({ build({ detail }) {
   // ---- wipers, parked at the foot of the windscreen, and the grille in front of it ----
   const up = near ? .016 : .012, lift = (x, t, h = up) => { const p = truck.screen(x, t); return [p[0], p[1] + h * .82, p[2] - h * .57]; }, blades = [], sticks = [];
   for (const [from, to, pivot] of [[.70, .08, .60], [-.02, -.62, -.10]]) {
-    blades.push(tube(range(near ? 9 : 4, (i, m) => lift(lerp(from, to, i / (m - 1)), .075, .010)), .0065, { seg: near ? 6 : 4, flat: [1, 1.6] }));
-    const mid = (from + to) / 2; sticks.push(tube(curve([lift(pivot, -.015, .020), lift(lerp(pivot, mid, .25), .02, .032), lift(mid, .073, .024)], near ? 4 : 2), i => lerp(.0095, .006, i), { seg: near ? 8 : 4, flat: [1, .7] }));
-    if (near) sticks.push(S.lathe([[-.004, .016], [.018, .016], [.024, .010], [.024, 0]], 14, { place: chain(turn('z', 90), move(...lift(pivot, -.015, .010))) }));
+    blades.push(tube(range(near ? 9 : 4, (i, m) => lift(lerp(from, to, i / (m - 1)), .016, .010)), .0065, { seg: near ? 6 : 4, flat: [1, 1.6] }));
+    const mid = (from + to) / 2; sticks.push(tube(curve([lift(pivot, -.022, .016), lift(lerp(pivot, mid, .25), -.012, .024), lift(mid, .016, .022)], near ? 4 : 2), i => lerp(.0095, .006, i), { seg: near ? 8 : 4, flat: [1, .7] }));
+    if (near) sticks.push(S.lathe([[-.004, .016], [.018, .016], [.024, .010], [.024, 0]], 14, { place: chain(turn('z', 90), move(...lift(pivot, -.022, .010))) }));
   }
   put('WIPER_BLADES', add(...blades), 'rubber', 'rubber'); put('WIPER_STICKS', add(...sticks), 'black');
   return out;

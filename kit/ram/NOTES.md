@@ -1,6 +1,6 @@
 # RAM trucks: how the kit is put together, and how to make the next one
 
-One kit for all RAM trucks. A truck is a small file in `trucks/` with choices (year, front, cab, bed, rear wheels, height). [truck.js](truck.js) turns the choices into places, sizes and surfaces, and every part asks there. What the parts should look like: [SPEC.md](SPEC.md). Marks: **[tested]** ran here without the game, **[calc]** calculated, **[guess]** only the game can tell.
+One kit for all RAM trucks. A truck is a small file in `trucks/` with choices (year, front, cab, bed, rear wheels, height). [truck.js](truck.js) turns the choices into places, sizes and surfaces, and every part asks there. What the parts should look like: [SPEC.md](SPEC.md). Marks: **[game]** seen in the game, **[files]** read from the files, **[tested]** ran here without the game, **[calc]** calculated, **[guess]** only the game can tell.
 
 `N` = `node --no-warnings --experimental-ffi`, in `_DriftMod`.
 
@@ -38,7 +38,45 @@ One kit for all RAM trucks. A truck is a small file in `trucks/` with choices (y
 - **Lowered by the game.** The body is drawn at stock height. A truck with `drop` gets `GraphicalOffset` of the same size in its car file, and `build.js` lowers the wheels in `parts.json` by it, so that they stand on the road. **[game]** The stock cars only use up to 5 cm of this, ours 15, and it works.
 - **Tyres need real truck pressure.** The game presses a tyre flat in the physics and draws it round. With the 200 to 250 kPa of the donor the wheels stood 6 cm deep in the road, 8 cm in a slide. Now 480 and 450 kPa, and `squash` 0.028 in the car file makes the tyre of the physics that much larger than the drawn one: about 1 cm at rest, 3 cm at worst. A heavier or lighter truck needs other numbers: read `mTyreHeightAboveGround` in the shared memory, at rest and in a slide. **[game]**
 - **Body roll.** The donor is a soft off-road truck: 8 degrees of lean per g. Springs, bars, dampers, a low centre of weight and the tyre pressure bring it to 2. **[game]**
-- **Smoke** comes out of the stacks. `parts.json` holds place and direction for each pipe, and the builder writes as many exhausts as the truck has, up to three.
+- **Smoke** has two outlets at the stacks. `parts.json` holds place and direction for each pipe, and the builder writes as many exhausts as the truck has, up to three.
 - **Clutch.** No clutch in the game's own list holds this engine, so the builder writes a record of our own (`driveline.clutchTorque`).
 - **Power** **[calc]**: 1,038 hp at 3,500 rpm, 2,394 Nm at 2,750 rpm, 3,000 kg. Push against rear grip 1.41 in second and 1.03 in third gear.
 - The game has no maker RAM or Dodge, so the truck stands under "RWD".
+
+## The 2019 truck after the game pictures
+
+### Headlamps
+
+**[game]** In `headlight.png` the grey film covers the whole lamp. The fog lamps shine and the white strip is dull.
+
+**[files]** The Boss, the street cars, the RX-7 and the DeLorean use window glass over the lamps. On the RAM the livery sends `FOR_FUNHA_16_WINDOWS` to `common_glass_combi_diffuse`. At (.25, .25) that is RGBA (66, 63, 66, 44) with white specular. The black border at (.75, .25) has alpha 255. The window shader has Fresnel .67 and reflection factor 1. The Ford's own window sheet has a lighter patch at (.97, .12) with alpha 30, still grey. Its `LIGHT_LENSE` uses the translucent lamp shader with Fresnel .15 and reflection .6. In the Ford's lights mesh it serves the reverse and centre brake lights. The Radbul and 288 GTO have their own translucent lamp sheets.
+
+**[tested]** The headlamp has a bevel of window glass round the opening. The projector has a reflective ring with the bulb showing through it. The strip takes the white swatch and the fog signal (17 and 18, strength −.8) in place of 1 and 2 at −.35. **[guess]** This should light it by day when the fogs shine. Check both ends of the strip and the projectors at night.
+
+### Instruments
+
+**[files]** In the Ford's cockpit settings the six gauge names are in section 50. In the first section the table starts at byte 704, after 264 bytes, 40 per gauge and 200 more. Each pair of floats gives the high reading and the travel in degrees. In order they are speed (193, 232), revs (7000, 234), oil pressure (550, −78), oil temperature (150, −78), water (120, −78) and fuel (1, −78). The Mustang's table in the same place gives 225 and 234 for speed. The old RAM dial used 193 as the travel and 140 mph as the limit.
+
+**[game]** At 24 and 26 mph the old dial reads about 36 and 39. **[calc]** Fitting a line to red pixels along each shaft in the two crops gives about −89° and −84° from twelve, clockwise positive. From the drawn zero at −135° that is about 46° and 51°. The file gives 232 × 1.609344 / 193 = 1.935° per mph, or 46.4° and 50.3°. The pictures agree within about a degree or two. There is one pair for speed and no break in the scale. The new dial ends at 120 mph, 193.12 km/h. The tach stays at 234°. The small dials turn backwards. The oil pressure scale ends at 80 psi (550 kPa), the temperatures at 150 and 120 °C. **[guess]** Check the small needles at a known fuel level and when warm.
+
+**[tested]** The screens show the engine name and a drawing of the two turbos. The three pillar instruments still have fixed needles. Only the six in the cluster have moving slots.
+
+### View from the seat
+
+**[game]** In `driver-view.png` the old pod centres are at x 616 and y 374, 472 and 572. The wheel starts at y 621, the dash at about 616 and the foreground hides everything below about 770. **[calc]** The cockpit file gives (.461, 1.536, −.278). Looking straight ahead with 1150 pixels of focal length at 1600 wide puts the old pod at x 615 to 616, y 372, 470 and 569. It puts the wheel top at 614 and the dash at 616. The turbo and the foot of the glass also line up. This is the `driver` view, 69.65° across.
+
+**[tested]** Both main faces now fit above the rim. Their centres rose 192 mm and moved 91 mm forward. The pivots follow the faces. The pod moved 81 mm towards the pillar to clear the speedometer. The blades park at .016 of the glass height instead of .075, about 27 mm lower in the middle. **[calc]** The brow projects near y 490, below the horizon and near the foot of the glass. The front lip of the bonnet opening projects near y 530, behind the cluster. **[guess]** Check the road and the lower ticks with the driver's hands in view.
+
+### Smoke
+
+**[game]** In the slide picture there is smoke at the tyres and none at the stacks. **[files]** The installed truck has two outlets, with the target 50 mm up and 25 mm back from each. The multiplier is already 1.0. Of 242 stock records, 11 use this maximum, including the Ferrari 330 P4, Ford GT40 Mk IV and Lotus 72D. The Ford donor uses .4, the Audi R18s .3 and four cars use zero.
+
+**[files]** In `IGPHASEFX`, `effectdefinitions.edx` gives ExhaustSmoke its own system, `exhaustsmoke.psx`, attached to EXHAUST. The point emits 45 puffs per second, up to twice that with revs, with a limit of 25 alive. RPM ratio also increases speed and growth and shortens life. Emitter speed cuts emission at 8 m/s, brings life down to one hundredth and fades alpha to zero. The distance limit is 15 m. The two greys (.3 and .15) have alpha .125 before those cuts. The material uses `tyreSmoke.dds` and fades near the camera. The CRD multiplier goes through MiscFactor3 and scales alpha from zero to one over 0 to 1. There is no extra gain shown above 1.
+
+**[files]** The system has no throttle or temperature input. The engine files have cooling and warning temperatures but no named exhaust smoke control. The backfire and heat haze have separate settings. The two BlownEngine systems are for damage and use pale smoke. Their position is a separate CRD entry. The executable names the exhaust particles and the blown engine effector separately. **[guess]** An extra condition in the game could still affect when the emitter runs.
+
+**[tested]** The kit now puts the outlets at y 2.32, 40 mm above the middle of each sloping lip. **[guess]** Look from 3 to 6 m away at idle and on a short throttle blip while stopped, then below 10 mph. If the lip still hides the start, try y 2.38, then 2.30. Move the targets by the same amount. The stock effect cannot give a dark plume under load at speed just for this truck. Its colour and fade are shared.
+
+### Rear paint
+
+**[tested]** The red line goes round the corners and across the gate at y 1.278, clear of the letters. The cab turn has more rows across the belt and shorter triangles on each side of the arc. **[calc]** In the close view the sharp teeth lower down, near y 1.31, follow the tree line in the picture maker. At image row 540, x 571 to 584, the reflected vertical direction rises smoothly from .103 to .145 while the tree height falls from .174 to .090. The light changes at that crossing. **[guess]** Look at the belt in the game against a straight reflected edge.

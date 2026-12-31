@@ -7,7 +7,9 @@ const { range, lerp, smooth, Shape, loft, move, roundRect, plate, box, tube } = 
 
 module.exports = truck => {
   const d = truck.dims, z = d.bedFront + .22;
-  const EXHAUSTS = [1, -1].slice(0, truck.stacks).map(s => [s * .42, 2.26, z]);
+  // The sloping lip crosses the centre at 2.28 m. Start the smallest
+  // smoke puffs above it so the pipe cannot hide the whole first puff.
+  const EXHAUSTS = [1, -1].slice(0, truck.stacks).map(s => [s * .42, 2.32, z]);
   return {
     EXHAUSTS,
     build({ detail }) {
