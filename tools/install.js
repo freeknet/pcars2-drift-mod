@@ -190,8 +190,9 @@ function mergeList(kind, stock, add, files) {
     const old = records(stock, type), end = stock.search(/^END\s*$/m);
     if (end < 0) throw new Error(`${path.basename(LISTS[kind])} has no END line.`);
     if (!add) return stock;
-    const fresh = records(add, type);
-    if (/^END\s*$/m.test(add) || !fresh.length || fresh.length !== (add.match(/^RECORD\b/gm) || []).length) throw new Error(`${kind}: expected only ${type} RECORD blocks, without END.`);
+    const fresh = records(add, type), extra = kind === 'driveline' ? [...add.matchAll(/^RECORD(?:GROUP)?\s+(DRIFTMOD_(?:GROUP|CLUTCH)_\w+)(?:\s+l_clutch)?\s*$/gm)].map(m => m[1]) : []; // a car may bring its own clutch
+    for (const n of extra) if (new RegExp(`^RECORD(?:GROUP)?\\s+${n}\\b`, 'mi').test(stock) || extra.filter(x => x === n).length > 1) throw new Error(`${kind}: "${n}" exists already.`);
+    if (/^END\s*$/m.test(add) || !fresh.length || fresh.length + extra.length !== (add.match(/^RECORD(GROUP)?\b/gm) || []).length) throw new Error(`${kind}: expected only ${type} RECORD blocks, without END.`);
     for (const part of [1, 2]) { // record id, then car or track name
       const known = new Set(old.map(m => m[part].toUpperCase()));
       for (const m of fresh) {

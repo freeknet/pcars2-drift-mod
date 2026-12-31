@@ -358,6 +358,11 @@ test('bad builds are refused with nothing changed', () => {
   const bad = (re, change) => { makeBuild(); change(); fails(re, 'install'); isStock(String(re)); };
   bad(/exists already/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'RECORD RWD_DRIFT_91 l_driveline\n\tname "Ford_Mustang_RTR_FD"\n\tcontents X\n'));
   bad(/exists already/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'RECORD RWD_DRIFT_91 l_driveline\n\tname "drift_test"\n\tcontents X\n'));
+  // A car may bring a driveline group with a clutch of its own, once
+  const clutch = 'RECORDGROUP DRIFTMOD_GROUP_X_3600Nm\n\twheel_FR_GT3\n\nRECORD DRIFTMOD_CLUTCH_X_3600Nm l_clutch\n\tclutch:torque 3600\n';
+  makeBuild(); fs.appendFileSync(path.join(lists, 'driveline.add.txt'), '\n' + clutch); run('install'); assert.match(text(DRIVE), /\r\nRECORDGROUP DRIFTMOD_GROUP_X_3600Nm\r\n\twheel_FR_GT3\r\n\r\nRECORD DRIFTMOD_CLUTCH_X_3600Nm l_clutch\r\n/); run('uninstall'); isStock('own clutch');
+  bad(/DRIFTMOD_GROUP_X_3600Nm" exists already/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), '\n' + clutch + '\n' + clutch));
+  bad(/expected only l_driveline/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), '\nRECORD clutch_OTHER l_clutch\n\tclutch:torque 9\n'));
   bad(/without END/, () => fs.appendFileSync(path.join(lists, 'driveline.add.txt'), 'END\n'));
   bad(/ffb_specialize: "Brands_Hatch_GP" exists already/, () => fs.appendFileSync(path.join(lists, 'ffb_specialize.add.txt'), 'RECORD X scanned_track\n\tname "Brands_Hatch_GP"\n'));
   bad(/expected only scanned_track/, () => fs.appendFileSync(path.join(lists, 'ffb_specialize.add.txt'), 'RECORD X known_device\n\tname "X"\n'));

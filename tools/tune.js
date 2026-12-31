@@ -60,7 +60,7 @@ function readSetups(car) {
 const valuesFor = (spec, part, sec) => { const p = spec[part] || {}; return sec ? p[sec] || {} : { ...Object.fromEntries(Object.entries(p).filter(([, v]) => Array.isArray(v) || typeof v !== 'object')), ...p[''] }; };
 function loadCar(spec, stockName) {
   const donor = stockCar(stockName || spec.donor), v = stockVdfm(donor.physics), partOf = p => spec.physicsFrom?.[p] ? stockVdfm(stockCar(spec.physicsFrom[p]).physics).parts[p] : v.parts[p];
-  const car = { spec, donor, setups: setupsOf(donor), clutchRating: spec.driveline ? clutchRating(spec.driveline.contents) : Infinity };
+  const car = { spec, donor, setups: setupsOf(donor), clutchRating: spec.driveline ? spec.driveline.clutchTorque || clutchRating(spec.driveline.contents) : Infinity };
   for (const [p, file] of Object.entries(FILES)) if (partOf(p)) {
     const d = car[p] = readFlat(path.join(MENU, file.replace('*', partOf(p).toLowerCase())));
     for (const sec of Object.keys(d.rows)) for (const [n, val] of Object.entries(valuesFor(spec, p, sec))) { d[sec][n] = val; d.rows[sec][n.toLowerCase()] = Array.isArray(val[0]) ? val : [val]; }

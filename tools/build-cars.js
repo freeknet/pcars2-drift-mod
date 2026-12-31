@@ -160,7 +160,7 @@ function scaleTorque(doc, k, log) {
 
 // Wheels: the .vdfm holds x y z for each wheel at 0x58, then width and diameter for each at 0x88, in the order front left,
 // front right, rear left, rear right. The hinges of the suspension file name the four wheel bodies in the same order.
-const AXLES = { front: [0, 1], rear: [2, 3] }, LIMITS = { z: [0.9, 1.7], centreX: [0.4, 1.2], y: [0.15, 0.6], width: [0.1, 0.6], radius: [0.2, 0.5] };
+const AXLES = { front: [0, 1], rear: [2, 3] }, LIMITS = { z: [0.9, 2.3], centreX: [0.4, 1.2], y: [0.15, 0.6], width: [0.1, 0.6], radius: [0.2, 0.5] };
 function checkWheels(wheels) {
   for (const [axle, w] of Object.entries(wheels)) {
     if (!AXLES[axle] || !isObject(w)) fail(`wheels: unknown axle "${axle}"`);
@@ -392,10 +392,22 @@ function bodyLiveries(body, buf) {
   const block = (n, l) => `\t<CONDITION LIVERY="${n}">${nl}${swaps(l)}\t</CONDITION>${nl}${nl}`;
   return Buffer.from(list.slice(0, at) + body.liveries.map((l, i) => block(ids[i], l)).join('') + block(CUSTOM, body.liveries[0]) + list.slice(at).replace(blocks, ''), 'latin1');
 }
+// A body may have more pipes than its donor (the RAM has two stacks on a truck with one pipe). The .crd then needs more lines, in the
+// list of names at its top and in the values, in the order of the stock cars: all positions first, then all targets.
+const pipesOf = crd => (crd.match(/<prop name="Exhaust Position \d+" data=/g) || []).length;
+function morePipes(crd, want) {
+  for (let n = pipesOf(crd) + 1; n <= want; n++) for (const k of ['Position', 'Target Position']) for (const what of ['type', 'data']) {
+    const line = new RegExp(`[ \\t]*<prop name="Exhaust ${k} ${n - 1}" ${what}="[^"]*" />\\r?\\n`);
+    if (!line.test(crd)) bodyFail(`the donor .crd has no place for exhaust ${n}`);
+    crd = crd.replace(line, l => l + l.replace(`${k} ${n - 1}"`, `${k} ${n}"`));
+  }
+  return crd;
+}
+// An exhaust is [x, y, z], or six numbers: the last three say where it blows, for pipes that do not look back.
 function bodyExhausts(body, crd) { // the donor's pipes may point anywhere, so the aim is set anew: straight back, a little down
-  const count = (crd.match(/<prop name="Exhaust Position \d+"/g) || []).length, tips = body.exhausts, put = a => a.map(v => v.toFixed(3)).join(';'), props = { 'Number of Exhausts': tips.length };
-  if (!tips.length || tips.length > count || tips.some(t => t.length !== 3 || !t.every(Number.isFinite))) bodyFail(`the car needs 1 to ${count} exhausts, each with x, y and z`);
-  tips.forEach((t, i) => { props[`Exhaust Position ${i + 1}`] = put(t); props[`Exhaust Target Position ${i + 1}`] = put([t[0], t[1] - 0.003, t[2] + 0.055]); });
+  const tips = body.exhausts, count = pipesOf(crd), put = a => a.map(v => v.toFixed(3)).join(';'), props = { 'Number of Exhausts': tips.length };
+  if (!tips.length || tips.length > count || tips.some(t => ![3, 6].includes(t.length) || !t.every(Number.isFinite))) bodyFail(`the car needs 1 to ${count} exhausts, each with x, y and z`);
+  tips.forEach((t, i) => { props[`Exhaust Position ${i + 1}`] = put(t.slice(0, 3)); props[`Exhaust Target Position ${i + 1}`] = put([0, 1, 2].map(k => t[k] + (t.length === 6 ? t.slice(3) : [0, -0.003, 0.055])[k])); });
   return props;
 }
 
@@ -514,7 +526,17 @@ function checkSpec(s, file) {
   for (const k of Object.keys(s.crd || {})) if (!PLACES.test(k)) fail(`crd: "${k}" cannot be set here, only places and sizes of the body`);
   const d = s.driveline;
   if (![...rgCars.values()].includes(d.contents)) fail(`driveline contents "${d.contents}" is not used by any stock car`);
-  for (const [k, v] of Object.entries(d)) if (k !== 'contents' && !(rgKeys.has(k) && Number.isFinite(v))) fail(`driveline "${k}" is not a known number field (${[...rgKeys].join(', ')})`);
+  if (d.clutchTorque !== undefined && !(d.clutchTorque >= 300 && d.clutchTorque <= 8000)) fail('driveline "clutchTorque" must be 300 to 8000 Nm'); // 8000: the strongest clutch in a stock group
+  for (const [k, v] of Object.entries(d)) if (k !== 'contents' && k !== 'clutchTorque' && !(rgKeys.has(k) && Number.isFinite(v))) fail(`driveline "${k}" is not a known number field (${[...rgKeys].join(', ')})`);
+}
+
+// The strongest clutch of a stock drift car holds 1500 Nm. With "clutchTorque" the car gets a copy of its driveline group with a clutch
+// of its own. The torque stands in the names, so that rebuild.js sees a change.
+function ownClutch(id, contents, torque) {
+  const lines = rg.split(/\r?\n/), block = head => { const at = lines.findIndex(l => l.trim() === head || l.startsWith(head + ' ')), out = []; for (let i = at + 1; at >= 0 && /^\s+\S/.test(lines[i] || ''); i++) out.push(lines[i].trimEnd()); return out; };
+  const parts = block('RECORDGROUP ' + contents), old = parts.find(l => /^clutch_\w*\d+Nm$/.test(l.trim())), values = old ? block('RECORD ' + old.trim()) : [], tail = `${id.toUpperCase()}_${torque}Nm`, group = 'DRIFTMOD_GROUP_' + tail, clutch = 'DRIFTMOD_CLUTCH_' + tail;
+  if (!values.some(l => /^\s*clutch:torque\s/.test(l))) fail(`driveline: ${contents} has no clutch with a torque in its name`);
+  return { group, text: [`RECORDGROUP ${group}`, ...parts.map(l => l === old ? '\t' + clutch : l), '', `RECORD ${clutch} l_clutch`, ...values.map(l => l.replace(/(clutch:torque\s+).*/, '$1' + torque))].join('\r\n') };
 }
 
 const escapeXml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -596,10 +618,11 @@ function prepare(s, xlastId, packed) {
   if (!cls) log.warn(`no stock car is in class "${s.vehicleClass}"`);
   const grouping = cls && cls.size === 1 ? [...cls][0] : prop(donor.crd, 'Grid Grouping');
   const dlc = donor.crd.match(/.*"DLC ID" data.*/g) || [];
-  const crd = setProps(donor.crd, {
+  const base = body?.exhausts?.length ? morePipes(donor.crd, Math.min(3, body.exhausts.length)) : donor.crd;
+  const crd = setProps(base, {
     'Name': id, 'Vehicle Name': s.vehicleName, 'ShortVehicleName': s.shortName, 'XLASTID': xlastId, 'VehicleModel': s.model,
     ...(s.manufacturer ? { VehicleManufacturer: s.manufacturer } : {}),
-    'Vehicle Physics Model': id, 'Vehicle Properties': id, ...(s.ownModel || s.kit ? { 'Vehicle Render Model': id + '.vhf' } : {}), ...(s.kit?.exhausts ? exhaustProps(s.kit.exhausts, donor.crd) : {}), ...(body ? bodyExhausts(body, donor.crd) : {}), ...(body && !s.kit.stockCockpit ? { 'Cockpit properties': id + '_Cockpit.bin' } : {}), ...(s.crd || {}),
+    'Vehicle Physics Model': id, 'Vehicle Properties': id, ...(s.ownModel || s.kit ? { 'Vehicle Render Model': id + '.vhf' } : {}), ...(s.kit?.exhausts ? exhaustProps(s.kit.exhausts, donor.crd) : {}), ...(body ? bodyExhausts(body, base) : {}), ...(body && !s.kit.stockCockpit ? { 'Cockpit properties': id + '_Cockpit.bin' } : {}), ...(s.crd || {}),
     ...(grouping ? { 'Grid Grouping': grouping } : {}), 'Vehicle Class': s.vehicleClass, 'Vehicle Group': s.vehicleGroup,
   }, log);
   if (String(crd.match(/.*"DLC ID" data.*/g) || []) !== String(dlc)) fail('the DLC ID changed');
@@ -708,7 +731,8 @@ function prepare(s, xlastId, packed) {
 
   const record = 'DRIFTMOD_' + id.toUpperCase();
   if (rgNames.has(record) || rgCars.has(lc(id))) fail('the driveline record name exists already');
-  const driveline = [`RECORD ${record} l_driveline`, `\tname "${id.toUpperCase()}"`, `\tcontents ${s.driveline.contents}`, ...Object.entries(s.driveline).filter(([k]) => k !== 'contents').map(([k, v]) => `\t${k}\t${v}`)].join('\r\n');
+  const strong = s.driveline.clutchTorque ? ownClutch(id, s.driveline.contents, s.driveline.clutchTorque) : null;
+  const driveline = [`RECORD ${record} l_driveline`, `\tname "${id.toUpperCase()}"`, `\tcontents ${strong ? strong.group : s.driveline.contents}`, ...Object.entries(s.driveline).filter(([k]) => k !== 'contents' && k !== 'clutchTorque').map(([k, v]) => `\t${k}\t${v}`), ...(strong ? ['', strong.text] : [])].join('\r\n');
   log('driveline contents', rgCars.get(lc(physics)) || 'none', s.driveline.contents);
   return { id, donor, lines, warnings, files, livery, copies, driveline, listLine: `${donor.listDir}${id}.crd` };
 }
