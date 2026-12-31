@@ -274,8 +274,8 @@ module.exports = truck => ({
     });
     inner.add(S.sheet(support, { out: up }));
     const corner = [[door - .0025, 1.407], [door - .0025, 1.45], [foot[2] + .035, foot[1]],
-      [foot[2] - .025, foot[1] - .015], [foot[2] - .033, 1.39]];
-    both('COWL_ENDS', P.fill(corner, [], [], face, { out: left }));
+      [foot[2] + .012, 1.398]];
+    put('COWL_ENDS', pair(P.fill(corner, [], [], face, { out: left })), 'black');
     const post = [[door + .003, belt], [door + .003, 1.45], ...startLine.slice(1),
       [edge.at(-1)[2], 1.85], ...rearRows.slice().reverse().map(y => [rearEdge(y), y])];
     const windowGrid = sideGrid(door, cabEdge), windowRows = grid(belt, 1.85, pick(15, 8, 5));

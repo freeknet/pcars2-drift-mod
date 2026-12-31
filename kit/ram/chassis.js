@@ -324,7 +324,7 @@ module.exports = truck => ({
     }
     assembly = 'EXHAUST';
     const split = d.bedFront + .22;
-    const exhaust = [[-.45, .824, f + .55], [-.514, .592, f + .75], [-.58, .401, f + .95],
+    const exhaust = [[-.44, .605, f + .70], [-.50, .52, f + .82], [-.58, .401, f + .98],
       [-.61, .395, split - .5], [-.54, .48, split - .203], [-.42, .61, split - .07],
       [-.42, .77, split], [-.42, .90, split]];
     const branch = [[-.421, .619, split - .057], [-.284, .642, split], [0, .65, split],

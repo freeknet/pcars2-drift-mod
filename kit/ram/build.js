@@ -124,7 +124,8 @@ function car(id = 'Drift_Ram3500') {
 // The car file knows the wheels at the height of the road (y = tyre radius), so the matrices of wheels, tyres and discs go down by the drop.
 function write(c, out) {
   c.builder.write(out); const file = path.join(out, 'parts.json'), info = JSON.parse(fs.readFileSync(file, 'utf8')); let n = 0;
-  for (const p of info.nodes) if (/^(WHEEL|TIRE|DISC)_/.test(p.replaces || p.slot || p.part || '') && p.matrix?.offset) { p.matrix.offset[1] = +(p.matrix.offset[1] - c.truck.drop).toFixed(6); n++; }
+  for (const p of info.nodes) if (/^(WHEEL|TIRE|DISC)_/.test(p.slot || '')) { p.offset[1] = +(p.offset[1] - c.truck.drop).toFixed(6); n++; }
+  info.exhausts = info.exhausts.map(t => t.length === 3 ? [...t, 0, .05, .025] : t); // the stacks blow upwards and a little back
   if (n < 12) throw new Error('parts.json: only ' + n + ' wheel nodes found, the drop would be wrong');
   fs.writeFileSync(file, JSON.stringify(info, null, 1).replace(/\[\s+(-?[\d.e-]+,?\s+)+\]/g, s => s.replace(/\s+/g, ' ')) + '\n');
 }

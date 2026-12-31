@@ -1,0 +1,698 @@
+'use strict';
+
+const S = require('../delorean/textures/shapes');
+const { spot } = require('../delorean/textures/sheet');
+const letters = require('../boss/letters');
+const { Shape, add, sub, mul, len, unit, cross, mix, range, circle, roundRect, rounded,
+  plate, loft, sheet, tube, curve, move, turn, chain, frame, mirror, RAD, TAU } = S;
+
+// Degrees clockwise from twelve, as seen from the seat. The donor's small
+// needles run backwards. The big scales use the full travel of this truck.
+const angles = {
+  SPEED: [-135, 193], TACH: [-143.5, 234],
+  WATER: [-155, -45], FUEL: [-155, -50], OILT: [-155, -45], OILP: [-155, -45],
+  BOOST: [-132, 264], EGT: [-132, 264], DRIVE: [-132, 264]
+};
+const tilt = -13;
+const shift = [.080, .913, -.673];
+const axle = chain(turn('x', -20.71), move(.46191, 1.281553, -.71521));
+const sides = [-1, 1];
+const up = [0, 1, 0], forward = [0, 0, 1];
+const top = (x, y, z) => frame([x,y,z], [1,0,0], [0,0,-1]);
+const side = (x, y, z) => frame([x,y,z], [0,0,1], up);
+const local = (at, x, y, z) => chain(move(x,y,z), at);
+const close = line => [...line, line[0]];
+const polar = (a, r, z) => [-r*Math.sin(a*RAD), r*Math.cos(a*RAD), z];
+
+// The same part carries several finishes. This keeps its name and its place
+// in the mesh even when the small fittings disappear at a distance.
+module.exports = truck => ({
+  build({ detail = 'near' }) {
+    const near = detail === 'near', far = detail === 'far';
+    const pick = (a,b,c) => near ? a : far ? c : b;
+    const parts = [];
+    let model, name, options;
+    function finish() {
+      if (model) parts.push(S.part(name, 'interior', model, { crease: 48, ...options }));
+    }
+    function start(label, extra = {}) {
+      finish();
+      model = new Shape();
+      name = 'CAB_' + label;
+      options = { slot: 'INTERIOR', ...extra };
+    }
+    function put(colour, shape) {
+      const uv = spot(colour);
+      for (const [a,b,c] of shape.t) model.tri(a,b,c,uv(a),uv(b),uv(c));
+    }
+    const corners = pick(4,1,1);
+    const rect = (w,h,r) => far ? [[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]]
+      : roundRect(w,h,r,corners);
+    const block = (colour, at, w,h,d,r=.006) => put(colour, plate(rect(w,h,r),d,
+      { place:at, bevel:near ? Math.min(r*.45,d*.35) : 0 }));
+    const box = (colour,x,y,z,w,h,d) => put(colour,S.box(w,h,d,{place:move(x,y,z)}));
+    const pipe = (colour, points, radius, seg = pick(12,7,4), closed = false) =>
+      put(colour, tube(points, radius, {seg,closed}));
+    const spin = (colour, at, profile, n=pick(32,14,8)) =>
+      put(colour, S.lathe(profile,n).map(([z,x,y]) => at([x,y,z])));
+    const disc = (colour,at,r,h,n) => spin(colour,at,[[0,r],[h,r],[h,0]],n);
+    const face = (colour,at,outline) => {
+      const shape = new Shape();
+      for (const ids of S.triangles(outline)) shape.tri(...ids.map(i => at([...outline[i],0])));
+      put(colour,shape);
+    };
+    const mark = (colour,at,w,h) => face(colour,at,rect(w,h,0));
+    const label = (colour,at,words,height) => {
+      if (far) return;
+      const shape = new Shape();
+      for (const g of letters.text(words,{height,detail:'far',bold:.86})) {
+        const {points,triangles} = letters.cutFlat(g.outer,g.holes);
+        for (const ids of triangles) shape.tri(...ids.map(i => at([-points[i][0],points[i][1],0])));
+      }
+      put(colour,shape.flip());
+    };
+    const stitch = (line,normal,pitch=.009) => {
+      if (far) return;
+      const shape = new Shape();
+      let next = pitch/2;
+      for (let i=1;i<line.length;i++) {
+        const a=line[i-1], b=line[i], length=len(sub(b,a)), direction=unit(sub(b,a));
+        const n = typeof normal === 'function' ? normal(a) : normal;
+        const across = mul(unit(cross(n,direction)),.00085);
+        const half = mul(direction,pitch*.32);
+        for (;next<length;next+=pitch) {
+          const p=add(mix(a,b,next/length),mul(unit(n),.0015));
+          const l=sub(p,half), r=add(p,half);
+          shape.quad(sub(l,across),sub(r,across),add(r,across),add(l,across));
+        }
+        next-=length;
+      }
+      put('red',shape);
+    };
+    const seam = (at,w,h,r) => stitch(close(roundRect(w,h,r,6)).map(p=>at([...p,0])),
+      sub(at([0,0,1]),at([0,0,0])));
+    const bolt = (at,r=.005) => {
+      if (far) return;
+      disc('alloy',at,r,.004,6);
+      if (near) face('dark',local(at,0,0,.0042),circle(r*.48,6));
+    };
+    const {dims:d} = truck;
+    const front = d.front + 1.4;
+    const dash = (x,y,z) => move(x,y,front+z);
+    const panel = chain(turn('x',tilt),dash(.462,1.266,-.402));
+    const centre = chain(turn('x',-9),dash(0,1.158,-.417));
+
+    function instruments() {
+      start('CLUSTER');
+      const outline = rounded([[-.205,-.085,.04],[-.212,.055,.035],[-.154,.128,.04],
+        [.154,.128,.04],[.212,.055,.035],[.205,-.085,.04]],pick(5,2,1));
+      put('black',plate(outline,.045,{place:local(panel,0,0,-.047),bevel:.008}));
+      const brow = [[-.216,-.054],[-.217,.055],[-.189,.115],[-.139,.14],[0,.147],
+        [.139,.14],[.189,.115],[.217,.055],[.216,-.054]];
+      const arch = (z,k) => curve(brow,pick(5,2,1)).map(([x,y])=>panel([x*k,y*k,z]));
+      put('dash',loft([arch(-.14,1.04),arch(.048,1),arch(.057,.98),arch(.057,.91),
+        arch(-.003,.90)],{closed:false}).facing(p=>[p[0]-.462,p[1]-1.26,0]));
+      if (!far) {
+        put('trim',loft([arch(.058,.95),arch(.058,.92)],{closed:false}).facing(forward));
+        stitch(arch(.041,1.012),p=>[p[0]-.462,p[1]-1.26,0]);
+      }
+      block('glossBlack',local(panel,0,0,0),.09,.148,.006,.009);
+      block('screen',local(panel,0,0,.007),.079,.135,.004,.004);
+      if (!far) {
+        label('white',local(panel,0,.048,.012),'N  68 F',.008);
+        label('white',local(panel,0,.011,.012),'0',.034);
+        label('ledBlue',local(panel,0,-.013,.012),'MPH',.008);
+        label('white',local(panel,-.008,-.035,.012),'R N D',.009);
+        label('ledRed',local(panel,.023,-.035,.013),'P',.009);
+        mark('blueGrey',local(panel,0,.037,.012),.068,.001);
+        label('white',local(panel,0,-.053,.012),'000128 MI',.006);
+      }
+      const main = [
+        ['SPEED',.116,'MPH',140,20,5],['TACH',-.116,'RPM',7,1,.2]
+      ];
+      for (const [id,x,title,max,major,minor] of main) {
+        dial(id,local(panel,x,-.006,0),.071,title,max,major,minor);
+      }
+      for (const [id,x,title,ends] of [
+        ['WATER',.118,'TEMP',['C','H']],['FUEL',.073,'FUEL',['E','F']],
+        ['OILT',-.073,'OIL T',['30','120']],['OILP',-.118,'OIL P',['0','65']]
+      ]) dial(id,local(panel,x,.087,0),.021,title,4,4,1,ends);
+    }
+
+    function dial(id,at,r,title,max,major,minor,ends,reading) {
+      const pod = reading !== undefined, small = !!ends;
+      if (!pod) start('DIAL_'+id);
+      const [zero,sweep] = angles[id];
+      const n = small ? pick(24,9,6) : pick(56,20,10);
+      const ink = pod ? 'black' : 'white';
+      const angle = v => zero+sweep*v/max;
+      const scale = r*.89;
+      const rim = far ? [[0,r],[.012,r],[.012,scale]] :
+        [[0,r],[.011,r],[.015,r*.96],[.015,r*.91],[.011,scale]];
+      spin('polish',at,rim,n);
+      spin(pod?'enamel':'glossBlack',at,[[.011,scale],[.004,scale],[.004,0]],n);
+      if (!far) {
+        const tick = (a,lo,hi,width,colour) => {
+          const pt = (l,x) => chain(move(x,l,.005),turn('z',a),at)([0,0,0]);
+          put(colour,new Shape().quad(pt(lo,-width),pt(hi,-width),pt(hi,width),pt(lo,width)).facing(sub(at([0,0,1]),at([0,0,0]))));
+        };
+        const count = Math.round(max/minor);
+        for (let i=0;i<=count;i++) {
+          const v=i*minor, big=i%Math.round(major/minor)===0;
+          if (!big && !near && !small) continue;
+          const a=angle(v), red=id==='TACH' && v>=4;
+          tick(a,scale*(big?.81:.9),scale*.986,scale*(big?.014:.007),red?'ledRed':ink);
+          if (big && (near || !pod && !small)) {
+            const word=ends ? ends[i?1:0] : String(v);
+            const [x,y]=polar(a,scale*(small?.6:.676));
+            label(ink,local(at,x,y,.005),word,scale*(small?.17:pod?.119:id==='SPEED'?.145:.18));
+          }
+        }
+        if (id==='TACH') {
+          const rows=range(21,i=>[.95,1].map(k=>at(polar(angle(4+i*3/20),scale*k,.0055))));
+          put('ledRed',sheet(rows,{out:forward}));
+        }
+        if (!small) {
+          label(ink,local(at,0,-scale*.4,.005),title,scale*.14);
+          if (id==='TACH') label('white',local(at,0,-scale*.60,.005),'X1000',.006);
+          if (id==='SPEED') label('ledBlue',local(at,0,-scale*.6,.005),'0 - 140',.0045);
+          if (!pod) spin('blueGrey',at,[[.005,scale*.79],[.005,scale*.775]],n);
+        } else if (near) label(ink,local(at,0,scale*.46,.005),title,.0038);
+      }
+      const point = r*.83, base = r*.19, w = r*.033;
+      const pointer = plate([[-w,-base],[w,-base],[w,0],[w*.34,point],[-w*.34,point],[-w,0]],.002,
+        {place:turn('z',angle(reading||0))});
+      const pivot = local(at,0,0,.009);
+      if (!pod) start(id,{slot:'NEEDLE_'+id,at:pivot([0,0,0]),tilt});
+      const place = pod ? pivot : p=>p;
+      put('ledRed',pointer.map(place));
+      disc('black',place,r*.115,.005,pick(16,8,5));
+      if (near) disc('chrome',local(place,0,0,.005),r*.065,.001,12);
+      
+    }
+
+    function dashboard() {
+      start('DASH');
+      const pad = [
+        [-.94,1.34],[-.84,1.384],[-.65,1.39],[-.565,1.386],[-.52,1.37],
+        [-.502,1.344],[-.502,1.295],[-.511,1.27],[-.515,1.065],[-.54,.989],
+        [-.76,.978],[-.94,1.01]
+      ];
+      // The ends sweep back with the glass. The front edge rounds over the
+      // trim strip, leaving the instrument hood above the rest of the pad.
+      const xs = [-.87,-.74,-.48,-.2,0,.2,.48,.74,.87];
+      const sweep = x => .245*S.smooth(.57,.87,Math.abs(x));
+      const rows = xs.map(x=>curve(pad,pick(3,1,1),true).map(([z,y])=>{
+        const k = Math.abs(x)/.87;
+        return [x,y-.024*k**4,front+z+sweep(x)];
+      }));
+      put('dash',loft(rows));
+      const line = (y,z) => xs.map(x=>[x,y-.024*(x/.87)**4,front+z+sweep(x)]);
+      if (!far) {
+        for (const y of [1.328,1.336]) stitch(line(y,-.498),forward);
+        for (const s of sides) {
+          const trim = [.196,.325,.48,.57,.65,.74,.85].map(x=>[1.24,1.264].map(y=>[s*x,y-.024*(x/.87)**4,front-.486+sweep(x)]));
+          put('alloy',sheet(trim,{out:forward,thick:.006}));
+          if (near) put('black',sheet(trim.map(([p])=>[add(p,[0,-.01,-.003]),add(p,[0,0,-.003])]),{out:forward}));
+        }
+      }
+      for (const s of sides) {
+        const at = dash(s*.766,1.23,-.339);
+        vent(at,.105,.168);
+        if (near) {
+          const defrost=top(s*.46,1.392,front-.73);
+          block('grille',defrost,.45,.044,.004,.017);
+          for (let i=-14;i<=14;i++) mark('trim',local(defrost,i*.014,0,.005),.003,.029);
+        }
+      }
+      const glove = dash(-.483,1.124,-.44);
+      block('black',glove,.436,.215,.027,.032);
+      block('dash',local(glove,0,0,.03),.414,.194,.018,.024);
+      block('glossBlack',local(glove,0,.047,.049),.103,.033,.006,.009);
+      block('polish',local(glove,0,.053,.056),.085,.012,.006,.005);
+      seam(local(glove,0,0,.049),.388,.168,.02);
+      const knee = dash(.46,1.091,-.46);
+      block('black',knee,.46,.177,.064,.022);
+      if (!far) {
+        const knob = dash(.739,1.074,-.357);
+        disc('glossBlack',knob,.033,.012);
+        disc('alloy',local(knob,0,0,.013),.024,.016);
+        block('black',local(knob,0,0,.03),.016,.038,.006,.006);
+        label('white',local(knob,0,.042,0),'AUTO',.006);
+        const start = dash(.218,1.141,-.417);
+        disc('polish',start,.023,.009);
+        disc('black',local(start,0,0,.009),.019,.005);
+        label('white',local(start,0,.005,.015),'START',.005);
+        label('ledRed',local(start,0,-.004,.015),'STOP',.005);
+      }
+    }
+
+    function vent(at,w,h) {
+      block('alloy',at,w,h,.024,.018);
+      block('glossBlack',local(at,0,0,.025),w-.012,h-.012,.006,.015);
+      block('dark',local(at,0,0,.032),w-.024,h-.024,.004,.01);
+      if (far) return;
+      const n=near?10:5;
+      for (let i=0;i<n;i++) {
+        const y=(i-(n-1)/2)*(h-.041)/n;
+        const slat=chain(turn('x',-20),move(0,y,.037),at);
+        put('lead',S.box(w-.028,.003,.012,{place:slat}));
+      }
+      block('polish',local(at,0,0,.045),.035,.014,.006,.004);
+      if (near) block('black',local(at,0,0,.052),.024,.009,.003,.003);
+    }
+
+    function centreStack() {
+      start('STACK');
+      const shield = rounded([[-.195,.207,.04],[.195,.207,.04],[.19,-.074,.016],
+        [.13,-.203,.034],[0,-.218,.02],[-.13,-.203,.034],[-.19,-.074,.016]],pick(5,2,1));
+      const shell = (colour,scale,z,depth) => put(colour,plate(shield.map(([x,y])=>[x*scale,y*scale]),depth,
+        {place:local(centre,0,0,z),bevel:far?0:.004}));
+      shell('dash',1.03,-.025,.093);
+      shell('polish',1,.07,.01);
+      shell('glossBlack',.974,.083,.01);
+      for (const s of sides) {
+        vent(local(centre,s*.141,.037,.095),.066,.231);
+        block('black',local(centre,s*.102,-.103,.095),.028,.102,.008,.006);
+        if (near) for (const y of [-.14,-.119,-.098,-.077])
+          mark(y<-.1?'ledBlue':'ledRed',local(centre,s*.102,y,.104),.01,.003);
+        const knob=local(centre,s*.102,-.163,.097);
+        disc('alloy',knob,.025,.017);
+        disc('black',local(knob,0,0,.017),.021,.006);
+        label('white',local(knob,0,0,.024),s>0?'VOL':'TUNE',.006);
+        if (near) for (let i=0;i<40;i++)
+          mark('black',chain(move(0,.025,.01),turn('z',i*9),knob),.001,.003);
+      }
+      block('dark',local(centre,0,.012,.096),.201,.279,.006,.01);
+      const display = local(centre,0,.012,.104);
+      block('screen',display,.183,.245,.004,.004);
+      if (!far) screen(local(display,0,0,.005));
+      for (const s of sides) {
+        for (let i=0;i<3;i++) {
+          const b=local(centre,s*(.046+.035*i),.177,.095);
+          block('black',b,.031,.028,.005,.004);
+          if (near) label('white',local(b,0,0,.006),(s>0?['OFF','A/C','AUTO']:['SYNC','MAX','REAR'])[i],.005);
+        }
+      }
+      block('red',local(centre,0,.177,.095),.041,.029,.006,.005);
+      face('white',local(centre,0,.177,.102),[[-.009,-.006],[.009,-.006],[0,.009]]);
+      face('red',local(centre,0,.177,.103),[[-.005,-.004],[.005,-.004],[0,.005]]);
+      for (let i=-2;i<=2;i++) {
+        const b=local(centre,i*.029,-.165,.095);
+        block('black',b,.025,.031,.007,.004);
+        if (!far) mark('ledAmber',local(b,0,.009,.008),.011,.002);
+        if (near) label('white',local(b,0,-.004,.008),['TOW','ESC','OFF','P','4X4'][i+2],.005);
+      }
+    }
+
+    function screen(at) {
+      const line = (colour,points,width,z) => {
+        const strokes=new Shape();
+        for (let i=1;i<points.length;i++) {
+          const a=[...points[i-1],z],b=[...points[i],z];
+          const v=mul(unit(cross(sub(b,a),forward)),width/2);
+          strokes.quad(sub(a,v),sub(b,v),add(b,v),add(a,v));
+        }
+        put(colour,strokes.map(at).flip());
+      };
+      mark('navy',local(at,0,.035,0),.177,.137);
+      mark('black',local(at,0,.112,0),.177,.017);
+      label('white',local(at,0,.112,.001),'10:42     68 F',.008);
+      // A route through a bend sits above the local roads.
+      if (near) for (let i=-4;i<=4;i++) {
+        line('blueGrey',[[i*.019,-.032],[i*.019+.005,.097]],.001,.001);
+        line('blueGrey',[[-.086,.03+i*.014],[.086,.026+i*.014]],.001,.001);
+      }
+      const road=[[-.028,-.03],[-.019,-.007],[-.011,.02],[-.011,.039],[.009,.054],[.024,.056],[.057,.098]];
+      line('alloy',road,.009,.002);
+      line('ledBlue',road,.005,.003);
+      face('white',local(at,-.011,.022,.004),[[0,.013],[-.008,-.009],[0,-.005],[.008,-.009]]);
+      label('white',local(at,.053,.077,.005),'N',.009);
+      mark('black',local(at,0,-.062,0),.177,.049);
+      label('white',local(at,0,-.054,.001),'FM  98.7',.011);
+      label('blueGrey',local(at,0,-.073,.001),'STEREO',.006);
+      for (let i=-2;i<=2;i++) {
+        const b=local(at,i*.035,-.104,0);
+        mark(i===0?'teal':'navy',b,.033,.027);
+        if (near) label('white',local(b,0,0,.001),['PHONE','NAV','HOME','AUDIO','CLIM'][i+2],.005);
+      }
+    }
+
+    function wheel() {
+      start('WHEEL',{slot:'STEERINGWHEEL',crease:65});
+      const n=pick(96,40,20), m=pick(16,8,5);
+      const rim = (a,t) => {
+        const thumb = S.smooth(.25,.6,Math.sin(a))*S.smooth(.45,.85,Math.abs(Math.cos(a)));
+        const r=.1765+Math.cos(t)*.0185-.007*thumb*(1-Math.cos(t));
+        return [r*Math.cos(a),r*Math.sin(a),.021*Math.sin(t)];
+      };
+      put('dash',loft(range(n,i=>range(m,j=>rim(i*TAU/n,j*TAU/m))),{wrap:true}));
+      if (!far) {
+        const seam = range(n,i=>rim(i*TAU/n,2.23));
+        stitch(close(seam),p=>[-p[0],-p[1],.22],.009);
+        if (near) for (const a of [0,Math.PI,Math.PI*1.5]) {
+          const line=range(16,i=>rim(a,i*TAU/16));
+          pipe('black',line,.0018,6,true);
+        }
+      }
+      for (const s of sides) {
+        const spoke = [[.05,-.034],[.151,-.029],[.169,-.009],[.162,.028],[.11,.049],[.055,.043]];
+        const lower = [[.021,-.049],[.06,-.05],[.119,-.12],[.088,-.146],[.039,-.099]];
+        const faceAt=chain(S.scale(s,1,1),move(0,0,-.022));
+        for (const outline of [spoke,lower]) {
+          const edge = S.ccw(outline);
+          put('black',plate(edge,.039,{place:faceAt,bevel:far?0:.005}));
+          if (!far) put('alloy',plate(S.inset(edge,.006),.006,
+            {place:local(faceAt,0,0,.04),bevel:near?.002:0}));
+        }
+        const key=chain(S.scale(s,1,1),move(0,0,.025));
+        block('glossBlack',local(key,.111,.008,0),.072,.056,.006,.009);
+        if (!far) {
+          for (let i=-1;i<=1;i++) {
+            const b=move(s*.11,.008+i*.016,.032);
+            block('lead',b,.05,.014,.004,.003);
+            if (near) label('white',local(b,0,0,.005),s>0?['BACK','OK','MENU'][i+1]:['SET','CANCEL','RES'][i+1],.006);
+          }
+          mark('chrome',chain(turn('z',42),local(key,.071,-.089,-.001)),.009,.049);
+        }
+      }
+      const hub = rounded([[-.091,.042,.036],[-.069,-.048,.024],[0,-.082,.044],
+        [.069,-.048,.024],[.091,.042,.036],[0,.07,.04]],pick(6,3,1));
+      put('black',plate(hub,.071,{place:move(0,0,-.037),bevel:far?.007:.014,steps:near?3:1}));
+      if (!far) {
+        put('lead',plate(S.inset(S.ccw(hub),.017),.009,{place:move(0,0,.034),bevel:.004}));
+        const medallion=move(0,.003,.044);
+        spin('alloy',medallion,[[0,.031],[.004,.03],[.005,.026],[.005,.024]]);
+        disc('glossBlack',medallion,.025,.003);
+        label('alloy',local(medallion,0,0,.004),'3500',.011);
+        if (near) label('trim',move(0,-.047,.044),'AIRBAG',.004);
+      }
+      start('COLUMN');
+      spin('black',axle,[[-.35,.034],[-.205,.034],[-.18,.047],[-.08,.052],[-.045,.036],[-.025,.036]]);
+      if (!far) {
+        spin('shell',axle,[[-.09,.052],[-.076,.054],[-.073,.05]]);
+        for (const s of sides) {
+          const stalk = [[s*.035,0,-.11],[s*.102,.014,-.106],[s*.16,.016,-.089]];
+          pipe('black',stalk.map(axle),.007);
+          pipe('lead',[[s*.135,.016,-.096],[s*.188,.018,-.081]].map(axle),.013);
+          if (near) pipe('alloy',[[s*.158,.017,-.09],[s*.162,.017,-.089]].map(axle),.014);
+        }
+      }
+    }
+
+    function consoleBox() {
+      start('CONSOLE');
+      const base=front-.293, rear=front+.57;
+      box('black',0,.8,(base+rear)/2,.405,.33,rear-base);
+      block('dash',top(0,.955,front+.19),.442,.78,.038,.033);
+      const lid=top(0,.993,front+.382);
+      block('black',lid,.41,.356,.015,.04);
+      block('dash',local(lid,0,0,.016),.4,.346,.068,.04);
+      if (!far) {
+        for (const d of [.022,.03]) seam(local(lid,0,0,.085),.4-d,.346-d,.032);
+        block('alloy',local(lid,0,.169,.023),.087,.014,.014,.006);
+        const tray=top(-.101,.994,front+.076);
+        block('glossBlack',tray,.189,.196,.009,.024);
+        for (const y of [-.047,.047]) {
+          const cup=local(tray,0,y,.01);
+          spin('chrome',cup,[[0,.045],[.005,.045],[.006,.042],[.006,.038]]);
+          disc('dark',cup,.039,.003);
+          if (near) for (const a of [0,120,240])
+            block('rubber',chain(move(0,.037,.003),turn('z',a),cup),.018,.009,.006,.003);
+        }
+        const toggles=top(0,.994,front-.157);
+        block('glossBlack',toggles,.372,.075,.012,.009);
+        for (let i=-3;i<=3;i++) {
+          const at=local(toggles,i*.048,0,.013);
+          disc('steel',at,.013,.006,6);
+          pipe('chrome',[[0,0,.005],[0,.006,.028]].map(at),.003);
+          disc(i===3?'ledRed':'black',local(at,0,.006,.026),.005,.009,10);
+          mark(i===3?'ledRed':'ledAmber',local(at,0,.023,0),.011,.003);
+          if (near) label('white',local(at,0,-.023,0),['FAN','PUMP','AUX','LED','AIR','LOCK','ARM'][i+3],.006);
+        }
+      }
+      const boot=top(shift[0],.991,shift[2]);
+      block('alloy',boot,.16,.161,.008,.028);
+      const folds=far?[[0,.069],[.059,.017]]:[[0,.069],[.012,.065],[.021,.049],
+        [.03,.053],[.04,.034],[.049,.038],[.059,.017]];
+      put('black',loft(folds.map(([z,r])=>circle(r,pick(32,12,6)).map(p=>boot([...p,z+.007]))),{caps:false}));
+      if (near) for (const x of [-.061,.061]) for (const y of [-.063,.063]) bolt(local(boot,x,y,.008));
+      const brake=top(.161,.993,front+.102);
+      block('iron',brake,.068,.137,.04,.009);
+      const handle=[[.16,.994,front+.107],[.164,1.173,front+.077],[.19,1.326,front+.055]];
+      pipe('alloy',handle,.011);
+      pipe('black',[[.172,1.22,front+.07],handle[2]],.019);
+      if (!far) {
+        pipe('red',[[.172,1.22,front+.07],[.174,1.23,front+.068]],.021);
+        const master=side(.16,1.022,front+.108);
+        disc('steel',master,.021,.079);
+        disc('black',local(master,0,0,.079),.022,.009);
+        bolt(move(.178,1.025,front+.117),.01);
+      }
+      start('SHIFT',{slot:'GEARSHIFT',at:shift});
+      const stick=[[0,-.012,0],[0,.146,0],[-.02,.22,.024],[-.035,.359,.043]];
+      pipe('chrome',curve(stick,pick(4,2,1)),.009);
+      const ball=top(-.035,.359,.043);
+      disc('alloy',local(ball,0,0,-.046),.015,.024);
+      const steps=pick(12,6,4);
+      spin('glossBlack',ball,range(steps+1,i=>[-.033*Math.cos(i*Math.PI/steps),.033*Math.sin(i*Math.PI/steps)]),pick(28,14,8));
+      if (near) {
+        const cap=local(ball,0,0,.033);
+        disc('chrome',local(cap,0,0,-.005),.017,.005);
+        disc('black',cap,.014,.001);
+        label('white',local(cap,0,.005,.002),'1 3 5',.004);
+        label('white',local(cap,0,-.005,.002),'2 4 6',.004);
+      }
+    }
+
+    function footwell() {
+      start('FLOOR');
+      const rear = d.cabRear-.025;
+      box('carpet',0,d.floor-.014,(rear+d.cowl+.11)/2,1.78,.03,rear-d.cowl-.11);
+      box('black',0,.836,d.cowl+.118,1.72,.419,.025);
+      for (const s of sides) {
+        const mat=top(s*.493,d.floor+.002,front-.54);
+        block('rubber',mat,.526,.66,.012,.045);
+        if (near) {
+          seam(local(mat,0,0,.013),.503,.636,.036);
+          for (let i=-10;i<=10;i++) mark('lead',local(mat,0,i*.026,.013),.43,.004);
+        }
+      }
+      for (const [x,h,w] of [[.298,.174,.062],[.455,.083,.11],[.626,.081,.09]]) {
+        const z=front-.614;
+        const at=chain(turn('x',-28),move(x,.824,z));
+        pipe('iron',[[x,.829,z],[x,.984,z-.083],[x,1.083,z-.155]],.013);
+        block('alloy',at,w,h,.014,.012);
+        if (!far) {
+          for (let i=0;i<(h>.1?8:4);i++) {
+            const y=(i+.5)*.018-h*.5;
+            mark('rubber',local(at,0,y,.015),w-.016,.008);
+          }
+        }
+      }
+    }
+
+    function seats() {
+      start('SEATS');
+      const rail=front+.29, rear=d.cabRear-.06;
+      for (const s of sides) {
+        const x=s*.489;
+        box('black',x,.737,rail,.443,.19,.474);
+        for (const k of sides) box('iron',x+k*.16,.679,rail,.049,.089,.52);
+        const bottom=top(x,.831,rail);
+        const back=chain(turn('x',10),turn('y',180),move(x,1.227,rail+.235));
+        const head=chain(turn('x',10),turn('y',180),move(x,1.623,rail+.305));
+        block('dash',bottom,.5,.54,.147,.084);
+        block('dash',back,.514,.55,.159,.09);
+        block('dash',head,.295,.207,.135,.068);
+        if (!far) {
+          for (const k of sides) {
+            pipe('chrome',[[k*.086,-.1,.059],[k*.086,-.168,.059]].map(head),.009);
+            block('lead',local(bottom,k*.193,0,.1),.117,.491,.076,.057);
+            block('lead',local(back,k*.191,-.008,.121),.122,.472,.091,.058);
+            seam(local(back,k*.19,-.008,.213),.089,.441,.042);
+          }
+          for (const [at,h] of [[bottom,.147],[back,.159]]) {
+            block('black',local(at,0,0,h),.272,.466,.013,.041);
+            seam(local(at,0,0,h+.014),.249,.439,.03);
+            if (near) for (let i=-3;i<=3;i++) {
+              block('cloth',local(at,0,i*.06,h+.014),.227,.055,.009,.017);
+              stitch([[-.09,i*.06,h+.024],[.09,i*.06,h+.024]].map(at),sub(at([0,0,1]),at([0,0,0])));
+            }
+          }
+          seam(local(head,0,0,.137),.26,.168,.053);
+          block('black',side(s*.723,.81,rail),.259,.055,.014,.018);
+          if (near) {
+            block('alloy',side(s*.739,.81,rail),.086,.015,.007,.006);
+            disc('alloy',side(s*.739,.81,rail+.093),.014,.008);
+          }
+        }
+        for (const k of sides) {
+          const h=local(back,k*.073,.169,.16);
+          if (!far) {
+            block('glossBlack',h,.081,.041,.01,.017);
+            block('dark',local(h,0,0,.011),.067,.028,.005,.013);
+          }
+          const path=[
+            [x-k*.073,1.386,rail+.415],h([0,0,.026]),back([k*.073,.119,.194]),
+            back([k*.062,-.178,.195]),[x-k*.05,1.024,rail-.074],[x-k*.044,1.009,rail-.131]
+          ];
+          put('red',tube(path,1,{section:[[-.002,-.026],[.002,-.026],[.002,.026],[-.002,.026]],up:[1,0,0]}));
+          if (!far) {
+            const buckle=local(back,k*.067,-.039,.2);
+            block('iron',buckle,.064,.05,.008,.006);
+            for (const y of [-.012,.012]) mark('alloy',local(buckle,0,y,.009),.059,.006);
+            const lap=top(x+k*.118,1.001,rail-.113);
+            block('red',lap,.146,.052,.005,.011);
+            block('chrome',local(lap,-k*.07,0,.005),.035,.043,.005,.006);
+          }
+        }
+        if (!far) disc('glossBlack',top(x,1.002,rail-.122),.03,.019);
+      }
+      if (d.doors.length>1) {
+        const depth = Math.min(.52,rear-rail-.464);
+        const cushion=top(0,.761,rear-depth/2);
+        block('dash',cushion,1.464,depth,.17,.057);
+        box('black',0,.714,rear-depth/2,1.395,.161,depth-.05);
+        for (const k of [-1,0,1]) {
+          const x=k*.483;
+          const back=chain(turn('y',180),move(x,1.151,rear-.014));
+          block('dash',back,.469,.49,.135,.05);
+          if (!far) {
+            block('black',local(back,0,0,.136),.338,.432,.02,.052);
+            seam(local(back,0,0,.157),.307,.401,.042);
+            seam(local(cushion,x,0,.171),.434,depth-.046,.04);
+          }
+          if (k) {
+            block('dash',move(x,1.467,rear-.14),.23,.158,.126,.046);
+            if (!far) seam(chain(turn('y',180),move(x,1.467,rear-.141)),.193,.123,.035);
+          }
+        }
+      }
+      start('ROLL_BAR');
+      const z=rail+.405;
+      const hoop=[[.728,.64,z],[.728,1.35,z],[.688,1.757,z],[.637,1.84,z],
+        [.536,1.871,z],[0,1.889,z]];
+      pipe('shell',curve([...hoop,...hoop.slice(0,-1).reverse().map(mirror)],pick(4,2,1)),.024);
+      pipe('shell',[[-.724,1.386,z],[.724,1.386,z]],.022);
+      for (const s of sides) {
+        block('iron',top(s*.724,.633,z),.106,.124,.014,.012);
+        if (!far) for (const x of [-.032,.032]) for (const dz of [-.042,.042]) bolt(top(s*.724+x,.647,z+dz),.007);
+      }
+    }
+
+    function doors() {
+      start('DOORS');
+      for (const s of sides) {
+        const flip = s===1?p=>p:mirror;
+        const limits=[d.door,...d.doors];
+        for (let i=1;i<limits.length;i++) {
+          const a=limits[i-1]+.009,b=limits[i]-.009,mid=(a+b)/2,span=b-a;
+          const wall=chain(side(.902,1.07,mid),flip);
+          const section=[[.63,.929],[.76,.925],[1.01,.928],[1.25,.914],[1.36,.889],
+            [1.392,.886],[1.413,.906],[1.414,.918],[1.38,.925],[1.02,.967],[.634,.959]];
+          const rows=[a,b].map(z=>section.map(([y,x])=>flip([Math.min(x,truck.side(y,z)-.026),y,z])));
+          put('dash',loft(rows));
+          const trim=local(wall,0,.228,0);
+          block('alloy',trim,span-.062,.027,.018,.009);
+          const grip=local(wall,-span*.22,.147,0);
+          block('glossBlack',grip,.161,.069,.024,.018);
+          block('polish',local(grip,.003,0,.024),.116,.022,.018,.009);
+          const pad=local(wall,.02,.012,.005);
+          block('black',pad,span*.78,.129,.083,.036);
+          block('dash',local(pad,0,.035,.059),span*.73,.062,.055,.025);
+          const speaker=local(wall,-span*.29,-.236,0);
+          disc('black',speaker,.138,.014,pick(40,16,8));
+          if (!far) {
+            seam(local(pad,0,.035,.115),span*.7,.047,.02);
+            stitch([[.884,1.38,a+.018],[.884,1.38,b-.018]].map(flip),[-s,0,0]);
+            block('lead',local(wall,0,-.125,.013),span*.61,.09,.04,.02);
+            block('glossBlack',local(wall,0,-.122,.054),span*.54,.048,.008,.014);
+            const grille=local(speaker,0,0,.015);
+            spin('alloy',grille,[[0,.13],[.005,.128],[.005,.119],[0,.117]]);
+            disc('grille',grille,.118,.003);
+            if (near) for (let j=-15;j<=15;j++) {
+              const y=j*.0074;
+              mark('trim',local(grille,0,y,.004),2*Math.sqrt(.116**2-y*y),.0015);
+            }
+            const switchPanel=chain(turn('x',-90),local(pad,-span*.219,.067,.058));
+            block('glossBlack',switchPanel,.153,.075,.008,.011);
+            for (const x of [-.046,0,.046]) block('black',local(switchPanel,x,0,.008),.031,.045,.01,.005);
+          }
+        }
+      }
+    }
+
+    function lining() {
+      start('LINING');
+      const roof=range(pick(12,6,3),i=>{
+        const z=S.lerp(d.header+.08,truck.wall(1.9)-.026,i/(pick(12,6,3)-1));
+        return range(pick(17,9,5),j=>{
+          const x=S.lerp(-.725,.725,j/(pick(17,9,5)-1));
+          return [x,truck.roof(x,z)-.025,z];
+        });
+      });
+      put('cloth',sheet(roof,{out:[0,-1,0],thick:.008}));
+      const wall=(x,y)=>[x,y,truck.wall(y)-.025];
+      const panel = (a,b,low,high) => {
+        const rows=range(pick(9,5,3),i=>[a,b].map(x=>wall(x,S.lerp(low,high,i/(pick(9,5,3)-1)))));
+        put('black',sheet(rows,{out:[0,0,-1],thick:.009}));
+      };
+      panel(-.9,.9,d.floor,1.416);
+      panel(-.7,.7,1.845,1.892);
+      for (const s of sides) {
+        panel(s*.556,s*.75,1.42,1.85);
+        const pillar = range(pick(10,5,3),i=>{
+          const t=i/(pick(10,5,3)-1);
+          const [x,y,z]=truck.screen(s*S.lerp(truck.footX,truck.topX,t),t);
+          return [s*(Math.abs(x)-.036),y,z+.042];
+        });
+        const post = (path,r) => pipe('lead',path,r,pick(10,6,4));
+        post(pillar,.037);
+        const [a,b]=[mix(pillar[0],pillar.at(-1),s>0?.64:.29),mix(pillar[0],pillar.at(-1),s>0?.95:.78)];
+        const handle=[a,add(a,[-s*.047,.005,.061]),add(b,[-s*.047,.005,.061]),b];
+        pipe('dash',curve(handle,pick(5,2,1)),.016);
+        const B=d.doors[0];
+        const upright=(a,b)=> {
+          const rows=[1.4,1.6,1.83,1.875].map(y=>[a,b].map(z=>[s*(truck.side(y,z)-.025),y,z]));
+          put('lead',sheet(rows,{out:[-s,0,0],thick:.014}));
+        };
+        upright(B-.057,B+.057);
+        const end = d.doors.at(-1);
+        upright(end-.056,Math.min(end+.12,truck.wall(1.875)-.03));
+        const edge=[d.header+.095,B,end,truck.wall(1.88)-.03];
+        post(edge.map(z=>[s*.745,1.861,z]),.029);
+        if (near) {
+          const visor=chain(turn('x',90),move(s*.404,1.886,d.header+.242));
+          block('lead',visor,.49,.185,.023,.028);
+          block('black',local(visor,0,0,.023),.178,.093,.006,.011);
+        }
+      }
+      const pod=chain(turn('x',-10),turn('y',-28),move(.723,1.59,d.cowl+.62));
+      start('POD');
+      block('black',local(pod,0,0,-.068),.092,.246,.067,.041);
+      for (const y of [-.079,.079]) {
+        const a=pod([0,y,-.06]);
+        const b=[truck.side(a[1],a[2])-.085,a[1],a[2]-.082];
+        pipe('black',[a,b],.027);
+      }
+      for (const [i,id,title,max,reading] of [[0,'BOOST','BOOST',80,24],[1,'EGT','EGT',16,7],[2,'DRIVE','DRIVE PSI',100,37]]) {
+        const at=local(pod,0,.079-i*.079,0);
+        disc('shell',local(at,0,0,-.04),.039,.04);
+        dial(id,at,.036,title,max,max/4,max/20,null,reading);
+      }
+    }
+
+    dashboard();
+    instruments();
+    centreStack();
+    wheel();
+    consoleBox();
+    footwell();
+    seats();
+    doors();
+    lining();
+    finish();
+    return parts;
+  }
+});
