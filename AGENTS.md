@@ -2,7 +2,7 @@
 
 For every coding agent in this repository (Claude Code, Codex, others). `CLAUDE.md` includes this file. People start at [README.md](README.md), the list of all pages is [docs/README.md](docs/README.md), and what works and what is open is in [docs/STATUS.md](docs/STATUS.md).
 
-A private drift mod for Project CARS 2 on Windows: fourteen drift cars, courses on stock tracks, one map made from nothing, handling for a gamepad, picture presets. The folder `_DriftMod` lies **inside the game folder**, next to `pCARS2AVX.exe`, and the tools find the game through that place.
+A private drift mod for Project CARS 2 on Windows: fifteen drift cars, courses on stock tracks, one map made from nothing, handling for a gamepad, picture presets. The folder `_DriftMod` lies **inside the game folder**, next to `pCARS2AVX.exe`, and the tools find the game through that place.
 
 Plain JavaScript (CommonJS) for **Node.js 26**. No packages, no `package.json`, no linter, no compile step. A few helpers are PowerShell 5.1.
 
@@ -93,7 +93,7 @@ cars/ + build/cars/, tracks/ ─> menu-assets.js ─> build/menu/          (a ma
 build/ ─> install.js ─> game folder
 ```
 
-- **A car is a clone.** `build-cars.js` copies the three archives of a donor car under a new name and writes a few small files that point to our values. No stock file is replaced. Bodies (F40 kit, RX-7, DeLorean, the four street cars, Boss 427) are our own meshes, written by `mesh.js` in the part format of [kit/CONTRACT.md](kit/CONTRACT.md).
+- **A car is a clone.** `build-cars.js` copies the three archives of a donor car under a new name and writes a few small files that point to our values. No stock file is replaced. Bodies (F40 kit, RX-7, DeLorean, the four street cars, Boss 427, RAM 3500) are our own meshes, written by `mesh.js` in the part format of [kit/CONTRACT.md](kit/CONTRACT.md).
 - **Why the installer unpacks two archives.** The game takes a file from its archives first and from disk only when no archive holds that path. The car and track lists are in `BOOTFLOW.bff` and `PHYSICSPERSISTENT.bff`, so the installer lays their content out as loose files, adds our lines, puts a stand-in in place of the first and takes the second away: [docs/engine.md](docs/engine.md#how-our-files-get-into-the-game). That is why the builders read `extracted/` for them.
 - **Courses and maps are different things.** `tracks/` puts cones on a stock venue. `maps/` makes ground, walls, collision and lap from nothing. `maps/<name>.line.json` is the driving line for `lap.js`, made by `map-line.js`: run that again after a change of the path, and skip `*.line.json` when you list maps.
 - **Format codecs** are shared: `bff.js` and `bff-pack.js` (archives), `shcb.js` (physics and scripts), `vdfm.js` (car links), `mesh.js` (models), `kit/f40/wheel-material/dds.js` and `bmt.js` (pictures, materials), `track-lib.js`, `map-scene.js`, `map-physx.js` (tracks). A codec must rebuild stock files byte for byte. Keep that when you change one.
