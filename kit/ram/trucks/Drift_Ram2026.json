@@ -18,6 +18,6 @@
     "front": { "width": 0.235, "radius": 0.405, "rimRadius": 0.2159 },
     "rear": { "width": 0.5, "radius": 0.405, "rimRadius": 0.2159 }
   },
-  "colours": { "body": [29, 32, 37], "name": "Granite Crystal", "stripes": false, "metallic": true },
+  "colours": { "body": [48, 51, 56], "name": "Granite Crystal", "stripes": false, "metallic": true },
   "plate": "HO 1075"
 }

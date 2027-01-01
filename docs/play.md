@@ -134,7 +134,7 @@ You found a value you like? Make it permanent, or let the tool find one: [tuning
 
 It is **off** in all our cars, also when the game's own setting is High. In the stock drift cars High cuts the throttle in every slide.
 
-**To have it back:** close the game and double-click `traction-control.cmd` in the `_DriftMod` folder. Choose 1 for on. It takes about half a minute and changes all fifteen cars. Choose 2 to switch it off again.
+**To have it back:** close the game and double-click `traction-control.cmd` in the `_DriftMod` folder. Choose 1 for on. It takes about half a minute and changes all sixteen cars. Choose 2 to switch it off again.
 
 Then the aid works as strongly as the game's own setting says (Options, Driving Aids: Low or High). Not driven yet with our cars. The game also has a key that switches traction control while you drive (K in some layouts, see your controls).
 

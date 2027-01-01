@@ -9,6 +9,24 @@ Everything on this page was seen or measured in the real game, version 7.1.0.1.1
 - Round 2 found two faults in the cars. Both are fixed. In round 3 **no car stopped dead any more**, and the easy MX-5 changes up earlier.
 - The stock BMW 1M never got sideways in the same test. Ours is at 60 degrees after one second.
 
+## RAM 3500 of 2026, 31 December 2026
+
+Drift Yard, 16:00, driven by the test scripts with the driving keys, 2560x1440. It loaded and drove at the first try. Three things were repaired after the first drive, and the tests were repeated.
+
+| Test | First version, 850 hp | Now, 1,000 hp and other gears | The 2019 truck |
+|---|---|---|---|
+| Holding a slide | broke off after 1.6 s, the front pushed wide | more than 9 s until the test ended, 17 to 25 degrees, up to 78 km/h, no spin | 7.7 to 8.8 s, 21 degrees |
+| Full throttle and full steering at 70 km/h | 15 degrees after 1.06 s, 45 after 1.71 s | 0.72 s and 1.32 s | 0.67 s and 1.17 s |
+| Handbrake and full steering at 70 km/h | 30 degrees after 0.90 s, 60 after 1.25 s | 0.89 s and 1.24 s | 0.88 s and 1.22 s |
+| Sliding lap of Seven Swings | 51.59 s, sideways 23 %, no cone | 49.99 s, sideways 32 %, no cone, and 48.99 s in the last film | 49.59 s, no cone |
+
+- **Gears.** First and second were so close together (76 and 82 km/h) that first pushed hardly more than second: 1.53 against 1.42 times the grip of the rear tyres. Now first pushes 1.95 times and second reaches 96 km/h.
+- **Paint.** The grey of 29, 32, 37 looked black in the game. Now 48, 51, 56.
+- **Dark dashes on the back of the cab, left side.** The inner lining of the cab corner lay in the same plane as the back wall. The 2019 truck had the same fault. Repaired in both (`kit/ram/skin.js`).
+- **Wheels in the wrong place.** In the film the rear wheel stood 42 cm too far forward in its arch. The donor draws its wheels at the bones of its skeleton, on its own axles. The 2019 truck had the fault too, and by 2 to 5 cm the five cars from the 288 GTO. Repaired in all seven by taking the wheels off the skeleton: [own-body.md](own-body.md#wheels-and-wheelbase).
+
+Lean in the first version: 2.6 degrees for each g, 4.0 at most. Springs and bars did not change afterwards. The wheels stand about 1 cm in the road, 2.7 cm at most during the lap.
+
 ## RAM 3500, 31 December 2026
 
 Drift Yard, driven by the test scripts with the driving keys, 2560x1440. It loaded at the first try, stands low on its wheels as planned, and the driver, lamps, badges and tyre smoke are right. Two faults the owner saw while watching, both measured and repaired:

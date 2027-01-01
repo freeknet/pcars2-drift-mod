@@ -11,7 +11,7 @@
 // Reads the stock archives, writes <out>/cars and the two lists <out>/lists/{vehiclelist,driveline}.add.txt.
 'use strict';
 const fs = require('fs'), path = require('path');
-const bff = require('./bff.js'), shcb = require('./shcb.js'), vdfm = require('./vdfm.js'), mesh = require('./mesh.js'), fsb = require('./fsb.js'), { pack, packTime } = require('./bff-pack.js');
+const bff = require('./bff.js'), shcb = require('./shcb.js'), vdfm = require('./vdfm.js'), bas = require('./bas.js'), mesh = require('./mesh.js'), fsb = require('./fsb.js'), { pack, packTime } = require('./bff-pack.js');
 
 const MOD = path.resolve(__dirname, '..'), PHYS = 'vehicles\\physics\\';
 const lc = s => s.toLowerCase(), base = p => p.slice(p.lastIndexOf('\\') + 1);
@@ -176,6 +176,8 @@ function moveAxle(all, of, axle, from, to, log) {
   for (const s of all) for (const name of ['Pos', 'nEg']) { const f = of(s, name); if (!f || f.type !== 4 || f.v.length !== 3 || !near(f.v)) continue; setField(f, [f.v[0], f.v[1], Math.fround(f.v[2] + by)]); n++; }
   log(`suspension ${axle} axle, z of ${n} points`, num(from), num(to));
 }
+// Some donors draw their wheels at the bones of a skeleton, on their own axles. That put the wheels of our trucks 42 cm too far forward: docs/own-body.md
+function freeWheels(file, log) { const b = bas.freeWheels(file); if (b) log('wheels are drawn', 'at the bones of the skeleton', 'where the physics has them'); return b || file; }
 function setWheels(data, suspension, wheels, log) {
   const all = sectionsOf(suspension), of = (s, n) => s.fields.find(f => f.h === shcb.hash(n));
   const bodies = all.filter(s => s.h === shcb.hash('[Body]')), hinges = all.filter(s => s.h === shcb.hash('[JOINT&HINGE]'));
@@ -705,7 +707,7 @@ function prepare(s, xlastId, packed) {
   }
   for (const x of ['.rcf', '_hr.rcf']) putIf(`${dir}${N}${x}`, `${dir}${id}${x}`, liveries(x === '_hr.rcf'));
   if (own) for (const [p, data] of own.files) add(p, data);
-  for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`);
+  for (const x of ['_chassis.bas', '_cockpit.bas']) putIf(`${dir}anims\\${N}${x}`, `${dir}anims\\${id}${x}`, x === '_chassis.bas' && s.wheels ? b => freeWheels(b, log) : undefined);
   // Without a .bml, because the game reads that first and would ignore parts added to the .vhf.
   const model = donor.ref('Vehicle Render Model').replace(/\.vhf$/i, '');
   let livery = null;

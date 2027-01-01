@@ -1,6 +1,6 @@
 # Status, 31 December 2026
 
-**The mod is installed with fifteen cars and four tracks**, and all of them have been driven in the game. [Game results](game-results.md)
+**The mod is installed with sixteen cars and four tracks**, and all of them have been driven in the game. [Game results](game-results.md)
 
 ## Who works on what right now
 
@@ -18,7 +18,7 @@ Took something over, or finished? Change this table in the same commit.
 | What | Now |
 |---|---|
 | **One-click setup for another PC** ([another-pc.md](another-pc.md)) | `setup.cmd` finds the game, gets Node.js and the free effects, builds everything from the game on that PC, installs and makes the icon. Tested in a clean copy of the game folder: the same files as here. Not yet run on a second PC |
-| **RAM 3500 of 2026, car 16** ([kit/ram](../kit/ram/NOTES.md#the-2026-dually)) | Dark grey, crew cab, long bed, dual rear wheels, about 435,000 triangles close up, 850 hp. Built with the kit of the 2019 truck and checked offline. **Open:** not yet installed or driven, no picture from the game |
+| **RAM 3500 of 2026, car 16** ([kit/ram](../kit/ram/NOTES.md#the-2026-dually)) | Dark grey, crew cab, long bed, dual rear wheels, about 435,000 triangles close up, 1,000 hp by calculation. Built with the kit of the 2019 truck. Driven in the game: one sliding lap in 49.0 s without a cone, and a slide held for more than 9 s ([results](game-results.md#ram-3500-of-2026-31-december-2026)). **Open:** the owner has not driven it yet. The engine can be heard and follows the revs (measured in the film), nobody has judged the sound |
 | **RAM 3500, car 15** ([kit/ram](../kit/ram/NOTES.md)) | A black 2019 dually with extended cab, long bed, two big turbos and two stacks, all of our own meshes, about 580,000 triangles close up. 1,036 hp and 3,000 kg by calculation. Driven in the game: one sliding lap in 49.6 s without a cone, body roll and sinking wheels repaired ([results](game-results.md#ram-3500-31-december-2026)). Repaired and installed later that day: clear headlights, dials above the wheel rim, a speedometer with the right scale, no fixed 0 MPH, red line across the tailgate. The owner drove that version and calls it fine. **Open:** no dark smoke from the stacks (no setting found that only this truck uses), the three gauges on the pillar show fixed readings, the owner's verdict on the Cummins sound. The kit is made for more trucks |
 | **Ford Mustang Boss 427, car 14** ([kit/boss](../kit/boss/NOTES.md)) | The green widebody 1970 Mustang from the owner's photo, with a body, wheels and cabin of our own on the 1966 Mustang. About 568,000 triangles close up. Moving needles and gear lever, the first of our bodies that has them. Seen in the game by day and in the dark, one sliding lap in 45.5 s without a cone. The engine sound is a stock V8, not one of our own recordings |
 | **Graphics round** | Baked sky shade in our own bodies ([shade.js](../kit/shade.js)), F40 liveries at double sharpness, new scenery and road relief on Drift Yard, colour table, puddles that mirror the sky, supersampling, effects one step higher. 144 pictures per second with all of it. [What each part does](../visuals/README.md) |
@@ -53,7 +53,7 @@ One run of each test per car, to the left. After that the owner's own case was d
 
 | Part | Seen |
 |---|---|
-| Cars | All fifteen are in the class Drift with name, picture and livery, and drive |
+| Cars | All sixteen are in the class Drift with name, picture and livery, and drive |
 | Slides | In a 12 second test the script held RX-7, BMW, Escort, Mustang and GT-86 until the end, for 7 to 9 seconds. R34 6, F40 and easy MX-5 more than 4 |
 | Against a stock car | The game's own BMW 1M never got sideways in the same test |
 | RX-7 | Our own body, green livery, wheels and lights are right |

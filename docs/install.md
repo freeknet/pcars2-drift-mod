@@ -1,6 +1,6 @@
 # Installing and removing the drift mod
 
-The game runs with the mod installed: all fifteen cars and all four tracks load (31 December 2026, [game-results.md](game-results.md)). The way back was tested on copies of the game files: after an uninstall every file was the same as before.
+The game runs with the mod installed: all sixteen cars and all four tracks load (31 December 2026, [game-results.md](game-results.md)). The way back was tested on copies of the game files: after an uninstall every file was the same as before.
 
 ## Quick use
 

@@ -110,7 +110,7 @@
       "PressureSetting": 40
     }
   },
-  "torqueScale": 0.82046,
+  "torqueScale": 0.96530388,
   "wheels": {
     "front": {
       "centreX": 0.885,
@@ -203,12 +203,12 @@
   "gearbox": {
     "[GEAR_RATIOS]": {
       "ratio": [
-        [35, 103],
-        [23, 63],
-        [27, 54],
-        [7, 11],
-        [15, 18],
-        [55, 53]
+        [10, 32],
+        [9, 21],
+        [10, 17],
+        [18, 23],
+        [36, 35],
+        [22, 17]
       ]
     },
     "[FINAL_DRIVE]": {
@@ -245,7 +245,7 @@
       "loudLift": 0.2
     }
   },
-  "menuPower": 850,
+  "menuPower": 1000,
   "turbo": {
     "": {
       "Turbo1 Inertia": 6000,

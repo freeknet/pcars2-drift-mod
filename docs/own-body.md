@@ -78,6 +78,10 @@ The cockpit archive stays the donor's: dashboard, gauges, cage, gear lever, hand
 
 The builder refuses a kit whose wheels sit somewhere else than the physics has them.
 
+**Some donors draw their wheels at the bones of a skeleton**, `anims/<car>_chassis.bas`, and not at the places in the `.vhf` or the `.vdfm`. Of our donors with wheel places of our own these are the Ferrari 288 GTO and the Ford F-150 (bones named `..._SUSP_LF_WHEEL` and so on). The suspension animation in `VehicleAnims.bab` probably keeps those bones on the axles of the donor. **[guess]** Until 31 December 2026 both RAM trucks were drawn with the wheels of the F-150: 42 cm too far forward at the back of the 2026 truck, 19 cm off at its front and at both ends of the 2019 truck. The physics was right all the time. **[game]**
+
+Moving the bones in the `.bas` changes nothing **[game]**, probably because the animation puts them back **[guess]**. What works: `tools/bas.js` gives the four wheel bones another name. Then the game finds no wheel bones and places the wheels by the physics, as on the Mustang, the F40 and the RX-7. **[game]** The builder does that for every car with wheel places in its spec. Test: `tools/test-bas.js`.
+
 ## Materials and pictures
 
 `kit/rx7/materials.json` says for each of our material names which game material it uses, and which stock picture is swapped for which of ours. Materials cannot be new, so we take the donor's and swap their pictures in the livery list (`.rcf`). That way works in the game, on the F40 and on the RX-7. **[game]**

@@ -68,6 +68,7 @@ There is no test runner. Each test is a script, prints what failed and ends with
 | the F40 liveries | `N tools/livery.js check` | 1 min |
 | the RX-7 body | `node --no-warnings kit/rx7/shape/check.js` | 1 min |
 | a course in `tracks/` | `N tools/test-track.js` | 15 s |
+| `bas.js`, or the wheel places of a car | `node tools/test-bas.js` | 1 s |
 | `fsb.js`, `kit/sound/` | `node tools/test-fsb.js`, `node kit/sound/check.js` | 1 min |
 | the map | `N tools/map-check.js Drift_Yard` | 2 s |
 | the map's path, `lap.js`, `map-car.js` | `N tools/lap.js --sim 5 --car F40` | 1 to 2 min |

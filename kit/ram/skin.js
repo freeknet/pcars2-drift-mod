@@ -375,7 +375,8 @@ module.exports = truck => ({
     }
     for (const tri of cornerSkin.t) for (const p of tri.slice(0, 3))
       p.splice(3, 3, ...normals.get(point(p).join()));
-    both('CAB_CORNERS', panel(cornerSkin, .015, true));
+    // Inwards along the surface, not sideways: a sideways lining lies in the plane of the back wall and shows through it.
+    both('CAB_CORNERS', panel(cornerSkin, .015));
     const cap = roofNet.at(-1).map(([x, y, z]) => {
       const h = y - topY;
       return [[x, y, z], [x, topY + h * .95, z + .014],

@@ -38,7 +38,7 @@ One kit for all RAM trucks. A truck is a small file in `trucks/` with choices (y
 
 **[tested]** The near, mid and far counts are 434,921, 182,613 and 62,763. The 2019 counts before and after were 595,246, 219,238 and 59,147. The driver picture shows the scales above the rim.
 
-**[calc]** The [car](../../cars/Drift_Ram2026.json) weighs 3,300 kg. At 850 hp the push is 1.42 in second and 1.04 in third. First reaches 76 km/h. The steering setting and both garage setups give 9:1. At 48° each way that is 864° from lock to lock. The tyres have 480 and 460 kPa and 30 mm of squash.
+**[calc]** The [car](../../cars/Drift_Ram2026.json) weighs 3,300 kg. At 1,000 hp the push is 1.95 in first, 1.42 in second and 1.04 in third. First reaches 70 km/h, second 96. An earlier version had 850 hp and a first and second gear close together (76 and 82 km/h). It could not hold a slide: [results](../../docs/game-results.md#ram-3500-of-2026-31-december-2026). The steering setting and both garage setups give 9:1. At 48° each way that is 864° from lock to lock. The tyres have 480 and 460 kPa and 30 mm of squash.
 
 **[guess]** Check the white strip by day, the lamps at night, the paint in sunlight, the needles and the driver's view. Check tyre clearance at full lock, roll in a slide, smoke at idle and the engine sound.
 
